@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "initial_stats": {
+    "hp": 120.0,
+    "atk": 10.0,
+    "def": 5.0,
+    "aps": 1.0,
+    "crit_rate": 0.05,
+    "crit_damage_multiplier": 1.5,
+    "penetration": 0.0,
+    "haste": 0.0,
+    "skill_damage_multiplier": 1.0,
+    "burn_damage_multiplier": 1.0
+  },
+  "foundation_growth_per_level": {
+    "hp": 6.0,
+    "atk": 1.5,
+    "def": 0.45
+  },
+  "combat": {
+    "normal_attack_coefficient": 1.0,
+    "defense_constant": 100.0,
+    "caps": {
+      "crit_rate": 0.75,
+      "aps": 5.0,
+      "damage_reduction": 0.8,
+      "haste": 1.0
+    },
+    "battle_power": {
+      "penetration_scale": 100.0,
+      "offense_weight": 8.0,
+      "ehp_weight": 0.4
+    }
+  }
+}

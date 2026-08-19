@@ -1,0 +1,154 @@
+class_name CharacterState
+extends RefCounted
+
+var level: int = 0
+var current_exp: int = 0
+var global_layer: int = 0
+var major_realm: String = ""
+var minor_layer: int = 0
+var cultivation: int = 0
+
+var foundation_hp: float = 0.0
+var foundation_atk: float = 0.0
+var foundation_def: float = 0.0
+
+var profession_id: String = ""
+var profession_level: int = 0
+var profession_exp: int = 0
+var profession_progress: Dictionary = {}
+
+var equipped_items: Dictionary = {}
+var slot_enhancement_levels: Dictionary = {}
+
+var _minimum_character_level: int = 0
+var _minimum_profession_level: int = 0
+var _minimum_minor_layer: int = 0
+
+
+static func create_default(
+	core_stats_config: Dictionary,
+	progression_config: Dictionary,
+	equipment_slots_config: Dictionary,
+	initial_profession_id: String = ""
+):
+	var state := CharacterState.new()
+	var initial_stats: Dictionary = core_stats_config.get("initial_stats", {})
+	state.foundation_hp = float(initial_stats.get("hp", 0.0))
+	state.foundation_atk = float(initial_stats.get("atk", 0.0))
+	state.foundation_def = float(initial_stats.get("def", 0.0))
+	var level_rules: Dictionary = progression_config.get("character_level", {})
+	state._minimum_character_level = int(level_rules.get("minimum", 0))
+	state.level = state._minimum_character_level
+	var profession_level_rules: Dictionary = progression_config.get("profession_level", {})
+	state._minimum_profession_level = int(profession_level_rules.get("minimum", 0))
+	state.profession_level = state._minimum_profession_level
+	var state_defaults: Dictionary = progression_config.get("state_defaults", {})
+	state.global_layer = int(state_defaults.get("global_layer", 0))
+	state._minimum_minor_layer = int(state_defaults.get("minor_layer", 0))
+	state.minor_layer = state._minimum_minor_layer
+	var realms: Array = progression_config.get("major_realms", [])
+	if not realms.is_empty() and typeof(realms[0]) == TYPE_DICTIONARY:
+		state.major_realm = String((realms[0] as Dictionary).get("id", ""))
+	for slot_value in equipment_slots_config.get("slots", []):
+		if typeof(slot_value) != TYPE_DICTIONARY:
+			continue
+		var slot_id := String((slot_value as Dictionary).get("id", ""))
+		if slot_id.is_empty():
+			continue
+		state.equipped_items[slot_id] = null
+		state.slot_enhancement_levels[slot_id] = 0
+	if not initial_profession_id.is_empty():
+		state.profession_id = initial_profession_id
+		state.profession_progress[initial_profession_id] = {
+			"level": state.profession_level,
+			"exp": state.profession_exp,
+		}
+	return state
+
+
+func level_up(foundation_growth: Dictionary, maximum_level: int) -> bool:
+	if level >= maximum_level:
+		return false
+	foundation_hp += float(foundation_growth.get("hp", 0.0))
+	foundation_atk += float(foundation_growth.get("atk", 0.0))
+	foundation_def += float(foundation_growth.get("def", 0.0))
+	level += 1
+	return true
+
+
+func apply_layer_breakthrough(
+	new_global_layer: int, new_major_realm: String, new_minor_layer: int
+) -> bool:
+	if new_global_layer <= global_layer or new_minor_layer < _minimum_minor_layer:
+		return false
+	global_layer = new_global_layer
+	major_realm = new_major_realm
+	minor_layer = new_minor_layer
+	level = _minimum_character_level
+	current_exp = 0
+	return true
+
+
+func switch_profession(new_profession_id: String) -> bool:
+	if new_profession_id.is_empty():
+		return false
+	_store_active_profession_progress()
+	profession_id = new_profession_id
+	var progress: Dictionary = profession_progress.get(
+		new_profession_id,
+		{
+			"level": _minimum_profession_level,
+			"exp": 0,
+		}
+	)
+	profession_level = int(progress.get("level", _minimum_profession_level))
+	profession_exp = int(progress.get("exp", 0))
+	profession_progress[new_profession_id] = {
+		"level": profession_level,
+		"exp": profession_exp,
+	}
+	return true
+
+
+func set_active_profession_progress(new_level: int, new_exp: int) -> void:
+	profession_level = maxi(_minimum_profession_level, new_level)
+	profession_exp = maxi(0, new_exp)
+	_store_active_profession_progress()
+
+
+func foundation_snapshot() -> Dictionary:
+	return {
+		"hp": foundation_hp,
+		"atk": foundation_atk,
+		"def": foundation_def,
+	}
+
+
+func to_dictionary() -> Dictionary:
+	_store_active_profession_progress()
+	return {
+		"level": level,
+		"current_exp": current_exp,
+		"global_layer": global_layer,
+		"major_realm": major_realm,
+		"minor_layer": minor_layer,
+		"cultivation": cultivation,
+		"foundation_hp": foundation_hp,
+		"foundation_atk": foundation_atk,
+		"foundation_def": foundation_def,
+		"profession_id": profession_id,
+		"profession_level": profession_level,
+		"profession_exp": profession_exp,
+		"profession_progress": profession_progress.duplicate(true),
+		"equipped_items": equipped_items.duplicate(true),
+		"slot_enhancement_levels": slot_enhancement_levels.duplicate(true),
+	}
+
+
+func _store_active_profession_progress() -> void:
+	if profession_id.is_empty():
+		return
+	profession_progress[profession_id] = {
+		"level": profession_level,
+		"exp": profession_exp,
+	}

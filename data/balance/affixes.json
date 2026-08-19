@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "tiers": [
+    { "id": "t1", "item_level_min": 1, "item_level_max": 10 },
+    { "id": "t2", "item_level_min": 11, "item_level_max": 20 },
+    { "id": "t3", "item_level_min": 21, "item_level_max": 30 },
+    { "id": "t4", "item_level_min": 31, "item_level_max": 40 },
+    { "id": "t5", "item_level_min": 41, "item_level_max": 54 }
+  ],
+  "affixes": [
+    {
+      "id": "attack_percent",
+      "display_name_zh": "攻击 +%",
+      "value_kind": "ratio",
+      "ranges": {
+        "t1": { "minimum": 0.03, "maximum": 0.05 },
+        "t2": { "minimum": 0.05, "maximum": 0.08 },
+        "t3": { "minimum": 0.08, "maximum": 0.12 },
+        "t4": { "minimum": 0.12, "maximum": 0.17 },
+        "t5": { "minimum": 0.17, "maximum": 0.23 }
+      }
+    },
+    {
+      "id": "hp_percent",
+      "display_name_zh": "生命 +%",
+      "value_kind": "ratio",
+      "ranges": {
+        "t1": { "minimum": 0.04, "maximum": 0.07 },
+        "t2": { "minimum": 0.07, "maximum": 0.11 },
+        "t3": { "minimum": 0.11, "maximum": 0.16 },
+        "t4": { "minimum": 0.16, "maximum": 0.22 },
+        "t5": { "minimum": 0.22, "maximum": 0.30 }
+      }
+    },
+    {
+      "id": "defense_percent",
+      "display_name_zh": "防御 +%",
+      "value_kind": "ratio",
+      "ranges": {
+        "t1": { "minimum": 0.04, "maximum": 0.07 },
+        "t2": { "minimum": 0.07, "maximum": 0.11 },
+        "t3": { "minimum": 0.11, "maximum": 0.16 },
+        "t4": { "minimum": 0.16, "maximum": 0.22 },
+        "t5": { "minimum": 0.22, "maximum": 0.30 }
+      }
+    },
+    {
+      "id": "crit_rate",
+      "display_name_zh": "暴击率",
+      "value_kind": "ratio",
+      "ranges": {
+        "t1": { "minimum": 0.01, "maximum": 0.02 },
+        "t2": { "minimum": 0.02, "maximum": 0.03 },
+        "t3": { "minimum": 0.03, "maximum": 0.045 },
+        "t4": { "minimum": 0.045, "maximum": 0.06 },
+        "t5": { "minimum": 0.06, "maximum": 0.08 }
+      }
+    },
+    {
+      "id": "crit_damage",
+      "display_name_zh": "暴击伤害",
+      "value_kind": "ratio",
+      "ranges": {
+        "t1": { "minimum": 0.06, "maximum": 0.10 },
+        "t2": { "minimum": 0.10, "maximum": 0.15 },
+        "t3": { "minimum": 0.15, "maximum": 0.22 },
+        "t4": { "minimum": 0.22, "maximum": 0.30 },
+        "t5": { "minimum": 0.30, "maximum": 0.40 }
+      }
+    },
+    {
+      "id": "attack_speed_percent",
+      "display_name_zh": "攻速 +%",
+      "value_kind": "ratio",
+      "ranges": {
+        "t1": { "minimum": 0.02, "maximum": 0.04 },
+        "t2": { "minimum": 0.04, "maximum": 0.06 },
+        "t3": { "minimum": 0.06, "maximum": 0.09 },
+        "t4": { "minimum": 0.09, "maximum": 0.12 },
+        "t5": { "minimum": 0.12, "maximum": 0.16 }
+      }
+    },
+    {
+      "id": "penetration_flat",
+      "display_name_zh": "穿透",
+      "value_kind": "flat",
+      "ranges": {
+        "t1": { "minimum": 1, "maximum": 2 },
+        "t2": { "minimum": 2, "maximum": 4 },
+        "t3": { "minimum": 4, "maximum": 7 },
+        "t4": { "minimum": 7, "maximum": 11 },
+        "t5": { "minimum": 11, "maximum": 16 }
+      }
+    },
+    {
+      "id": "haste",
+      "display_name_zh": "技能急速",
+      "value_kind": "ratio",
+      "ranges": {
+        "t1": { "minimum": 0.02, "maximum": 0.04 },
+        "t2": { "minimum": 0.04, "maximum": 0.06 },
+        "t3": { "minimum": 0.06, "maximum": 0.09 },
+        "t4": { "minimum": 0.09, "maximum": 0.12 },
+        "t5": { "minimum": 0.12, "maximum": 0.16 }
+      }
+    },
+    {
+      "id": "basic_attack_damage",
+      "display_name_zh": "普攻伤害 +%",
+      "value_kind": "ratio",
+      "ranges": {
+        "t1": { "minimum": 0.05, "maximum": 0.08 },
+        "t2": { "minimum": 0.08, "maximum": 0.13 },
+        "t3": { "minimum": 0.13, "maximum": 0.20 },
+        "t4": { "minimum": 0.20, "maximum": 0.29 },
+        "t5": { "minimum": 0.29, "maximum": 0.40 }
+      }
+    },
+    {
+      "id": "skill_damage",
+      "display_name_zh": "技能伤害 +%",
+      "value_kind": "ratio",
+      "ranges": {
+        "t1": { "minimum": 0.05, "maximum": 0.08 },
+        "t2": { "minimum": 0.08, "maximum": 0.13 },
+        "t3": { "minimum": 0.13, "maximum": 0.20 },
+        "t4": { "minimum": 0.20, "maximum": 0.29 },
+        "t5": { "minimum": 0.29, "maximum": 0.40 }
+      }
+    },
+    {
+      "id": "boss_damage",
+      "display_name_zh": "Boss 伤害 +%",
+      "value_kind": "ratio",
+      "ranges": {
+        "t1": { "minimum": 0.05, "maximum": 0.08 },
+        "t2": { "minimum": 0.08, "maximum": 0.13 },
+        "t3": { "minimum": 0.13, "maximum": 0.20 },
+        "t4": { "minimum": 0.20, "maximum": 0.29 },
+        "t5": { "minimum": 0.29, "maximum": 0.40 }
+      }
+    },
+    {
+      "id": "burn_damage",
+      "display_name_zh": "灼烧伤害 +%",
+      "value_kind": "ratio",
+      "ranges": {
+        "t1": { "minimum": 0.05, "maximum": 0.08 },
+        "t2": { "minimum": 0.08, "maximum": 0.13 },
+        "t3": { "minimum": 0.13, "maximum": 0.20 },
+        "t4": { "minimum": 0.20, "maximum": 0.29 },
+        "t5": { "minimum": 0.29, "maximum": 0.40 }
+      }
+    },
+    {
+      "id": "full_hp_damage",
+      "display_name_zh": "满生命伤害 +%",
+      "value_kind": "ratio",
+      "ranges": {
+        "t1": { "minimum": 0.06, "maximum": 0.10 },
+        "t2": { "minimum": 0.10, "maximum": 0.15 },
+        "t3": { "minimum": 0.15, "maximum": 0.22 },
+        "t4": { "minimum": 0.22, "maximum": 0.31 },
+        "t5": { "minimum": 0.31, "maximum": 0.42 }
+      }
+    },
+    {
+      "id": "low_hp_damage",
+      "display_name_zh": "低于40%HP伤害 +%",
+      "value_kind": "ratio",
+      "activation_hp_ratio": 0.4,
+      "ranges": {
+        "t1": { "minimum": 0.07, "maximum": 0.12 },
+        "t2": { "minimum": 0.12, "maximum": 0.18 },
+        "t3": { "minimum": 0.18, "maximum": 0.26 },
+        "t4": { "minimum": 0.26, "maximum": 0.36 },
+        "t5": { "minimum": 0.36, "maximum": 0.48 }
+      }
+    },
+    {
+      "id": "crit_heal",
+      "display_name_zh": "暴击时恢复最大生命",
+      "value_kind": "max_hp_ratio",
+      "internal_cooldown_seconds": 0.5,
+      "ranges": {
+        "t1": { "minimum": 0.0015, "maximum": 0.0025 },
+        "t2": { "minimum": 0.0025, "maximum": 0.0035 },
+        "t3": { "minimum": 0.0035, "maximum": 0.0050 },
+        "t4": { "minimum": 0.0050, "maximum": 0.0070 },
+        "t5": { "minimum": 0.0070, "maximum": 0.0100 }
+      }
+    }
+  ],
+  "legendary_rules": [
+    { "id": "burn_can_crit", "display_name_zh": "灼烧可以暴击" },
+    { "id": "crit_extra_cooldown_reduction", "display_name_zh": "暴击额外缩短技能冷却", "cooldown_reduction_seconds": 0.5, "trigger_internal_cooldown_seconds": 1.0 },
+    { "id": "basic_attack_follow_up", "display_name_zh": "普攻概率追加攻击", "trigger_chance": 0.2, "attack_coefficient": 0.6 },
+    { "id": "low_hp_crit_damage", "display_name_zh": "低生命提高暴击伤害", "activation_hp_ratio": 0.4, "crit_damage_bonus": 0.8 },
+    { "id": "skill_empowers_basic_attack", "display_name_zh": "技能强化下一次普攻", "basic_attack_damage_bonus": 1.5 },
+    { "id": "boss_opening_damage", "display_name_zh": "Boss 战开场增伤", "duration_seconds": 15.0, "damage_bonus": 0.4 },
+    { "id": "basic_attacks_empower_skill", "display_name_zh": "普攻计数强化下一次技能", "required_basic_attacks": 5, "skill_damage_bonus": 0.6 },
+    { "id": "burn_expiration_explosion", "display_name_zh": "灼烧结束爆炸", "remaining_burn_damage_ratio": 0.8 }
+  ]
+}

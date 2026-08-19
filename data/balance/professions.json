@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "professions": [
+    {
+      "id": "warrior",
+      "display_name_zh": "战士",
+      "base_modifiers": [
+        { "stat": "hp", "operation": "multiply", "value": 1.18 },
+        { "stat": "def", "operation": "multiply", "value": 1.12 },
+        { "stat": "atk", "operation": "multiply", "value": 1.03 }
+      ],
+      "parameters": {
+        "fighting_spirit_interval_seconds": 5.0,
+        "fighting_spirit_damage_per_stack": 0.01,
+        "fighting_spirit_max_stacks": 10
+      },
+      "milestones": [
+        {
+          "level": 10,
+          "modifiers": [
+            { "stat": "hp", "operation": "multiply", "value": 1.05 }
+          ]
+        },
+        {
+          "level": 20,
+          "modifiers": [
+            { "stat": "def", "operation": "multiply", "value": 1.05 }
+          ]
+        },
+        {
+          "level": 30,
+          "parameters": {
+            "fighting_spirit_max_stacks": 12
+          }
+        }
+      ]
+    },
+    {
+      "id": "ranger",
+      "display_name_zh": "游侠",
+      "base_modifiers": [
+        { "stat": "atk", "operation": "multiply", "value": 1.02 },
+        { "stat": "aps", "operation": "multiply", "value": 1.12 },
+        { "stat": "crit_rate", "operation": "add", "value": 0.04 }
+      ],
+      "parameters": {
+        "hunting_rhythm_cooldown_reduction_seconds": 0.2
+      },
+      "milestones": [
+        {
+          "level": 10,
+          "modifiers": [
+            { "stat": "crit_rate", "operation": "add", "value": 0.02 }
+          ]
+        },
+        {
+          "level": 20,
+          "modifiers": [
+            { "stat": "aps", "operation": "multiply", "value": 1.05 }
+          ]
+        },
+        {
+          "level": 30,
+          "parameters": {
+            "hunting_rhythm_cooldown_reduction_seconds": 0.25
+          }
+        }
+      ]
+    },
+    {
+      "id": "mage",
+      "display_name_zh": "法师",
+      "base_modifiers": [
+        { "stat": "atk", "operation": "multiply", "value": 1.08 },
+        { "stat": "hp", "operation": "multiply", "value": 0.94 },
+        { "stat": "skill_damage_multiplier", "operation": "multiply", "value": 1.15 }
+      ],
+      "parameters": {
+        "mana_surge_damage_per_stack": 0.05,
+        "mana_surge_max_stacks": 5
+      },
+      "milestones": [
+        {
+          "level": 10,
+          "modifiers": [
+            { "stat": "skill_damage_multiplier", "operation": "multiply", "value": 1.05 }
+          ]
+        },
+        {
+          "level": 20,
+          "modifiers": [
+            { "stat": "burn_damage_multiplier", "operation": "multiply", "value": 1.1 }
+          ]
+        },
+        {
+          "level": 30,
+          "modifiers": [
+            { "stat": "haste", "operation": "add", "value": 0.05 }
+          ]
+        }
+      ]
+    }
+  ]
+}

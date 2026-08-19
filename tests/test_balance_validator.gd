@@ -1,0 +1,341 @@
+extends "res://tests/support/test_suite.gd"
+
+const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.gd")
+const BalanceValidatorScript = preload("res://scripts/core/balance_validator.gd")
+
+var _valid_configs: Dictionary = {}
+
+
+func run() -> void:
+	_valid_configs = _load_valid_configs()
+	if _valid_configs.is_empty():
+		return
+	assert_true(
+		BalanceValidatorScript.validate_all(_valid_configs).is_empty(),
+		"checked-in balance bundle is valid"
+	)
+	_test_versions()
+	_test_content_counts_are_not_schema_constraints()
+	_test_stage_references_and_ranges()
+	_test_loot_quality_and_enemy_type_correspondence()
+	_test_affix_tiers_and_ranges()
+	_test_profession_modifiers_and_milestones()
+	_test_caps_and_probabilities()
+
+
+func _load_valid_configs() -> Dictionary:
+	var repository = BalanceRepositoryScript.new()
+	assert_true(repository.load_from_directory(), repository.get_error_report())
+	if not repository.errors.is_empty():
+		return {}
+	var configs: Dictionary = {}
+	for definition in BalanceRepositoryScript.CONFIG_FILES:
+		var config_id := String(definition["id"])
+		configs[config_id] = repository.get_config(config_id)
+	return configs
+
+
+func _test_versions() -> void:
+	var future_version := _copy_configs()
+	for config_id in future_version:
+		(future_version[config_id] as Dictionary)["balance_version"] = "future-balance"
+	assert_true(
+		BalanceValidatorScript.validate_all(future_version).is_empty(),
+		"balance version is data-driven when every file agrees"
+	)
+
+	var mismatched_version := _copy_configs()
+	(mismatched_version["loot"] as Dictionary)["balance_version"] = "mismatch"
+	_assert_invalid(
+		mismatched_version,
+		"loot.balance_version: expected shared version",
+		"balance files must share one balance version"
+	)
+
+	var unsupported_schema := _copy_configs()
+	(unsupported_schema["core_stats"] as Dictionary)["schema_version"] = 2
+	_assert_invalid(
+		unsupported_schema,
+		"core_stats.schema_version: unsupported version 2",
+		"unsupported schema versions fail"
+	)
+
+
+func _test_content_counts_are_not_schema_constraints() -> void:
+	var configs := _copy_configs()
+	var stages: Array = (configs["stages"] as Dictionary)["stages"]
+	stages.append(
+		{
+			"number": 51,
+			"region_id": "abyss_entrance",
+			"enemy_type_id": "normal",
+			"hp": 1,
+			"atk": 1,
+			"def": 1,
+			"exp_reward": 0,
+			"gold_reward": 0,
+			"cultivation_reward": 0,
+			"item_level_min": 49,
+			"item_level_max": 53,
+		}
+	)
+	var slots: Array = (configs["equipment_slots"] as Dictionary)["slots"]
+	slots.append(
+		{
+			"id": "review_probe_slot",
+			"display_name_zh": "审查探针槽",
+			"base_stats": {"hp": 0, "atk": 0, "def": 0},
+		}
+	)
+	var professions: Array = (configs["professions"] as Dictionary)["professions"]
+	professions.append(
+		{
+			"id": "review_probe_profession",
+			"display_name_zh": "审查探针职业",
+			"base_modifiers": [],
+			"parameters": {},
+			"milestones": [],
+		}
+	)
+	var affixes: Array = (configs["affixes"] as Dictionary)["affixes"]
+	affixes.append(
+		{
+			"id": "review_probe_affix",
+			"display_name_zh": "审查探针词缀",
+			"value_kind": "flat",
+			"ranges": {
+				"t1": {"minimum": 0, "maximum": 0},
+				"t2": {"minimum": 0, "maximum": 0},
+				"t3": {"minimum": 0, "maximum": 0},
+				"t4": {"minimum": 0, "maximum": 0},
+				"t5": {"minimum": 0, "maximum": 0},
+			},
+		}
+	)
+	assert_true(
+		BalanceValidatorScript.validate_all(configs).is_empty(),
+		"schema validator accepts valid content beyond v0.1.1 baseline counts"
+	)
+
+
+func _test_stage_references_and_ranges() -> void:
+	var unknown_region := _copy_configs()
+	_first_stage(unknown_region)["region_id"] = "missing_region"
+	_assert_invalid(unknown_region, "region_id: unknown region", "stage region must exist")
+
+	var unknown_enemy_type := _copy_configs()
+	_first_stage(unknown_enemy_type)["enemy_type_id"] = "missing_enemy_type"
+	_assert_invalid(
+		unknown_enemy_type,
+		"enemy_type_id: unknown enemy type",
+		"stage enemy type must be declared"
+	)
+
+	for field_id in ["hp", "atk", "def", "exp_reward", "gold_reward", "cultivation_reward"]:
+		var negative_value := _copy_configs()
+		_first_stage(negative_value)[field_id] = -1
+		_assert_invalid(
+			negative_value,
+			".%s: must not be negative" % field_id,
+			"stage %s cannot be negative" % field_id
+		)
+
+	var reversed_item_level := _copy_configs()
+	_first_stage(reversed_item_level)["item_level_min"] = 4
+	_first_stage(reversed_item_level)["item_level_max"] = 3
+	_assert_invalid(
+		reversed_item_level,
+		"item_level_min must not exceed item_level_max",
+		"stage ItemLevel minimum cannot exceed maximum"
+	)
+
+
+func _test_loot_quality_and_enemy_type_correspondence() -> void:
+	var out_of_range_weight := _copy_configs()
+	var weights: Dictionary = (out_of_range_weight["loot"] as Dictionary)["quality_weights"]
+	weights["common"] = 1.1
+	_assert_invalid(
+		out_of_range_weight,
+		"loot.quality_weights.common: expected a value in [0, 1]",
+		"quality weight must be a probability"
+	)
+
+	var invalid_weight_sum := _copy_configs()
+	var invalid_weights: Dictionary = (invalid_weight_sum["loot"] as Dictionary)["quality_weights"]
+	invalid_weights["common"] = 0.69
+	_assert_invalid(
+		invalid_weight_sum,
+		"loot.quality_weights: weights must add up to 1.0",
+		"quality weights must total one"
+	)
+
+	var unknown_quality := _copy_configs()
+	var unknown_weights: Dictionary = (unknown_quality["loot"] as Dictionary)["quality_weights"]
+	unknown_weights["mythic"] = unknown_weights["common"]
+	unknown_weights.erase("common")
+	_assert_invalid(
+		unknown_quality,
+		"loot.quality_weights: missing equipment quality 'common'",
+		"loot weights must include every equipment quality"
+	)
+	_assert_invalid(
+		unknown_quality,
+		"loot.quality_weights.mythic: unknown equipment quality",
+		"loot weights cannot introduce unknown qualities"
+	)
+
+	var missing_enemy_drop := _copy_configs()
+	var drops: Dictionary = (missing_enemy_drop["loot"] as Dictionary)["drops"]
+	drops.erase("elite")
+	_assert_invalid(
+		missing_enemy_drop,
+		"loot.drops: missing stage enemy type 'elite'",
+		"every stage enemy type must have loot rules"
+	)
+
+	var unknown_enemy_offset := _copy_configs()
+	var offsets: Dictionary = (unknown_enemy_offset["loot"] as Dictionary)["item_level_offsets"]
+	offsets["phantom"] = {"minimum": 0, "maximum": 0}
+	_assert_invalid(
+		unknown_enemy_offset,
+		"loot.item_level_offsets.phantom: unknown stage enemy type",
+		"loot cannot declare an enemy type absent from stages"
+	)
+
+
+func _test_affix_tiers_and_ranges() -> void:
+	var overlap := _copy_configs()
+	_tier(overlap, 1)["item_level_min"] = 10
+	_assert_invalid(overlap, "affixes.tiers: ranges 't1' and 't2' overlap", "tiers cannot overlap")
+
+	var gap := _copy_configs()
+	_tier(gap, 1)["item_level_min"] = 12
+	_assert_invalid(gap, "affixes.tiers: gap between ItemLevel 10 and 12", "tiers cannot have gaps")
+
+	var uncovered_generated_level := _copy_configs()
+	_tier(uncovered_generated_level, 4)["item_level_max"] = 50
+	_assert_invalid(
+		uncovered_generated_level,
+		"generated ItemLevel 51 must be covered by exactly one tier; got 0",
+		"every ItemLevel generated by stages must have exactly one tier"
+	)
+
+	var reversed_affix_range := _copy_configs()
+	var affix: Dictionary = ((reversed_affix_range["affixes"] as Dictionary)["affixes"] as Array)[0]
+	var t1_range: Dictionary = (affix["ranges"] as Dictionary)["t1"]
+	t1_range["minimum"] = 0.06
+	t1_range["maximum"] = 0.05
+	_assert_invalid(
+		reversed_affix_range,
+		"minimum must not exceed maximum",
+		"affix range minimum cannot exceed maximum"
+	)
+
+
+func _test_profession_modifiers_and_milestones() -> void:
+	var unknown_stat := _copy_configs()
+	_base_modifier(unknown_stat)["stat"] = "unknown_stat"
+	_assert_invalid(unknown_stat, ".stat: unsupported stat 'unknown_stat'", "modifier stat must be supported")
+
+	var unknown_operation := _copy_configs()
+	_base_modifier(unknown_operation)["operation"] = "divide"
+	_assert_invalid(
+		unknown_operation,
+		".operation: expected 'add' or 'multiply'",
+		"modifier operation must be supported"
+	)
+
+	var invalid_level := _copy_configs()
+	_milestone(invalid_level, 0)["level"] = 31
+	_assert_invalid(invalid_level, ".level: expected a value from 1 to 30", "milestone level must be legal")
+
+	var non_increasing := _copy_configs()
+	_milestone(non_increasing, 1)["level"] = 10
+	_assert_invalid(
+		non_increasing,
+		"milestone levels must be strictly increasing",
+		"milestone levels must be strictly increasing"
+	)
+
+	var invalid_milestone_modifier := _copy_configs()
+	var milestone_modifiers: Array = _milestone(invalid_milestone_modifier, 0)["modifiers"]
+	(milestone_modifiers[0] as Dictionary)["operation"] = "replace"
+	_assert_invalid(
+		invalid_milestone_modifier,
+		".operation: expected 'add' or 'multiply'",
+		"milestone modifiers use the same operation schema"
+	)
+
+
+func _test_caps_and_probabilities() -> void:
+	var invalid_damage_cap := _copy_configs()
+	var combat: Dictionary = (invalid_damage_cap["core_stats"] as Dictionary)["combat"]
+	(combat["caps"] as Dictionary)["damage_reduction"] = 1.0
+	_assert_invalid(
+		invalid_damage_cap,
+		"damage_reduction: must be less than 1",
+		"damage reduction cap must keep EffectiveHP finite"
+	)
+
+	var invalid_crit_cap := _copy_configs()
+	var invalid_crit_combat: Dictionary = (invalid_crit_cap["core_stats"] as Dictionary)["combat"]
+	(invalid_crit_combat["caps"] as Dictionary)["crit_rate"] = 1.1
+	_assert_invalid(
+		invalid_crit_cap,
+		"crit_rate: expected a value in [0, 1]",
+		"critical chance cap must be a valid ratio"
+	)
+
+	var invalid_drop_chance := _copy_configs()
+	var drops: Dictionary = (invalid_drop_chance["loot"] as Dictionary)["drops"]
+	(drops["normal"] as Dictionary)["equipment_drop_chance"] = -0.01
+	_assert_invalid(
+		invalid_drop_chance,
+		"equipment_drop_chance: expected a value in [0, 1]",
+		"equipment drop chance must be a probability"
+	)
+
+	var invalid_first_kill_chance := _copy_configs()
+	var first_kill: Dictionary = (invalid_first_kill_chance["loot"] as Dictionary)["boss_first_kill"]
+	first_kill["legendary_chance"] = 1.01
+	_assert_invalid(
+		invalid_first_kill_chance,
+		"legendary_chance: expected a value in [0, 1]",
+		"first-kill legendary chance must be a probability"
+	)
+
+	var invalid_conversion_rate := _copy_configs()
+	var character_level: Dictionary = (invalid_conversion_rate["progression"] as Dictionary)["character_level"]
+	character_level["overflow_exp_to_cultivation_rate"] = 1.01
+	_assert_invalid(
+		invalid_conversion_rate,
+		"overflow_exp_to_cultivation_rate: expected a value in [0, 1]",
+		"experience conversion rate must be a valid ratio"
+	)
+
+
+func _copy_configs() -> Dictionary:
+	return _valid_configs.duplicate(true)
+
+
+func _first_stage(configs: Dictionary) -> Dictionary:
+	return (((configs["stages"] as Dictionary)["stages"] as Array)[0] as Dictionary)
+
+
+func _tier(configs: Dictionary, index: int) -> Dictionary:
+	return (((configs["affixes"] as Dictionary)["tiers"] as Array)[index] as Dictionary)
+
+
+func _base_modifier(configs: Dictionary) -> Dictionary:
+	var profession: Dictionary = (((configs["professions"] as Dictionary)["professions"] as Array)[0] as Dictionary)
+	return ((profession["base_modifiers"] as Array)[0] as Dictionary)
+
+
+func _milestone(configs: Dictionary, index: int) -> Dictionary:
+	var profession: Dictionary = (((configs["professions"] as Dictionary)["professions"] as Array)[0] as Dictionary)
+	return ((profession["milestones"] as Array)[index] as Dictionary)
+
+
+func _assert_invalid(configs: Dictionary, needle: String, message: String) -> void:
+	var errors: Array[String] = BalanceValidatorScript.validate_all(configs)
+	assert_contains("\n".join(errors), needle, message)

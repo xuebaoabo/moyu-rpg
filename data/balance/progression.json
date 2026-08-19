@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "state_defaults": {
+    "global_layer": 1,
+    "minor_layer": 1
+  },
+  "character_level": {
+    "minimum": 1,
+    "maximum": 100,
+    "base_exp": 100.0,
+    "exponent": 1.65,
+    "layer_multiplier_base": 1.65,
+    "overflow_exp_to_cultivation_rate": 0.7
+  },
+  "profession_level": {
+    "minimum": 1,
+    "alpha_maximum": 30,
+    "long_term_maximum": 100,
+    "base_exp": 80.0,
+    "exponent": 1.55
+  },
+  "cultivation": {
+    "minor_layer_count": 9,
+    "minor_breakthrough": {
+      "minimum_source_layer": 1,
+      "maximum_source_layer": 8,
+      "base_required": 25000.0,
+      "growth": 1.55,
+      "rounding": "round"
+    },
+    "major_breakthrough": {
+      "mortal_body": 1250000,
+      "body_refinement": 2875000,
+      "qi_gathering": 6612500
+    },
+    "per_kill": {
+      "base": 1,
+      "stage_interval": 10
+    },
+    "seclusion_per_minute": 10
+  },
+  "major_realms": [
+    {
+      "id": "mortal_body",
+      "display_name_zh": "凡体境"
+    },
+    {
+      "id": "body_refinement",
+      "display_name_zh": "炼体境"
+    },
+    {
+      "id": "qi_gathering",
+      "display_name_zh": "聚气境"
+    },
+    {
+      "id": "foundation_establishment",
+      "display_name_zh": "筑基境"
+    }
+  ]
+}

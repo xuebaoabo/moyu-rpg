@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "slots": [
+    { "id": "weapon", "display_name_zh": "武器", "base_stats": { "atk": 6.0, "hp": 0.0, "def": 0.0 } },
+    { "id": "helmet", "display_name_zh": "头盔", "base_stats": { "atk": 0.0, "hp": 18.0, "def": 0.6 } },
+    { "id": "chest", "display_name_zh": "胸甲", "base_stats": { "atk": 0.0, "hp": 30.0, "def": 1.0 } },
+    { "id": "gloves", "display_name_zh": "护手", "base_stats": { "atk": 1.8, "hp": 0.0, "def": 0.3 } },
+    { "id": "boots", "display_name_zh": "鞋子", "base_stats": { "atk": 0.0, "hp": 12.0, "def": 0.7 } },
+    { "id": "necklace", "display_name_zh": "项链", "base_stats": { "atk": 1.3, "hp": 6.0, "def": 0.0 } },
+    { "id": "ring", "display_name_zh": "戒指", "base_stats": { "atk": 1.1, "hp": 0.0, "def": 0.0 } },
+    { "id": "talisman", "display_name_zh": "护符", "base_stats": { "atk": 0.6, "hp": 8.0, "def": 0.3 } }
+  ],
+  "enhancement": {
+    "minimum_level": 0,
+    "maximum_level": 50,
+    "main_stat_per_level": 0.02,
+    "bonus_interval": 10,
+    "bonus_per_interval": 0.05,
+    "gold_cost": {
+      "base": 100.0,
+      "growth": 1.18,
+      "rounding": "floor"
+    },
+    "essence_cost": {
+      "base": 2.0,
+      "growth": 1.12,
+      "rounding": "ceil"
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "drops": {
+    "normal": { "equipment_drop_chance": 0.2, "guaranteed_equipment_count": 0 },
+    "elite": { "equipment_drop_chance": 1.0, "guaranteed_equipment_count": 2, "quality_upward_rerolls": 1 },
+    "boss": { "equipment_drop_chance": 1.0, "guaranteed_equipment_count": 4 }
+  },
+  "quality_weights": {
+    "common": 0.7,
+    "rare": 0.24,
+    "epic": 0.055,
+    "legendary": 0.005
+  },
+  "legendary_pity_drop_count": 200,
+  "boss_first_kill": {
+    "minimum_quality": "epic",
+    "minimum_quality_count": 1,
+    "legendary_chance": 0.15
+  },
+  "item_level_offsets": {
+    "normal": { "minimum": -2, "maximum": 2 },
+    "elite": { "minimum": -1, "maximum": 3 },
+    "boss": { "minimum": 0, "maximum": 4 }
+  },
+  "salvage_essence": {
+    "common": 1,
+    "rare": 3,
+    "epic": 12,
+    "legendary": 50
+  }
+}

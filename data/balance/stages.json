@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "runtime_source": "stages",
+  "regions": [
+    { "id": "qingshi_outskirts", "display_name_zh": "青石村外" },
+    { "id": "black_wind_mine", "display_name_zh": "黑风矿洞" },
+    { "id": "corrupted_forest", "display_name_zh": "腐化林地" },
+    { "id": "ancient_ruins", "display_name_zh": "古代遗迹" },
+    { "id": "abyss_entrance", "display_name_zh": "深渊入口" }
+  ],
+  "baseline_generation": {
+    "enemy_stats": {
+      "hp": { "base": 100.0, "growth": 1.18, "rounding": "floor" },
+      "atk": { "base": 8.0, "growth": 1.16, "rounding": "floor" },
+      "def": { "base": 2.0, "growth": 1.14, "rounding": "floor" }
+    },
+    "rewards": {
+      "exp": { "base": 40.0, "growth": 1.12, "rounding": "floor" },
+      "gold": { "base": 8.0, "growth": 1.12, "rounding": "floor" },
+      "profession_exp": { "minimum": 3, "base": 3.0, "growth": 1.06, "rounding": "floor" },
+      "cultivation": { "base": 1, "stage_interval": 10 }
+    },
+    "enemy_type_multipliers": {
+      "normal": { "hp": 1.0, "atk": 1.0, "def": 1.0, "exp": 1, "gold": 1, "cultivation": 1 },
+      "elite": { "hp": 3.0, "atk": 1.35, "def": 1.25, "exp": 4, "gold": 3, "cultivation": 5 },
+      "boss": { "hp": 8.0, "atk": 1.6, "def": 1.5, "exp": 15, "gold": 10, "cultivation": 20 }
+    },
+    "type_stat_rounding": "floor_after_multiplier"
+  },
+  "stages": [
+    { "number": 1, "region_id": "qingshi_outskirts", "enemy_type_id": "normal", "hp": 100, "atk": 8, "def": 2, "exp_reward": 40, "gold_reward": 8, "cultivation_reward": 1, "item_level_min": 1, "item_level_max": 3 },
+    { "number": 2, "region_id": "qingshi_outskirts", "enemy_type_id": "normal", "hp": 118, "atk": 9, "def": 2, "exp_reward": 44, "gold_reward": 8, "cultivation_reward": 1, "item_level_min": 1, "item_level_max": 4 },
+    { "number": 3, "region_id": "qingshi_outskirts", "enemy_type_id": "normal", "hp": 139, "atk": 10, "def": 2, "exp_reward": 50, "gold_reward": 10, "cultivation_reward": 1, "item_level_min": 1, "item_level_max": 5 },
+    { "number": 4, "region_id": "qingshi_outskirts", "enemy_type_id": "normal", "hp": 164, "atk": 12, "def": 2, "exp_reward": 56, "gold_reward": 11, "cultivation_reward": 1, "item_level_min": 2, "item_level_max": 6 },
+    { "number": 5, "region_id": "qingshi_outskirts", "enemy_type_id": "normal", "hp": 193, "atk": 14, "def": 3, "exp_reward": 62, "gold_reward": 12, "cultivation_reward": 1, "item_level_min": 3, "item_level_max": 7 },
+    { "number": 6, "region_id": "qingshi_outskirts", "enemy_type_id": "normal", "hp": 228, "atk": 16, "def": 3, "exp_reward": 70, "gold_reward": 14, "cultivation_reward": 1, "item_level_min": 4, "item_level_max": 8 },
+    { "number": 7, "region_id": "qingshi_outskirts", "enemy_type_id": "normal", "hp": 269, "atk": 19, "def": 4, "exp_reward": 78, "gold_reward": 15, "cultivation_reward": 1, "item_level_min": 5, "item_level_max": 9 },
+    { "number": 8, "region_id": "qingshi_outskirts", "enemy_type_id": "normal", "hp": 318, "atk": 22, "def": 5, "exp_reward": 88, "gold_reward": 17, "cultivation_reward": 1, "item_level_min": 6, "item_level_max": 10 },
+    { "number": 9, "region_id": "qingshi_outskirts", "enemy_type_id": "elite", "hp": 1125, "atk": 35, "def": 6, "exp_reward": 396, "gold_reward": 57, "cultivation_reward": 5, "item_level_min": 8, "item_level_max": 12 },
+    { "number": 10, "region_id": "qingshi_outskirts", "enemy_type_id": "boss", "hp": 3544, "atk": 48, "def": 9, "exp_reward": 1650, "gold_reward": 220, "cultivation_reward": 20, "item_level_min": 10, "item_level_max": 14 },
+    { "number": 11, "region_id": "black_wind_mine", "enemy_type_id": "normal", "hp": 523, "atk": 35, "def": 7, "exp_reward": 124, "gold_reward": 24, "cultivation_reward": 2, "item_level_min": 9, "item_level_max": 13 },
+    { "number": 12, "region_id": "black_wind_mine", "enemy_type_id": "normal", "hp": 617, "atk": 40, "def": 8, "exp_reward": 139, "gold_reward": 27, "cultivation_reward": 2, "item_level_min": 10, "item_level_max": 14 },
+    { "number": 13, "region_id": "black_wind_mine", "enemy_type_id": "normal", "hp": 728, "atk": 47, "def": 9, "exp_reward": 155, "gold_reward": 31, "cultivation_reward": 2, "item_level_min": 11, "item_level_max": 15 },
+    { "number": 14, "region_id": "black_wind_mine", "enemy_type_id": "normal", "hp": 859, "atk": 55, "def": 10, "exp_reward": 174, "gold_reward": 34, "cultivation_reward": 2, "item_level_min": 12, "item_level_max": 16 },
+    { "number": 15, "region_id": "black_wind_mine", "enemy_type_id": "normal", "hp": 1014, "atk": 63, "def": 12, "exp_reward": 195, "gold_reward": 39, "cultivation_reward": 2, "item_level_min": 13, "item_level_max": 17 },
+    { "number": 16, "region_id": "black_wind_mine", "enemy_type_id": "normal", "hp": 1197, "atk": 74, "def": 14, "exp_reward": 218, "gold_reward": 43, "cultivation_reward": 2, "item_level_min": 14, "item_level_max": 18 },
+    { "number": 17, "region_id": "black_wind_mine", "enemy_type_id": "normal", "hp": 1412, "atk": 85, "def": 16, "exp_reward": 245, "gold_reward": 49, "cultivation_reward": 2, "item_level_min": 15, "item_level_max": 19 },
+    { "number": 18, "region_id": "black_wind_mine", "enemy_type_id": "normal", "hp": 1667, "atk": 99, "def": 18, "exp_reward": 274, "gold_reward": 54, "cultivation_reward": 2, "item_level_min": 16, "item_level_max": 20 },
+    { "number": 19, "region_id": "black_wind_mine", "enemy_type_id": "elite", "hp": 5901, "atk": 155, "def": 26, "exp_reward": 1228, "gold_reward": 183, "cultivation_reward": 10, "item_level_min": 18, "item_level_max": 22 },
+    { "number": 20, "region_id": "black_wind_mine", "enemy_type_id": "boss", "hp": 18568, "atk": 214, "def": 36, "exp_reward": 5160, "gold_reward": 680, "cultivation_reward": 40, "item_level_min": 20, "item_level_max": 24 },
+    { "number": 21, "region_id": "corrupted_forest", "enemy_type_id": "normal", "hp": 2739, "atk": 155, "def": 27, "exp_reward": 385, "gold_reward": 77, "cultivation_reward": 3, "item_level_min": 19, "item_level_max": 23 },
+    { "number": 22, "region_id": "corrupted_forest", "enemy_type_id": "normal", "hp": 3232, "atk": 180, "def": 31, "exp_reward": 432, "gold_reward": 86, "cultivation_reward": 3, "item_level_min": 20, "item_level_max": 24 },
+    { "number": 23, "region_id": "corrupted_forest", "enemy_type_id": "normal", "hp": 3814, "atk": 209, "def": 35, "exp_reward": 484, "gold_reward": 96, "cultivation_reward": 3, "item_level_min": 21, "item_level_max": 25 },
+    { "number": 24, "region_id": "corrupted_forest", "enemy_type_id": "normal", "hp": 4500, "atk": 243, "def": 40, "exp_reward": 542, "gold_reward": 108, "cultivation_reward": 3, "item_level_min": 22, "item_level_max": 26 },
+    { "number": 25, "region_id": "corrupted_forest", "enemy_type_id": "normal", "hp": 5310, "atk": 281, "def": 46, "exp_reward": 607, "gold_reward": 121, "cultivation_reward": 3, "item_level_min": 23, "item_level_max": 27 },
+    { "number": 26, "region_id": "corrupted_forest", "enemy_type_id": "normal", "hp": 6266, "atk": 326, "def": 52, "exp_reward": 680, "gold_reward": 136, "cultivation_reward": 3, "item_level_min": 24, "item_level_max": 28 },
+    { "number": 27, "region_id": "corrupted_forest", "enemy_type_id": "normal", "hp": 7394, "atk": 379, "def": 60, "exp_reward": 761, "gold_reward": 152, "cultivation_reward": 3, "item_level_min": 25, "item_level_max": 29 },
+    { "number": 28, "region_id": "corrupted_forest", "enemy_type_id": "normal", "hp": 8725, "atk": 440, "def": 68, "exp_reward": 852, "gold_reward": 170, "cultivation_reward": 3, "item_level_min": 26, "item_level_max": 30 },
+    { "number": 29, "region_id": "corrupted_forest", "enemy_type_id": "elite", "hp": 30888, "atk": 688, "def": 97, "exp_reward": 3820, "gold_reward": 573, "cultivation_reward": 15, "item_level_min": 28, "item_level_max": 32 },
+    { "number": 30, "region_id": "corrupted_forest", "enemy_type_id": "boss", "hp": 97200, "atk": 947, "def": 133, "exp_reward": 16035, "gold_reward": 2130, "cultivation_reward": 60, "item_level_min": 30, "item_level_max": 34 },
+    { "number": 31, "region_id": "ancient_ruins", "enemy_type_id": "normal", "hp": 14337, "atk": 686, "def": 101, "exp_reward": 1198, "gold_reward": 239, "cultivation_reward": 4, "item_level_min": 29, "item_level_max": 33 },
+    { "number": 32, "region_id": "ancient_ruins", "enemy_type_id": "normal", "hp": 16917, "atk": 796, "def": 116, "exp_reward": 1342, "gold_reward": 268, "cultivation_reward": 4, "item_level_min": 30, "item_level_max": 34 },
+    { "number": 33, "region_id": "ancient_ruins", "enemy_type_id": "normal", "hp": 19962, "atk": 924, "def": 132, "exp_reward": 1503, "gold_reward": 300, "cultivation_reward": 4, "item_level_min": 31, "item_level_max": 35 },
+    { "number": 34, "region_id": "ancient_ruins", "enemy_type_id": "normal", "hp": 23556, "atk": 1072, "def": 150, "exp_reward": 1683, "gold_reward": 336, "cultivation_reward": 4, "item_level_min": 32, "item_level_max": 36 },
+    { "number": 35, "region_id": "ancient_ruins", "enemy_type_id": "normal", "hp": 27796, "atk": 1243, "def": 172, "exp_reward": 1885, "gold_reward": 377, "cultivation_reward": 4, "item_level_min": 33, "item_level_max": 37 },
+    { "number": 36, "region_id": "ancient_ruins", "enemy_type_id": "normal", "hp": 32799, "atk": 1442, "def": 196, "exp_reward": 2111, "gold_reward": 422, "cultivation_reward": 4, "item_level_min": 34, "item_level_max": 38 },
+    { "number": 37, "region_id": "ancient_ruins", "enemy_type_id": "normal", "hp": 38703, "atk": 1673, "def": 223, "exp_reward": 2365, "gold_reward": 473, "cultivation_reward": 4, "item_level_min": 35, "item_level_max": 39 },
+    { "number": 38, "region_id": "ancient_ruins", "enemy_type_id": "normal", "hp": 45670, "atk": 1941, "def": 254, "exp_reward": 2649, "gold_reward": 529, "cultivation_reward": 4, "item_level_min": 36, "item_level_max": 40 },
+    { "number": 39, "region_id": "ancient_ruins", "enemy_type_id": "elite", "hp": 161673, "atk": 3038, "def": 362, "exp_reward": 11868, "gold_reward": 1779, "cultivation_reward": 20, "item_level_min": 38, "item_level_max": 42 },
+    { "number": 40, "region_id": "ancient_ruins", "enemy_type_id": "boss", "hp": 508728, "atk": 4177, "def": 496, "exp_reward": 49845, "gold_reward": 6640, "cultivation_reward": 80, "item_level_min": 40, "item_level_max": 44 },
+    { "number": 41, "region_id": "abyss_entrance", "enemy_type_id": "normal", "hp": 75037, "atk": 3029, "def": 377, "exp_reward": 3722, "gold_reward": 744, "cultivation_reward": 5, "item_level_min": 39, "item_level_max": 43 },
+    { "number": 42, "region_id": "abyss_entrance", "enemy_type_id": "normal", "hp": 88544, "atk": 3514, "def": 430, "exp_reward": 4168, "gold_reward": 833, "cultivation_reward": 5, "item_level_min": 40, "item_level_max": 44 },
+    { "number": 43, "region_id": "abyss_entrance", "enemy_type_id": "normal", "hp": 104482, "atk": 4076, "def": 490, "exp_reward": 4668, "gold_reward": 933, "cultivation_reward": 5, "item_level_min": 41, "item_level_max": 45 },
+    { "number": 44, "region_id": "abyss_entrance", "enemy_type_id": "normal", "hp": 123289, "atk": 4729, "def": 559, "exp_reward": 5229, "gold_reward": 1045, "cultivation_reward": 5, "item_level_min": 42, "item_level_max": 46 },
+    { "number": 45, "region_id": "abyss_entrance", "enemy_type_id": "normal", "hp": 145481, "atk": 5485, "def": 638, "exp_reward": 5856, "gold_reward": 1171, "cultivation_reward": 5, "item_level_min": 43, "item_level_max": 47 },
+    { "number": 46, "region_id": "abyss_entrance", "enemy_type_id": "normal", "hp": 171668, "atk": 6363, "def": 727, "exp_reward": 6559, "gold_reward": 1311, "cultivation_reward": 5, "item_level_min": 44, "item_level_max": 48 },
+    { "number": 47, "region_id": "abyss_entrance", "enemy_type_id": "normal", "hp": 202568, "atk": 7381, "def": 829, "exp_reward": 7346, "gold_reward": 1469, "cultivation_reward": 5, "item_level_min": 45, "item_level_max": 49 },
+    { "number": 48, "region_id": "abyss_entrance", "enemy_type_id": "normal", "hp": 239031, "atk": 8562, "def": 945, "exp_reward": 8228, "gold_reward": 1645, "cultivation_reward": 5, "item_level_min": 46, "item_level_max": 50 },
+    { "number": 49, "region_id": "abyss_entrance", "enemy_type_id": "elite", "hp": 846168, "atk": 13408, "def": 1346, "exp_reward": 36860, "gold_reward": 5529, "cultivation_reward": 25, "item_level_min": 48, "item_level_max": 52 },
+    { "number": 50, "region_id": "abyss_entrance", "enemy_type_id": "boss", "hp": 2662608, "atk": 18435, "def": 1842, "exp_reward": 154815, "gold_reward": 20640, "cultivation_reward": 100, "item_level_min": 50, "item_level_max": 54 }
+  ]
+}

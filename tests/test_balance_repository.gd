@@ -1,0 +1,174 @@
+extends "res://tests/support/test_suite.gd"
+
+const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.gd")
+
+
+func run() -> void:
+	var repository = BalanceRepositoryScript.new()
+	assert_true(repository.load_from_directory(), repository.get_error_report())
+	if not repository.errors.is_empty():
+		return
+	var stages_config: Dictionary = repository.get_config("stages")
+	var slots_config: Dictionary = repository.get_config("equipment_slots")
+	var equipment_config: Dictionary = repository.get_config("equipment")
+	var professions_config: Dictionary = repository.get_config("professions")
+	var affixes_config: Dictionary = repository.get_config("affixes")
+	var loot_config: Dictionary = repository.get_config("loot")
+	assert_equal(stages_config.get("runtime_source"), "stages", "stages array is runtime source")
+	assert_equal((stages_config.get("stages", []) as Array).size(), 50, "loads 50 stages")
+	assert_equal((slots_config.get("slots", []) as Array).size(), 8, "loads 8 equipment slots")
+	assert_equal(
+		(professions_config.get("professions", []) as Array).size(), 3, "loads 3 professions"
+	)
+	assert_equal((affixes_config.get("affixes", []) as Array).size(), 15, "loads 15 affixes")
+	assert_equal((affixes_config.get("tiers", []) as Array).size(), 5, "loads 5 affix tiers")
+	assert_equal((equipment_config.get("qualities", []) as Array).size(), 4, "loads 4 qualities")
+	assert_equal(
+		(affixes_config.get("legendary_rules", []) as Array).size(),
+		8,
+		"loads 8 legendary rules"
+	)
+	assert_equal(repository.get_stage(1).get("hp"), 100, "stage 1 is available")
+	assert_equal(repository.get_stage(50).get("hp"), 2662608, "stage 50 is available")
+	assert_equal(repository.get_stage(9).get("item_level_min"), 8, "elite item level minimum")
+	assert_equal(repository.get_stage(10).get("item_level_min"), 10, "boss item level minimum")
+	_assert_stage_baseline(stages_config, loot_config)
+	_assert_generated_item_level_coverage(stages_config, affixes_config)
+	_assert_equipment_baseline(slots_config, equipment_config, affixes_config, loot_config)
+	var copied_core: Dictionary = repository.get_config("core_stats")
+	copied_core["balance_version"] = "changed-by-test"
+	assert_equal(
+		repository.get_config("core_stats").get("balance_version"),
+		"0.1.1",
+		"repository returns isolated config copies"
+	)
+	var invalid_repository = BalanceRepositoryScript.new()
+	assert_false(
+		invalid_repository.load_from_directory("res://tests/fixtures/invalid_balance"),
+		"invalid balance directory fails"
+	)
+	assert_contains(
+		invalid_repository.get_error_report(),
+		"core_stats.json:1: JSON parse error",
+		"malformed JSON reports file and line"
+	)
+
+
+func _assert_equipment_baseline(
+	slots_config: Dictionary,
+	equipment_config: Dictionary,
+	affixes_config: Dictionary,
+	loot_config: Dictionary
+) -> void:
+	var weapon := _find_by_id(slots_config.get("slots", []), "weapon")
+	assert_approx((weapon.get("base_stats", {}) as Dictionary).get("atk", 0.0), 6.0, "weapon ATK base")
+	var legendary := _find_by_id(equipment_config.get("qualities", []), "legendary")
+	assert_approx(legendary.get("main_stat_multiplier", 0.0), 1.3, "legendary main stat multiplier")
+	var crit_heal := _find_by_id(affixes_config.get("affixes", []), "crit_heal")
+	assert_approx(crit_heal.get("internal_cooldown_seconds", 0.0), 0.5, "crit-heal internal cooldown")
+	assert_equal(loot_config.get("legendary_pity_drop_count"), 200, "legendary pity count")
+	var enhancement: Dictionary = slots_config["enhancement"]
+	var maximum_level := int(enhancement["maximum_level"])
+	var gold_rules: Dictionary = enhancement["gold_cost"]
+	var essence_rules: Dictionary = enhancement["essence_cost"]
+	var total_gold := 0
+	var total_essence := 0
+	for level in range(int(enhancement["minimum_level"]), maximum_level):
+		total_gold += floori(float(gold_rules["base"]) * pow(float(gold_rules["growth"]), level))
+		total_essence += ceili(
+			float(essence_rules["base"]) * pow(float(essence_rules["growth"]), level)
+		)
+	assert_equal(total_gold, 2181282, "single slot +0 to +50 cumulative gold")
+	assert_equal(total_essence, 4826, "single slot +0 to +50 cumulative essence")
+	var slot_multiplier := (
+		1.0
+		+ float(enhancement["main_stat_per_level"]) * maximum_level
+		+ float(enhancement["bonus_per_interval"])
+		* floori(float(maximum_level) / float(enhancement["bonus_interval"]))
+	)
+	assert_approx(slot_multiplier, 2.25, "slot enhancement multiplier at +50")
+
+
+func _find_by_id(entries: Array, entry_id: String) -> Dictionary:
+	for entry_value in entries:
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = entry_value
+		if String(entry.get("id", "")) == entry_id:
+			return entry
+	return {}
+
+
+func _assert_stage_baseline(stages_config: Dictionary, loot_config: Dictionary) -> void:
+	var generation: Dictionary = stages_config.get("baseline_generation", {})
+	var stat_rules: Dictionary = generation.get("enemy_stats", {})
+	var reward_rules: Dictionary = generation.get("rewards", {})
+	var type_multipliers: Dictionary = generation.get("enemy_type_multipliers", {})
+	var item_offsets: Dictionary = loot_config.get("item_level_offsets", {})
+	for stage_value in stages_config.get("stages", []):
+		var stage: Dictionary = stage_value
+		var number := int(stage["number"])
+		var type_id := String(stage["enemy_type_id"])
+		var multipliers: Dictionary = type_multipliers[type_id]
+		for stat_id in ["hp", "atk", "def"]:
+			var rule: Dictionary = stat_rules[stat_id]
+			var base_value := floori(
+				float(rule["base"]) * pow(float(rule["growth"]), float(number - 1))
+			)
+			var expected := floori(float(base_value) * float(multipliers[stat_id]))
+			assert_equal(
+				stage[stat_id], expected, "stage %d %s matches baseline formula" % [number, stat_id]
+			)
+		for reward_id in ["exp", "gold"]:
+			var rule: Dictionary = reward_rules[reward_id]
+			var base_value := floori(
+				float(rule["base"]) * pow(float(rule["growth"]), float(number - 1))
+			)
+			var expected := base_value * int(multipliers[reward_id])
+			assert_equal(
+				stage[reward_id + "_reward"],
+				expected,
+				"stage %d %s reward matches baseline formula" % [number, reward_id]
+			)
+		var cultivation_rule: Dictionary = reward_rules["cultivation"]
+		var base_cultivation := int(cultivation_rule["base"]) + floori(
+			float(number - 1) / float(cultivation_rule["stage_interval"])
+		)
+		assert_equal(
+			stage["cultivation_reward"],
+			base_cultivation * int(multipliers["cultivation"]),
+			"stage %d cultivation matches baseline formula" % number
+		)
+		var offsets: Dictionary = item_offsets[type_id]
+		assert_equal(
+			stage["item_level_min"],
+			maxi(1, number + int(offsets["minimum"])),
+			"stage %d item minimum matches type rule" % number
+		)
+		assert_equal(
+			stage["item_level_max"],
+			number + int(offsets["maximum"]),
+			"stage %d item maximum matches type rule" % number
+		)
+
+
+func _assert_generated_item_level_coverage(
+	stages_config: Dictionary, affixes_config: Dictionary
+) -> void:
+	var generated_levels: Dictionary = {}
+	for stage_value in stages_config.get("stages", []):
+		var stage: Dictionary = stage_value
+		for item_level in range(int(stage["item_level_min"]), int(stage["item_level_max"]) + 1):
+			generated_levels[item_level] = true
+	for item_level_value in generated_levels:
+		var item_level := int(item_level_value)
+		var coverage_count := 0
+		for tier_value in affixes_config.get("tiers", []):
+			var tier: Dictionary = tier_value
+			if item_level >= int(tier["item_level_min"]) and item_level <= int(tier["item_level_max"]):
+				coverage_count += 1
+		assert_equal(
+			coverage_count,
+			1,
+			"generated ItemLevel %d is covered by exactly one affix tier" % item_level
+		)

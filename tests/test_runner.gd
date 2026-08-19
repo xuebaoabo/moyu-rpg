@@ -1,0 +1,37 @@
+extends SceneTree
+
+const SUITE_SCRIPTS := [
+	preload("res://tests/test_balance_repository.gd"),
+	preload("res://tests/test_balance_validator.gd"),
+	preload("res://tests/test_character_state.gd"),
+	preload("res://tests/test_stat_calculator.gd"),
+	preload("res://tests/test_progression_math.gd"),
+	preload("res://tests/test_combat_math.gd"),
+]
+
+
+func _initialize() -> void:
+	call_deferred("_run_all_tests")
+
+
+func _run_all_tests() -> void:
+	var total_assertions := 0
+	var total_failures := 0
+	print("Moyu RPG M0 test run")
+	for suite_script in SUITE_SCRIPTS:
+		var suite = suite_script.new()
+		suite.run()
+		total_assertions += suite.assertion_count
+		total_failures += suite.failures.size()
+		if suite.failures.is_empty():
+			print("[PASS] %s (%d assertions)" % [suite.suite_name(), suite.assertion_count])
+		else:
+			print("[FAIL] %s (%d failures)" % [suite.suite_name(), suite.failures.size()])
+			for failure in suite.failures:
+				print("  - %s" % failure)
+	print(
+		"Result: %d suites, %d assertions, %d failures"
+		% [SUITE_SCRIPTS.size(), total_assertions, total_failures]
+	)
+	var exit_code := 0 if total_failures == 0 else 1
+	quit(exit_code)

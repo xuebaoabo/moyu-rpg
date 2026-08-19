@@ -1,0 +1,828 @@
+class_name BalanceValidator
+extends RefCounted
+
+const SUPPORTED_SCHEMA_VERSION := 1
+const SUPPORTED_STAT_IDS := {
+	"hp": true,
+	"atk": true,
+	"def": true,
+	"aps": true,
+	"crit_rate": true,
+	"crit_damage_multiplier": true,
+	"penetration": true,
+	"haste": true,
+	"skill_damage_multiplier": true,
+	"burn_damage_multiplier": true,
+}
+const SUPPORTED_MODIFIER_OPERATIONS := {"add": true, "multiply": true}
+const SUPPORTED_AFFIX_VALUE_KINDS := {"flat": true, "ratio": true, "max_hp_ratio": true}
+
+
+static func validate_all(configs: Dictionary) -> Array[String]:
+	var errors: Array[String] = []
+	_validate_versions(configs, errors)
+	var core_stats := _as_dictionary(configs.get("core_stats", {}))
+	var progression := _as_dictionary(configs.get("progression", {}))
+	var stages := _as_dictionary(configs.get("stages", {}))
+	var equipment_slots := _as_dictionary(configs.get("equipment_slots", {}))
+	var equipment := _as_dictionary(configs.get("equipment", {}))
+	var affixes := _as_dictionary(configs.get("affixes", {}))
+	var professions := _as_dictionary(configs.get("professions", {}))
+	var loot := _as_dictionary(configs.get("loot", {}))
+	_validate_core_stats(core_stats, errors)
+	_validate_progression(progression, errors)
+	_validate_stages(stages, errors)
+	_validate_equipment_slots(equipment_slots, errors)
+	_validate_equipment(equipment, errors)
+	_validate_affixes(affixes, errors)
+	_validate_professions(professions, progression, errors)
+	_validate_loot(loot, errors)
+	_validate_cross_config(stages, equipment, affixes, loot, errors)
+	return errors
+
+
+static func _validate_versions(configs: Dictionary, errors: Array[String]) -> void:
+	var shared_balance_version := ""
+	for config_id_value in configs:
+		var config_id := String(config_id_value)
+		var config_value: Variant = configs[config_id_value]
+		if typeof(config_value) != TYPE_DICTIONARY:
+			errors.append("%s: root value must be an object" % config_id)
+			continue
+		var config: Dictionary = config_value
+		if not _is_integer_value(config.get("schema_version")):
+			errors.append("%s.schema_version: expected an integer" % config_id)
+		elif int(config["schema_version"]) != SUPPORTED_SCHEMA_VERSION:
+			errors.append(
+				"%s.schema_version: unsupported version %s; expected %d"
+				% [config_id, config["schema_version"], SUPPORTED_SCHEMA_VERSION]
+			)
+		var balance_version_value: Variant = config.get("balance_version")
+		if typeof(balance_version_value) != TYPE_STRING or String(balance_version_value).is_empty():
+			errors.append("%s.balance_version: expected a non-empty string" % config_id)
+			continue
+		var balance_version := String(balance_version_value)
+		if shared_balance_version.is_empty():
+			shared_balance_version = balance_version
+		elif balance_version != shared_balance_version:
+			errors.append(
+				"%s.balance_version: expected shared version %s, got %s"
+				% [config_id, shared_balance_version, balance_version]
+			)
+
+
+static func _validate_core_stats(config: Dictionary, errors: Array[String]) -> void:
+	_require_dictionary(config, "initial_stats", "core_stats", errors)
+	_require_dictionary(config, "foundation_growth_per_level", "core_stats", errors)
+	_require_dictionary(config, "combat", "core_stats", errors)
+	var initial_stats := _as_dictionary(config.get("initial_stats", {}))
+	for stat_id in SUPPORTED_STAT_IDS:
+		_require_non_negative_number(initial_stats, stat_id, "core_stats.initial_stats", errors)
+	_require_ratio(initial_stats, "crit_rate", "core_stats.initial_stats", errors)
+	var foundation_growth := _as_dictionary(config.get("foundation_growth_per_level", {}))
+	for stat_id in ["hp", "atk", "def"]:
+		_require_non_negative_number(
+			foundation_growth, stat_id, "core_stats.foundation_growth_per_level", errors
+		)
+	var combat := _as_dictionary(config.get("combat", {}))
+	_require_non_negative_number(combat, "normal_attack_coefficient", "core_stats.combat", errors)
+	_require_positive_number(combat, "defense_constant", "core_stats.combat", errors)
+	_require_dictionary(combat, "caps", "core_stats.combat", errors)
+	_require_dictionary(combat, "battle_power", "core_stats.combat", errors)
+	var caps := _as_dictionary(combat.get("caps", {}))
+	for cap_id in ["crit_rate", "damage_reduction", "haste"]:
+		_require_ratio(caps, cap_id, "core_stats.combat.caps", errors)
+	if (
+		_is_number(caps.get("damage_reduction"))
+		and float(caps["damage_reduction"]) >= 1.0
+	):
+		errors.append("core_stats.combat.caps.damage_reduction: must be less than 1")
+	_require_positive_number(caps, "aps", "core_stats.combat.caps", errors)
+	var battle_power := _as_dictionary(combat.get("battle_power", {}))
+	_require_positive_number(
+		battle_power, "penetration_scale", "core_stats.combat.battle_power", errors
+	)
+	for key in ["offense_weight", "ehp_weight"]:
+		_require_non_negative_number(battle_power, key, "core_stats.combat.battle_power", errors)
+
+
+static func _validate_progression(config: Dictionary, errors: Array[String]) -> void:
+	_require_dictionary(config, "state_defaults", "progression", errors)
+	_require_dictionary(config, "character_level", "progression", errors)
+	_require_dictionary(config, "profession_level", "progression", errors)
+	_require_dictionary(config, "cultivation", "progression", errors)
+	var state_defaults := _as_dictionary(config.get("state_defaults", {}))
+	for key in ["global_layer", "minor_layer"]:
+		_require_integer_at_least(state_defaults, key, "progression.state_defaults", 1, errors)
+	var character_level := _as_dictionary(config.get("character_level", {}))
+	_require_integer_at_least(character_level, "minimum", "progression.character_level", 1, errors)
+	_require_integer_at_least(character_level, "maximum", "progression.character_level", 1, errors)
+	_validate_minimum_not_above_maximum(
+		character_level, "minimum", "maximum", "progression.character_level", errors
+	)
+	for key in ["base_exp", "exponent", "layer_multiplier_base"]:
+		_require_positive_number(character_level, key, "progression.character_level", errors)
+	_require_ratio(
+		character_level,
+		"overflow_exp_to_cultivation_rate",
+		"progression.character_level",
+		errors
+	)
+	var profession_level := _as_dictionary(config.get("profession_level", {}))
+	_require_integer_at_least(profession_level, "minimum", "progression.profession_level", 1, errors)
+	_require_integer_at_least(
+		profession_level, "alpha_maximum", "progression.profession_level", 1, errors
+	)
+	_validate_minimum_not_above_maximum(
+		profession_level, "minimum", "alpha_maximum", "progression.profession_level", errors
+	)
+	for key in ["base_exp", "exponent"]:
+		_require_positive_number(profession_level, key, "progression.profession_level", errors)
+	var cultivation := _as_dictionary(config.get("cultivation", {}))
+	_require_integer_at_least(cultivation, "minor_layer_count", "progression.cultivation", 1, errors)
+	_require_dictionary(cultivation, "minor_breakthrough", "progression.cultivation", errors)
+	_require_dictionary(cultivation, "major_breakthrough", "progression.cultivation", errors)
+	var minor_breakthrough := _as_dictionary(cultivation.get("minor_breakthrough", {}))
+	for key in ["minimum_source_layer", "maximum_source_layer"]:
+		_require_integer_at_least(
+			minor_breakthrough, key, "progression.cultivation.minor_breakthrough", 1, errors
+		)
+	_validate_minimum_not_above_maximum(
+		minor_breakthrough,
+		"minimum_source_layer",
+		"maximum_source_layer",
+		"progression.cultivation.minor_breakthrough",
+		errors
+	)
+	for key in ["base_required", "growth"]:
+		_require_positive_number(
+			minor_breakthrough, key, "progression.cultivation.minor_breakthrough", errors
+		)
+	var major_breakthrough := _as_dictionary(cultivation.get("major_breakthrough", {}))
+	for realm_id in major_breakthrough:
+		_require_positive_number(
+			major_breakthrough,
+			String(realm_id),
+			"progression.cultivation.major_breakthrough",
+			errors
+		)
+
+
+static func _validate_stages(config: Dictionary, errors: Array[String]) -> void:
+	if String(config.get("runtime_source", "")) != "stages":
+		errors.append("stages.runtime_source: expected 'stages'")
+	var region_ids := _validate_id_array(config.get("regions"), "stages.regions", errors)
+	_require_dictionary(config, "baseline_generation", "stages", errors)
+	var generation := _as_dictionary(config.get("baseline_generation", {}))
+	var enemy_type_ids := _validate_stage_generation(generation, errors)
+	var stages_value: Variant = config.get("stages")
+	if typeof(stages_value) != TYPE_ARRAY:
+		errors.append("stages.stages: expected an array")
+		return
+	var stages: Array = stages_value
+	if stages.is_empty():
+		errors.append("stages.stages: must not be empty")
+		return
+	var seen_numbers: Dictionary = {}
+	for index in range(stages.size()):
+		var entry_value: Variant = stages[index]
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			errors.append("stages.stages[%d]: expected an object" % index)
+			continue
+		var entry: Dictionary = entry_value
+		var path := "stages.stages[%d]" % index
+		_require_integer_at_least(entry, "number", path, 1, errors)
+		if _is_integer_value(entry.get("number")):
+			var number := int(entry["number"])
+			if number > stages.size():
+				errors.append("%s.number: expected a value from 1 to %d" % [path, stages.size()])
+			elif seen_numbers.has(number):
+				errors.append("%s.number: duplicate stage %d" % [path, number])
+			else:
+				seen_numbers[number] = true
+		for string_key in ["region_id", "enemy_type_id"]:
+			_require_non_empty_string(entry, string_key, path, errors)
+		var region_id := String(entry.get("region_id", ""))
+		if not region_id.is_empty() and not region_ids.has(region_id):
+			errors.append("%s.region_id: unknown region '%s'" % [path, region_id])
+		var enemy_type_id := String(entry.get("enemy_type_id", ""))
+		if not enemy_type_id.is_empty() and not enemy_type_ids.has(enemy_type_id):
+			errors.append("%s.enemy_type_id: unknown enemy type '%s'" % [path, enemy_type_id])
+		for numeric_key in [
+			"hp", "atk", "def", "exp_reward", "gold_reward", "cultivation_reward"
+		]:
+			_require_non_negative_number(entry, numeric_key, path, errors)
+		for item_level_key in ["item_level_min", "item_level_max"]:
+			_require_integer_at_least(entry, item_level_key, path, 1, errors)
+		_validate_minimum_not_above_maximum(
+			entry, "item_level_min", "item_level_max", path, errors
+		)
+	for expected_number in range(1, stages.size() + 1):
+		if not seen_numbers.has(expected_number):
+			errors.append("stages.stages: missing stage %d" % expected_number)
+
+
+static func _validate_stage_generation(
+	generation: Dictionary, errors: Array[String]
+) -> Dictionary:
+	_require_dictionary(generation, "enemy_stats", "stages.baseline_generation", errors)
+	_require_dictionary(generation, "rewards", "stages.baseline_generation", errors)
+	_require_dictionary(
+		generation, "enemy_type_multipliers", "stages.baseline_generation", errors
+	)
+	var enemy_stats := _as_dictionary(generation.get("enemy_stats", {}))
+	for stat_id in ["hp", "atk", "def"]:
+		var stat_path := "stages.baseline_generation.enemy_stats.%s" % stat_id
+		_require_dictionary(enemy_stats, stat_id, "stages.baseline_generation.enemy_stats", errors)
+		var rule := _as_dictionary(enemy_stats.get(stat_id, {}))
+		_require_non_negative_number(rule, "base", stat_path, errors)
+		_require_positive_number(rule, "growth", stat_path, errors)
+	var rewards := _as_dictionary(generation.get("rewards", {}))
+	for reward_id in ["exp", "gold", "profession_exp"]:
+		var reward_path := "stages.baseline_generation.rewards.%s" % reward_id
+		_require_dictionary(rewards, reward_id, "stages.baseline_generation.rewards", errors)
+		var rule := _as_dictionary(rewards.get(reward_id, {}))
+		_require_non_negative_number(rule, "base", reward_path, errors)
+		_require_positive_number(rule, "growth", reward_path, errors)
+	_require_dictionary(rewards, "cultivation", "stages.baseline_generation.rewards", errors)
+	var cultivation := _as_dictionary(rewards.get("cultivation", {}))
+	_require_non_negative_number(
+		cultivation, "base", "stages.baseline_generation.rewards.cultivation", errors
+	)
+	_require_positive_number(
+		cultivation, "stage_interval", "stages.baseline_generation.rewards.cultivation", errors
+	)
+	var multipliers := _as_dictionary(generation.get("enemy_type_multipliers", {}))
+	if multipliers.is_empty():
+		errors.append("stages.baseline_generation.enemy_type_multipliers: must not be empty")
+	var enemy_type_ids: Dictionary = {}
+	for enemy_type_value in multipliers:
+		var enemy_type_id := String(enemy_type_value)
+		if enemy_type_id.is_empty():
+			errors.append("stages.baseline_generation.enemy_type_multipliers: empty enemy type id")
+			continue
+		enemy_type_ids[enemy_type_id] = true
+		var entry_value: Variant = multipliers[enemy_type_value]
+		var path := "stages.baseline_generation.enemy_type_multipliers.%s" % enemy_type_id
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			errors.append("%s: expected an object" % path)
+			continue
+		var entry: Dictionary = entry_value
+		for key in ["hp", "atk", "def", "exp", "gold", "cultivation"]:
+			_require_non_negative_number(entry, key, path, errors)
+	return enemy_type_ids
+
+
+static func _validate_equipment_slots(config: Dictionary, errors: Array[String]) -> void:
+	_validate_id_array(config.get("slots"), "equipment_slots.slots", errors)
+	var slots_value: Variant = config.get("slots")
+	if typeof(slots_value) == TYPE_ARRAY:
+		var slots: Array = slots_value
+		for index in range(slots.size()):
+			if typeof(slots[index]) != TYPE_DICTIONARY:
+				continue
+			var slot: Dictionary = slots[index]
+			var path := "equipment_slots.slots[%d]" % index
+			_require_dictionary(slot, "base_stats", path, errors)
+			var base_stats := _as_dictionary(slot.get("base_stats", {}))
+			for stat_id in ["hp", "atk", "def"]:
+				_require_non_negative_number(base_stats, stat_id, path + ".base_stats", errors)
+	_require_dictionary(config, "enhancement", "equipment_slots", errors)
+	var enhancement := _as_dictionary(config.get("enhancement", {}))
+	for key in ["minimum_level", "maximum_level", "bonus_interval"]:
+		_require_integer_at_least(enhancement, key, "equipment_slots.enhancement", 0, errors)
+	_validate_minimum_not_above_maximum(
+		enhancement, "minimum_level", "maximum_level", "equipment_slots.enhancement", errors
+	)
+	for key in ["main_stat_per_level", "bonus_per_interval"]:
+		_require_non_negative_number(enhancement, key, "equipment_slots.enhancement", errors)
+	for cost_id in ["gold_cost", "essence_cost"]:
+		_require_dictionary(enhancement, cost_id, "equipment_slots.enhancement", errors)
+		var cost := _as_dictionary(enhancement.get(cost_id, {}))
+		_require_non_negative_number(cost, "base", "equipment_slots.enhancement.%s" % cost_id, errors)
+		_require_positive_number(cost, "growth", "equipment_slots.enhancement.%s" % cost_id, errors)
+
+
+static func _validate_equipment(config: Dictionary, errors: Array[String]) -> void:
+	_require_dictionary(config, "item_level", "equipment", errors)
+	var item_level := _as_dictionary(config.get("item_level", {}))
+	_require_integer_at_least(item_level, "minimum", "equipment.item_level", 1, errors)
+	_require_positive_number(item_level, "main_stat_growth", "equipment.item_level", errors)
+	if typeof(item_level.get("round_only_after_final_aggregation")) != TYPE_BOOL:
+		errors.append("equipment.item_level.round_only_after_final_aggregation: expected a boolean")
+	_validate_id_array(config.get("qualities"), "equipment.qualities", errors)
+	var qualities_value: Variant = config.get("qualities")
+	if typeof(qualities_value) != TYPE_ARRAY:
+		return
+	var qualities: Array = qualities_value
+	for index in range(qualities.size()):
+		if typeof(qualities[index]) != TYPE_DICTIONARY:
+			continue
+		var quality: Dictionary = qualities[index]
+		var path := "equipment.qualities[%d]" % index
+		_require_non_negative_number(quality, "main_stat_multiplier", path, errors)
+		for key in ["affix_minimum", "affix_maximum"]:
+			_require_integer_at_least(quality, key, path, 0, errors)
+		_validate_minimum_not_above_maximum(
+			quality, "affix_minimum", "affix_maximum", path, errors
+		)
+
+
+static func _validate_affixes(config: Dictionary, errors: Array[String]) -> void:
+	var tier_ids := _validate_id_array(config.get("tiers"), "affixes.tiers", errors)
+	var tier_ranges: Array[Dictionary] = []
+	var tiers_value: Variant = config.get("tiers")
+	if typeof(tiers_value) == TYPE_ARRAY:
+		var tiers: Array = tiers_value
+		for index in range(tiers.size()):
+			if typeof(tiers[index]) != TYPE_DICTIONARY:
+				continue
+			var tier: Dictionary = tiers[index]
+			var path := "affixes.tiers[%d]" % index
+			for key in ["item_level_min", "item_level_max"]:
+				_require_integer_at_least(tier, key, path, 1, errors)
+			_validate_minimum_not_above_maximum(
+				tier, "item_level_min", "item_level_max", path, errors
+			)
+			if (
+				_is_integer_value(tier.get("item_level_min"))
+				and _is_integer_value(tier.get("item_level_max"))
+				and int(tier["item_level_min"]) <= int(tier["item_level_max"])
+			):
+				tier_ranges.append(
+					{
+						"id": String(tier.get("id", "")),
+						"minimum": int(tier["item_level_min"]),
+						"maximum": int(tier["item_level_max"]),
+					}
+				)
+	_validate_tier_continuity(tier_ranges, errors)
+	_validate_id_array(config.get("affixes"), "affixes.affixes", errors)
+	var affixes_value: Variant = config.get("affixes")
+	if typeof(affixes_value) == TYPE_ARRAY:
+		var affixes: Array = affixes_value
+		for index in range(affixes.size()):
+			if typeof(affixes[index]) != TYPE_DICTIONARY:
+				continue
+			var affix: Dictionary = affixes[index]
+			var path := "affixes.affixes[%d]" % index
+			_require_non_empty_string(affix, "value_kind", path, errors)
+			var value_kind := String(affix.get("value_kind", ""))
+			if not value_kind.is_empty() and not SUPPORTED_AFFIX_VALUE_KINDS.has(value_kind):
+				errors.append("%s.value_kind: unsupported value '%s'" % [path, value_kind])
+			_require_dictionary(affix, "ranges", path, errors)
+			_validate_affix_ranges(_as_dictionary(affix.get("ranges", {})), tier_ids, path, errors)
+			if affix.has("activation_hp_ratio"):
+				_require_ratio(affix, "activation_hp_ratio", path, errors)
+			if affix.has("internal_cooldown_seconds"):
+				_require_non_negative_number(affix, "internal_cooldown_seconds", path, errors)
+	_validate_id_array(config.get("legendary_rules"), "affixes.legendary_rules", errors, false)
+	_validate_legendary_probabilities(config.get("legendary_rules"), errors)
+
+
+static func _validate_tier_continuity(
+	tier_ranges: Array[Dictionary], errors: Array[String]
+) -> void:
+	tier_ranges.sort_custom(
+		func(left: Dictionary, right: Dictionary) -> bool:
+			return int(left["minimum"]) < int(right["minimum"])
+	)
+	for index in range(1, tier_ranges.size()):
+		var previous: Dictionary = tier_ranges[index - 1]
+		var current: Dictionary = tier_ranges[index]
+		if int(current["minimum"]) <= int(previous["maximum"]):
+			errors.append(
+				"affixes.tiers: ranges '%s' and '%s' overlap"
+				% [previous["id"], current["id"]]
+			)
+		elif int(current["minimum"]) > int(previous["maximum"]) + 1:
+			errors.append(
+				"affixes.tiers: gap between ItemLevel %d and %d"
+				% [int(previous["maximum"]), int(current["minimum"])]
+			)
+
+
+static func _validate_affix_ranges(
+	ranges: Dictionary, tier_ids: Dictionary, path: String, errors: Array[String]
+) -> void:
+	for tier_id_value in tier_ids:
+		var tier_id := String(tier_id_value)
+		if not ranges.has(tier_id):
+			errors.append("%s.ranges: missing tier '%s'" % [path, tier_id])
+	for range_id_value in ranges:
+		var range_id := String(range_id_value)
+		var range_path := "%s.ranges.%s" % [path, range_id]
+		if not tier_ids.has(range_id):
+			errors.append("%s: unknown tier" % range_path)
+		var range_value: Variant = ranges[range_id_value]
+		if typeof(range_value) != TYPE_DICTIONARY:
+			errors.append("%s: expected an object" % range_path)
+			continue
+		var range_entry: Dictionary = range_value
+		for key in ["minimum", "maximum"]:
+			_require_non_negative_number(range_entry, key, range_path, errors)
+		_validate_minimum_not_above_maximum(
+			range_entry, "minimum", "maximum", range_path, errors
+		)
+
+
+static func _validate_legendary_probabilities(
+	legendary_rules_value: Variant, errors: Array[String]
+) -> void:
+	if typeof(legendary_rules_value) != TYPE_ARRAY:
+		return
+	var legendary_rules: Array = legendary_rules_value
+	for index in range(legendary_rules.size()):
+		if typeof(legendary_rules[index]) != TYPE_DICTIONARY:
+			continue
+		var rule: Dictionary = legendary_rules[index]
+		var path := "affixes.legendary_rules[%d]" % index
+		for probability_key in [
+			"trigger_chance", "activation_hp_ratio", "remaining_burn_damage_ratio"
+		]:
+			if rule.has(probability_key):
+				_require_ratio(rule, probability_key, path, errors)
+
+
+static func _validate_professions(
+	config: Dictionary, progression_config: Dictionary, errors: Array[String]
+) -> void:
+	_validate_id_array(config.get("professions"), "professions.professions", errors)
+	var profession_level := _as_dictionary(progression_config.get("profession_level", {}))
+	var minimum_level := int(profession_level.get("minimum", 1))
+	var maximum_level := int(profession_level.get("alpha_maximum", 0))
+	var professions_value: Variant = config.get("professions")
+	if typeof(professions_value) != TYPE_ARRAY:
+		return
+	var professions: Array = professions_value
+	for profession_index in range(professions.size()):
+		if typeof(professions[profession_index]) != TYPE_DICTIONARY:
+			continue
+		var profession: Dictionary = professions[profession_index]
+		var path := "professions.professions[%d]" % profession_index
+		_validate_modifier_array(profession.get("base_modifiers"), path + ".base_modifiers", errors)
+		var milestones_value: Variant = profession.get("milestones")
+		if typeof(milestones_value) != TYPE_ARRAY:
+			errors.append("%s.milestones: expected an array" % path)
+			continue
+		var milestones: Array = milestones_value
+		var previous_level := minimum_level - 1
+		for milestone_index in range(milestones.size()):
+			var milestone_value: Variant = milestones[milestone_index]
+			var milestone_path := "%s.milestones[%d]" % [path, milestone_index]
+			if typeof(milestone_value) != TYPE_DICTIONARY:
+				errors.append("%s: expected an object" % milestone_path)
+				continue
+			var milestone: Dictionary = milestone_value
+			if not _is_integer_value(milestone.get("level")):
+				errors.append("%s.level: expected an integer" % milestone_path)
+			else:
+				var level := int(milestone["level"])
+				if level < minimum_level or level > maximum_level:
+					errors.append(
+						"%s.level: expected a value from %d to %d"
+						% [milestone_path, minimum_level, maximum_level]
+					)
+				if level <= previous_level:
+					errors.append("%s.level: milestone levels must be strictly increasing" % milestone_path)
+				previous_level = level
+			if milestone.has("modifiers"):
+				_validate_modifier_array(
+					milestone.get("modifiers"), milestone_path + ".modifiers", errors
+				)
+			if milestone.has("parameters") and typeof(milestone["parameters"]) != TYPE_DICTIONARY:
+				errors.append("%s.parameters: expected an object" % milestone_path)
+
+
+static func _validate_modifier_array(
+	value: Variant, path: String, errors: Array[String]
+) -> void:
+	if typeof(value) != TYPE_ARRAY:
+		errors.append("%s: expected an array" % path)
+		return
+	var modifiers: Array = value
+	for index in range(modifiers.size()):
+		var modifier_value: Variant = modifiers[index]
+		var modifier_path := "%s[%d]" % [path, index]
+		if typeof(modifier_value) != TYPE_DICTIONARY:
+			errors.append("%s: expected an object" % modifier_path)
+			continue
+		var modifier: Dictionary = modifier_value
+		_require_non_empty_string(modifier, "stat", modifier_path, errors)
+		var stat_id := String(modifier.get("stat", ""))
+		if not stat_id.is_empty() and not SUPPORTED_STAT_IDS.has(stat_id):
+			errors.append("%s.stat: unsupported stat '%s'" % [modifier_path, stat_id])
+		_require_non_empty_string(modifier, "operation", modifier_path, errors)
+		var operation := String(modifier.get("operation", ""))
+		if not operation.is_empty() and not SUPPORTED_MODIFIER_OPERATIONS.has(operation):
+			errors.append("%s.operation: expected 'add' or 'multiply'" % modifier_path)
+		_require_number(modifier, "value", modifier_path, errors)
+
+
+static func _validate_loot(config: Dictionary, errors: Array[String]) -> void:
+	_require_dictionary(config, "drops", "loot", errors)
+	_require_dictionary(config, "quality_weights", "loot", errors)
+	_require_dictionary(config, "item_level_offsets", "loot", errors)
+	var drops := _as_dictionary(config.get("drops", {}))
+	if drops.is_empty():
+		errors.append("loot.drops: must not be empty")
+	for enemy_type_value in drops:
+		var enemy_type_id := String(enemy_type_value)
+		var path := "loot.drops.%s" % enemy_type_id
+		var drop_value: Variant = drops[enemy_type_value]
+		if typeof(drop_value) != TYPE_DICTIONARY:
+			errors.append("%s: expected an object" % path)
+			continue
+		var drop: Dictionary = drop_value
+		_require_ratio(drop, "equipment_drop_chance", path, errors)
+		_require_integer_at_least(drop, "guaranteed_equipment_count", path, 0, errors)
+		if drop.has("quality_upward_rerolls"):
+			_require_integer_at_least(drop, "quality_upward_rerolls", path, 0, errors)
+	var quality_weights := _as_dictionary(config.get("quality_weights", {}))
+	if quality_weights.is_empty():
+		errors.append("loot.quality_weights: must not be empty")
+	var total_weight := 0.0
+	for quality_id_value in quality_weights:
+		var quality_id := String(quality_id_value)
+		var value: Variant = quality_weights[quality_id_value]
+		if not _is_number(value):
+			errors.append("loot.quality_weights.%s: expected a number" % quality_id)
+			continue
+		var weight := float(value)
+		if weight < 0.0 or weight > 1.0:
+			errors.append("loot.quality_weights.%s: expected a value in [0, 1]" % quality_id)
+		total_weight += weight
+	if not is_equal_approx(total_weight, 1.0):
+		errors.append("loot.quality_weights: weights must add up to 1.0")
+	var offsets := _as_dictionary(config.get("item_level_offsets", {}))
+	for enemy_type_value in offsets:
+		var enemy_type_id := String(enemy_type_value)
+		var path := "loot.item_level_offsets.%s" % enemy_type_id
+		var offset_value: Variant = offsets[enemy_type_value]
+		if typeof(offset_value) != TYPE_DICTIONARY:
+			errors.append("%s: expected an object" % path)
+			continue
+		var offset: Dictionary = offset_value
+		_require_integer(offset, "minimum", path, errors)
+		_require_integer(offset, "maximum", path, errors)
+		_validate_minimum_not_above_maximum(offset, "minimum", "maximum", path, errors)
+	_require_integer_at_least(config, "legendary_pity_drop_count", "loot", 1, errors)
+	_require_dictionary(config, "boss_first_kill", "loot", errors)
+	var boss_first_kill := _as_dictionary(config.get("boss_first_kill", {}))
+	_require_non_empty_string(boss_first_kill, "minimum_quality", "loot.boss_first_kill", errors)
+	_require_integer_at_least(
+		boss_first_kill, "minimum_quality_count", "loot.boss_first_kill", 0, errors
+	)
+	_require_ratio(boss_first_kill, "legendary_chance", "loot.boss_first_kill", errors)
+
+
+static func _validate_cross_config(
+	stages_config: Dictionary,
+	equipment_config: Dictionary,
+	affixes_config: Dictionary,
+	loot_config: Dictionary,
+	errors: Array[String]
+) -> void:
+	var quality_ids := _id_set(equipment_config.get("qualities"))
+	_validate_dictionary_key_correspondence(
+		_as_dictionary(loot_config.get("quality_weights", {})),
+		quality_ids,
+		"loot.quality_weights",
+		"equipment quality",
+		errors
+	)
+	var salvage_essence := _as_dictionary(loot_config.get("salvage_essence", {}))
+	if not salvage_essence.is_empty():
+		_validate_dictionary_key_correspondence(
+			salvage_essence, quality_ids, "loot.salvage_essence", "equipment quality", errors
+		)
+	var minimum_quality := String(
+		_as_dictionary(loot_config.get("boss_first_kill", {})).get("minimum_quality", "")
+	)
+	if not minimum_quality.is_empty() and not quality_ids.has(minimum_quality):
+		errors.append(
+			"loot.boss_first_kill.minimum_quality: unknown equipment quality '%s'"
+			% minimum_quality
+		)
+	var stage_enemy_types: Dictionary = {}
+	var generated_item_levels: Dictionary = {}
+	var stages_value: Variant = stages_config.get("stages")
+	if typeof(stages_value) == TYPE_ARRAY:
+		for stage_value in stages_value:
+			if typeof(stage_value) != TYPE_DICTIONARY:
+				continue
+			var stage: Dictionary = stage_value
+			var enemy_type_id := String(stage.get("enemy_type_id", ""))
+			if not enemy_type_id.is_empty():
+				stage_enemy_types[enemy_type_id] = true
+			if (
+				_is_integer_value(stage.get("item_level_min"))
+				and _is_integer_value(stage.get("item_level_max"))
+				and int(stage["item_level_min"]) <= int(stage["item_level_max"])
+			):
+				for item_level in range(
+					int(stage["item_level_min"]), int(stage["item_level_max"]) + 1
+				):
+					generated_item_levels[item_level] = true
+	_validate_dictionary_key_correspondence(
+		_as_dictionary(loot_config.get("drops", {})),
+		stage_enemy_types,
+		"loot.drops",
+		"stage enemy type",
+		errors
+	)
+	_validate_dictionary_key_correspondence(
+		_as_dictionary(loot_config.get("item_level_offsets", {})),
+		stage_enemy_types,
+		"loot.item_level_offsets",
+		"stage enemy type",
+		errors
+	)
+	_validate_generated_item_level_coverage(
+		generated_item_levels, affixes_config.get("tiers"), errors
+	)
+
+
+static func _validate_generated_item_level_coverage(
+	generated_item_levels: Dictionary, tiers_value: Variant, errors: Array[String]
+) -> void:
+	if typeof(tiers_value) != TYPE_ARRAY:
+		return
+	var tiers: Array = tiers_value
+	for item_level_value in generated_item_levels:
+		var item_level := int(item_level_value)
+		var coverage_count := 0
+		for tier_value in tiers:
+			if typeof(tier_value) != TYPE_DICTIONARY:
+				continue
+			var tier: Dictionary = tier_value
+			if (
+				_is_integer_value(tier.get("item_level_min"))
+				and _is_integer_value(tier.get("item_level_max"))
+				and item_level >= int(tier["item_level_min"])
+				and item_level <= int(tier["item_level_max"])
+			):
+				coverage_count += 1
+		if coverage_count != 1:
+			errors.append(
+				"affixes.tiers: generated ItemLevel %d must be covered by exactly one tier; got %d"
+				% [item_level, coverage_count]
+			)
+
+
+static func _validate_dictionary_key_correspondence(
+	entries: Dictionary,
+	expected_ids: Dictionary,
+	path: String,
+	expected_label: String,
+	errors: Array[String]
+) -> void:
+	for expected_id_value in expected_ids:
+		var expected_id := String(expected_id_value)
+		if not entries.has(expected_id):
+			errors.append("%s: missing %s '%s'" % [path, expected_label, expected_id])
+	for entry_id_value in entries:
+		var entry_id := String(entry_id_value)
+		if not expected_ids.has(entry_id):
+			errors.append("%s.%s: unknown %s" % [path, entry_id, expected_label])
+
+
+static func _validate_id_array(
+	value: Variant,
+	path: String,
+	errors: Array[String],
+	require_non_empty: bool = true
+) -> Dictionary:
+	var ids: Dictionary = {}
+	if typeof(value) != TYPE_ARRAY:
+		errors.append("%s: expected an array" % path)
+		return ids
+	var entries: Array = value
+	if require_non_empty and entries.is_empty():
+		errors.append("%s: must not be empty" % path)
+	for index in range(entries.size()):
+		var entry_value: Variant = entries[index]
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			errors.append("%s[%d]: expected an object" % [path, index])
+			continue
+		var entry: Dictionary = entry_value
+		var entry_path := "%s[%d]" % [path, index]
+		_require_non_empty_string(entry, "id", entry_path, errors)
+		var entry_id := String(entry.get("id", ""))
+		if entry_id.is_empty():
+			continue
+		if ids.has(entry_id):
+			errors.append("%s.id: duplicate id '%s'" % [entry_path, entry_id])
+		else:
+			ids[entry_id] = true
+	return ids
+
+
+static func _id_set(value: Variant) -> Dictionary:
+	var ids: Dictionary = {}
+	if typeof(value) != TYPE_ARRAY:
+		return ids
+	for entry_value in value:
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = entry_value
+		var entry_id := String(entry.get("id", ""))
+		if not entry_id.is_empty():
+			ids[entry_id] = true
+	return ids
+
+
+static func _require_dictionary(
+	container: Dictionary, key: String, path: String, errors: Array[String]
+) -> void:
+	if not container.has(key) or typeof(container[key]) != TYPE_DICTIONARY:
+		errors.append("%s.%s: expected an object" % [path, key])
+
+
+static func _require_number(
+	container: Dictionary, key: String, path: String, errors: Array[String]
+) -> void:
+	if not container.has(key) or not _is_number(container[key]):
+		errors.append("%s.%s: expected a number" % [path, key])
+
+
+static func _require_non_negative_number(
+	container: Dictionary, key: String, path: String, errors: Array[String]
+) -> void:
+	_require_number(container, key, path, errors)
+	if container.has(key) and _is_number(container[key]) and float(container[key]) < 0.0:
+		errors.append("%s.%s: must not be negative" % [path, key])
+
+
+static func _require_positive_number(
+	container: Dictionary, key: String, path: String, errors: Array[String]
+) -> void:
+	_require_number(container, key, path, errors)
+	if container.has(key) and _is_number(container[key]) and float(container[key]) <= 0.0:
+		errors.append("%s.%s: must be greater than zero" % [path, key])
+
+
+static func _require_ratio(
+	container: Dictionary, key: String, path: String, errors: Array[String]
+) -> void:
+	_require_number(container, key, path, errors)
+	if not container.has(key) or not _is_number(container[key]):
+		return
+	var value := float(container[key])
+	if value < 0.0 or value > 1.0:
+		errors.append("%s.%s: expected a value in [0, 1]" % [path, key])
+
+
+static func _require_integer(
+	container: Dictionary, key: String, path: String, errors: Array[String]
+) -> void:
+	if not container.has(key) or not _is_integer_value(container[key]):
+		errors.append("%s.%s: expected an integer" % [path, key])
+
+
+static func _require_integer_at_least(
+	container: Dictionary,
+	key: String,
+	path: String,
+	minimum: int,
+	errors: Array[String]
+) -> void:
+	_require_integer(container, key, path, errors)
+	if container.has(key) and _is_integer_value(container[key]) and int(container[key]) < minimum:
+		errors.append("%s.%s: expected a value of at least %d" % [path, key, minimum])
+
+
+static func _validate_minimum_not_above_maximum(
+	container: Dictionary,
+	minimum_key: String,
+	maximum_key: String,
+	path: String,
+	errors: Array[String]
+) -> void:
+	if not _is_number(container.get(minimum_key)) or not _is_number(container.get(maximum_key)):
+		return
+	if float(container[minimum_key]) > float(container[maximum_key]):
+		errors.append("%s: %s must not exceed %s" % [path, minimum_key, maximum_key])
+
+
+static func _require_non_empty_string(
+	container: Dictionary, key: String, path: String, errors: Array[String]
+) -> void:
+	if not container.has(key) or typeof(container[key]) != TYPE_STRING:
+		errors.append("%s.%s: expected a string" % [path, key])
+	elif String(container[key]).is_empty():
+		errors.append("%s.%s: must not be empty" % [path, key])
+
+
+static func _as_dictionary(value: Variant) -> Dictionary:
+	if typeof(value) == TYPE_DICTIONARY:
+		return value
+	return {}
+
+
+static func _is_number(value: Variant) -> bool:
+	return typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT
+
+
+static func _is_integer_value(value: Variant) -> bool:
+	return _is_number(value) and is_equal_approx(float(value), roundf(float(value)))
