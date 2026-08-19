@@ -1,0 +1,28 @@
+# Godot 4+
+.godot/
+
+# Godot Mono / C# (reserved if used later)
+.mono/
+
+# Exported builds
+build/
+dist/
+exports/
+
+# Logs / temp
+*.log
+*.tmp
+*.temp
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE
+.vscode/
+.idea/
+
+# Local-only files
+.env
+.env.*
