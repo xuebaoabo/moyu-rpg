@@ -21,6 +21,7 @@ func run() -> void:
 	_test_affix_tiers_and_ranges()
 	_test_profession_modifiers_and_milestones()
 	_test_caps_and_probabilities()
+	_test_combat_runtime_and_skill_validation()
 
 
 func _load_valid_configs() -> Dictionary:
@@ -131,13 +132,30 @@ func _test_stage_references_and_ranges() -> void:
 		"stage enemy type must be declared"
 	)
 
-	for field_id in ["hp", "atk", "def", "exp_reward", "gold_reward", "cultivation_reward"]:
+	for hp_value in [0, -1]:
+		var invalid_hp := _copy_configs()
+		_first_stage(invalid_hp)["hp"] = hp_value
+		_assert_invalid(
+			invalid_hp,
+			".hp: must be greater than zero",
+			"stage HP %d cannot form a living enemy" % hp_value
+		)
+
+	for field_id in ["atk", "def", "exp_reward", "gold_reward", "cultivation_reward"]:
 		var negative_value := _copy_configs()
 		_first_stage(negative_value)[field_id] = -1
 		_assert_invalid(
 			negative_value,
 			".%s: must not be negative" % field_id,
 			"stage %s cannot be negative" % field_id
+		)
+
+	for zero_allowed_field in ["atk", "def"]:
+		var zero_value := _copy_configs()
+		_first_stage(zero_value)[zero_allowed_field] = 0
+		assert_true(
+			BalanceValidatorScript.validate_all(zero_value).is_empty(),
+			"stage %s remains legal at zero" % zero_allowed_field
 		)
 
 	var reversed_item_level := _copy_configs()
@@ -314,6 +332,161 @@ func _test_caps_and_probabilities() -> void:
 	)
 
 
+func _test_combat_runtime_and_skill_validation() -> void:
+	for numeric_key in ["default_enemy_aps", "max_battle_duration_seconds", "time_epsilon"]:
+		var invalid_runtime := _copy_configs()
+		(invalid_runtime["combat_runtime"] as Dictionary)[numeric_key] = 0.0
+		_assert_invalid(
+			invalid_runtime,
+			"combat_runtime.%s: must be greater than zero" % numeric_key,
+			"combat runtime %s must be positive" % numeric_key
+		)
+
+	var invalid_event_limit := _copy_configs()
+	(invalid_event_limit["combat_runtime"] as Dictionary)["max_processed_events"] = 0
+	_assert_invalid(
+		invalid_event_limit,
+		"combat_runtime.max_processed_events: expected a value of at least 1",
+		"combat internal event safety limit must be positive"
+	)
+
+	var duplicate_priority_id := _copy_configs()
+	_priority(duplicate_priority_id, 1)["id"] = "status_tick"
+	_assert_invalid(
+		duplicate_priority_id,
+		"duplicate id 'status_tick'",
+		"combat priority IDs must be unique"
+	)
+
+	var duplicate_priority_order := _copy_configs()
+	_priority(duplicate_priority_order, 1)["order"] = 10
+	_assert_invalid(
+		duplicate_priority_order,
+		"duplicate priority order 10",
+		"combat priority order values must be unique"
+	)
+
+	var unsupported_priority := _copy_configs()
+	_priority(unsupported_priority, 0)["id"] = "animation_frame"
+	_assert_invalid(
+		unsupported_priority,
+		"unsupported priority 'animation_frame'",
+		"combat runtime rejects unsupported event priorities"
+	)
+
+	var unknown_profession := _copy_configs()
+	_first_skill(unknown_profession)["profession_id"] = "unknown_profession"
+	_assert_invalid(
+		unknown_profession,
+		"profession_id: unknown profession 'unknown_profession'",
+		"skills must reference an existing profession"
+	)
+
+	var duplicate_profession_slot := _copy_configs()
+	var duplicate_skills: Array = (
+		(duplicate_profession_slot["skills"] as Dictionary)["skills"] as Array
+	)
+	var second_skill: Dictionary = duplicate_skills[1]
+	second_skill["profession_id"] = "warrior"
+	_assert_invalid(
+		duplicate_profession_slot,
+		"duplicate profession/slot 'warrior:primary'",
+		"a profession cannot declare two M1 primary skills"
+	)
+
+	var unsupported_slot := _copy_configs()
+	_first_skill(unsupported_slot)["slot_id"] = "secondary"
+	_assert_invalid(
+		unsupported_slot,
+		"slot_id: M1 only supports 'primary'",
+		"M1 rejects a second active skill slot"
+	)
+
+	var invalid_cooldown := _copy_configs()
+	_first_skill(invalid_cooldown)["cooldown_seconds"] = 0.0
+	_assert_invalid(invalid_cooldown, "cooldown_seconds: must be greater than zero", "skill cooldown must be positive")
+
+	var negative_coefficient := _copy_configs()
+	_first_skill(negative_coefficient)["damage_coefficient"] = -0.01
+	_assert_invalid(
+		negative_coefficient,
+		"damage_coefficient: must not be negative",
+		"skill coefficient cannot be negative"
+	)
+
+	var invalid_hit_count := _copy_configs()
+	_first_skill(invalid_hit_count)["hit_count"] = 0
+	_assert_invalid(invalid_hit_count, "hit_count: expected a value of at least 1", "skill needs at least one hit")
+
+	var invalid_crit_flag := _copy_configs()
+	_first_skill(invalid_crit_flag)["can_crit"] = 1
+	_assert_invalid(invalid_crit_flag, "can_crit: expected a boolean", "skill crit flag must be boolean")
+
+	var unknown_status := _copy_configs()
+	_first_skill(unknown_status)["status_on_hit_id"] = "unknown_status"
+	_assert_invalid(
+		unknown_status,
+		"status_on_hit_id: unknown status 'unknown_status'",
+		"skill status reference must exist"
+	)
+
+	var invalid_duration := _copy_configs()
+	_first_status(invalid_duration)["duration_seconds"] = 0.0
+	_assert_invalid(invalid_duration, "duration_seconds: must be greater than zero", "DOT duration must be positive")
+
+	var invalid_interval := _copy_configs()
+	_first_status(invalid_interval)["tick_interval_seconds"] = 0.0
+	_assert_invalid(invalid_interval, "tick_interval_seconds: must be greater than zero", "DOT interval must be positive")
+
+	var short_duration := _copy_configs()
+	_first_status(short_duration)["duration_seconds"] = 0.5
+	_assert_invalid(
+		short_duration,
+		"duration_seconds must be at least tick_interval_seconds",
+		"DOT duration must cover a tick"
+	)
+
+	var invalid_status_crit_flag := _copy_configs()
+	_first_status(invalid_status_crit_flag)["can_crit"] = 0
+	_assert_invalid(
+		invalid_status_crit_flag,
+		"can_crit: expected a boolean",
+		"DOT crit flag must be boolean"
+	)
+
+	var negative_status_coefficient := _copy_configs()
+	_first_status(negative_status_coefficient)["damage_coefficient"] = -0.01
+	_assert_invalid(
+		negative_status_coefficient,
+		"damage_coefficient: must not be negative",
+		"DOT damage coefficient cannot be negative"
+	)
+
+	var invalid_status_stat := _copy_configs()
+	_first_status(invalid_status_stat)["source_stat_id"] = "unknown_stat"
+	_assert_invalid(
+		invalid_status_stat,
+		"source_stat_id: unsupported stat 'unknown_stat'",
+		"DOT source stat must be supported"
+	)
+
+	var invalid_multiplier_stat := _copy_configs()
+	(_first_status(invalid_multiplier_stat)["multiplier_stat_ids"] as Array)[0] = "unknown_stat"
+	_assert_invalid(invalid_multiplier_stat, "unsupported stat 'unknown_stat'", "DOT multiplier stat must be supported")
+
+	var invalid_stacking := _copy_configs()
+	_first_status(invalid_stacking)["stacking_rule"] = "stack"
+	_assert_invalid(invalid_stacking, "stacking_rule: M1 only supports 'refresh'", "M1 DOT only supports refresh")
+
+	var invalid_refresh_flag := _copy_configs()
+	_first_status(invalid_refresh_flag)["refresh_resets_next_tick"] = "false"
+	_assert_invalid(
+		invalid_refresh_flag,
+		"refresh_resets_next_tick: expected a boolean",
+		"refresh cadence flag must be boolean"
+	)
+
+
 func _copy_configs() -> Dictionary:
 	return _valid_configs.duplicate(true)
 
@@ -334,6 +507,18 @@ func _base_modifier(configs: Dictionary) -> Dictionary:
 func _milestone(configs: Dictionary, index: int) -> Dictionary:
 	var profession: Dictionary = (((configs["professions"] as Dictionary)["professions"] as Array)[0] as Dictionary)
 	return ((profession["milestones"] as Array)[index] as Dictionary)
+
+
+func _priority(configs: Dictionary, index: int) -> Dictionary:
+	return (((configs["combat_runtime"] as Dictionary)["same_timestamp_priorities"] as Array)[index] as Dictionary)
+
+
+func _first_skill(configs: Dictionary) -> Dictionary:
+	return (((configs["skills"] as Dictionary)["skills"] as Array)[0] as Dictionary)
+
+
+func _first_status(configs: Dictionary) -> Dictionary:
+	return (((configs["skills"] as Dictionary)["statuses"] as Array)[0] as Dictionary)
 
 
 func _assert_invalid(configs: Dictionary, needle: String, message: String) -> void:

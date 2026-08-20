@@ -7,6 +7,11 @@ const SUITE_SCRIPTS := [
 	preload("res://tests/test_stat_calculator.gd"),
 	preload("res://tests/test_progression_math.gd"),
 	preload("res://tests/test_combat_math.gd"),
+	preload("res://tests/test_game_rng.gd"),
+	preload("res://tests/test_stage_repository.gd"),
+	preload("res://tests/test_enemy_factory.gd"),
+	preload("res://tests/test_skill_repository.gd"),
+	preload("res://tests/test_combat_engine.gd"),
 ]
 
 
@@ -17,8 +22,12 @@ func _initialize() -> void:
 func _run_all_tests() -> void:
 	var total_assertions := 0
 	var total_failures := 0
-	print("Moyu RPG M0 test run")
+	print("Moyu RPG M0 + M1 test run")
 	for suite_script in SUITE_SCRIPTS:
+		if not suite_script.can_instantiate():
+			total_failures += 1
+			print("[FAIL] test suite script could not be instantiated: %s" % suite_script.resource_path)
+			continue
 		var suite = suite_script.new()
 		suite.run()
 		total_assertions += suite.assertion_count

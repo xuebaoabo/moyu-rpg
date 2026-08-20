@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "skills": [
+    {
+      "id": "warrior_heavy_slash",
+      "display_name_zh": "重斩",
+      "profession_id": "warrior",
+      "slot_id": "primary",
+      "cooldown_seconds": 4.0,
+      "damage_coefficient": 1.8,
+      "hit_count": 1,
+      "can_crit": true
+    },
+    {
+      "id": "ranger_rapid_shot",
+      "display_name_zh": "连射",
+      "profession_id": "ranger",
+      "slot_id": "primary",
+      "cooldown_seconds": 4.5,
+      "damage_coefficient": 0.7,
+      "hit_count": 3,
+      "can_crit": true
+    },
+    {
+      "id": "mage_fireball",
+      "display_name_zh": "火球术",
+      "profession_id": "mage",
+      "slot_id": "primary",
+      "cooldown_seconds": 5.5,
+      "damage_coefficient": 2.2,
+      "hit_count": 1,
+      "can_crit": true,
+      "status_on_hit_id": "burn"
+    }
+  ],
+  "statuses": [
+    {
+      "id": "burn",
+      "display_name_zh": "灼烧",
+      "type": "damage_over_time",
+      "duration_seconds": 4.0,
+      "tick_interval_seconds": 1.0,
+      "damage_coefficient": 0.25,
+      "can_crit": false,
+      "source_stat_id": "atk",
+      "penetration_stat_id": "penetration",
+      "multiplier_stat_ids": [
+        "skill_damage_multiplier",
+        "burn_damage_multiplier"
+      ],
+      "stacking_rule": "refresh",
+      "refresh_resets_next_tick": false
+    }
+  ]
+}

@@ -14,6 +14,8 @@ func run() -> void:
 	var professions_config: Dictionary = repository.get_config("professions")
 	var affixes_config: Dictionary = repository.get_config("affixes")
 	var loot_config: Dictionary = repository.get_config("loot")
+	var combat_runtime_config: Dictionary = repository.get_config("combat_runtime")
+	var skills_config: Dictionary = repository.get_config("skills")
 	assert_equal(stages_config.get("runtime_source"), "stages", "stages array is runtime source")
 	assert_equal((stages_config.get("stages", []) as Array).size(), 50, "loads 50 stages")
 	assert_equal((slots_config.get("slots", []) as Array).size(), 8, "loads 8 equipment slots")
@@ -23,6 +25,8 @@ func run() -> void:
 	assert_equal((affixes_config.get("affixes", []) as Array).size(), 15, "loads 15 affixes")
 	assert_equal((affixes_config.get("tiers", []) as Array).size(), 5, "loads 5 affix tiers")
 	assert_equal((equipment_config.get("qualities", []) as Array).size(), 4, "loads 4 qualities")
+	assert_equal((skills_config.get("skills", []) as Array).size(), 3, "loads 3 M1 primary skills")
+	assert_equal((skills_config.get("statuses", []) as Array).size(), 1, "loads the M1 burn status")
 	assert_equal(
 		(affixes_config.get("legendary_rules", []) as Array).size(),
 		8,
@@ -32,6 +36,18 @@ func run() -> void:
 	assert_equal(repository.get_stage(50).get("hp"), 2662608, "stage 50 is available")
 	assert_equal(repository.get_stage(9).get("item_level_min"), 8, "elite item level minimum")
 	assert_equal(repository.get_stage(10).get("item_level_min"), 10, "boss item level minimum")
+	assert_equal(combat_runtime_config.get("balance_version"), "0.1.1", "combat runtime keeps the balance bundle version")
+	assert_approx(float(combat_runtime_config.get("default_enemy_aps", 0.0)), 1.0, "M1 enemy APS baseline")
+	assert_approx(float(combat_runtime_config.get("max_battle_duration_seconds", 0.0)), 600.0, "M1 timeout baseline")
+	assert_equal(int(combat_runtime_config.get("max_processed_events", 0)), 100000, "M1 event safety limit")
+	var priority_ids: Array[String] = []
+	for priority_value in combat_runtime_config.get("same_timestamp_priorities", []):
+		priority_ids.append(String((priority_value as Dictionary).get("id", "")))
+	assert_equal(
+		priority_ids,
+		["status_tick", "player_skill", "player_basic_attack", "enemy_basic_attack", "status_expire"],
+		"same-timestamp priorities match the formal M1 order"
+	)
 	_assert_stage_baseline(stages_config, loot_config)
 	_assert_generated_item_level_coverage(stages_config, affixes_config)
 	_assert_equipment_baseline(slots_config, equipment_config, affixes_config, loot_config)

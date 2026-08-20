@@ -16,6 +16,13 @@ const SUPPORTED_STAT_IDS := {
 }
 const SUPPORTED_MODIFIER_OPERATIONS := {"add": true, "multiply": true}
 const SUPPORTED_AFFIX_VALUE_KINDS := {"flat": true, "ratio": true, "max_hp_ratio": true}
+const REQUIRED_COMBAT_PRIORITY_IDS := {
+	"status_tick": true,
+	"player_skill": true,
+	"player_basic_attack": true,
+	"enemy_basic_attack": true,
+	"status_expire": true,
+}
 
 
 static func validate_all(configs: Dictionary) -> Array[String]:
@@ -29,6 +36,8 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	var affixes := _as_dictionary(configs.get("affixes", {}))
 	var professions := _as_dictionary(configs.get("professions", {}))
 	var loot := _as_dictionary(configs.get("loot", {}))
+	var combat_runtime := _as_dictionary(configs.get("combat_runtime", {}))
+	var skills := _as_dictionary(configs.get("skills", {}))
 	_validate_core_stats(core_stats, errors)
 	_validate_progression(progression, errors)
 	_validate_stages(stages, errors)
@@ -37,6 +46,8 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	_validate_affixes(affixes, errors)
 	_validate_professions(professions, progression, errors)
 	_validate_loot(loot, errors)
+	_validate_combat_runtime(combat_runtime, errors)
+	_validate_skills(skills, professions, errors)
 	_validate_cross_config(stages, equipment, affixes, loot, errors)
 	return errors
 
@@ -208,8 +219,9 @@ static func _validate_stages(config: Dictionary, errors: Array[String]) -> void:
 		var enemy_type_id := String(entry.get("enemy_type_id", ""))
 		if not enemy_type_id.is_empty() and not enemy_type_ids.has(enemy_type_id):
 			errors.append("%s.enemy_type_id: unknown enemy type '%s'" % [path, enemy_type_id])
+		_require_positive_number(entry, "hp", path, errors)
 		for numeric_key in [
-			"hp", "atk", "def", "exp_reward", "gold_reward", "cultivation_reward"
+			"atk", "def", "exp_reward", "gold_reward", "cultivation_reward"
 		]:
 			_require_non_negative_number(entry, numeric_key, path, errors)
 		for item_level_key in ["item_level_min", "item_level_max"]:
@@ -576,6 +588,144 @@ static func _validate_loot(config: Dictionary, errors: Array[String]) -> void:
 	_require_ratio(boss_first_kill, "legendary_chance", "loot.boss_first_kill", errors)
 
 
+static func _validate_combat_runtime(
+	config: Dictionary, errors: Array[String]
+) -> void:
+	for key in ["default_enemy_aps", "max_battle_duration_seconds", "time_epsilon"]:
+		_require_positive_number(config, key, "combat_runtime", errors)
+	_require_integer_at_least(config, "max_processed_events", "combat_runtime", 1, errors)
+	var priority_ids := _validate_id_array(
+		config.get("same_timestamp_priorities"),
+		"combat_runtime.same_timestamp_priorities",
+		errors
+	)
+	for required_id in REQUIRED_COMBAT_PRIORITY_IDS:
+		if not priority_ids.has(required_id):
+			errors.append(
+				"combat_runtime.same_timestamp_priorities: missing priority '%s'"
+				% required_id
+			)
+	for priority_id in priority_ids:
+		if not REQUIRED_COMBAT_PRIORITY_IDS.has(priority_id):
+			errors.append(
+				"combat_runtime.same_timestamp_priorities: unsupported priority '%s'"
+				% priority_id
+			)
+	var priorities_value: Variant = config.get("same_timestamp_priorities")
+	if typeof(priorities_value) != TYPE_ARRAY:
+		return
+	var seen_orders: Dictionary = {}
+	var priorities: Array = priorities_value
+	for index in range(priorities.size()):
+		if typeof(priorities[index]) != TYPE_DICTIONARY:
+			continue
+		var priority: Dictionary = priorities[index]
+		var path := "combat_runtime.same_timestamp_priorities[%d]" % index
+		_require_integer_at_least(priority, "order", path, 0, errors)
+		if not _is_integer_value(priority.get("order")):
+			continue
+		var order := int(priority["order"])
+		if seen_orders.has(order):
+			errors.append("%s.order: duplicate priority order %d" % [path, order])
+		else:
+			seen_orders[order] = true
+
+
+static func _validate_skills(
+	config: Dictionary, professions_config: Dictionary, errors: Array[String]
+) -> void:
+	_validate_id_array(config.get("skills"), "skills.skills", errors)
+	var status_ids := _validate_id_array(config.get("statuses"), "skills.statuses", errors)
+	var profession_ids := _id_set(professions_config.get("professions"))
+	var profession_slots: Dictionary = {}
+	var skills_value: Variant = config.get("skills")
+	if typeof(skills_value) == TYPE_ARRAY:
+		var skills: Array = skills_value
+		for index in range(skills.size()):
+			if typeof(skills[index]) != TYPE_DICTIONARY:
+				continue
+			var skill: Dictionary = skills[index]
+			var path := "skills.skills[%d]" % index
+			_require_non_empty_string(skill, "profession_id", path, errors)
+			var profession_id := String(skill.get("profession_id", ""))
+			if not profession_id.is_empty() and not profession_ids.has(profession_id):
+				errors.append("%s.profession_id: unknown profession '%s'" % [path, profession_id])
+			_require_non_empty_string(skill, "slot_id", path, errors)
+			var slot_id := String(skill.get("slot_id", ""))
+			if not slot_id.is_empty() and slot_id != "primary":
+				errors.append("%s.slot_id: M1 only supports 'primary'" % path)
+			var profession_slot_id := "%s:%s" % [profession_id, slot_id]
+			if not profession_id.is_empty() and not slot_id.is_empty():
+				if profession_slots.has(profession_slot_id):
+					errors.append("%s: duplicate profession/slot '%s'" % [path, profession_slot_id])
+				else:
+					profession_slots[profession_slot_id] = true
+			_require_positive_number(skill, "cooldown_seconds", path, errors)
+			_require_non_negative_number(skill, "damage_coefficient", path, errors)
+			_require_integer_at_least(skill, "hit_count", path, 1, errors)
+			_require_bool(skill, "can_crit", path, errors)
+			if skill.has("status_on_hit_id"):
+				_require_non_empty_string(skill, "status_on_hit_id", path, errors)
+				var status_id := String(skill.get("status_on_hit_id", ""))
+				if not status_id.is_empty() and not status_ids.has(status_id):
+					errors.append("%s.status_on_hit_id: unknown status '%s'" % [path, status_id])
+	var statuses_value: Variant = config.get("statuses")
+	if typeof(statuses_value) != TYPE_ARRAY:
+		return
+	var statuses: Array = statuses_value
+	for index in range(statuses.size()):
+		if typeof(statuses[index]) != TYPE_DICTIONARY:
+			continue
+		var status: Dictionary = statuses[index]
+		var path := "skills.statuses[%d]" % index
+		_require_non_empty_string(status, "type", path, errors)
+		if String(status.get("type", "")) != "damage_over_time":
+			errors.append("%s.type: M1 only supports 'damage_over_time'" % path)
+		_require_positive_number(status, "duration_seconds", path, errors)
+		_require_positive_number(status, "tick_interval_seconds", path, errors)
+		if (
+			_is_number(status.get("duration_seconds"))
+			and _is_number(status.get("tick_interval_seconds"))
+			and float(status["duration_seconds"]) < float(status["tick_interval_seconds"])
+		):
+			errors.append("%s: duration_seconds must be at least tick_interval_seconds" % path)
+		_require_non_negative_number(status, "damage_coefficient", path, errors)
+		_require_bool(status, "can_crit", path, errors)
+		for stat_key in ["source_stat_id", "penetration_stat_id"]:
+			_require_non_empty_string(status, stat_key, path, errors)
+			var stat_id := String(status.get(stat_key, ""))
+			if not stat_id.is_empty() and not SUPPORTED_STAT_IDS.has(stat_id):
+				errors.append("%s.%s: unsupported stat '%s'" % [path, stat_key, stat_id])
+		_validate_supported_stat_id_array(
+			status.get("multiplier_stat_ids"), path + ".multiplier_stat_ids", errors
+		)
+		_require_non_empty_string(status, "stacking_rule", path, errors)
+		if String(status.get("stacking_rule", "")) != "refresh":
+			errors.append("%s.stacking_rule: M1 only supports 'refresh'" % path)
+		_require_bool(status, "refresh_resets_next_tick", path, errors)
+
+
+static func _validate_supported_stat_id_array(
+	value: Variant, path: String, errors: Array[String]
+) -> void:
+	if typeof(value) != TYPE_ARRAY:
+		errors.append("%s: expected an array" % path)
+		return
+	var stat_ids: Array = value
+	var seen: Dictionary = {}
+	for index in range(stat_ids.size()):
+		if typeof(stat_ids[index]) != TYPE_STRING or String(stat_ids[index]).is_empty():
+			errors.append("%s[%d]: expected a non-empty string" % [path, index])
+			continue
+		var stat_id := String(stat_ids[index])
+		if not SUPPORTED_STAT_IDS.has(stat_id):
+			errors.append("%s[%d]: unsupported stat '%s'" % [path, index, stat_id])
+		if seen.has(stat_id):
+			errors.append("%s[%d]: duplicate stat '%s'" % [path, index, stat_id])
+		else:
+			seen[stat_id] = true
+
+
 static func _validate_cross_config(
 	stages_config: Dictionary,
 	equipment_config: Dictionary,
@@ -812,6 +962,13 @@ static func _require_non_empty_string(
 		errors.append("%s.%s: expected a string" % [path, key])
 	elif String(container[key]).is_empty():
 		errors.append("%s.%s: must not be empty" % [path, key])
+
+
+static func _require_bool(
+	container: Dictionary, key: String, path: String, errors: Array[String]
+) -> void:
+	if not container.has(key) or typeof(container[key]) != TYPE_BOOL:
+		errors.append("%s.%s: expected a boolean" % [path, key])
 
 
 static func _as_dictionary(value: Variant) -> Dictionary:

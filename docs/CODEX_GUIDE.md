@@ -34,7 +34,7 @@
 
 ## 3. 当前正式设计版本
 
-- GDD 结构基线：v0.1.1
+- GDD 结构基线：v0.1.2
 - M1 战斗运行时规格：v0.1.2
 - 当前 M1 规格：`docs/M1_COMBAT_SPEC_V0.1.2.md`
 - 数值基线：v0.1.1
@@ -47,7 +47,7 @@ Codex 开始 M1 前必须依次阅读：
 3. `docs/PROJECT_GDD.md`
 4. `docs/BALANCE_V0.1.1.md`
 5. `docs/CODEX_GUIDE.md`
-6. `docs/IMPLEMENTATION_PLAN_V0.1.1.md`
+6. `docs/M1_IMPLEMENTATION_PLAN_V0.1.2.md`
 7. 对应 GitHub Issue
 
 ## 4. 目录约定

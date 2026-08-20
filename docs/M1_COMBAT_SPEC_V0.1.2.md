@@ -414,6 +414,8 @@ DPS 正式使用：
 
 不把 overkill 算进实际 DPS。
 
+当 `duration_seconds <= time_epsilon` 时，`average_dps = 0.0`。这里的 `0.0` 是“战斗瞬间结束，平均战斗 DPS 无可定义值”的 sentinel，不表示真实 DPS 为 0。未来 UI 应显示“瞬杀”，而不是“0 DPS”；M1 本轮不实现该 UI。
+
 ---
 
 # 7. RNG 规则

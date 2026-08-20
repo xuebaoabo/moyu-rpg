@@ -54,10 +54,14 @@ func real_cooldown(base_cooldown: float, haste: float) -> float:
 	return base_cooldown / (1.0 + capped_haste)
 
 
+func capped_attacks_per_second(attacks_per_second: float) -> float:
+	return clampf(attacks_per_second, 0.0, _cap("aps"))
+
+
 func expected_dps(
 	attack: float, attacks_per_second: float, crit_rate: float, crit_damage_multiplier: float
 ) -> float:
-	var capped_aps := clampf(attacks_per_second, 0.0, _cap("aps"))
+	var capped_aps := capped_attacks_per_second(attacks_per_second)
 	var capped_crit_rate := clampf(crit_rate, 0.0, _cap("crit_rate"))
 	return (
 		maxf(0.0, attack)

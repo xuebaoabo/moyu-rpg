@@ -26,6 +26,8 @@ func run() -> void:
 		combat_math.real_cooldown(10.0, 0.5), 10.0 / 1.5, "haste shortens cooldown"
 	)
 	assert_approx(combat_math.real_cooldown(10.0, 2.0), 5.0, "haste respects 100 percent cap")
+	assert_approx(combat_math.capped_attacks_per_second(1.25), 1.25, "APS below cap is unchanged")
+	assert_approx(combat_math.capped_attacks_per_second(10.0), 5.0, "runtime APS uses the formal cap")
 	assert_approx(combat_math.expected_dps(10.0, 1.0, 0.05, 1.5), 10.25, "initial expected DPS")
 	assert_approx(combat_math.expected_dps(10.0, 10.0, 0.0, 1.5), 50.0, "APS respects cap")
 	assert_approx(combat_math.effective_hp(120.0, 5.0), 126.0, "initial effective HP")

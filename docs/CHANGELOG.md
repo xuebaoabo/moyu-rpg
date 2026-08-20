@@ -19,6 +19,7 @@
 - 确定同时间戳优先级：DOT Tick → 玩家技能 → 玩家普攻 → 敌人普攻 → 状态过期。
 - 确定每个伤害 packet 后立即检查死亡；死亡后同时间戳未执行事件取消，不做双方同时死亡批量结算。
 - 确定伤害与 HP 运行时使用浮点，DPS 使用 effective damage，不计 overkill。
+- 明确 `duration_seconds <= time_epsilon` 的瞬杀场景使用 `average_dps = 0.0` 作为平均 DPS 无可定义的 sentinel；未来 UI 应显示“瞬杀”，而不是把它解释为真实的 0 DPS。
 - 确定 CombatEvent / CombatResult 的最低字段与统计口径。
 - 确定所有战斗随机通过可注入 GameRNG/seed；未来战斗、掉落、词条使用独立随机流。
 - 增加 600 秒单场技术 timeout，避免异常配置造成无限循环。

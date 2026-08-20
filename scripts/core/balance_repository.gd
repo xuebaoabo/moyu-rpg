@@ -13,6 +13,8 @@ const CONFIG_FILES := [
 	{ "id": "affixes", "file_name": "affixes.json" },
 	{ "id": "professions", "file_name": "professions.json" },
 	{ "id": "loot", "file_name": "loot.json" },
+	{ "id": "combat_runtime", "file_name": "combat_runtime.json" },
+	{ "id": "skills", "file_name": "skills.json" },
 ]
 
 var errors: Array[String] = []

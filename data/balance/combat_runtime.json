@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "default_enemy_aps": 1.0,
+  "max_battle_duration_seconds": 600.0,
+  "time_epsilon": 0.000000001,
+  "max_processed_events": 100000,
+  "same_timestamp_priorities": [
+    { "id": "status_tick", "order": 10 },
+    { "id": "player_skill", "order": 20 },
+    { "id": "player_basic_attack", "order": 30 },
+    { "id": "enemy_basic_attack", "order": 40 },
+    { "id": "status_expire", "order": 50 }
+  ]
+}

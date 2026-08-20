@@ -1,0 +1,104 @@
+class_name CombatState
+extends RefCounted
+
+var simulation_time: float = 0.0
+var player: Dictionary = {}
+var enemy: Dictionary = {}
+var skill: Dictionary = {}
+var next_player_basic_attack_time: float = INF
+var next_enemy_basic_attack_time: float = INF
+var next_skill_ready_time: float = INF
+var active_statuses: Dictionary = {}
+var event_sequence: int = 0
+var events: Array = []
+var metrics: Dictionary = {}
+var battle_status: String = "not_started"
+var processed_internal_events: int = 0
+var seed: int = 0
+
+
+func initialize(
+	player_stats: Dictionary,
+	profession_id: String,
+	profession_level: int,
+	enemy_snapshot: Dictionary,
+	skill_config: Dictionary,
+	battle_seed: int
+) -> void:
+	simulation_time = 0.0
+	player = _create_player_snapshot(player_stats, profession_id, profession_level)
+	enemy = _create_enemy_snapshot(enemy_snapshot)
+	skill = skill_config.duplicate(true)
+	next_player_basic_attack_time = INF
+	next_enemy_basic_attack_time = INF
+	next_skill_ready_time = 0.0 if not skill.is_empty() else INF
+	active_statuses = {}
+	event_sequence = 0
+	events = []
+	metrics = {
+		"player_effective_damage": 0.0,
+		"enemy_effective_damage": 0.0,
+		"player_basic_attack_count": 0,
+		"enemy_basic_attack_count": 0,
+		"skill_cast_count": 0,
+		"critical_hit_count": 0,
+		"damage_packet_count": 0,
+	}
+	battle_status = "running"
+	processed_internal_events = 0
+	seed = battle_seed
+
+
+func next_event_sequence() -> int:
+	event_sequence += 1
+	return event_sequence
+
+
+func get_events_as_dictionaries() -> Array[Dictionary]:
+	var copies: Array[Dictionary] = []
+	for event_value in events:
+		copies.append(event_value.to_dictionary())
+	return copies
+
+
+static func _create_player_snapshot(
+	stats: Dictionary, profession_id: String, profession_level: int
+) -> Dictionary:
+	return {
+		"unit_id": "player",
+		"max_hp": maxf(0.0, float(stats.get("hp", 0.0))),
+		"current_hp": maxf(0.0, float(stats.get("hp", 0.0))),
+		"atk": maxf(0.0, float(stats.get("atk", 0.0))),
+		"def": maxf(0.0, float(stats.get("def", 0.0))),
+		"aps": maxf(0.0, float(stats.get("aps", 0.0))),
+		"crit_rate": float(stats.get("crit_rate", 0.0)),
+		"crit_damage_multiplier": maxf(
+			0.0, float(stats.get("crit_damage_multiplier", 0.0))
+		),
+		"penetration": maxf(0.0, float(stats.get("penetration", 0.0))),
+		"haste": maxf(0.0, float(stats.get("haste", 0.0))),
+		"skill_damage_multiplier": maxf(
+			0.0, float(stats.get("skill_damage_multiplier", 0.0))
+		),
+		"burn_damage_multiplier": maxf(
+			0.0, float(stats.get("burn_damage_multiplier", 0.0))
+		),
+		"profession_id": profession_id,
+		"profession_level": profession_level,
+	}
+
+
+static func _create_enemy_snapshot(enemy_snapshot: Dictionary) -> Dictionary:
+	var maximum_hp := maxf(0.0, float(enemy_snapshot.get("max_hp", 0.0)))
+	return {
+		"unit_id": String(enemy_snapshot.get("unit_id", "enemy")),
+		"stage_number": int(enemy_snapshot.get("stage_number", 0)),
+		"enemy_type_id": String(enemy_snapshot.get("enemy_type_id", "")),
+		"max_hp": maximum_hp,
+		"current_hp": clampf(
+			float(enemy_snapshot.get("current_hp", maximum_hp)), 0.0, maximum_hp
+		),
+		"atk": maxf(0.0, float(enemy_snapshot.get("atk", 0.0))),
+		"def": maxf(0.0, float(enemy_snapshot.get("def", 0.0))),
+		"aps": maxf(0.0, float(enemy_snapshot.get("aps", 0.0))),
+	}

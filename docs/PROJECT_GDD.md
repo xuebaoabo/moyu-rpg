@@ -1,6 +1,6 @@
 # 《摸鱼修炼录》项目设计文档（GDD）
 
-**文档版本：v0.1.1**
+**文档版本：v0.1.2**
 **基线日期：2026-08-19**  
 **状态：第一版可运行规则基线**
 
@@ -104,7 +104,7 @@ Alpha v0.1 暂不加入：命中、闪避、格挡、韧性、元素抗性。
 
 技能伤害：
 
-`RawDamage = ATK × SkillCoefficient`
+`RawDamage = ATK × SkillCoefficient × SkillDamageMultiplier`
 
 有效防御：
 
@@ -137,6 +137,59 @@ Alpha v0.1 暂不加入：命中、闪避、格挡、韧性、元素抗性。
 `10秒技能 → 6.67秒`
 
 首版技能急速上限：100%。
+
+## 4.3 M1 单场战斗运行时
+
+M1 战斗内核采用事件驱动模拟时间轴，维护独立的 `simulation_time_seconds`，不以 `_process()`、动画帧、物理帧或 UI 刷新决定伤害时机。CombatEngine 同时支持：
+
+- `advance(delta_seconds)`：供未来实时显示按任意刷新频率推进。
+- `run_to_completion()`：直接跳到下一战斗事件，供测试、调试和未来快速模拟使用。
+
+同一玩家战斗快照、敌人、技能配置和 RNG seed，在 10 / 30 / 60 FPS 与 `run_to_completion()` 下必须得到相同结果和规范化事件序列。
+
+战斗开始时复制玩家最终属性和敌人属性形成独立 CombatState。战斗中的外部升级、职业切换或后续装备变化不能修改当前场，只从下一场生效。CombatEngine 只负责单场战斗并输出 CombatResult 与 CombatEvent；奖励、掉落、推关、复活、Boss 首杀和离线结算由更高层系统处理。
+
+CombatEvent 至少包含严格递增的 `sequence`、非递减的 `sim_time`、事件类型、来源、目标和 payload。UI 只能消费事件，不能通过动画回调反写战斗结果。
+
+## 4.4 攻击调度与确定性顺序
+
+- 玩家普通攻击间隔为 `1 / CappedAPS`；APS <= 0 时不调度普通攻击。
+- 玩家第一发普通攻击发生在一个完整攻击间隔后，不在 t=0 立即发生。
+- M1 敌人默认 APS=1.0，因此第一发普通攻击为 t=1.0；该 APS 来自运行时配置。
+- 第一主动技能在 t=0 Ready 并自动释放；技能冷却从实际释放时刻开始。
+- 技能与普通攻击使用独立计时器，释放技能不会推迟已经安排好的普通攻击。
+
+同一模拟时间戳固定按以下顺序结算：
+
+1. DOT / `status_tick`
+2. 玩家主动技能
+3. 玩家普通攻击
+4. 敌人普通攻击
+5. `status_expire`
+
+每个伤害 packet 后立即检查死亡并将 HP clamp 到 0；死亡后，同时间戳尚未执行的攻击全部取消。因此玩家与敌人普通攻击同时时，玩家先击杀敌人后，敌人本次攻击不会发生。
+
+HP、伤害和中间计算使用浮点数。`attempted_damage` 表示公式伤害，`effective_damage` 表示目标实际损失的 HP；DPS 使用 `TotalEffectiveDamage / BattleDuration`，不计 overkill。当 `duration_seconds <= time_epsilon` 时，`average_dps = 0.0`，作为“瞬杀、平均战斗 DPS 无可定义值”的 sentinel，并不表示真实 DPS 为 0；未来 UI 应显示“瞬杀”而不是“0 DPS”。
+
+所有战斗随机必须由独立 GameRNG/seed 注入。每个实际执行且允许暴击的伤害 packet 恰好消耗一次暴击 roll；不可暴击的 DOT 和 M1 敌人普通攻击不消耗 roll。Combat RNG 与未来 Loot/Affix RNG 使用不同随机流。
+
+单场战斗的技术安全 timeout 为 600 秒模拟时间，超时结果明确为 `timeout`。该安全阀不等于 Boss 战 180 秒的未来 UI 提示规则。
+
+## 4.5 M1 第一主动技能
+
+M1 只实现三个基础职业的第一个主动技能，技能数据必须配置化：
+
+- 战士重斩：4.0 秒基础 CD，单段 180% ATK，可暴击。
+- 游侠连射：4.5 秒基础 CD，同一时间戳按 hit 1 → 2 → 3 结算 3 × 70% ATK，每段独立暴击；目标中途死亡后不执行后续段，也不再消耗 RNG。
+- 法师火球术：5.5 秒基础 CD，直接伤害 220% ATK，可暴击；命中且目标仍存活时施加 4 秒灼烧。
+
+灼烧每秒基础伤害为：
+
+`ATK_snapshot × 0.25 × SkillDamageMultiplier_snapshot × BurnDamageMultiplier_snapshot`
+
+灼烧在施加后的 t+1 / t+2 / t+3 / t+4 结算，共 4 Tick，默认不能暴击。施加或刷新时快照来源 ATK、PEN、技能伤害倍率和灼烧倍率；每次 Tick 使用目标当前 DEF。重复施加同来源 `burn` 时刷新到期时间并更新来源快照，但不重置已经存在的下一次 Tick 节奏。
+
+M1 不实现第二主动技能、职业战斗被动、传奇词条或 Boss 特殊机制。
 
 ---
 
@@ -543,6 +596,8 @@ Boss：HP ×8、ATK ×1.60、DEF ×1.50。
 
 这些是 Alpha 首轮测试值，必须通过实际试玩后调整。
 
+M1 运行时由 StageRepository 直接读取 `stages.json`，再由 EnemyFactory 创建独立 EnemyState；不得在运行时重新套用上述基线公式覆盖关卡表。M1 敌人默认 APS=1.0，且无暴击、穿透、技能和特殊机制；默认 APS 必须来自战斗运行时配置，不得写死在 CombatEngine。
+
 ---
 
 # 25. 首版 Boss 机制
@@ -552,6 +607,8 @@ Boss：HP ×8、ATK ×1.60、DEF ×1.50。
 3. **遗迹守卫**：前 15 秒 DEF +50%，之后过载，受到伤害 +30%。
 4. **深渊猎手**：每次玩家暴击后，Boss 2 秒内 DEF +10%，可叠 5 层。
 5. **深渊看守**：每 20 秒获得 5 秒护盾，护盾存在期间受到伤害 -70%。
+
+以上 Boss 特殊机制不属于 M1。M1 Boss 只使用 `stages.json` 中的基础 HP / ATK / DEF 和默认 APS；后续机制通过 mechanic/component/strategy/registry 扩展，禁止在 CombatEngine 中按关卡编号硬编码特判。
 
 ---
 
