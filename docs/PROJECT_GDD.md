@@ -1,8 +1,10 @@
 # 《摸鱼修炼录》项目设计文档（GDD）
 
-**文档版本：v0.1.2**
-**基线日期：2026-08-19**  
-**状态：第一版可运行规则基线**
+**文档版本：v0.1.3**
+
+**基线日期：2026-08-20**
+
+**状态：M2 首个可玩竖切规则基线**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -191,18 +193,71 @@ M1 只实现三个基础职业的第一个主动技能，技能数据必须配�
 
 M1 不实现第二主动技能、职业战斗被动、传奇词条或 Boss 特殊机制。
 
+## 4.6 M2 跨战斗 Session 层
+
+M2 在 CombatEngine 之上新增独立的 BattleSessionController / BattleSessionState。CombatEngine 继续只负责一场战斗；Session application 层负责：
+
+- current stage、highest cleared 与 highest stable normal
+- 连续战斗、暂停、intermission 与复活 timer
+- 每场 CombatEngine / EnemyState / CombatState 的重新创建
+- 独立 session RNG 与每场 combat RNG
+- 首次通关推进、重复关刷取与 Stage 50 完成状态
+- Boss 连败、fallback 与 continue challenge
+- timeout technical stop
+- Session events 与 UI 可读状态
+- 当前 Engine CombatEvent cursor 与跨 battle 稳定 bridge queue
+
+UI 的 `_process(delta)` 只能调用 `BattleSessionController.advance(delta)`。Session 时间不得绑定动画或 FPS；一次 advance 跨过 battle / intermission / revive 边界时必须继续消费 leftover delta。同 CharacterState、Stage、profession、session seed 和用户输入序列，在 10 / 30 / 60 FPS 下必须得到相同 battle result / seed / Stage transition / Boss fallback / Session event 序列。
+
+M2 Session runtime 首轮参数：
+
+- victory 后 encounter transition：0.5 秒
+- defeat 后 revive：5.0 秒
+- Boss fallback 阈值：同一 Boss 连败 3 次
+- Boss Build 瓶颈提示：战斗模拟时间 180 秒
+- 单次 advance 使用足够高的 transition 技术 guard，首轮 10000
+
+0.5 秒正间隔是必要规则：M1 允许 t=0 技能瞬杀，没有正间隔会让低级关连续战斗在同一 Session timestamp 形成零时间循环。该值后续可依据试玩调整并记录 CHANGELOG。
+
+每场 encounter 先完成不消耗 session RNG 的 pre-flight：验证 Controller 依赖与 runtime config，读取并验证 Stage，构造合法玩家最终属性、存活 EnemyState 与职业第一技能。任一 pre-flight failure 直接 technical stop，不消耗 seed、不增加 attempt / battle serial、不产生 encounter started。
+
+Pre-flight 通过后，每个 start attempt 才从 session RNG 恰好取得一个 battle seed，创建独立 combat RNG / Engine。Seed 分配后不回滚、不复用；start attempt serial 立即增加。`start_battle()` 接受成功后才增加 battle serial、更新 last battle seed 并产生 encounter started；若 Engine 异常拒绝 start，已分配 seed 保持消耗，battle serial 不增加并进入 technical stop。不得复用上一场 mutable CombatState；玩家每场从最大 HP 开始，不继承残血。
+
+进行中的 battle 内，`current_stage_number` 必须始终等于 active encounter 的 Stage。continue challenge 只能登记下一 encounter 的 pending target，不得中途替换 Engine 或改写当前 Stage。
+
+## 4.7 CombatEvent 增量消费与 termination reason
+
+M2 保留 `CombatEngine.get_events()`，并增加 `get_events_since(sequence_exclusive)`：只返回 sequence 大于 cursor 的事件副本，无新事件返回空数组；sequence <= 0 返回已有全部事件。实现利用单场连续 sequence 直接定位起始 index。
+
+BattleSessionController 为 active Engine 维护 cursor，在 start 接受后、每次 Engine 推进后、解释结果前以及替换 / 释放 Engine 前 drain 新事件。每条事件进入 Session 级稳定 envelope，至少携带跨场 stream sequence、battle serial、固定 stage / battle seed、combat sequence 与完整 CombatEvent。`drain_pending_combat_events()` 返回 queue 的 deep copy 后清空；一次可以包含多个 battle serial。MainController 不追踪 per-engine cursor，只消费该 Session 出口，因此一次大 delta 跨多场也不能丢失旧 Engine 的事件。事件读取不得消耗 RNG 或改变模拟结果。
+
+M2 可以暂存完整 Session event history 供测试，但 UI 必须增量消费，不得每帧复制全部历史。长时间 soak / 后续里程碑前再落实 bounded history 或流式策略，本里程碑不提前实现复杂 ring buffer。
+
+CombatResult 增加 `termination_reason`，与 `battle_ended` event reason 一致，当前正式值包括 `unit_died`、`max_battle_duration`、`max_processed_events`。现有 outcome `victory / defeat / timeout` 不变。
+
+任何 timeout 在 Session 中一律是 technical stop：停止自动战斗、显示原因，不计 victory / defeat，不改变关卡进度，不增加 Boss 连败，不复活、不 fallback。180 秒 Boss 提示只显示“当前 Build 可能遇到瓶颈”，不结束战斗；M1 600 秒仍是单场技术上限。
+
+## 4.8 M2 里程碑范围
+
+M2 建立 1280 × 720 的最小简体中文 Main Scene，实时显示 CharacterState、玩家/敌人 HP、Stage、Session phase、Combat log 与战斗统计，并提供开始/暂停、继续挑战、职业选择和仅 Debug build 可见的调试面板。
+
+M2 普通战斗不结算角色经验、职业经验、金币、修为、Loot 或装备。已有 CharacterState 数值只用于显示与 Debug；奖励闭环、装备、存档、离线和正式 Boss mechanics 属于后续里程碑。
+
+DebugCharacterBuilder 以 global layer 为唯一权威，通过 Progression 配置派生 major realm / minor layer；不接受矛盾三元组。Debug Set Stage 采用无 active battle 才允许的方案 A，active battle 中必须返回 false，不能篡改 encounter identity。
+
 ---
 
 # 5. 战斗失败规则
 
-角色死亡：
+角色死亡无装备损坏、经验损失或金币损失。M2 跨场正式规则：
 
-- 无装备损坏。
-- 无经验损失。
-- 无金币损失。
-- 5 秒后复活。
-- 普通关卡继续刷。
-- Boss 连续失败 3 次后，自动退回最近已通关的普通关卡。
+- normal / elite defeat 不改变通关进度，进入 5 秒 revive，之后满 HP 重试同一 Stage。
+- Boss 第 1 / 2 次 defeat 各进入 5 秒 revive，之后重试同一 Boss。
+- Boss 第 3 次 defeat 仍先完成 5 秒 revive，再退回 `highest_stable_normal_stage`。
+- fallback 后 `progression_blocked_by_boss = true`，自动战斗重复该普通关，不会自行爬回 Elite / Boss。
+- 玩家点击“继续挑战”时，只登记 `pending_challenge_stage = highest_cleared_stage + 1`。当前 fallback battle 继续按原 Stage 结算；victory 的 0.5 秒 intermission 或 defeat 的 5 秒 revive 完成后，下一 encounter 边界才应用目标、清除 blocked / failure streak 并开始新 cycle。重复点击幂等；非 blocked 状态返回 false。
+
+首次 victory 仅在 `current_stage == highest_cleared + 1` 时提高 highest cleared；normal 首次通关同时更新 highest stable normal。首次通关在 0.5 秒 intermission 后推进下一 Stage。已通关关卡 victory 只在 0.5 秒后重复当前 Stage。Stage 50 首次胜利设置 progression complete，禁止 Stage 51，之后可以重复 Stage 50。
 
 ---
 
@@ -341,7 +396,7 @@ Alpha v0.1 采用确定性突破，不做纯 RNG 卡进度。
 2. 游侠
 3. 法师
 
-玩家可以在非 Boss 战斗中自由切换职业。职业拥有独立职业经验。
+玩家可以在非 Boss 战斗中自由切换职业。职业拥有独立职业经验。M2 中，进行中的 Boss battle 禁止切换；normal / elite battle 允许修改 CharacterState profession，但当前 CombatState snapshot 不变，新职业只从下一场 encounter 生效。idle / intermission / revive 期间也可切换，并从下一场生效。
 
 ---
 

@@ -21,19 +21,18 @@
 
 ## 2. 新会话接手顺序
 
-新的 ChatGPT / Codex 会话应先读本文件，然后阅读：
+M2 新会话接手顺序：
 
-1. `docs/DECISIONS.md`
-2. `docs/PROJECT_GDD.md`
-3. `docs/BALANCE_V0.1.1.md`
-4. `docs/CODEX_GUIDE.md`
-5. `docs/CHANGELOG.md`
+1. `docs/PROJECT_STATUS.md`
+2. `docs/DECISIONS.md`
+3. `docs/M2_VERTICAL_SLICE_SPEC_V0.1.3.md`
+4. `docs/PROJECT_GDD.md`
+5. `docs/BALANCE_V0.1.1.md`
+6. `docs/CODEX_GUIDE.md`
+7. `docs/M2_IMPLEMENTATION_PLAN_V0.1.3.md`
+8. 对应 M2 GitHub Issue（Issue #3 尚未创建，当前处于设计 Review）
 
-M1 的历史规格、实施计划和 Review 记录分别保存在：
-
-- `docs/M1_COMBAT_SPEC_V0.1.2.md`
-- `docs/M1_IMPLEMENTATION_PLAN_V0.1.2.md`
-- GitHub Issue #2：`M1: 敌人与确定性单场自动战斗`
+M1 的历史规格、实施计划和 Review 记录继续保存在 `docs/M1_COMBAT_SPEC_V0.1.2.md`、`docs/M1_IMPLEMENTATION_PLAN_V0.1.2.md` 和已关闭的 GitHub Issue #2。
 
 若本文件与正式设计文档冲突，以正式设计文档为准；本文件只负责状态导航。
 
@@ -139,7 +138,39 @@ GitHub Issue #2：**Closed / completed**
 
 ---
 
-## 7. GitHub main 状态
+## 7. 当前阶段：M2 Design / Review
+
+状态：**Design Review APPROVED — 等待文档 commit / push 与 Issue #3 创建；禁止开始 runtime**
+
+M2 正式规格：
+
+`docs/M2_VERTICAL_SLICE_SPEC_V0.1.3.md`
+
+M2 实施计划：
+
+`docs/M2_IMPLEMENTATION_PLAN_V0.1.3.md`
+
+M2 设计目标是首个功能性可玩竖切，包括最小中文 UI、M1 实时接入、跨场 Session、连续推进、复活、Boss fallback、继续挑战、职业切换与 Debug Panel。
+
+当前设计边界：
+
+- CombatEngine 继续只负责单场战斗。
+- M2 不发经验、职业经验、金币、修为或 Loot。
+- M2 不实现装备、存档、离线、正式 Boss mechanics 或 M3 内容。
+- 当前只允许修改 `docs/`，不得创建 runtime、scene、JSON data 或测试代码。
+
+第一轮 Design Review 整改已同步进正式文档：
+
+- R1：Controller 跨 battle bridge CombatEvent，UI 不绑定 per-engine cursor。
+- R2：continue challenge 在 encounter 边界应用；active battle 禁止改 current stage；Debug Set Stage 采用无 active battle 才允许的方案 A。
+- R3：Encounter 先执行零 RNG pre-flight，再为每个 start attempt 分配不可回滚 / 复用的 seed。
+- DebugCharacterBuilder 以 global layer 为权威派生 realm / minor layer；Session history 的 UI 增量消费边界已明确。
+
+ChatGPT M2 Design Review 第二轮结论：**APPROVED**。
+
+---
+
+## 8. GitHub main 状态
 
 `main` 已包含：
 
@@ -147,29 +178,27 @@ GitHub Issue #2：**Closed / completed**
 - M1 正式规格与实施计划
 - M1 确定性单场战斗代码、配置、测试与 CLI Demo
 - M1 Review 整改及最终状态记录
+- M2 设计文档已 Approved，正在执行正式 commit / push；Issue #3 尚未创建
 
 ---
 
-## 8. 当前下一步（最重要）
+## 9. 当前下一步（最重要）
 
-M1 已正式完成。
+- M0：**Completed**
+- M1：**Completed**
+- M2：**Design Approved / Landing**
 
-下一阶段为 M2。
+当前唯一正确流程：
 
-本轮只完成 M1 状态收尾，不开始 M2。
+1. M2 Design Review 第二轮已 Approved。
+2. Codex 将正式设计文档 commit / push 到 `main`。
+3. Push 成功后创建 GitHub Issue #3。
+4. Issue 创建后再次同步本状态文档。
+5. Issue #3 / 开工架构 Review 通过后，才允许开始 M2 runtime。
 
-后续新会话应先读取 `docs/PROJECT_STATUS.md`，再开展 M2 设计与实现准备。
+**当前禁止开始 M2 代码。**
 
-在 M2 正式规格和实施计划完成设计定案前，不要自行开始 M2 代码实现。
-
----
-
-## 9. M1 第一轮 Review 后的非阻塞技术事项
-
-以下不属于本轮整改，不要顺手扩大范围：
-
-- CombatEngine 后续 Buff / Boss / 传奇机制不能继续无限塞进一个文件，需要在对应阶段再拆组件/策略。
-- M2 实时 UI 接入前，可考虑提供按 sequence 增量消费 CombatEvent 的接口，避免每帧复制完整历史事件。
+不得创建 `session_runtime.json`、scripts/session、Main Scene、UI、Debug Panel 或 M2 tests；不得开始 M3。
 
 ---
 

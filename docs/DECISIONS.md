@@ -241,3 +241,71 @@ CombatEngine 禁止使用全局不可控随机函数，必须接收独立 GameRN
 
 ### 影响
 M1 新增可注入 GameRNG，并提供同 seed 重放测试。跨 Godot 大版本保持历史 RNG 序列暂不作为 M1 要求。
+
+---
+
+## D-016：跨战斗流程由 BattleSessionController / application layer 管理
+
+**日期：2026-08-20**
+
+**状态：已采纳**
+
+### 决策
+CombatEngine 永远只负责单场战斗。当前关卡、最高通关、稳定普通关、连续战斗、intermission、复活、Boss 连败、fallback、继续挑战、跨场 seed 和 Session UI 状态全部由独立的 BattleSessionController / Session domain 管理。Active battle 期间 current stage 必须始终表示该 encounter；continue challenge 只能作为下一 encounter request，不能中途替换快照。
+
+### 原因
+单场战斗与跨场进度具有不同生命周期。若把推关、复活和 Boss 卡点塞回 CombatEngine，会破坏 M1 的可复现单场边界，并让未来奖励、离线、存档和 UI 难以复用同一战斗内核。
+
+### 影响
+M2 新增可脱离 UI 单元测试的 BattleSessionState / BattleSessionController。UI 只调用 SessionController 并消费状态和事件；CombatEngine 不读取最高关、连败或复活 timer。Controller 对 encounter 创建执行无 RNG pre-flight，再为每个通过 pre-flight 的 start attempt 分配一个不回滚、不复用的 seed；battle serial 只在 Engine 接受 start 后增加。
+
+---
+
+## D-017：连续战斗 Session 时间独立于 FPS，并使用正 encounter transition
+
+**日期：2026-08-20**
+
+**状态：已采纳**
+
+### 决策
+BattleSessionController 使用独立模拟时间和 `advance(delta_seconds)`。跨 battle / intermission / revive 边界必须继续消费 leftover delta；10 / 30 / 60 FPS 在同输入与同 seed 下得到相同跨场结果。胜利到下一场必须存在正 encounter transition，M2 首轮为 0.5 秒。
+
+### 原因
+M1 允许 t=0 主动技能瞬杀。若连续胜利之间没有正时间间隔，低级关卡可能在同一个 Session timestamp 无限创建 t=0 战斗；若丢弃跨 phase 的 leftover delta，不同 FPS 又会产生不同推进和复活结果。
+
+### 影响
+0.5 秒成为 `session_runtime` 的首轮正式参数，可在试玩后记录调整。单次 `advance` 还必须有足够高的 transition 技术 guard，但该 guard 不是玩法限制。由于一次 advance 可以跨多个 encounter，Controller 还必须在 Engine 替换前桥接完旧场事件，leftover delta 不能导致事件生命周期丢失。
+
+---
+
+## D-018：CombatEngine timeout 在 Session 中是技术停止，不是 gameplay defeat
+
+**日期：2026-08-20**
+
+**状态：已采纳**
+
+### 决策
+任何 CombatResult `outcome=timeout` 都使 Session 进入 `technical_stop`。`max_battle_duration`、`max_processed_events` 等 termination reason 不计 victory 或 defeat，不增加 Boss 连败，不修改进度，不触发 fallback、奖励或 5 秒复活。
+
+### 原因
+Timeout 表示配置、性能保护或逻辑安全阀被触发，并不证明角色在正式规则中被敌人击败。把技术异常当成玩家失败会污染关卡进度与 Boss 卡点数据，并隐藏真正的运行时问题。
+
+### 影响
+CombatResult 在 M2 增加稳定的 `termination_reason` 字段。Session 与 UI 必须显示明确技术原因，并等待用户或开发者处理后显式重新启动。
+
+---
+
+## D-019：实时 UI 增量消费 CombatEvent，不反向决定战斗结果
+
+**日期：2026-08-20**
+
+**状态：已采纳**
+
+### 决策
+CombatEngine 保留 `get_events()` 兼容接口，同时提供按严格递增 sequence 增量读取的 `get_events_since(sequence_exclusive)`。BattleSessionController 为 active Engine 维护内部 cursor，在每次推进后与替换 / 释放前 drain，并把事件包装为带 battle serial、固定 stage / seed、combat sequence 的 Session 级稳定 envelope。UI 只增量消费 Session 出口；返回值必须是 deep copy。UI、日志和动画不得修改 CombatState、消耗 RNG 或决定胜负。
+
+### 原因
+每帧复制完整事件历史会让实时 UI 的成本随战斗时长持续增长，也容易诱使 UI 根据显示状态反向控制战斗。M1 已有连续 sequence，能够提供高效、确定性的单场增量边界；但 Session 一次 advance 可替换 Engine，因此 per-engine UI cursor 不能保证旧场事件仍可取得。
+
+### 影响
+每开新战斗时由 Controller 重置内部 Engine cursor，MainController 不拥有 Engine 生命周期 cursor。`drain_pending_combat_events()` 可以一次返回多个 battle serial 并在 deep-copy 后清空 pending queue。Combat log 只保留有限显示窗口；M2 可暂存完整 Session event history 供测试，但 UI 必须增量消费，长期 soak 前需要 bounded 或流式策略。

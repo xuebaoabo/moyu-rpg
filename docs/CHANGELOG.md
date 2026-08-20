@@ -2,6 +2,43 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## v0.1.3 — 2026-08-20
+
+### 新增
+- 新增 `M2_VERTICAL_SLICE_SPEC_V0.1.3.md`，作为首个 Windows / Godot 功能性可玩竖切的正式设计基线。
+- 新增 `M2_IMPLEMENTATION_PLAN_V0.1.3.md`，将 M2 拆分为 M2-00～M2-09 的配置、Session、UI、Debug、测试和 smoke 任务。
+- 确定在 CombatEngine 之上新增可单元测试的 BattleSessionController / BattleSessionState；CombatEngine 继续永远只负责单场战斗。
+- 确定 Session 使用独立模拟时间与 `advance(delta)`，跨 battle / intermission / revive 边界必须继续消费 leftover delta。
+- 确定连续胜利之间使用正 encounter transition，M2 首轮正式值为 0.5 秒，避免 t=0 瞬杀形成零时间连续战斗循环。
+- 确定 5 秒 revive、同一 Boss 连败 3 次后退回 highest stable normal、fallback 后稳定重复刷取及 encounter-boundary continue challenge 规则。
+- 确定首次连续通关才提高 highest cleared；已通关关卡胜利继续原 Stage；Stage 50 完成后不创建 Stage 51。
+- 确定 Session RNG 与每场 combat RNG 分离；pre-flight 不消耗 seed，每个通过 pre-flight 的 start attempt 恰好分配一个不回滚、不复用的 battle seed。
+- 确定 CombatEngine 增加按 sequence 的单场 CombatEvent 增量读取接口，同时保留原 `get_events()`；BattleSessionController 负责跨场 drain 与稳定 envelope bridge。
+- 确定 CombatResult 增加 `termination_reason`；任何 timeout 在 Session 中都是 technical stop，不计玩家 defeat，不推动 Boss 连败、fallback、复活或关卡进度。
+- 确定 profession 在 normal / elite battle 中允许切换但只从下一场 snapshot 生效，进行中的 Boss battle 禁止切换。
+- 确定 Pause / Resume 冻结 CombatEngine、Session timer、session_time、RNG 与进度。
+- 确定 M2 最小简体中文 Main Scene、增量 Combat log、内部英文 ID / 中文显示名分离与 t=0“瞬杀”显示规则。
+- 确定仅 Debug build 可见的 DebugCharacterBuilder / Debug Panel；global layer 为权威并派生 realm / minor layer，active battle 禁止 Debug Set Stage；batch simulation 不污染 live state。
+- 增加 Session 10/30/60 FPS independence、leftover delta、t=0 跨场事件安全、seed pre-flight、timeout、Boss fallback、pending continue challenge、profession snapshot、pause 和 Debug isolation 验收 fixtures。
+
+### M2 Design Review 修正
+- R1：MainController 不再维护可被替换 Engine 的 cursor。Controller 在每次 Engine 推进后及释放前 drain CombatEvent，以 battle serial / stage / seed / combat sequence envelope 写入 Session 级 queue；一次大 delta 跨多场仍不得丢事件。
+- R2：active battle 内 current stage 必须与 encounter snapshot 一致。continue challenge 只登记 pending target，在当前 fallback battle 及 intermission / revive 完成后的下一 encounter 边界应用；重复点击幂等。
+- R2：Debug Set Stage 正式选择方案 A，仅无 active battle 时允许；active battle 中返回 false，不修改 Stage、snapshot 或 pending request。
+- R3：Encounter 创建拆为无 RNG pre-flight 与 seed allocation / start attempt。Pre-flight failure 消耗 0 seed；start rejection 保留已经消费的 1 个 seed，不回滚、不复用，battle serial 只在 start 被接受后增加。
+- Session event history 在 M2 可暂存用于测试，但 UI 必须增量消费；长期 soak / 后续里程碑前需要 bounded history 或流式策略。
+- DebugCharacterBuilder 不接受 global layer / major realm / minor layer 冲突三元组；以 global layer 为唯一权威，通过 Progression 配置派生其余字段。
+
+### 范围调整
+- M2 不结算角色经验、职业经验、金币、修为或战斗奖励，不实现 Loot、装备、存档、离线收益、正式 Boss mechanics、第二技能、职业战斗被动、传奇词条、正式办公模式、复杂动画或角色立绘。
+- `IMPLEMENTATION_PLAN_V0.1.1.md` 的 M2 内容保留为历史草案；与 v0.1.3 正式规格冲突时，以新规格为准。
+- 当前 CharacterState 的 level / exp / cultivation 可以显示或由 Debug 修改，但普通 M2 战斗不发放这些资源。
+
+### 备注
+- GDD 结构版本升级为 v0.1.3；Balance 数值基线保持 `BALANCE_V0.1.1.md` / shared `balance_version = 0.1.1`，未修改 M1 战斗公式或正式成长数值。
+- 0.5 秒 encounter transition 是 M2 session runtime 初始规则，后续允许根据试玩调整；任何调整必须同步设计 / 平衡变更日志。
+- `boss_bottleneck_hint_seconds = 180` 只显示 Build 瓶颈提示；M1 600 秒 CombatEngine timeout 仍是技术安全上限。
+
 ## v0.1.2 — 2026-08-19
 
 ### 新增
