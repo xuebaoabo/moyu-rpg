@@ -21,15 +21,19 @@
 
 ## 2. 新会话接手顺序
 
-新的 ChatGPT / Codex 会话应先读本文件，然后按当前阶段阅读：
+新的 ChatGPT / Codex 会话应先读本文件，然后阅读：
 
 1. `docs/DECISIONS.md`
-2. `docs/M1_COMBAT_SPEC_V0.1.2.md`
-3. `docs/PROJECT_GDD.md`
-4. `docs/BALANCE_V0.1.1.md`
-5. `docs/CODEX_GUIDE.md`
-6. `docs/M1_IMPLEMENTATION_PLAN_V0.1.2.md`
-7. GitHub Issue #2：`M1: 敌人与确定性单场自动战斗`
+2. `docs/PROJECT_GDD.md`
+3. `docs/BALANCE_V0.1.1.md`
+4. `docs/CODEX_GUIDE.md`
+5. `docs/CHANGELOG.md`
+
+M1 的历史规格、实施计划和 Review 记录分别保存在：
+
+- `docs/M1_COMBAT_SPEC_V0.1.2.md`
+- `docs/M1_IMPLEMENTATION_PLAN_V0.1.2.md`
+- GitHub Issue #2：`M1: 敌人与确定性单场自动战斗`
 
 若本文件与正式设计文档冲突，以正式设计文档为准；本文件只负责状态导航。
 
@@ -69,167 +73,94 @@ GitHub Issue #1 已关闭为 completed。
 
 ---
 
-## 4. 当前阶段：M1
+## 4. M1：敌人与确定性单场自动战斗
 
-### M1 正式目标
+状态：**Completed / Approved / 已合入 main**
 
-**敌人与确定性单场自动战斗**
+正式提交：
 
-正式规格：
+`fb148a7ae44309e91ec64b45b933f94aa912e9ca`
 
-`docs/M1_COMBAT_SPEC_V0.1.2.md`
+提交信息：
 
-GitHub Issue：#2
+`Implement M1 deterministic single-battle combat`
 
-M1 核心架构已经正式确定：
+M1 已包含：
 
-- event-driven simulated timeline
-- `advance(delta_seconds)` 与 `run_to_completion()` 共用同一事件调度路径
-- 与 UI / FPS / 动画解耦
-- 战斗开始时建立独立 player/enemy snapshot
-- StageRepository 直接读取 `stages.json`，不重新套公式
-- 每场战斗使用独立、可注入 RNG
-- 同时间戳有正式固定优先级
-- 每个 damage packet 后立即检查死亡
-- CombatEngine 只负责单场战斗，不负责奖励、推关、复活、掉落或离线收益
+- event-driven deterministic single-battle CombatEngine
+- `advance(delta_seconds)` 与 `run_to_completion()` 共用事件调度路径
+- 独立 CombatState snapshot、CombatEvent 和 CombatResult
+- StageRepository、EnemyFactory、SkillRepository 和可注入 GameRNG
+- 战士重斩、游侠连射、法师火球术与灼烧
+- CLI Battle Demo
+- M0 + M1 自动回归测试
 
-M1 第一主动技能：
-
-- 战士：重斩
-- 游侠：连射
-- 法师：火球术 + 灼烧
-
-M1 不包含：UI、自动推关、连续刷怪、5 秒复活、奖励、Loot、装备、存档、离线、Boss 特殊机制、第二技能、职业战斗被动、传奇词条。
+M1 未扩大到 UI、自动推关、连续刷怪、复活、奖励、Loot、装备、存档、离线或 Boss 特殊机制。
 
 ---
 
-## 5. GitHub main 与本地 working tree 的区别
+## 5. M1 最终测试与验证
 
-### GitHub `main` 当前已包含
+最终测试基线：
 
-- M0 正式代码
-- M1 正式设计规格
-- M1 实现计划
-- M1 相关 DECISIONS / CHANGELOG / CODEX_GUIDE 更新
-- Issue #2 及 Review 记录
-
-### 本地 Codex working tree（尚未 push）
-
-根据 2026-08-20 最新开发报告：
-
-- M1-01 ～ M1-08 已在本地实现
-- 尚未 commit
-- 尚未 push
-- 尚未开始 M2
-- `m1_review.patch` 已生成并经过 ChatGPT 第一轮代码 Review
-
-因此：**GitHub main 目前看不到最新 M1 运行时代码；不要仅根据 main 判断 M1 代码已经合入。**
-
----
-
-## 6. M1 本地第一版测试结果
-
-Codex 最新报告：
-
-- Godot 4.7.2
+- Godot `4.7.2.stable.official.ed1daf0bf`
 - 11 suites
-- 1671 assertions
+- 1720 assertions
 - 0 failures
-- M0 原 699 条基线断言继续保留并全部通过
 
-已验证：
+最终验证：
 
 - Golden Mini Battle 精确通过
-- 10 FPS / 30 FPS / 60 FPS / `run_to_completion()` 完整结果一致
-- same seed 可重放
-- 重斩、连射、火球、灼烧行为通过
-- 连射中途击杀后停止后续 hit，并停止额外 RNG 消耗
-- 灼烧 4 Tick、不暴击、不消耗 RNG
-- 灼烧刷新不重置现有 next tick cadence
-- DOT 同时间戳优先级正确
-- Snapshot isolation 通过
+- 10 FPS / 30 FPS / 60 FPS / `run_to_completion()` 完整结果与规范化事件序列一致
+- same-seed replay 通过
+- 三职业第一主动技能通过
+- Rapid Shot multi-hit / RNG 规则通过
+- Burn 4 ticks / no crit / no RNG / refresh cadence 通过
+- snapshot isolation 通过
 - 600 秒 timeout 通过
-- CLI Battle Demo 正常运行
+- R1 / R2 / R3 已完成
+- ChatGPT M1 第二轮代码 Review：**APPROVED**
+- CLI Battle Demo 通过
+- `git diff --check` 通过
 
 ---
 
-## 7. 当前 Review 状态
+## 6. M1 Review 状态
 
-M1 第一轮代码 Review 结论：
+M1 第一轮 Review 提出的 R1 / R2 / R3 已全部整改并通过自动测试：
 
-**Changes Requested — 架构通过，但暂时不能 commit。**
+- R1：禁止 0 HP 单位开始新战斗
+- R2：multi-hit damage packet 受 `max_processed_events` 技术 guard 约束
+- R3：t=0 瞬杀使用 `average_dps = 0.0` sentinel
 
-需要先修复以下 3 项：
+M1 第二轮代码 Review：**APPROVED**
 
-### R1：禁止 0 HP 单位开始新战斗
+GitHub Issue #2：**Closed / completed**
 
-要求：
+---
 
-- 新战斗玩家 max HP 必须 > 0
-- 敌人 max/current HP 必须 > 0
-- 非法输入时 `CombatEngine.start_battle()` 返回 false，不产生 `battle_started`
-- `stage.hp` 在 BalanceValidator 中必须严格 > 0
-- ATK / DEF 仍允许为 0
+## 7. GitHub main 状态
 
-### R2：`max_processed_events` 必须真正约束 multi-hit 内循环
+`main` 已包含：
 
-当前风险：
-
-- 一个 skill cast 可以包含异常巨大的 `hit_count`
-- 若 guard 只按 skill event 计数，multi-hit 内循环可以绕开技术安全阀
-
-要求：
-
-- 每个实际执行的 multi-hit packet 也必须受到有界 guard 保护，或采用等价安全机制
-- 不新增正式玩法 hit_count 上限
-- 正常 3-hit 连射行为和 RNG 规则不得改变
-- 未执行 hit 不得继续消耗 RNG
-
-### R3：正式补齐 t=0 瞬杀的 Average DPS 语义
-
-正式定案：
-
-当：
-
-`duration_seconds <= time_epsilon`
-
-则：
-
-`average_dps = 0.0`
-
-这里的 0.0 是“瞬间结束，平均战斗 DPS 无定义”的哨兵值，不代表真实 DPS 为 0。
-
-未来 UI 应显示“瞬杀”，而不是“0 DPS”。
-
-该规则需要同步到：
-
-- `docs/M1_COMBAT_SPEC_V0.1.2.md`
-- `docs/PROJECT_GDD.md`
-- `docs/CHANGELOG.md`
-
-并补 t=0 lethal fixture 的明确测试。
-
-以上 Review 已记录在 GitHub Issue #2。
+- M0 正式代码、配置、测试与文档
+- M1 正式规格与实施计划
+- M1 确定性单场战斗代码、配置、测试与 CLI Demo
+- M1 Review 整改及最终状态记录
 
 ---
 
 ## 8. 当前下一步（最重要）
 
-**不要开始 M2。**
+M1 已正式完成。
 
-当前唯一正确流程：
+下一阶段为 M2。
 
-1. 将 Issue #2 最新 Review 要求交给本地 Codex。
-2. Codex 修复 R1 / R2 / R3。
-3. 跑全部 M0 + M1 tests，必须 0 failures。
-4. 验证 Golden Mini Battle 不变。
-5. 验证 10/30/60 FPS + `run_to_completion()` 一致性不回归。
-6. 运行 CLI Demo。
-7. `git diff --check`。
-8. 生成完整 `m1_review_v2.patch`。
-9. 不 commit、不 push。
-10. 将 v2 patch 交给 ChatGPT 做第二轮 Review。
-11. 只有 Review Approved 后才允许 commit/push M1。
+本轮只完成 M1 状态收尾，不开始 M2。
+
+后续新会话应先读取 `docs/PROJECT_STATUS.md`，再开展 M2 设计与实现准备。
+
+在 M2 正式规格和实施计划完成设计定案前，不要自行开始 M2 代码实现。
 
 ---
 
