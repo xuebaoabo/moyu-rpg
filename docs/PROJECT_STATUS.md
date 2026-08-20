@@ -30,7 +30,7 @@ M2 新会话接手顺序：
 5. `docs/BALANCE_V0.1.1.md`
 6. `docs/CODEX_GUIDE.md`
 7. `docs/M2_IMPLEMENTATION_PLAN_V0.1.3.md`
-8. 对应 M2 GitHub Issue（Issue #3 尚未创建，当前处于设计 Review）
+8. GitHub Issue #3：`M2: 首个可玩竖切与跨战斗 Session`
 
 M1 的历史规格、实施计划和 Review 记录继续保存在 `docs/M1_COMBAT_SPEC_V0.1.2.md`、`docs/M1_IMPLEMENTATION_PLAN_V0.1.2.md` 和已关闭的 GitHub Issue #2。
 
@@ -138,9 +138,9 @@ GitHub Issue #2：**Closed / completed**
 
 ---
 
-## 7. 当前阶段：M2 Design / Review
+## 7. 当前阶段：M2 Design Complete / Architecture Review
 
-状态：**Design Review APPROVED — 等待文档 commit / push 与 Issue #3 创建；禁止开始 runtime**
+状态：**Design APPROVED / 已合入 main / Issue #3 Open — 等待开工架构 Review；禁止开始 runtime**
 
 M2 正式规格：
 
@@ -168,6 +168,14 @@ M2 设计目标是首个功能性可玩竖切，包括最小中文 UI、M1 实�
 
 ChatGPT M2 Design Review 第二轮结论：**APPROVED**。
 
+M2 正式设计 commit：
+
+`39b62840449f99b930a599b28c290af85955aa73`
+
+GitHub Issue #3：
+
+`https://github.com/xuebaoabo/moyu-rpg/issues/3`
+
 ---
 
 ## 8. GitHub main 状态
@@ -178,7 +186,8 @@ ChatGPT M2 Design Review 第二轮结论：**APPROVED**。
 - M1 正式规格与实施计划
 - M1 确定性单场战斗代码、配置、测试与 CLI Demo
 - M1 Review 整改及最终状态记录
-- M2 设计文档已 Approved，正在执行正式 commit / push；Issue #3 尚未创建
+- M2 v0.1.3 正式设计文档已通过 commit `39b62840449f99b930a599b28c290af85955aa73` 合入 `main`
+- GitHub Issue #3 已创建并保持 Open，等待开工架构 Review
 
 ---
 
@@ -186,14 +195,14 @@ ChatGPT M2 Design Review 第二轮结论：**APPROVED**。
 
 - M0：**Completed**
 - M1：**Completed**
-- M2：**Design Approved / Landing**
+- M2：**Design Completed / Issue #3 Architecture Review**
 
 当前唯一正确流程：
 
 1. M2 Design Review 第二轮已 Approved。
-2. Codex 将正式设计文档 commit / push 到 `main`。
-3. Push 成功后创建 GitHub Issue #3。
-4. Issue 创建后再次同步本状态文档。
+2. M2 正式设计文档已 commit / push 到 `main`。
+3. GitHub Issue #3 已创建：`https://github.com/xuebaoabo/moyu-rpg/issues/3`。
+4. 下一步只进行 Issue #3 开工同步、M0 + M1 baseline 回归与架构 Review。
 5. Issue #3 / 开工架构 Review 通过后，才允许开始 M2 runtime。
 
 **当前禁止开始 M2 代码。**
