@@ -210,9 +210,10 @@ M2 没有实现奖励、经验、金币、修为收益、Loot、装备、Save、
 
 - M3-01：装备基础数据模型 — Review Approved
 - M3-02：装备生成与 Affix 系统 — Review Approved
-- M3-03：最小 Loot 流程 — 下一步
+- M3-03：最小 Loot 流程 — Review Approved
+- 下一阶段：M3-04 Inventory / EquipmentManager
 
-M3-01 / M3-02 runtime 尚未属于 main 正式代码；在最终 commit / push 前仍以 Review 工作区状态看待。
+M3-01～M3-03 runtime 尚未属于 main 正式代码；在最终 commit / push 前仍以 Review 工作区状态看待。
 
 ---
 
@@ -237,7 +238,10 @@ Review patch 只作为本地审查产物，不属于正式提交。
 - M1：**Completed**
 - M2：**Completed / Approved / Frozen**
 - M3：**Implementation In Progress**
-- 当前下一阶段：**M3-03：最小 Loot 流程接入**
+- M3-01：**Review Approved**
+- M3-02：**Review Approved**
+- M3-03：**Review Approved**
+- 当前下一阶段：**M3-04：Inventory / EquipmentManager**
 
 M3 必须继续遵守：
 

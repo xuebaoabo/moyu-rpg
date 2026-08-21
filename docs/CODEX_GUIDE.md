@@ -7,7 +7,7 @@
 结构与产品方向：
 
 1. `docs/DECISIONS.md`
-2. 当前里程碑的最新正式规格（M2 已完成并冻结；M3 文档未来创建）
+2. 当前里程碑的最新正式规格（M2 已完成并冻结；M3 正在实施）
 3. `docs/PROJECT_GDD.md`
 
 当前正式数值：
@@ -41,16 +41,23 @@
 - M1 单场战斗历史基线：`docs/M1_COMBAT_SPEC_V0.1.2.md`
 - 数值基线：v0.1.1
 - 当前数值文件：`docs/BALANCE_V0.1.1.md`
-- 下一阶段：M3 装备闭环设计与实现，尚未开始，正式 M3 文档尚未创建
+- M3 装备闭环：Design Approved / Implementation In Progress
+- M3 正式规格：`docs/M3_EQUIPMENT_SPEC_V0.1.0.md`
+- M3 跟踪：GitHub Issue #4
+- M3-01：Review Approved
+- M3-02：Review Approved
+- M3-03：Review Approved
+- 下一阶段：M3-04 Inventory / EquipmentManager
 
-新 ChatGPT / Codex 接手及开始 M3 前必须依次阅读：
+新 ChatGPT / Codex 接手及继续 M3 前必须依次阅读：
 
 1. `docs/PROJECT_STATUS.md`
 2. `docs/DECISIONS.md`
 3. `docs/PROJECT_GDD.md`
-4. 未来正式创建并通过 Review 的 M3 规格与实施计划
+4. `docs/M3_EQUIPMENT_SPEC_V0.1.0.md`
+5. `docs/CODEX_GUIDE.md`
 
-M2 已冻结。除非存在明确批准的 bugfix / maintenance 范围，不要继续修改 M2；不得在 M3 文档 Approved 前开始 M3 runtime。
+M2 已冻结。除非存在明确批准的 bugfix / maintenance 范围，不要继续修改 M2；M3 runtime 必须按已 Approved 的正式规格和分阶段 Review 范围实施。
 
 ## 4. 目录约定
 
@@ -214,9 +221,16 @@ M2 必须新增 DebugCharacterBuilder，按正式 level_up / breakthrough 规则
 - M1：Stage/Enemy、GameRNG、Primary Skills、CombatState/Event/Result、确定性单场 CombatEngine、CLI Demo
 - M2：首个可玩竖切、SessionController、最小中文 UI、连续推进、失败/复活/Boss fallback、开发调试面板
 
-下一阶段（尚未开始）：
+当前实施阶段：
 
-- M3：装备闭环
+- M3：装备闭环 — Implementation In Progress
+- M3-01：装备基础数据模型 — Review Approved
+- M3-02：装备生成与 Affix 系统 — Review Approved
+- M3-03：最小 Loot 流程 — Review Approved
+
+下一阶段：
+
+- M3-04：Inventory / EquipmentManager
 
 之后：
 
@@ -253,7 +267,7 @@ Codex 应先：
 ## 14. 禁止事项
 
 - M2 已冻结；未经明确批准的 bugfix / maintenance 范围，不得继续扩大或重写 M2。
-- M3 正式规格与实施计划尚未创建并 Approved 前，不得开始 M3 runtime。
+- M3 必须遵守 `docs/M3_EQUIPMENT_SPEC_V0.1.0.md` 与逐阶段 Review；不得未经批准提前实现后续阶段。
 
 - 不得为了快速实现而把单件装备、单个 Boss 的逻辑散落硬编码在 UI 脚本中。
 - 不得以动画信号决定实际伤害时机。
