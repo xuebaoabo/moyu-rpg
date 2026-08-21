@@ -106,6 +106,8 @@ EquipmentLoadout 是独立装备领域对象，不把新的装备运行时继续
 - 自动换装
 - 复杂掉落表
 - Boss 专属掉落
+- Boss 首杀特殊掉落规则
+- Legendary pity / 传奇保底
 
 说明：M3 仍保留 Legendary / 传奇作为正式装备品质，但不实现 Legendary Rule Affix。
 
@@ -180,17 +182,17 @@ Legendary 品质本身属于 M3 装备领域模型；传奇规则词条及其特
 
 Loot 属于应用层，不属于 CombatEngine。
 
-流程：
+目标流程：
 
 CombatEngine
 
 ↓
 
-CombatResult
+CombatResult / Session battle_finished
 
 ↓
 
-BattleSession / Reward Layer
+Reward / Loot application layer
 
 ↓
 
@@ -202,7 +204,7 @@ EquipmentGenerator
 
 ↓
 
-Inventory
+后续 M3-04 Inventory
 
 随机系统必须隔离：
 
@@ -212,17 +214,28 @@ Inventory
 
 装备生成只能消耗注入的 Loot RNG，不得消费 Combat RNG 或 Session RNG。
 
-M3-03 的 LootGenerator 负责决定：
+## 5.1 M3-03 最小 Loot 范围
 
-- 是否产生装备掉落
-- 掉落数量
-- ItemLevel
-- Rarity
-- Elite 品质向上重掷
-- Boss 首杀最低品质 / 传奇机会
-- Legendary pity
+M3-03 只实现足以跑通装备获得链路的基础掉落：
 
-这些规则来自正式 `loot.json` / Balance，不属于 EquipmentGenerator。
+- 仅 victory 产生 Loot；defeat / timeout 不产生装备
+- normal 使用 `loot.json` 的基础 equipment drop chance
+- elite / boss 使用 `loot.json` 的基础 guaranteed equipment count
+- 品质使用 `loot.json` 的基础 `quality_weights`
+- ItemLevel 直接使用当前 `stages.json` / StageRepository 的 `item_level_min` ～ `item_level_max` 运行时真相，不在 LootGenerator 中重新套 Stage offset 公式
+- 装备 Template / 槽位从正式 EquipmentRepository 的可用 Template 中选择
+- 最终调用 M3-02 EquipmentGenerator 生成固定 EquipmentInstance
+
+M3-03 暂不实现以下已存在于完整 Alpha GDD / `loot.json` 中的高级掉落规则：
+
+- elite `quality_upward_rerolls`
+- `boss_first_kill`
+- `legendary_pity_drop_count`
+- salvage / 自动分解相关规则
+
+这些字段保留为后续 Alpha 阶段能力，不得因为 M3 最小闭环而删除或改写正式 Balance 数据。
+
+M3-03 本身不写入 Inventory；生成结果先以独立 LootResult / pending drops 形式输出，M3-04 再负责持有和装备管理。
 
 ---
 
