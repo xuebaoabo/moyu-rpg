@@ -32,7 +32,7 @@ M2 已完成并冻结。M3 已通过 Design Review 并进入实现阶段。
 5. `docs/CODEX_GUIDE.md`
 6. `docs/CHANGELOG.md`
 
-M2 历史真相源继续保存在：
+M2 历史真相源：
 
 - `docs/M2_VERTICAL_SLICE_SPEC_V0.1.3.md`
 - `docs/M2_IMPLEMENTATION_PLAN_V0.1.3.md`
@@ -43,7 +43,8 @@ M3 当前跟踪：
 - M3 spec：`docs/M3_EQUIPMENT_SPEC_V0.1.0.md`
 - GitHub Issue #4：`M3: 装备闭环设计与实现`
 - Design Review：Approved
-- 当前实施顺序：M3-01 → M3-02 → M3-03 → M3-04 → M3-05 → M3-06 → M3-07
+- M3-01～M3-03：Review Approved / merged into main
+- 当前阶段：M3-04 Inventory / EquipmentLoadout / EquipmentManager
 
 若本文件与正式设计文档冲突，以正式设计文档为准；本文件只负责状态导航。
 
@@ -57,9 +58,7 @@ M3 当前跟踪：
 
 `e669047e3b6afc4bd2291c0edddfd2c45f7489e8`
 
-提交信息：
-
-`Implement M0 core data and math foundation`
+提交信息：`Implement M0 core data and math foundation`
 
 M0 已包含：
 
@@ -71,11 +70,7 @@ M0 已包含：
 - 50 关运行时配置
 - 自动测试
 
-M0 最终基线测试：
-
-- 6 suites
-- 699 assertions
-- 0 failures
+M0 最终基线测试：6 suites / 699 assertions / 0 failures。
 
 GitHub Issue #1：**Closed / completed**
 
@@ -89,9 +84,7 @@ GitHub Issue #1：**Closed / completed**
 
 `fb148a7ae44309e91ec64b45b933f94aa912e9ca`
 
-提交信息：
-
-`Implement M1 deterministic single-battle combat`
+提交信息：`Implement M1 deterministic single-battle combat`
 
 M1 已包含：
 
@@ -103,12 +96,7 @@ M1 已包含：
 - CLI Battle Demo
 - M0 + M1 自动回归测试
 
-M1 最终测试：
-
-- Godot `4.7.2.stable.official.ed1daf0bf`
-- 11 suites
-- 1720 assertions
-- 0 failures
+M1 最终测试：Godot 4.7.2 / 11 suites / 1720 assertions / 0 failures。
 
 M1 Code Review：**APPROVED**
 
@@ -118,31 +106,17 @@ GitHub Issue #2：**Closed / completed**
 
 ## 5. M2：首个可玩竖切与跨战斗 Session
 
-状态：**Completed / Approved / merged into main**
+状态：**Completed / Approved / merged into main / Frozen**
 
 正式设计：
 
-- M2 spec：`docs/M2_VERTICAL_SLICE_SPEC_V0.1.3.md`
-- M2 implementation plan：`docs/M2_IMPLEMENTATION_PLAN_V0.1.3.md`
-- 设计版本：v0.1.3
+- `docs/M2_VERTICAL_SLICE_SPEC_V0.1.3.md`
+- `docs/M2_IMPLEMENTATION_PLAN_V0.1.3.md`
 - Balance 数值基线：v0.1.1
 
 正式 runtime 提交：
 
 `4fc5ea2ab0ac1a4723253b053041b40046c03529`
-
-完成阶段：
-
-- M2-00：开工同步、文档与 M1 baseline
-- M2-01：Session runtime 配置与校验
-- M2-02：termination reason 与 CombatEvent 增量读取
-- M2-03：BattleSessionState / BattleSessionController、Session RNG、leftover delta 与跨场 bridge
-- M2-04：连续推进、intermission、revive、Boss fallback、continue challenge 与 technical stop
-- M2-05：正式 Main Scene、最小简体中文 UI 与 Combat log
-- M2-06：Profession switching 与 next-battle snapshot
-- M2-07：DebugCharacterBuilder、Debug Panel 与 100 / 1000 batch simulation
-- M2-08：Session FPS independence、same-seed、Pause / Resume、leftover、bridge 与稳定性测试
-- M2-09：最终回归、smoke、文档同步、提交、Push 与 Issue #3 收尾
 
 M2 最终关键能力：
 
@@ -153,20 +127,12 @@ M2 最终关键能力：
 - 连续自动战斗、首次通关、重复刷取、0.5 秒 intermission 与 5 秒 revive
 - Boss 三连败 fallback 与 encounter-boundary continue challenge
 - timeout technical stop
-- 1280 × 720 正式 Main Scene 与简体中文 UI
+- 正式 Main Scene 与简体中文 UI
 - Profession switching 与当前场 snapshot isolation
 - DebugCharacterBuilder、Debug Panel、固定 Session Seed
 - 调用正式 CombatEngine 的 100 / 1000 Batch Simulation
 
-M2 最终测试：
-
-- Godot `4.7.2.stable.official.ed1daf0bf`
-- 20 suites
-- 4157 assertions
-- 0 failures
-- M0、M1、M2-01～M2-08 全部 regression 通过
-- Session 10 / 30 / 60 FPS 与 same-seed replay 通过
-- Headless editor/import、Main Scene headless 与 Windows Main Scene smoke 通过
+M2 最终测试：Godot 4.7.2 / 20 suites / 4157 assertions / 0 failures。
 
 M2 各轮 Code Review：**APPROVED**
 
@@ -185,15 +151,48 @@ M2 没有实现奖励、经验、金币、修为收益、Loot、装备、Save、
 - `docs/M3_EQUIPMENT_SPEC_V0.1.0.md`
 - GitHub Issue #4
 
-正式范围：
+M3-01～M3-03 正式 checkpoint：
 
-- 装备基础领域模型
-- 装备生成与普通 Affix
-- 最小 Loot
-- Inventory / EquipmentManager / EquipmentLoadout
-- 属性计算接入
-- 基础装备 UI
-- Debug / 测试
+`a86199dfd380deea383cdf7d39d1fc02a3d3e778`
+
+提交信息：`Implement M3 equipment generation and loot foundation`
+
+该 checkpoint 已进入 `main`，包含：
+
+- M3-01：EquipmentSlot / EquipmentRarity / EquipmentTemplate / EquipmentInstance
+- M3-02：EquipmentRepository / AffixRepository / EquipmentMath / EquipmentGenerator
+- M3-03：LootRepository / LootGenerator / LootResult / SessionLootBridge
+- M3-01～M3-03 自动测试
+
+正式测试基线：
+
+- 24 suites
+- 4940 assertions
+- 0 failures
+- `git diff --check` 通过
+
+阶段状态：
+
+- M3-01：装备基础数据模型 — **Review Approved / merged into main**
+- M3-02：装备生成与 Affix 系统 — **Review Approved / merged into main**
+- M3-03：最小 Loot 流程 — **Review Approved / merged into main**
+- M3-04：Inventory / EquipmentLoadout / EquipmentManager — **Design decision locked，下一实现阶段**
+- M3-05：属性计算与战斗接入 — 未开始
+- M3-06：基础装备 UI — 未开始
+- M3-07：Debug、测试与回归 — 未开始
+
+M3-04 已批准关键规则：
+
+- M3 Inventory 暂时无容量上限。
+- 不做 overflow、邮件箱、装备丢弃或自动分解。
+- Inventory 只保存未穿戴装备；Loadout 保存已穿戴装备。
+- 同一 `instance_id` 不得同时存在于 Inventory 与 Loadout。
+- LootResult 批量写入 Inventory 必须先完整校验，禁止部分成功。
+- EquipmentManager 是 equip / unequip 的唯一穿戴变更入口。
+- 换装采用原子交换；旧装备返回 Inventory，新装备进入 Loadout。
+- 卸下装备回到 Inventory。
+- M3-04 不修改 CombatEngine / BattleSessionController / CombatState。
+- active battle 期间允许修改 Loadout，但当前 CombatState 不变；M3-05 接入后只从下一场 encounter 生效。
 
 明确不包含：
 
@@ -205,15 +204,7 @@ M2 没有实现奖励、经验、金币、修为收益、Loot、装备、Save、
 - 自动分解 / 自动换装
 - Boss 首杀特殊掉落
 - Legendary pity
-
-当前开发工作区进度（尚未 commit / push 到 main）：
-
-- M3-01：装备基础数据模型 — Review Approved
-- M3-02：装备生成与 Affix 系统 — Review Approved
-- M3-03：最小 Loot 流程 — Review Approved
-- 下一阶段：M3-04 Inventory / EquipmentManager
-
-M3-01～M3-03 runtime 尚未属于 main 正式代码；在最终 commit / push 前仍以 Review 工作区状态看待。
+- Inventory 容量与溢出系统
 
 ---
 
@@ -224,9 +215,9 @@ M3-01～M3-03 runtime 尚未属于 main 正式代码；在最终 commit / push �
 - M0 正式代码、配置、测试与文档
 - M1 确定性单场 CombatEngine、技能、CLI Demo 与最终 Review 修正
 - M2 v0.1.3 正式设计与全部 runtime
-- M3 Design Review Approved 的正式 Spec 与 Issue 跟踪文档
-
-M3 runtime 当前仍在本地 Review 工作区中，尚未 commit / push。
+- M3 Design Review Approved 的正式 Spec
+- M3-01～M3-03 正式 runtime 与测试 checkpoint `a86199d...`
+- 最新 M3-04 Inventory 设计规则文档
 
 Review patch 只作为本地审查产物，不属于正式提交。
 
@@ -238,19 +229,20 @@ Review patch 只作为本地审查产物，不属于正式提交。
 - M1：**Completed**
 - M2：**Completed / Approved / Frozen**
 - M3：**Implementation In Progress**
-- M3-01：**Review Approved**
-- M3-02：**Review Approved**
-- M3-03：**Review Approved**
-- 当前下一阶段：**M3-04：Inventory / EquipmentManager**
+- M3-01：**Approved / merged**
+- M3-02：**Approved / merged**
+- M3-03：**Approved / merged**
+- 当前下一阶段：**M3-04：Inventory / EquipmentLoadout / EquipmentManager**
 
 M3 必须继续遵守：
 
 1. CombatEngine 只负责单场战斗。
 2. Loot / Equipment 不消费 Combat RNG 或 Session RNG。
 3. EquipmentInstance 保存最终 roll，不通过 seed 重建。
-4. 装备变化只从下一场 CombatState snapshot 生效。
-5. UI / Debug 不直接修改 live battle state。
-6. 每一阶段完成后先 Review，再进入下一阶段；最终统一 commit / push。
+4. EquipmentLoadout 独立于 CharacterState。
+5. 装备变化只从下一场 CombatState snapshot 生效。
+6. UI / Debug 不直接修改 live battle state。
+7. 每一阶段完成后先 Review，再进入下一阶段。
 
 不要借 M3 修改或扩大已冻结的 M2；如发现 M2 bug，先建立明确问题与 Review 范围。
 
@@ -260,6 +252,6 @@ M3 必须继续遵守：
 
 正式流程保持：
 
-**ChatGPT 设计/Review → 正式文档 → Codex 本地实现 → 自动测试 → Review patch → Approved → commit/push**
+**ChatGPT 设计/Review → 正式文档 → Codex 本地实现 → 自动测试 → Review → Approved → commit/push**
 
 任何新聊天都不应凭聊天记忆自行重建设计；先读取仓库文档和当前里程碑 Issue。
