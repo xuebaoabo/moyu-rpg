@@ -7,7 +7,7 @@
 结构与产品方向：
 
 1. `docs/DECISIONS.md`
-2. 当前里程碑的最新正式规格（当前为 `docs/M2_VERTICAL_SLICE_SPEC_V0.1.3.md`）
+2. 当前里程碑的最新正式规格（M2 已完成并冻结；M3 文档未来创建）
 3. `docs/PROJECT_GDD.md`
 
 当前正式数值：
@@ -32,25 +32,25 @@
 - 单机优先
 - 数据驱动
 
-## 3. 当前正式设计版本
+## 3. 当前正式设计版本与交接状态
 
 - GDD 结构基线：v0.1.3
-- 当前 M2 竖切规格：v0.1.3
-- 当前 M2 规格：`docs/M2_VERTICAL_SLICE_SPEC_V0.1.3.md`
+- M2 竖切历史规格：v0.1.3，状态 Completed / Approved / Frozen
+- M2 规格：`docs/M2_VERTICAL_SLICE_SPEC_V0.1.3.md`
+- M2 实施计划：`docs/M2_IMPLEMENTATION_PLAN_V0.1.3.md`
 - M1 单场战斗历史基线：`docs/M1_COMBAT_SPEC_V0.1.2.md`
 - 数值基线：v0.1.1
 - 当前数值文件：`docs/BALANCE_V0.1.1.md`
+- 下一阶段：M3 装备闭环设计与实现，尚未开始，正式 M3 文档尚未创建
 
-Codex 开始 M2 前必须依次阅读：
+新 ChatGPT / Codex 接手及开始 M3 前必须依次阅读：
 
 1. `docs/PROJECT_STATUS.md`
 2. `docs/DECISIONS.md`
-3. `docs/M2_VERTICAL_SLICE_SPEC_V0.1.3.md`
-4. `docs/PROJECT_GDD.md`
-5. `docs/BALANCE_V0.1.1.md`
-6. `docs/CODEX_GUIDE.md`
-7. `docs/M2_IMPLEMENTATION_PLAN_V0.1.3.md`
-8. 对应 M2 GitHub Issue（Issue #3 尚未创建时必须注明待创建，且不得开始 runtime）
+3. `docs/PROJECT_GDD.md`
+4. 未来正式创建并通过 Review 的 M3 规格与实施计划
+
+M2 已冻结。除非存在明确批准的 bugfix / maintenance 范围，不要继续修改 M2；不得在 M3 文档 Approved 前开始 M3 runtime。
 
 ## 4. 目录约定
 
@@ -212,14 +212,14 @@ M2 必须新增 DebugCharacterBuilder，按正式 level_up / breakthrough 规则
 
 - M0：Balance 配置、角色根基、职业即时属性、ProgressionMath、CombatMath、测试基础
 - M1：Stage/Enemy、GameRNG、Primary Skills、CombatState/Event/Result、确定性单场 CombatEngine、CLI Demo
-
-当前：
-
 - M2：首个可玩竖切、SessionController、最小中文 UI、连续推进、失败/复活/Boss fallback、开发调试面板
+
+下一阶段（尚未开始）：
+
+- M3：装备闭环
 
 之后：
 
-- M3：装备闭环
 - M4：首个完整 Alpha 核心循环
 - 存档 / 离线 / 自动整理 / 正式 Boss 机制 / 办公模式
 
@@ -251,6 +251,9 @@ Codex 应先：
 - 如实现正式新规则，同步更新 CHANGELOG。
 
 ## 14. 禁止事项
+
+- M2 已冻结；未经明确批准的 bugfix / maintenance 范围，不得继续扩大或重写 M2。
+- M3 正式规格与实施计划尚未创建并 Approved 前，不得开始 M3 runtime。
 
 - 不得为了快速实现而把单件装备、单个 Boss 的逻辑散落硬编码在 UI 脚本中。
 - 不得以动画信号决定实际伤害时机。

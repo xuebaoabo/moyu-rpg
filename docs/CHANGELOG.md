@@ -4,6 +4,17 @@
 
 ## v0.1.3 — 2026-08-20
 
+### M2 完成 — 2026-08-21
+
+- 完成无 UI 依赖、可单元测试的 BattleSessionController / BattleSessionState，以及独立 Session RNG、每场 combat RNG、pre-flight / start-attempt seed 语义和跨 battle CombatEvent envelope bridge。
+- 完成连续自动战斗、首次通关、已通关关卡重复刷取、0.5 秒 intermission、5 秒 revive、Boss 三连败 fallback、encounter-boundary continue challenge、Stage 50 completion 与 timeout technical stop。
+- 完成 1280 × 720 正式 Main Scene、最小简体中文 UI、实时 HP / Stage / Session / 战斗统计显示和增量 Combat log。
+- 完成 normal / elite 当前场 snapshot 不变且下一场生效的职业切换；进行中的 Boss battle 继续禁止切换。
+- 完成 DebugCharacterBuilder、Debug Panel、Debug Set Stage、固定 live Session Seed，以及调用正式 CombatEngine 且与 live state / RNG 隔离的 100 / 1000 Batch Simulation。
+- 完成 Session 10 / 30 / 60 FPS independence、same-seed replay、Pause / Resume、leftover delta、t=0 连续战斗、跨场 bridge 与两类 technical stop 稳定性测试。
+- 最终基线为 Godot 4.7.2、20 suites、4157 assertions、0 failures；headless editor/import、Main Scene headless 与 Windows Main Scene smoke 全部通过。
+- M2-00～M2-09 与各轮 Code Review 已完成并 Approved；M2 正式冻结，下一阶段为尚未开始的 M3 装备闭环设计与实现。
+
 ### 新增
 - 新增 `M2_VERTICAL_SLICE_SPEC_V0.1.3.md`，作为首个 Windows / Godot 功能性可玩竖切的正式设计基线。
 - 新增 `M2_IMPLEMENTATION_PLAN_V0.1.3.md`，将 M2 拆分为 M2-00～M2-09 的配置、Session、UI、Debug、测试和 smoke 任务。

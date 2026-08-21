@@ -1,6 +1,6 @@
 # 《摸鱼修炼录》项目状态入口
 
-**最后更新：2026-08-20（Asia/Singapore）**  
+**最后更新：2026-08-21（Asia/Shanghai）**
 **用途：新 ChatGPT 会话、Codex 会话和人工接手时的项目入口页**
 
 > 本文件用于快速说明“项目现在做到哪里、下一步做什么”。
@@ -21,28 +21,28 @@
 
 ## 2. 新会话接手顺序
 
-M2 新会话接手顺序：
+M2 已完成并冻结。开始 M3 前依次读取：
 
 1. `docs/PROJECT_STATUS.md`
 2. `docs/DECISIONS.md`
-3. `docs/M2_VERTICAL_SLICE_SPEC_V0.1.3.md`
-4. `docs/PROJECT_GDD.md`
-5. `docs/BALANCE_V0.1.1.md`
-6. `docs/CODEX_GUIDE.md`
-7. `docs/M2_IMPLEMENTATION_PLAN_V0.1.3.md`
-8. GitHub Issue #3：`M2: 首个可玩竖切与跨战斗 Session`
+3. `docs/PROJECT_GDD.md`
+4. 未来正式创建并通过 Review 的 M3 规格与实施计划
 
-M1 的历史规格、实施计划和 Review 记录继续保存在 `docs/M1_COMBAT_SPEC_V0.1.2.md`、`docs/M1_IMPLEMENTATION_PLAN_V0.1.2.md` 和已关闭的 GitHub Issue #2。
+在 M3 正式文档创建并 Approved 前，不要自行推断装备闭环的实现细节，也不要继续扩大 M2。
+
+M2 历史真相源继续保存在：
+
+- `docs/M2_VERTICAL_SLICE_SPEC_V0.1.3.md`
+- `docs/M2_IMPLEMENTATION_PLAN_V0.1.3.md`
+- GitHub Issue #3：`M2: 首个可玩竖切与跨战斗 Session`
 
 若本文件与正式设计文档冲突，以正式设计文档为准；本文件只负责状态导航。
 
 ---
 
-## 3. 已完成
+## 3. M0：数据配置、角色根基与纯公式层
 
-### M0：数据配置、角色根基与纯公式层
-
-状态：**Completed / Approved / 已合入 main**
+状态：**Completed / Approved / merged into main**
 
 正式提交：
 
@@ -68,13 +68,13 @@ M0 最终基线测试：
 - 699 assertions
 - 0 failures
 
-GitHub Issue #1 已关闭为 completed。
+GitHub Issue #1：**Closed / completed**
 
 ---
 
 ## 4. M1：敌人与确定性单场自动战斗
 
-状态：**Completed / Approved / 已合入 main**
+状态：**Completed / Approved / merged into main**
 
 正式提交：
 
@@ -94,127 +94,115 @@ M1 已包含：
 - CLI Battle Demo
 - M0 + M1 自动回归测试
 
-M1 未扩大到 UI、自动推关、连续刷怪、复活、奖励、Loot、装备、存档、离线或 Boss 特殊机制。
-
----
-
-## 5. M1 最终测试与验证
-
-最终测试基线：
+M1 最终测试：
 
 - Godot `4.7.2.stable.official.ed1daf0bf`
 - 11 suites
 - 1720 assertions
 - 0 failures
 
-最终验证：
-
-- Golden Mini Battle 精确通过
-- 10 FPS / 30 FPS / 60 FPS / `run_to_completion()` 完整结果与规范化事件序列一致
-- same-seed replay 通过
-- 三职业第一主动技能通过
-- Rapid Shot multi-hit / RNG 规则通过
-- Burn 4 ticks / no crit / no RNG / refresh cadence 通过
-- snapshot isolation 通过
-- 600 秒 timeout 通过
-- R1 / R2 / R3 已完成
-- ChatGPT M1 第二轮代码 Review：**APPROVED**
-- CLI Battle Demo 通过
-- `git diff --check` 通过
-
----
-
-## 6. M1 Review 状态
-
-M1 第一轮 Review 提出的 R1 / R2 / R3 已全部整改并通过自动测试：
-
-- R1：禁止 0 HP 单位开始新战斗
-- R2：multi-hit damage packet 受 `max_processed_events` 技术 guard 约束
-- R3：t=0 瞬杀使用 `average_dps = 0.0` sentinel
-
-M1 第二轮代码 Review：**APPROVED**
+M1 Code Review：**APPROVED**
 
 GitHub Issue #2：**Closed / completed**
 
 ---
 
-## 7. 当前阶段：M2 Design Complete / Architecture Review
+## 5. M2：首个可玩竖切与跨战斗 Session
 
-状态：**Design APPROVED / 已合入 main / Issue #3 Open — 等待开工架构 Review；禁止开始 runtime**
+状态：**Completed / Approved / merged into main**
 
-M2 正式规格：
+正式设计：
 
-`docs/M2_VERTICAL_SLICE_SPEC_V0.1.3.md`
+- M2 spec：`docs/M2_VERTICAL_SLICE_SPEC_V0.1.3.md`
+- M2 implementation plan：`docs/M2_IMPLEMENTATION_PLAN_V0.1.3.md`
+- 设计版本：v0.1.3
+- Balance 数值基线：v0.1.1
 
-M2 实施计划：
+正式 runtime 提交：
 
-`docs/M2_IMPLEMENTATION_PLAN_V0.1.3.md`
+`4fc5ea2ab0ac1a4723253b053041b40046c03529`
 
-M2 设计目标是首个功能性可玩竖切，包括最小中文 UI、M1 实时接入、跨场 Session、连续推进、复活、Boss fallback、继续挑战、职业切换与 Debug Panel。
+完成阶段：
 
-当前设计边界：
+- M2-00：开工同步、文档与 M1 baseline
+- M2-01：Session runtime 配置与校验
+- M2-02：termination reason 与 CombatEvent 增量读取
+- M2-03：BattleSessionState / BattleSessionController、Session RNG、leftover delta 与跨场 bridge
+- M2-04：连续推进、intermission、revive、Boss fallback、continue challenge 与 technical stop
+- M2-05：正式 Main Scene、最小简体中文 UI 与 Combat log
+- M2-06：Profession switching 与 next-battle snapshot
+- M2-07：DebugCharacterBuilder、Debug Panel 与 100 / 1000 batch simulation
+- M2-08：Session FPS independence、same-seed、Pause / Resume、leftover、bridge 与稳定性测试
+- M2-09：最终回归、smoke、文档同步、提交、Push 与 Issue #3 收尾
 
-- CombatEngine 继续只负责单场战斗。
-- M2 不发经验、职业经验、金币、修为或 Loot。
-- M2 不实现装备、存档、离线、正式 Boss mechanics 或 M3 内容。
-- 当前只允许修改 `docs/`，不得创建 runtime、scene、JSON data 或测试代码。
+M2 最终关键能力：
 
-第一轮 Design Review 整改已同步进正式文档：
+- 无 UI 依赖、可单元测试的 BattleSessionController / BattleSessionState
+- 独立 Session RNG 与每场 combat RNG
+- 跨 battle CombatEvent stable envelope bridge
+- 10 / 30 / 60 FPS deterministic Session
+- 连续自动战斗、首次通关、重复刷取、0.5 秒 intermission 与 5 秒 revive
+- Boss 三连败 fallback 与 encounter-boundary continue challenge
+- timeout technical stop
+- 1280 × 720 正式 Main Scene 与简体中文 UI
+- Profession switching 与当前场 snapshot isolation
+- DebugCharacterBuilder、Debug Panel、固定 Session Seed
+- 调用正式 CombatEngine 的 100 / 1000 Batch Simulation
 
-- R1：Controller 跨 battle bridge CombatEvent，UI 不绑定 per-engine cursor。
-- R2：continue challenge 在 encounter 边界应用；active battle 禁止改 current stage；Debug Set Stage 采用无 active battle 才允许的方案 A。
-- R3：Encounter 先执行零 RNG pre-flight，再为每个 start attempt 分配不可回滚 / 复用的 seed。
-- DebugCharacterBuilder 以 global layer 为权威派生 realm / minor layer；Session history 的 UI 增量消费边界已明确。
+M2 最终测试：
 
-ChatGPT M2 Design Review 第二轮结论：**APPROVED**。
+- Godot `4.7.2.stable.official.ed1daf0bf`
+- 20 suites
+- 4157 assertions
+- 0 failures
+- M0、M1、M2-01～M2-08 全部 regression 通过
+- Session 10 / 30 / 60 FPS 与 same-seed replay 通过
+- Headless editor/import、Main Scene headless 与 Windows Main Scene smoke 通过
 
-M2 正式设计 commit：
+M2 各轮 Code Review：**APPROVED**
 
-`39b62840449f99b930a599b28c290af85955aa73`
+GitHub Issue #3：**Closed / completed**
 
-GitHub Issue #3：
-
-`https://github.com/xuebaoabo/moyu-rpg/issues/3`
+M2 没有实现奖励、经验、金币、修为收益、Loot、装备、Save、Offline、正式 Boss mechanics 或 M3 内容。
 
 ---
 
-## 8. GitHub main 状态
+## 6. 当前 main 状态
 
 `main` 已包含：
 
 - M0 正式代码、配置、测试与文档
-- M1 正式规格与实施计划
-- M1 确定性单场战斗代码、配置、测试与 CLI Demo
-- M1 Review 整改及最终状态记录
-- M2 v0.1.3 正式设计文档已通过 commit `39b62840449f99b930a599b28c290af85955aa73` 合入 `main`
-- GitHub Issue #3 已创建并保持 Open，等待开工架构 Review
+- M1 确定性单场 CombatEngine、技能、CLI Demo 与最终 Review 修正
+- M2 v0.1.3 正式设计
+- M2-01～M2-09 runtime、Session、Main Scene、UI、Debug 工具、完整测试与最终状态文档
+
+Review patch 只作为本地审查产物，不属于正式提交。
 
 ---
 
-## 9. 当前下一步（最重要）
+## 7. 当前下一阶段
 
 - M0：**Completed**
 - M1：**Completed**
-- M2：**Design Completed / Issue #3 Architecture Review**
+- M2：**Completed / Approved / Frozen**
+- 下一阶段：**M3：装备闭环设计与实现（尚未开始）**
 
-当前唯一正确流程：
+M3 开始前必须：
 
-1. M2 Design Review 第二轮已 Approved。
-2. M2 正式设计文档已 commit / push 到 `main`。
-3. GitHub Issue #3 已创建：`https://github.com/xuebaoabo/moyu-rpg/issues/3`。
-4. 下一步只进行 Issue #3 开工同步、M0 + M1 baseline 回归与架构 Review。
-5. Issue #3 / 开工架构 Review 通过后，才允许开始 M2 runtime。
+1. 读取 `docs/PROJECT_STATUS.md`。
+2. 读取 `docs/DECISIONS.md`。
+3. 读取 `docs/PROJECT_GDD.md`。
+4. 创建并 Review M3 正式规格与实施计划。
+5. 规格 Approved 后才开始 M3 runtime。
 
-**当前禁止开始 M2 代码。**
-
-不得创建 `session_runtime.json`、scripts/session、Main Scene、UI、Debug Panel 或 M2 tests；不得开始 M3。
+不要继续修改 M2；如发现 M2 bug，先建立明确问题与 Review 范围，不得借 M3 开工扩大 M2。
 
 ---
 
-## 10. 文档管理纪律
+## 8. 文档管理纪律
 
 正式流程保持：
 
 **ChatGPT 设计/Review → 正式文档 → Codex 本地实现 → 自动测试 → Review patch → Approved → commit/push**
 
-任何新聊天都不应凭聊天记忆自行重建设计；先读取仓库文档和当前 Issue。
+任何新聊天都不应凭聊天记忆自行重建设计；先读取仓库文档和当前里程碑 Issue。
