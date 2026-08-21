@@ -210,30 +210,50 @@ Inventory
 - Combat RNG
 - Loot RNG
 
-装备生成只能消耗 Loot RNG。
+装备生成只能消耗注入的 Loot RNG，不得消费 Combat RNG 或 Session RNG。
+
+M3-03 的 LootGenerator 负责决定：
+
+- 是否产生装备掉落
+- 掉落数量
+- ItemLevel
+- Rarity
+- Elite 品质向上重掷
+- Boss 首杀最低品质 / 传奇机会
+- Legendary pity
+
+这些规则来自正式 `loot.json` / Balance，不属于 EquipmentGenerator。
 
 ---
 
 # 6. 装备生成
 
-输入：
+M3-02 的 EquipmentGenerator 输入：
 
-- ItemLevel
+- 已确定的 ItemLevel
 - EquipmentTemplate
-- Loot RNG
+- 已确定的 Rarity
+- 调用方提供的 instance_id
+- 注入的 Loot RNG
 
 输出：
 
-EquipmentInstance
+- EquipmentInstance
 
-生成内容：
+EquipmentGenerator 负责生成：
 
-- 品质
 - 主属性
-- 随机词条
-- 词条数值
+- 普通随机词条
+- 词条 Tier
+- 词条最终数值
 
-M3-02 必须优先复用并对齐现有 `equipment.json`、`equipment_slots.json`、`affixes.json` 与最新 Balance 基线，不得另造与正式数值冲突的品质、槽位或词条体系。
+EquipmentGenerator 不负责抽取 Rarity，也不读取 `loot.json` 的品质权重。
+
+主属性、品质倍率、词条数量与 Tier 必须优先复用并对齐现有 `equipment.json`、`equipment_slots.json`、`affixes.json` 与最新 Balance 基线，不得另造与正式数值冲突的品质、槽位或词条体系。
+
+Legendary 在 M3-02 使用正式品质倍率并生成 4 个普通 Affix；M3 暂不生成 `legendary_rules`，也不实现传奇规则词条的战斗效果。
+
+EquipmentInstance 保存最终 roll 结果；instance_id 与装备数值 RNG 解耦，不得因为生成对象身份改变装备属性随机序列。
 
 ---
 
