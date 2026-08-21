@@ -38,6 +38,7 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	var loot := _as_dictionary(configs.get("loot", {}))
 	var combat_runtime := _as_dictionary(configs.get("combat_runtime", {}))
 	var skills := _as_dictionary(configs.get("skills", {}))
+	var session_runtime := _as_dictionary(configs.get("session_runtime", {}))
 	_validate_core_stats(core_stats, errors)
 	_validate_progression(progression, errors)
 	_validate_stages(stages, errors)
@@ -48,7 +49,24 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	_validate_loot(loot, errors)
 	_validate_combat_runtime(combat_runtime, errors)
 	_validate_skills(skills, professions, errors)
+	_validate_session_runtime(session_runtime, errors)
 	_validate_cross_config(stages, equipment, affixes, loot, errors)
+	return errors
+
+
+static func validate_runtime_configs(
+	combat_runtime: Dictionary, session_runtime: Dictionary
+) -> Array[String]:
+	var errors: Array[String] = []
+	_validate_versions(
+		{
+			"combat_runtime": combat_runtime,
+			"session_runtime": session_runtime,
+		},
+		errors
+	)
+	_validate_combat_runtime(combat_runtime, errors)
+	_validate_session_runtime(session_runtime, errors)
 	return errors
 
 
@@ -629,6 +647,22 @@ static func _validate_combat_runtime(
 			errors.append("%s.order: duplicate priority order %d" % [path, order])
 		else:
 			seen_orders[order] = true
+
+
+static func _validate_session_runtime(
+	config: Dictionary, errors: Array[String]
+) -> void:
+	for key in [
+		"encounter_transition_seconds",
+		"revive_delay_seconds",
+		"boss_bottleneck_hint_seconds",
+	]:
+		_require_positive_number(config, key, "session_runtime", errors)
+	for key in [
+		"boss_failures_before_fallback",
+		"max_session_transitions_per_advance",
+	]:
+		_require_integer_at_least(config, key, "session_runtime", 1, errors)
 
 
 static func _validate_skills(

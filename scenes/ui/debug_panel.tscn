@@ -1,0 +1,230 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/debug/debug_panel_controller.gd" id="1_debug"]
+
+[node name="DebugPanel" type="PanelContainer"]
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.08
+anchor_top = 0.06
+anchor_right = 0.92
+anchor_bottom = 0.94
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_debug")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleRow" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Margin/VBox/TitleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+text = "开发调试面板"
+
+[node name="CloseButton" type="Button" parent="Margin/VBox/TitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "关闭"
+
+[node name="Scroll" type="ScrollContainer" parent="Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Content" type="VBoxContainer" parent="Margin/VBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="CharacterHeader" type="Label" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "测试角色（与 live 状态隔离）"
+
+[node name="CharacterGrid" type="GridContainer" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 6
+columns = 4
+
+[node name="LevelLabel" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+layout_mode = 2
+text = "等级"
+
+[node name="LevelSpin" type="SpinBox" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="GlobalLayerLabel" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+layout_mode = 2
+text = "Global Layer"
+
+[node name="GlobalLayerSpin" type="SpinBox" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="DerivedRealmLabel" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+layout_mode = 2
+text = "派生境界"
+
+[node name="DerivedRealmValue" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+
+[node name="ProfessionLabel" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+layout_mode = 2
+text = "职业"
+
+[node name="DebugProfessionOption" type="OptionButton" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ProfessionLevelLabel" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+layout_mode = 2
+text = "职业等级"
+
+[node name="ProfessionLevelSpin" type="SpinBox" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="CurrentExpLabel" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+layout_mode = 2
+text = "当前 Exp"
+
+[node name="CurrentExpValue" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="ExpAmountSpin" type="SpinBox" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+value = 1000.0
+
+[node name="AddExpButton" type="Button" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "添加 Exp"
+
+[node name="CultivationLabel" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+layout_mode = 2
+text = "修为"
+
+[node name="CultivationValue" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="CultivationAmountSpin" type="SpinBox" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+value = 1000.0
+
+[node name="AddCultivationButton" type="Button" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "添加修为"
+
+[node name="RebuildCharacterButton" type="Button" parent="Margin/VBox/Scroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "重建测试角色 / 刷新最终属性"
+
+[node name="BattleHeader" type="Label" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "单场模拟参数"
+
+[node name="BattleGrid" type="GridContainer" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 6
+columns = 3
+
+[node name="StageLabel" type="Label" parent="Margin/VBox/Scroll/Content/BattleGrid"]
+layout_mode = 2
+text = "测试 Stage"
+
+[node name="DebugStageSpin" type="SpinBox" parent="Margin/VBox/Scroll/Content/BattleGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SetStageButton" type="Button" parent="Margin/VBox/Scroll/Content/BattleGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "设置测试 Stage"
+
+[node name="SeedLabel" type="Label" parent="Margin/VBox/Scroll/Content/BattleGrid"]
+layout_mode = 2
+text = "固定 Session Seed"
+
+[node name="SessionSeedEdit" type="LineEdit" parent="Margin/VBox/Scroll/Content/BattleGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "12345"
+
+[node name="SetSeedButton" type="Button" parent="Margin/VBox/Scroll/Content/BattleGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "设置独立 Seed"
+
+[node name="FinalStatsLabel" type="Label" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+text = "StatCalculator 最终属性"
+
+[node name="FinalStatsText" type="RichTextLabel" parent="Margin/VBox/Scroll/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+fit_content = true
+
+[node name="SimulationHeader" type="Label" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "正式 CombatEngine Batch Simulation"
+
+[node name="SimulationButtons" type="HBoxContainer" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 10
+
+[node name="RunSingleButton" type="Button" parent="Margin/VBox/Scroll/Content/SimulationButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Run single battle"
+
+[node name="RunHundredButton" type="Button" parent="Margin/VBox/Scroll/Content/SimulationButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Run 100 simulations"
+
+[node name="RunThousandButton" type="Button" parent="Margin/VBox/Scroll/Content/SimulationButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Run 1000 simulations"
+
+[node name="BatchResultText" type="RichTextLabel" parent="Margin/VBox/Scroll/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 110)
+layout_mode = 2
+fit_content = true
+text = "尚未运行"
+
+[node name="DebugStatusLabel" type="Label" parent="Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Debug Ready"
+horizontal_alignment = 1
+autowrap_mode = 2

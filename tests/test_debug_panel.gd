@@ -1,0 +1,386 @@
+extends "res://tests/support/test_suite.gd"
+
+const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.gd")
+const CharacterStateScript = preload("res://scripts/character/character_state.gd")
+const CombatLogFormatterScript = preload(
+	"res://scripts/ui/combat_log_formatter.gd"
+)
+const GameRNGScript = preload("res://scripts/core/game_rng.gd")
+const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
+
+const DEBUG_PANEL_SCENE_PATH := "res://scenes/ui/debug_panel.tscn"
+const MAIN_SCENE_PATH := "res://scenes/main/main.tscn"
+
+var _configs: Dictionary = {}
+var _debug_panel_scene: PackedScene
+var _main_scene: PackedScene
+
+
+class FakeLiveSession:
+	extends RefCounted
+
+	var character_state
+	var state: Dictionary = {
+		"phase": "idle",
+		"is_paused": true,
+		"current_stage_number": 1,
+		"highest_cleared_stage": 0,
+		"highest_stable_normal_stage": 0,
+		"boss_failure_stage": 0,
+		"consecutive_boss_failures": 0,
+		"progression_blocked_by_boss": false,
+		"progression_complete": false,
+		"phase_time_remaining": 0.0,
+		"pending_challenge_stage": 0,
+		"last_combat_result": {},
+		"technical_stop_reason": "",
+	}
+	var combat_state: Dictionary = {}
+	var advance_calls: int = 0
+	var debug_stage_set_calls: int = 0
+	var session_seed_set_calls: int = 0
+	var live_seed_consumption_count: int = 0
+	var _live_session_rng = GameRNGScript.new(0)
+
+	func advance(_delta_seconds: float) -> void:
+		advance_calls += 1
+
+	func start_auto_battle() -> bool:
+		return false
+
+	func pause_auto_battle() -> bool:
+		return false
+
+	func resume_auto_battle() -> bool:
+		return false
+
+	func continue_challenge() -> bool:
+		return false
+
+	func can_request_profession_change() -> bool:
+		return String(state.get("phase", "")) != "technical_stop"
+
+	func request_profession_change(profession_id: String) -> bool:
+		if character_state == null or not can_request_profession_change():
+			return false
+		return bool(character_state.switch_profession(profession_id))
+
+	func get_state() -> Dictionary:
+		return state.duplicate(true)
+
+	func get_current_combat_state() -> Dictionary:
+		return combat_state.duplicate(true)
+
+	func drain_pending_combat_events() -> Array[Dictionary]:
+		return []
+
+	func has_active_battle() -> bool:
+		return (
+			String(state.get("phase", "")) == "battle"
+			and not combat_state.is_empty()
+		)
+
+	func debug_set_stage(stage_number: int) -> bool:
+		if has_active_battle() or String(state.get("phase", "")) == "battle":
+			return false
+		state["current_stage_number"] = stage_number
+		state["pending_challenge_stage"] = 0
+		debug_stage_set_calls += 1
+		return true
+
+	func debug_set_session_seed(seed_value: int) -> bool:
+		_live_session_rng = GameRNGScript.new(seed_value)
+		session_seed_set_calls += 1
+		live_seed_consumption_count = 0
+		return true
+
+	func next_live_battle_seed() -> int:
+		live_seed_consumption_count += 1
+		return int(_live_session_rng.next_seed())
+
+
+func run() -> void:
+	var balance = BalanceRepositoryScript.new()
+	assert_true(balance.load_from_directory(), balance.get_error_report())
+	if not balance.errors.is_empty():
+		return
+	for config_id in [
+		"core_stats",
+		"progression",
+		"equipment_slots",
+		"professions",
+		"stages",
+		"combat_runtime",
+		"session_runtime",
+		"skills",
+	]:
+		_configs[config_id] = balance.get_config(config_id)
+	_debug_panel_scene = load(DEBUG_PANEL_SCENE_PATH)
+	_main_scene = load(MAIN_SCENE_PATH)
+	_test_debug_gate_prevents_release_entry_instantiation()
+	_test_debug_gate_creates_toggle_and_panel_only_when_enabled()
+	_test_debug_character_controls_and_final_stats_are_isolated()
+	_test_stage_boundary_and_batch_buttons_preserve_live_state()
+
+
+func _test_debug_gate_prevents_release_entry_instantiation() -> void:
+	var fixture := _new_main(false)
+	var main = fixture["main"]
+	assert_true(main.is_runtime_ready(), "release-gate Main still initializes normal runtime")
+	assert_true(
+		main.find_child("DebugPanel", true, false) == null,
+		"disabled Debug gate instantiates no panel",
+	)
+	assert_true(
+		main.find_child("DebugPanelToggle", true, false) == null,
+		"disabled Debug gate provides no Debug button",
+	)
+	_free_node(main)
+
+	var character = _new_character()
+	var fake = FakeLiveSession.new()
+	fake.character_state = character
+	var panel = _new_panel(false, character, fake)
+	assert_false(panel.is_debug_enabled(), "non-debug panel controller keeps gate closed")
+	assert_false(panel.is_runtime_ready(), "non-debug panel initializes no Debug services")
+	assert_false(panel.visible, "non-debug panel is never visible")
+	assert_true(panel.run_simulations(1).is_empty(), "non-debug panel cannot invoke simulation")
+	_free_node(panel)
+
+
+func _test_debug_gate_creates_toggle_and_panel_only_when_enabled() -> void:
+	var fixture := _new_main(true)
+	var main = fixture["main"]
+	var panel = main.find_child("DebugPanel", true, false)
+	var toggle = main.find_child("DebugPanelToggle", true, false)
+	assert_true(panel != null, "enabled Debug gate dynamically instantiates panel")
+	assert_true(toggle is Button, "enabled Debug gate dynamically creates button")
+	assert_true(panel.is_debug_enabled(), "dynamic panel receives explicit Debug gate")
+	assert_true(panel.is_runtime_ready(), "dynamic panel initializes formal Debug services")
+	assert_false(panel.visible, "Debug panel starts closed")
+	(toggle as Button).emit_signal("pressed")
+	assert_true(panel.visible, "Debug toggle opens panel")
+	var close_button = panel.get_node("%CloseButton") as Button
+	close_button.emit_signal("pressed")
+	assert_false(panel.visible, "panel close signal returns control to Main")
+	_free_node(main)
+
+
+func _test_debug_character_controls_and_final_stats_are_isolated() -> void:
+	var live_character = _new_character()
+	live_character.set_active_profession_progress(8, 123)
+	live_character.current_exp = 456
+	live_character.cultivation = 789
+	var fake = FakeLiveSession.new()
+	fake.character_state = live_character
+	var panel = _new_panel(true, live_character, fake)
+	var live_before: Dictionary = live_character.to_dictionary()
+	assert_true(
+		panel.rebuild_debug_character(
+			{
+				"level": 20,
+				"global_layer": 10,
+				"profession_id": "mage",
+				"profession_level": 12,
+				"current_exp": 999,
+				"cultivation": 888,
+			}
+		),
+		"panel rebuilds an isolated canonical test character",
+	)
+	var debug_snapshot: Dictionary = panel.get_debug_character_snapshot()
+	assert_equal(debug_snapshot["level"], 20, "Debug panel applies test Level")
+	assert_equal(debug_snapshot["global_layer"], 10, "Debug panel applies authoritative global layer")
+	assert_equal(debug_snapshot["major_realm"], "body_refinement", "Debug panel derives realm")
+	assert_equal(debug_snapshot["minor_layer"], 1, "Debug panel derives minor layer")
+	assert_equal(debug_snapshot["profession_id"], "mage", "Debug panel applies test profession")
+	assert_equal(debug_snapshot["profession_level"], 12, "Debug panel applies profession level")
+	assert_equal(debug_snapshot["current_exp"], 999, "Debug panel applies isolated Exp")
+	assert_equal(debug_snapshot["cultivation"], 888, "Debug panel applies isolated cultivation")
+	assert_equal(live_character.to_dictionary(), live_before, "test character rebuild leaves live exact")
+	assert_contains(
+		(panel.get_node("%DerivedRealmValue") as Label).text,
+		"炼体境",
+		"Debug UI displays derived configured realm name",
+	)
+	var stats: Dictionary = panel.get_final_stats()
+	assert_true(float(stats.get("hp", 0.0)) > 0.0, "panel exposes full final HP")
+	assert_true(float(stats.get("atk", 0.0)) > 0.0, "panel exposes full final ATK")
+	assert_true(stats.has("profession_parameters"), "panel exposes full profession parameters")
+	assert_contains(
+		(panel.get_node("%FinalStatsText") as RichTextLabel).text,
+		"skill_damage_multiplier",
+		"Debug UI prints complete StatCalculator output",
+	)
+	(panel.get_node("%ExpAmountSpin") as SpinBox).value = 100
+	(panel.get_node("%AddExpButton") as Button).emit_signal("pressed")
+	assert_equal(
+		panel.get_debug_character_snapshot()["current_exp"],
+		1099,
+		"Add Exp button updates only the test character",
+	)
+	(panel.get_node("%CultivationAmountSpin") as SpinBox).value = 112
+	(panel.get_node("%AddCultivationButton") as Button).emit_signal("pressed")
+	assert_equal(
+		panel.get_debug_character_snapshot()["cultivation"],
+		1000,
+		"Add cultivation button updates only the test character",
+	)
+	_free_node(panel)
+
+
+func _test_stage_boundary_and_batch_buttons_preserve_live_state() -> void:
+	var live_character = _new_character()
+	var fake = FakeLiveSession.new()
+	fake.character_state = live_character
+	fake.state["pending_challenge_stage"] = 10
+	var panel = _new_panel(true, live_character, fake)
+	assert_true(panel.request_debug_stage(7), "idle Debug Set Stage accepts configured Stage")
+	assert_equal(panel.get_debug_stage_number(), 7, "batch simulation target follows live override")
+	assert_equal(fake.state["current_stage_number"], 7, "Debug Panel uses live Session Stage API")
+	assert_equal(fake.state["pending_challenge_stage"], 0, "successful live override clears pending challenge")
+	assert_equal(fake.debug_stage_set_calls, 1, "Debug Panel forwards one successful Stage override")
+	assert_false(panel.request_debug_stage(999), "unknown Stage rejects")
+
+	fake.state["phase"] = "battle"
+	fake.combat_state = _sample_combat_state()
+	var live_character_before: Dictionary = live_character.to_dictionary()
+	var live_state_before: Dictionary = fake.state.duplicate(true)
+	var live_combat_before: Dictionary = fake.combat_state.duplicate(true)
+	assert_false(panel.request_debug_stage(8), "active battle rejects Debug Set Stage")
+	assert_equal(panel.get_debug_stage_number(), 7, "rejected Set Stage preserves debug target")
+	assert_equal(fake.state, live_state_before, "rejected Set Stage preserves live Session")
+	assert_equal(fake.combat_state, live_combat_before, "rejected Set Stage preserves encounter snapshot")
+
+	# Keep the 1000-run UI fixture fast while still using the formal Engine path.
+	fake.state["phase"] = "idle"
+	fake.combat_state = {}
+	assert_true(panel.request_debug_stage(1), "idle boundary accepts fast formal batch Stage")
+	var batch_live_state_before: Dictionary = fake.state.duplicate(true)
+	var batch_live_combat_before: Dictionary = fake.combat_state.duplicate(true)
+	var expected_live_rng = GameRNGScript.new(556677)
+	var expected_live_battle_seed := int(expected_live_rng.next_seed())
+	assert_true(panel.set_debug_session_seed(556677), "panel sets fixed live Session seed")
+	assert_equal(fake.session_seed_set_calls, 1, "Session seed is forwarded through the live API")
+	assert_equal(panel.get_debug_session_seed(), 556677, "Debug seed display reads stored input")
+	assert_equal(panel.get_debug_session_seed(), 556677, "repeated Debug seed display is stable")
+	assert_equal(fake.live_seed_consumption_count, 0, "Debug seed display consumes no live RNG")
+	(panel.get_node("%RunSingleButton") as Button).emit_signal("pressed")
+	assert_equal(panel.get_last_batch_result()["completed_battles"], 1, "single battle button completes")
+	(panel.get_node("%RunHundredButton") as Button).emit_signal("pressed")
+	var first: Dictionary = panel.get_last_batch_result()
+	var second: Dictionary = panel.run_simulations(100)
+	assert_equal(second, first, "panel fixed seed repeats exact 100-battle result")
+	assert_equal(first["completed_battles"], 100, "panel 100 simulation path completes")
+	(panel.get_node("%RunThousandButton") as Button).emit_signal("pressed")
+	var thousand: Dictionary = panel.get_last_batch_result()
+	assert_equal(thousand["completed_battles"], 1000, "panel 1000 simulation path completes")
+	assert_equal(panel.get_debug_session_seed(), 556677, "displaying results does not advance stored seed")
+	assert_equal(fake.live_seed_consumption_count, 0, "Batch simulation consumes no live Session seed")
+	assert_equal(
+		fake.next_live_battle_seed(),
+		expected_live_battle_seed,
+		"Batch and live Session use isolated RNG instances",
+	)
+	assert_equal(live_character.to_dictionary(), live_character_before, "panel batch leaves live character exact")
+	assert_equal(fake.state, batch_live_state_before, "panel batch leaves live Session exact")
+	assert_equal(fake.combat_state, batch_live_combat_before, "panel batch leaves live CombatState exact")
+	assert_contains(
+		(panel.get_node("%BatchResultText") as RichTextLabel).text,
+		"完成：1000",
+		"panel displays 1000-battle summary",
+	)
+	_free_node(panel)
+
+
+func _new_main(debug_enabled: bool) -> Dictionary:
+	var character = _new_character()
+	var fake = FakeLiveSession.new()
+	fake.character_state = character
+	var main = _main_scene.instantiate()
+	assert_true(
+		main.configure_for_testing(
+			{
+				"debug_tools_enabled": debug_enabled,
+				"character_state": character,
+				"session_controller": fake,
+				"stage_repository": StageRepositoryScript.new(_configs["stages"]),
+				"core_stats": _configs["core_stats"],
+				"progression": _configs["progression"],
+				"equipment_slots": _configs["equipment_slots"],
+				"professions": _configs["professions"],
+				"stages": _configs["stages"],
+				"combat_runtime": _configs["combat_runtime"],
+				"session_runtime": _configs["session_runtime"],
+				"skills": _configs["skills"],
+				"log_formatter": CombatLogFormatterScript.new(_configs["skills"]),
+			},
+		),
+		"gate fixture configures Main before Ready",
+	)
+	_add_node(main)
+	return {"main": main, "character": character, "session": fake}
+
+
+func _new_panel(debug_enabled: bool, live_character, live_session):
+	var panel = _debug_panel_scene.instantiate()
+	assert_true(
+		panel.configure(
+			{
+				"debug_enabled": debug_enabled,
+				"live_character_state": live_character,
+				"live_session_controller": live_session,
+				"stage_repository": StageRepositoryScript.new(_configs["stages"]),
+				"core_stats": _configs["core_stats"],
+				"progression": _configs["progression"],
+				"equipment_slots": _configs["equipment_slots"],
+				"professions": _configs["professions"],
+				"stages": _configs["stages"],
+				"combat_runtime": _configs["combat_runtime"],
+				"skills": _configs["skills"],
+			},
+		),
+		"panel fixture configures before Ready",
+	)
+	_add_node(panel)
+	return panel
+
+
+func _new_character():
+	return CharacterStateScript.create_default(
+		_configs["core_stats"],
+		_configs["progression"],
+		_configs["equipment_slots"],
+		"warrior",
+	)
+
+
+func _sample_combat_state() -> Dictionary:
+	return {
+		"simulation_time": 1.0,
+		"battle_status": "running",
+		"player": {
+			"profession_id": "warrior",
+			"max_hp": 120.0,
+			"current_hp": 100.0,
+		},
+		"enemy": {
+			"stage_number": 1,
+			"enemy_type_id": "normal",
+			"max_hp": 25.0,
+			"current_hp": 20.0,
+		},
+		"skill": {"id": "warrior_heavy_slash"},
+	}
+
+
+func _add_node(node) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	tree.root.add_child(node)
+	node.set_process(false)
+
+
+func _free_node(node) -> void:
+	if node.get_parent() != null:
+		node.get_parent().remove_child(node)
+	node.free()

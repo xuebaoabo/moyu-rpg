@@ -55,9 +55,14 @@ func next_event_sequence() -> int:
 
 
 func get_events_as_dictionaries() -> Array[Dictionary]:
+	return get_events_since(0)
+
+
+func get_events_since(sequence_exclusive: int) -> Array[Dictionary]:
 	var copies: Array[Dictionary] = []
-	for event_value in events:
-		copies.append(event_value.to_dictionary())
+	var start_index := clampi(sequence_exclusive, 0, events.size())
+	for event_index in range(start_index, events.size()):
+		copies.append(events[event_index].to_dictionary())
 	return copies
 
 

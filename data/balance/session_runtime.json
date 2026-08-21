@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "encounter_transition_seconds": 0.5,
+  "revive_delay_seconds": 5.0,
+  "boss_failures_before_fallback": 3,
+  "boss_bottleneck_hint_seconds": 180.0,
+  "max_session_transitions_per_advance": 10000
+}

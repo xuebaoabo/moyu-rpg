@@ -22,6 +22,7 @@ func run() -> void:
 	_skills = SkillRepositoryScript.new(balance.get_config("skills"))
 	_test_invalid_initial_hp_is_rejected()
 	_test_golden_mini_battle()
+	_test_incremental_event_api()
 	_test_fps_and_run_mode_independence()
 	_test_warrior_heavy_slash()
 	_test_ranger_rapid_shot_packets_and_rng()
@@ -88,6 +89,7 @@ func _test_golden_mini_battle() -> void:
 	if result == null:
 		return
 	assert_equal(result.outcome, "victory", "golden battle is a victory")
+	_assert_termination_reason(engine, "unit_died", "golden battle")
 	assert_approx(result.duration_seconds, 3.0, "golden battle lasts exactly three seconds")
 	assert_approx(result.player_hp_remaining, 92.0, "golden player ends with 92 HP")
 	assert_approx(result.enemy_hp_remaining, 0.0, "golden enemy ends with zero HP")
@@ -113,6 +115,66 @@ func _test_golden_mini_battle() -> void:
 	assert_equal(enemy_attacks.size(), 2, "enemy has no attack event after dying at t=3")
 	assert_approx(float(enemy_attacks[0]["sim_time"]), 1.0, "first enemy attack is at t=1")
 	assert_approx(float(enemy_attacks[1]["sim_time"]), 2.0, "second enemy attack is at t=2")
+
+
+func _test_incremental_event_api() -> void:
+	var engine = _new_engine(ScriptedRNGScript.new([], 102))
+	assert_true(
+		engine.start_battle(
+			_player_stats(), "warrior", 1, _enemy(25.0, 4.0, 0.0, 1.0)
+		),
+		"incremental event fixture starts"
+	)
+	var initial_events: Array[Dictionary] = engine.get_events()
+	assert_equal(initial_events.size(), 1, "start produces one event")
+	assert_equal(
+		engine.get_events_since(-10),
+		initial_events,
+		"negative event cursor returns all existing events"
+	)
+	assert_equal(
+		engine.get_events_since(0),
+		initial_events,
+		"zero event cursor returns all existing events"
+	)
+	assert_true(
+		engine.get_events_since(1).is_empty(),
+		"cursor at the latest sequence has no increment"
+	)
+
+	engine.run_to_completion()
+	var all_events: Array[Dictionary] = engine.get_events()
+	var incremental_events: Array[Dictionary] = engine.get_events_since(1)
+	assert_equal(
+		incremental_events.size(),
+		all_events.size() - 1,
+		"incremental query excludes the cursor event"
+	)
+	for event_index in range(incremental_events.size()):
+		assert_equal(
+			incremental_events[event_index],
+			all_events[event_index + 1],
+			"incremental event %d preserves order and content" % event_index
+		)
+	var last_sequence := int(all_events[-1]["sequence"])
+	assert_true(
+		engine.get_events_since(last_sequence).is_empty(),
+		"cursor at final sequence returns no events"
+	)
+	assert_true(
+		engine.get_events_since(last_sequence + 100).is_empty(),
+		"cursor beyond final sequence returns no events"
+	)
+	incremental_events[0]["payload"]["review_mutation"] = true
+	assert_false(
+		engine.get_events_since(1)[0]["payload"].has("review_mutation"),
+		"incremental event payloads are isolated deep copies"
+	)
+	assert_equal(
+		engine.get_events(),
+		all_events,
+		"incremental queries do not change legacy event history"
+	)
 
 
 func _test_fps_and_run_mode_independence() -> void:
@@ -243,12 +305,7 @@ func _test_multi_hit_event_budget_guard() -> void:
 		6,
 		"the first over-budget packet triggers termination"
 	)
-	var end_events := _events_of_type(engine.get_events(), "battle_ended")
-	assert_equal(
-		end_events[0]["payload"]["reason"],
-		"max_processed_events",
-		"multi-hit guard reports the shared event-budget reason"
-	)
+	_assert_termination_reason(engine, "max_processed_events", "multi-hit guard")
 
 
 func _test_mage_fireball_and_four_burn_ticks() -> void:
@@ -468,8 +525,7 @@ func _test_timeout() -> void:
 	assert_equal(result.damage_packet_count, 0, "timeout fixture has no damage packets")
 	assert_equal(result.event_count, 2, "timeout fixture emits start and end events")
 	assert_equal(rng.call_count, 0, "timeout fixture consumes no RNG")
-	var end_events := _events_of_type(engine.get_events(), "battle_ended")
-	assert_equal(end_events[0]["payload"]["reason"], "max_battle_duration", "timeout reports configured duration reason")
+	_assert_termination_reason(engine, "max_battle_duration", "duration timeout")
 
 
 func _simulate_fps_fixture(mode: String) -> Dictionary:
@@ -551,8 +607,38 @@ func _enemy_snapshot(maximum_hp: float, current_hp: float) -> Dictionary:
 func _assert_engine_never_started(engine, label: String) -> void:
 	assert_true(engine.get_state().is_empty(), "%s leaves no combat state" % label)
 	assert_true(engine.get_events().is_empty(), "%s emits no battle_started event" % label)
+	assert_true(
+		engine.get_events_since(0).is_empty(),
+		"%s exposes no incremental events" % label
+	)
 	assert_true(engine.get_result() == null, "%s produces no combat result" % label)
 	assert_false(engine.is_finished(), "%s is not reported as a finished battle" % label)
+
+
+func _assert_termination_reason(engine, expected_reason: String, label: String) -> void:
+	var result = engine.get_result()
+	assert_true(result != null, "%s has a result for termination reason" % label)
+	if result == null:
+		return
+	assert_equal(
+		result.termination_reason,
+		expected_reason,
+		"%s exposes the termination reason" % label
+	)
+	assert_equal(
+		result.to_dictionary().get("termination_reason"),
+		expected_reason,
+		"%s serializes the termination reason" % label
+	)
+	var end_events := _events_of_type(engine.get_events(), "battle_ended")
+	assert_equal(end_events.size(), 1, "%s emits one battle-ended event" % label)
+	if end_events.size() != 1:
+		return
+	assert_equal(
+		end_events[0]["payload"].get("reason"),
+		expected_reason,
+		"%s result and battle-ended reason agree" % label
+	)
 
 
 func _events_of_type(

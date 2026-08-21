@@ -22,6 +22,7 @@ func run() -> void:
 	_test_profession_modifiers_and_milestones()
 	_test_caps_and_probabilities()
 	_test_combat_runtime_and_skill_validation()
+	_test_session_runtime_validation()
 
 
 func _load_valid_configs() -> Dictionary:
@@ -485,6 +486,66 @@ func _test_combat_runtime_and_skill_validation() -> void:
 		"refresh_resets_next_tick: expected a boolean",
 		"refresh cadence flag must be boolean"
 	)
+
+
+func _test_session_runtime_validation() -> void:
+	var required_fields := [
+		"encounter_transition_seconds",
+		"revive_delay_seconds",
+		"boss_failures_before_fallback",
+		"boss_bottleneck_hint_seconds",
+		"max_session_transitions_per_advance",
+	]
+	for field_id in required_fields:
+		var missing_field := _copy_configs()
+		(missing_field["session_runtime"] as Dictionary).erase(field_id)
+		_assert_invalid(
+			missing_field,
+			"session_runtime.%s:" % field_id,
+			"session runtime requires %s" % field_id
+		)
+
+	for numeric_key in [
+		"encounter_transition_seconds",
+		"revive_delay_seconds",
+		"boss_bottleneck_hint_seconds",
+	]:
+		for invalid_value in [0.0, -1.0]:
+			var non_positive := _copy_configs()
+			(non_positive["session_runtime"] as Dictionary)[numeric_key] = invalid_value
+			_assert_invalid(
+				non_positive,
+				"session_runtime.%s: must be greater than zero" % numeric_key,
+				"session runtime %s must be positive" % numeric_key
+			)
+		var wrong_type := _copy_configs()
+		(wrong_type["session_runtime"] as Dictionary)[numeric_key] = "invalid"
+		_assert_invalid(
+			wrong_type,
+			"session_runtime.%s: expected a number" % numeric_key,
+			"session runtime %s must be numeric" % numeric_key
+		)
+
+	for integer_key in [
+		"boss_failures_before_fallback",
+		"max_session_transitions_per_advance",
+	]:
+		for invalid_value in [0, -1]:
+			var non_positive := _copy_configs()
+			(non_positive["session_runtime"] as Dictionary)[integer_key] = invalid_value
+			_assert_invalid(
+				non_positive,
+				"session_runtime.%s: expected a value of at least 1" % integer_key,
+				"session runtime %s must be positive" % integer_key
+			)
+		for invalid_value in [1.5, "invalid"]:
+			var non_integer := _copy_configs()
+			(non_integer["session_runtime"] as Dictionary)[integer_key] = invalid_value
+			_assert_invalid(
+				non_integer,
+				"session_runtime.%s: expected an integer" % integer_key,
+				"session runtime %s must be an integer" % integer_key
+			)
 
 
 func _copy_configs() -> Dictionary:

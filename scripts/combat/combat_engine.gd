@@ -120,6 +120,12 @@ func get_events() -> Array[Dictionary]:
 	return _state.get_events_as_dictionaries()
 
 
+func get_events_since(sequence_exclusive: int) -> Array[Dictionary]:
+	if _state == null:
+		return []
+	return _state.get_events_since(sequence_exclusive)
+
+
 func get_state() -> Dictionary:
 	if _state == null:
 		return {}
@@ -533,6 +539,7 @@ func _end_battle(outcome: String, reason: String) -> void:
 	)
 	_result = CombatResultScript.new()
 	_result.outcome = outcome
+	_result.termination_reason = reason
 	_result.duration_seconds = _state.simulation_time
 	_result.player_hp_remaining = float(_state.player.get("current_hp", 0.0))
 	_result.enemy_hp_remaining = float(_state.enemy.get("current_hp", 0.0))

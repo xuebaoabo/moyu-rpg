@@ -1,0 +1,695 @@
+class_name MainController
+extends Control
+
+const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.gd")
+const BattleSessionControllerScript = preload(
+	"res://scripts/session/battle_session_controller.gd"
+)
+const CharacterStateScript = preload("res://scripts/character/character_state.gd")
+const CombatLogFormatterScript = preload(
+	"res://scripts/ui/combat_log_formatter.gd"
+)
+const CombatMathScript = preload("res://scripts/combat/combat_math.gd")
+const DebugPanelScene = preload("res://scenes/ui/debug_panel.tscn")
+const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
+const GameRNGScript = preload("res://scripts/core/game_rng.gd")
+const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd")
+const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
+const StatCalculatorScript = preload("res://scripts/character/stat_calculator.gd")
+const UITextCatalogScript = preload("res://scripts/ui/ui_text_catalog.gd")
+
+const MAX_VISIBLE_LOG_LINES := 100
+
+@onready var _level_value: Label = %LevelValue
+@onready var _realm_value: Label = %RealmValue
+@onready var _profession_value: Label = %ProfessionValue
+@onready var _battle_power_value: Label = %BattlePowerValue
+@onready var _player_hp_label: Label = %PlayerHPLabel
+@onready var _player_hp_bar: ProgressBar = %PlayerHPBar
+@onready var _exp_value: Label = %ExpValue
+@onready var _cultivation_value: Label = %CultivationValue
+
+@onready var _region_value: Label = %RegionValue
+@onready var _stage_value: Label = %StageValue
+@onready var _enemy_type_value: Label = %EnemyTypeValue
+@onready var _enemy_hp_label: Label = %EnemyHPLabel
+@onready var _enemy_hp_bar: ProgressBar = %EnemyHPBar
+@onready var _phase_value: Label = %PhaseValue
+@onready var _progression_value: Label = %ProgressionValue
+@onready var _combat_log: RichTextLabel = %CombatLog
+
+@onready var _dps_value: Label = %DpsValue
+@onready var _battle_time_value: Label = %BattleTimeValue
+@onready var _outcome_value: Label = %OutcomeValue
+@onready var _basic_attack_value: Label = %BasicAttackValue
+@onready var _skill_cast_value: Label = %SkillCastValue
+@onready var _critical_value: Label = %CriticalValue
+@onready var _highest_cleared_value: Label = %HighestClearedValue
+@onready var _boss_failure_value: Label = %BossFailureValue
+
+@onready var _bottleneck_hint: Label = %BottleneckHint
+@onready var _technical_reason: Label = %TechnicalReason
+@onready var _profession_change_hint: Label = %ProfessionChangeHint
+@onready var _start_button: Button = %StartButton
+@onready var _pause_button: Button = %PauseButton
+@onready var _continue_challenge_button: Button = %ContinueChallengeButton
+@onready var _profession_option: OptionButton = %ProfessionOption
+@onready var _controls_container: HBoxContainer = (
+	$MainMargin/RootVBox/ControlsPanel/ControlsMargin/Controls
+)
+
+var _dependency_overrides: Dictionary = {}
+var _runtime_ready: bool = false
+var _initialization_error: String = ""
+
+var _character_state
+var _session_controller
+var _stage_repository
+var _combat_math
+var _log_formatter
+
+var _core_stats_config: Dictionary = {}
+var _progression_config: Dictionary = {}
+var _equipment_slots_config: Dictionary = {}
+var _professions_config: Dictionary = {}
+var _stages_config: Dictionary = {}
+var _combat_runtime_config: Dictionary = {}
+var _session_runtime_config: Dictionary = {}
+var _skills_config: Dictionary = {}
+
+var _visible_log_lines: Array[String] = []
+var _pending_profession_hint_id: String = ""
+var _debug_panel
+var _debug_toggle_button: Button
+
+
+func configure_for_testing(dependencies: Dictionary) -> bool:
+	if is_node_ready():
+		return false
+	_dependency_overrides = dependencies.duplicate(false)
+	return true
+
+
+func _ready() -> void:
+	_start_button.pressed.connect(_on_start_pressed)
+	_pause_button.pressed.connect(_on_pause_pressed)
+	_continue_challenge_button.pressed.connect(_on_continue_challenge_pressed)
+	_profession_option.item_selected.connect(_on_profession_selected)
+	_runtime_ready = _initialize_runtime()
+	set_process(_runtime_ready)
+	if _runtime_ready:
+		_populate_profession_options()
+		_initialize_debug_tools()
+		_drain_and_display_combat_events()
+		refresh_from_session()
+	else:
+		_show_initialization_error()
+
+
+func _process(delta: float) -> void:
+	if not _runtime_ready:
+		return
+	_session_controller.call("advance", delta)
+	_drain_and_display_combat_events()
+	refresh_from_session()
+
+
+func is_runtime_ready() -> bool:
+	return _runtime_ready
+
+
+func get_initialization_error() -> String:
+	return _initialization_error
+
+
+func get_visible_log_lines() -> Array[String]:
+	return _visible_log_lines.duplicate()
+
+
+func clear_visible_combat_log() -> void:
+	_visible_log_lines.clear()
+	_update_combat_log_text()
+
+
+func consume_combat_event_envelopes(envelopes: Array) -> void:
+	if _log_formatter == null or not _log_formatter.has_method("format_envelope"):
+		return
+	for envelope_value in envelopes:
+		if typeof(envelope_value) != TYPE_DICTIONARY:
+			continue
+		var envelope: Dictionary = (envelope_value as Dictionary).duplicate(true)
+		_handle_profession_hint_event(envelope)
+		var line := String(
+			_log_formatter.call("format_envelope", envelope)
+		)
+		if line.is_empty():
+			continue
+		_visible_log_lines.append(line)
+	while _visible_log_lines.size() > MAX_VISIBLE_LOG_LINES:
+		_visible_log_lines.pop_front()
+	_update_combat_log_text()
+
+
+func refresh_from_session() -> void:
+	if not _runtime_ready:
+		return
+	var session_state := _dictionary_copy(_session_controller.call("get_state"))
+	var combat_state := _dictionary_copy(
+		_session_controller.call("get_current_combat_state")
+	)
+	var character_snapshot := _dictionary_copy(_character_state.call("to_dictionary"))
+	var final_stats: Dictionary = StatCalculatorScript.calculate(
+		_character_state, _core_stats_config, _professions_config
+	)
+	var stage_number := int(session_state.get("current_stage_number", 0))
+	var stage := _dictionary_copy(_stage_repository.call("get_stage", stage_number))
+	var last_result := _dictionary_copy(session_state.get("last_combat_result"))
+
+	_refresh_player_panel(
+		character_snapshot, final_stats, combat_state, last_result
+	)
+	_refresh_encounter_panel(session_state, combat_state, stage, last_result)
+	_refresh_statistics_panel(session_state, combat_state, last_result)
+	_refresh_controls(session_state)
+
+
+func _initialize_runtime() -> bool:
+	if not _dependency_overrides.is_empty():
+		return _initialize_from_overrides()
+
+	var balance_repository = BalanceRepositoryScript.new()
+	if not balance_repository.load_from_directory():
+		_initialization_error = balance_repository.get_error_report()
+		return false
+	_core_stats_config = balance_repository.get_config("core_stats")
+	_progression_config = balance_repository.get_config("progression")
+	_equipment_slots_config = balance_repository.get_config("equipment_slots")
+	_professions_config = balance_repository.get_config("professions")
+	_stages_config = balance_repository.get_config("stages")
+	_combat_runtime_config = balance_repository.get_config("combat_runtime")
+	_session_runtime_config = balance_repository.get_config("session_runtime")
+	_skills_config = balance_repository.get_config("skills")
+
+	var initial_profession_id := _first_profession_id()
+	if initial_profession_id.is_empty():
+		_initialization_error = "没有可用职业配置"
+		return false
+	_character_state = CharacterStateScript.create_default(
+		_core_stats_config,
+		_progression_config,
+		_equipment_slots_config,
+		initial_profession_id,
+	)
+	_stage_repository = StageRepositoryScript.new(_stages_config)
+	var session_rng = GameRNGScript.new(_create_session_seed())
+	_session_controller = BattleSessionControllerScript.new(
+		{
+			"character_state": _character_state,
+			"core_stats": _core_stats_config,
+			"professions": _professions_config,
+			"combat_runtime": _combat_runtime_config,
+			"session_runtime": _session_runtime_config,
+			"stage_repository": _stage_repository,
+			"enemy_factory": EnemyFactoryScript.new(_combat_runtime_config),
+			"skill_repository": SkillRepositoryScript.new(_skills_config),
+			"session_rng": session_rng,
+		}
+	)
+	_log_formatter = CombatLogFormatterScript.new(_skills_config)
+	_combat_math = CombatMathScript.new(_core_stats_config)
+	return _validate_runtime_dependencies()
+
+
+func _initialize_from_overrides() -> bool:
+	_character_state = _dependency_overrides.get("character_state")
+	_session_controller = _dependency_overrides.get("session_controller")
+	_stage_repository = _dependency_overrides.get("stage_repository")
+	_core_stats_config = _dictionary_copy(_dependency_overrides.get("core_stats"))
+	_progression_config = _dictionary_copy(_dependency_overrides.get("progression"))
+	_equipment_slots_config = _dictionary_copy(
+		_dependency_overrides.get("equipment_slots")
+	)
+	_professions_config = _dictionary_copy(_dependency_overrides.get("professions"))
+	_stages_config = _dictionary_copy(_dependency_overrides.get("stages"))
+	_combat_runtime_config = _dictionary_copy(
+		_dependency_overrides.get("combat_runtime")
+	)
+	_session_runtime_config = _dictionary_copy(
+		_dependency_overrides.get("session_runtime")
+	)
+	_skills_config = _dictionary_copy(_dependency_overrides.get("skills"))
+	_log_formatter = _dependency_overrides.get(
+		"log_formatter", CombatLogFormatterScript.new(_skills_config)
+	)
+	_combat_math = _dependency_overrides.get(
+		"combat_math", CombatMathScript.new(_core_stats_config)
+	)
+	return _validate_runtime_dependencies()
+
+
+func _validate_runtime_dependencies() -> bool:
+	if (
+		not _object_has_method(_character_state, "to_dictionary")
+		or not _object_has_method(_character_state, "foundation_snapshot")
+		or not _object_has_method(_stage_repository, "get_stage")
+		or not _object_has_method(_combat_math, "battle_power")
+		or not _object_has_method(_log_formatter, "format_envelope")
+		or _core_stats_config.is_empty()
+		or _progression_config.is_empty()
+		or _professions_config.is_empty()
+		or _stages_config.is_empty()
+		or _session_runtime_config.is_empty()
+	):
+		_initialization_error = "MainController 运行依赖不完整"
+		return false
+	for method_name in [
+		"advance",
+		"start_auto_battle",
+		"pause_auto_battle",
+		"resume_auto_battle",
+		"can_request_profession_change",
+		"request_profession_change",
+		"continue_challenge",
+		"get_state",
+		"get_current_combat_state",
+		"drain_pending_combat_events",
+	]:
+		if not _object_has_method(_session_controller, method_name):
+			_initialization_error = "SessionController 缺少接口：%s" % method_name
+			return false
+	return true
+
+
+func _refresh_player_panel(
+	character: Dictionary,
+	final_stats: Dictionary,
+	combat_state: Dictionary,
+	last_result: Dictionary
+) -> void:
+	_level_value.text = str(int(character.get("level", 0)))
+	var realm_id := String(character.get("major_realm", ""))
+	var realm_name := _find_display_name(
+		_progression_config.get("major_realms", []), realm_id
+	)
+	_realm_value.text = "%s · 第 %d 层" % [
+		realm_name,
+		int(character.get("minor_layer", 0)),
+	]
+	var profession_id := String(character.get("profession_id", ""))
+	_profession_value.text = _find_display_name(
+		_professions_config.get("professions", []), profession_id
+	)
+	_battle_power_value.text = str(int(_combat_math.call("battle_power", final_stats)))
+	_exp_value.text = str(int(character.get("current_exp", 0)))
+	_cultivation_value.text = str(int(character.get("cultivation", 0)))
+
+	var maximum_hp := maxf(0.0, float(final_stats.get("hp", 0.0)))
+	var current_hp := maximum_hp
+	var player_snapshot := _dictionary_copy(combat_state.get("player"))
+	if not player_snapshot.is_empty():
+		maximum_hp = float(player_snapshot.get("max_hp", maximum_hp))
+		current_hp = float(player_snapshot.get("current_hp", maximum_hp))
+	elif not last_result.is_empty():
+		current_hp = float(last_result.get("player_hp_remaining", maximum_hp))
+	_set_hp_display(_player_hp_bar, _player_hp_label, current_hp, maximum_hp)
+
+
+func _refresh_encounter_panel(
+	session_state: Dictionary,
+	combat_state: Dictionary,
+	stage: Dictionary,
+	last_result: Dictionary
+) -> void:
+	var region_id := String(stage.get("region_id", ""))
+	_region_value.text = _find_display_name(
+		_stages_config.get("regions", []), region_id
+	)
+	var stage_number := int(session_state.get("current_stage_number", 0))
+	_stage_value.text = "第 %d 关" % stage_number
+
+	var enemy_snapshot := _dictionary_copy(combat_state.get("enemy"))
+	var enemy_type_id := String(stage.get("enemy_type_id", ""))
+	if not enemy_snapshot.is_empty():
+		enemy_type_id = String(
+			enemy_snapshot.get("enemy_type_id", enemy_type_id)
+		)
+	_enemy_type_value.text = UITextCatalogScript.enemy_type_name(enemy_type_id)
+
+	var enemy_maximum_hp := maxf(0.0, float(stage.get("hp", 0.0)))
+	var enemy_current_hp := 0.0
+	if not enemy_snapshot.is_empty():
+		enemy_maximum_hp = float(
+			enemy_snapshot.get("max_hp", enemy_maximum_hp)
+		)
+		enemy_current_hp = float(
+			enemy_snapshot.get("current_hp", enemy_maximum_hp)
+		)
+	elif not last_result.is_empty():
+		enemy_current_hp = float(last_result.get("enemy_hp_remaining", 0.0))
+	_set_hp_display(
+		_enemy_hp_bar, _enemy_hp_label, enemy_current_hp, enemy_maximum_hp
+	)
+
+	var phase_id := String(session_state.get("phase", "idle"))
+	_phase_value.text = UITextCatalogScript.phase_name(phase_id)
+	if (
+		bool(session_state.get("is_paused", false))
+		and phase_id in ["battle", "intermission", "revive"]
+	):
+		_phase_value.text += "（已暂停）"
+	_refresh_progression_status(session_state)
+	_refresh_technical_stop(phase_id, session_state)
+	_refresh_boss_hint(combat_state, enemy_type_id)
+
+
+func _refresh_statistics_panel(
+	session_state: Dictionary,
+	combat_state: Dictionary,
+	last_result: Dictionary
+) -> void:
+	_dps_value.text = _format_last_dps(last_result)
+	var simulation_time := float(last_result.get("duration_seconds", 0.0))
+	if not combat_state.is_empty():
+		simulation_time = float(combat_state.get("simulation_time", 0.0))
+	_battle_time_value.text = "%.2f 秒" % simulation_time
+
+	var phase_id := String(session_state.get("phase", "idle"))
+	if phase_id == "technical_stop":
+		_outcome_value.text = "技术停止"
+	elif last_result.is_empty():
+		_outcome_value.text = "--"
+	else:
+		_outcome_value.text = UITextCatalogScript.outcome_name(
+			String(last_result.get("outcome", ""))
+		)
+
+	var metrics := _dictionary_copy(combat_state.get("metrics"))
+	if metrics.is_empty():
+		metrics = last_result
+	_basic_attack_value.text = str(
+		int(metrics.get("player_basic_attack_count", 0))
+	)
+	_skill_cast_value.text = str(int(metrics.get("skill_cast_count", 0)))
+	_critical_value.text = str(int(metrics.get("critical_hit_count", 0)))
+	_highest_cleared_value.text = str(
+		int(session_state.get("highest_cleared_stage", 0))
+	)
+	_boss_failure_value.text = str(
+		int(session_state.get("consecutive_boss_failures", 0))
+	)
+
+
+func _refresh_progression_status(session_state: Dictionary) -> void:
+	if bool(session_state.get("progression_complete", false)):
+		_progression_value.text = "Alpha 关卡已全部完成"
+		return
+	if bool(session_state.get("progression_blocked_by_boss", false)):
+		if int(session_state.get("pending_challenge_stage", 0)) > 0:
+			_progression_value.text = "已登记下一场继续挑战"
+		else:
+			_progression_value.text = "已退回稳定关卡，可调整后继续挑战"
+		return
+	_progression_value.text = "连续通关：第 %d 关" % int(
+		session_state.get("highest_cleared_stage", 0)
+	)
+
+
+func _refresh_technical_stop(
+	phase_id: String, session_state: Dictionary
+) -> void:
+	_technical_reason.visible = phase_id == "technical_stop"
+	if not _technical_reason.visible:
+		_technical_reason.text = ""
+		return
+	var reason_id := String(session_state.get("technical_stop_reason", ""))
+	_technical_reason.text = "技术停止：%s" % (
+		UITextCatalogScript.technical_reason_name(reason_id)
+	)
+	if not reason_id.is_empty():
+		_technical_reason.text += " [%s]" % reason_id
+
+
+func _refresh_boss_hint(
+	combat_state: Dictionary, enemy_type_id: String
+) -> void:
+	var hint_seconds := float(
+		_session_runtime_config.get("boss_bottleneck_hint_seconds", INF)
+	)
+	_bottleneck_hint.visible = (
+		enemy_type_id == "boss"
+		and String(combat_state.get("battle_status", "")) == "running"
+		and float(combat_state.get("simulation_time", 0.0)) >= hint_seconds
+	)
+	_bottleneck_hint.text = (
+		"当前构筑可能遇到输出瓶颈" if _bottleneck_hint.visible else ""
+	)
+
+
+func _refresh_controls(session_state: Dictionary) -> void:
+	var phase_id := String(session_state.get("phase", "idle"))
+	var is_paused := bool(session_state.get("is_paused", false))
+	_start_button.disabled = phase_id != "idle"
+	_pause_button.disabled = phase_id in ["idle", "technical_stop"]
+	_pause_button.text = (
+		"继续自动战斗"
+		if is_paused and phase_id in ["battle", "intermission", "revive"]
+		else "暂停自动战斗"
+	)
+	var is_blocked := bool(
+		session_state.get("progression_blocked_by_boss", false)
+	)
+	var has_pending_challenge := int(
+		session_state.get("pending_challenge_stage", 0)
+	) > 0
+	_continue_challenge_button.disabled = not is_blocked or has_pending_challenge
+	_continue_challenge_button.text = (
+		"挑战已登记" if has_pending_challenge else "继续挑战"
+	)
+	_profession_option.disabled = not bool(
+		_session_controller.call("can_request_profession_change")
+	)
+	_select_profession_option(String(_character_state.get("profession_id")))
+
+
+func _format_last_dps(last_result: Dictionary) -> String:
+	if last_result.is_empty():
+		return "--"
+	var duration_seconds := float(last_result.get("duration_seconds", 0.0))
+	var time_epsilon := float(_combat_runtime_config.get("time_epsilon", 0.0))
+	if duration_seconds <= time_epsilon:
+		return "瞬杀"
+	return "%.1f" % float(last_result.get("average_dps", 0.0))
+
+
+func _set_hp_display(
+	progress_bar: ProgressBar,
+	value_label: Label,
+	current_hp: float,
+	maximum_hp: float
+) -> void:
+	var safe_maximum := maxf(0.0, maximum_hp)
+	var safe_current := clampf(current_hp, 0.0, safe_maximum)
+	progress_bar.max_value = maxf(1.0, safe_maximum)
+	progress_bar.value = safe_current
+	value_label.text = "%.1f / %.1f" % [safe_current, safe_maximum]
+
+
+func _drain_and_display_combat_events() -> void:
+	var envelopes_value: Variant = _session_controller.call(
+		"drain_pending_combat_events"
+	)
+	if typeof(envelopes_value) != TYPE_ARRAY:
+		return
+	consume_combat_event_envelopes(envelopes_value)
+
+
+func _update_combat_log_text() -> void:
+	if not is_instance_valid(_combat_log):
+		return
+	_combat_log.text = "\n".join(_visible_log_lines)
+
+
+func _on_start_pressed() -> void:
+	if not _runtime_ready:
+		return
+	_session_controller.call("start_auto_battle")
+	_drain_and_display_combat_events()
+	refresh_from_session()
+
+
+func _on_pause_pressed() -> void:
+	if not _runtime_ready:
+		return
+	var session_state := _dictionary_copy(_session_controller.call("get_state"))
+	if bool(session_state.get("is_paused", false)):
+		_session_controller.call("resume_auto_battle")
+	else:
+		_session_controller.call("pause_auto_battle")
+	refresh_from_session()
+
+
+func _on_continue_challenge_pressed() -> void:
+	if not _runtime_ready:
+		return
+	_session_controller.call("continue_challenge")
+	refresh_from_session()
+
+
+func _on_profession_selected(item_index: int) -> void:
+	if not _runtime_ready or item_index < 0 or item_index >= _profession_option.item_count:
+		return
+	var profession_id := String(_profession_option.get_item_metadata(item_index))
+	var current_profession_id := String(_character_state.get("profession_id"))
+	if profession_id == current_profession_id:
+		refresh_from_session()
+		return
+	if bool(_session_controller.call("request_profession_change", profession_id)):
+		_pending_profession_hint_id = profession_id
+		_profession_change_hint.text = "已切换为%s，下场战斗生效" % (
+			_find_display_name(
+				_professions_config.get("professions", []), profession_id
+			)
+		)
+		_profession_change_hint.visible = true
+	else:
+		_profession_change_hint.text = "当前状态不能切换职业"
+		_profession_change_hint.visible = true
+	refresh_from_session()
+
+
+func _show_initialization_error() -> void:
+	_phase_value.text = "技术停止"
+	_technical_reason.visible = true
+	_technical_reason.text = "初始化失败：%s" % _initialization_error
+	_bottleneck_hint.visible = false
+	_start_button.disabled = true
+	_pause_button.disabled = true
+	_continue_challenge_button.disabled = true
+	_profession_option.disabled = true
+	_profession_change_hint.visible = false
+
+
+func _populate_profession_options() -> void:
+	_profession_option.clear()
+	for profession_value in _professions_config.get("professions", []):
+		if typeof(profession_value) != TYPE_DICTIONARY:
+			continue
+		var profession: Dictionary = profession_value
+		var profession_id := String(profession.get("id", ""))
+		var display_name := String(profession.get("display_name_zh", ""))
+		if profession_id.is_empty() or display_name.is_empty():
+			continue
+		var item_index := _profession_option.item_count
+		_profession_option.add_item(display_name)
+		_profession_option.set_item_metadata(item_index, profession_id)
+	_select_profession_option(String(_character_state.get("profession_id")))
+
+
+func _select_profession_option(profession_id: String) -> void:
+	for item_index in range(_profession_option.item_count):
+		if String(_profession_option.get_item_metadata(item_index)) == profession_id:
+			_profession_option.select(item_index)
+			return
+
+
+func _handle_profession_hint_event(envelope: Dictionary) -> void:
+	if _pending_profession_hint_id.is_empty():
+		return
+	var event := _dictionary_copy(envelope.get("event"))
+	if String(event.get("type", "")) != "battle_started":
+		return
+	var payload := _dictionary_copy(event.get("payload"))
+	if String(payload.get("profession_id", "")) != _pending_profession_hint_id:
+		return
+	_pending_profession_hint_id = ""
+	_profession_change_hint.text = ""
+	_profession_change_hint.visible = false
+
+
+func _initialize_debug_tools() -> void:
+	if not _debug_tools_enabled():
+		return
+	_debug_panel = DebugPanelScene.instantiate()
+	if not bool(
+		_debug_panel.call(
+			"configure",
+			{
+				"debug_enabled": true,
+				"live_character_state": _character_state,
+				"live_session_controller": _session_controller,
+				"stage_repository": _stage_repository,
+				"core_stats": _core_stats_config,
+				"progression": _progression_config,
+				"equipment_slots": _equipment_slots_config,
+				"professions": _professions_config,
+				"stages": _stages_config,
+				"combat_runtime": _combat_runtime_config,
+				"skills": _skills_config,
+			},
+		)
+	):
+		_debug_panel.free()
+		_debug_panel = null
+		return
+	add_child(_debug_panel)
+	_debug_panel.visible = false
+	_debug_panel.close_requested.connect(_on_debug_panel_close_requested)
+	_debug_toggle_button = Button.new()
+	_debug_toggle_button.name = "DebugPanelToggle"
+	_debug_toggle_button.text = "Debug Panel"
+	_debug_toggle_button.custom_minimum_size = Vector2(130.0, 42.0)
+	_debug_toggle_button.pressed.connect(_on_debug_panel_toggle_pressed)
+	_controls_container.add_child(_debug_toggle_button)
+
+
+func _debug_tools_enabled() -> bool:
+	if _dependency_overrides.has("debug_tools_enabled"):
+		return bool(_dependency_overrides["debug_tools_enabled"])
+	return OS.is_debug_build()
+
+
+func _on_debug_panel_toggle_pressed() -> void:
+	if _debug_panel == null:
+		return
+	_debug_panel.visible = not _debug_panel.visible
+
+
+func _on_debug_panel_close_requested() -> void:
+	if _debug_panel != null:
+		_debug_panel.visible = false
+
+
+func _first_profession_id() -> String:
+	for profession_value in _professions_config.get("professions", []):
+		if typeof(profession_value) != TYPE_DICTIONARY:
+			continue
+		var profession_id := String(
+			(profession_value as Dictionary).get("id", "")
+		)
+		if not profession_id.is_empty():
+			return profession_id
+	return ""
+
+
+func _find_display_name(entries: Array, stable_id: String) -> String:
+	for entry_value in entries:
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = entry_value
+		if String(entry.get("id", "")) == stable_id:
+			return String(entry.get("display_name_zh", stable_id))
+	return stable_id if not stable_id.is_empty() else "--"
+
+
+func _create_session_seed() -> int:
+	return int(Time.get_unix_time_from_system() * 1000.0) ^ Time.get_ticks_usec()
+
+
+static func _dictionary_copy(value: Variant) -> Dictionary:
+	if typeof(value) != TYPE_DICTIONARY:
+		return {}
+	return (value as Dictionary).duplicate(true)
+
+
+static func _object_has_method(value: Variant, method_name: String) -> bool:
+	return typeof(value) == TYPE_OBJECT and value != null and value.has_method(method_name)

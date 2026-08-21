@@ -2,6 +2,7 @@ class_name CombatResult
 extends RefCounted
 
 var outcome: String = ""
+var termination_reason: String = ""
 var duration_seconds: float = 0.0
 var player_hp_remaining: float = 0.0
 var enemy_hp_remaining: float = 0.0
@@ -20,6 +21,7 @@ var seed: int = 0
 func to_dictionary() -> Dictionary:
 	return {
 		"outcome": outcome,
+		"termination_reason": termination_reason,
 		"duration_seconds": duration_seconds,
 		"player_hp_remaining": player_hp_remaining,
 		"enemy_hp_remaining": enemy_hp_remaining,

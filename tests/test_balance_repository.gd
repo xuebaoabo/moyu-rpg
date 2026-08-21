@@ -16,6 +16,7 @@ func run() -> void:
 	var loot_config: Dictionary = repository.get_config("loot")
 	var combat_runtime_config: Dictionary = repository.get_config("combat_runtime")
 	var skills_config: Dictionary = repository.get_config("skills")
+	var session_runtime_config: Dictionary = repository.get_config("session_runtime")
 	assert_equal(stages_config.get("runtime_source"), "stages", "stages array is runtime source")
 	assert_equal((stages_config.get("stages", []) as Array).size(), 50, "loads 50 stages")
 	assert_equal((slots_config.get("slots", []) as Array).size(), 8, "loads 8 equipment slots")
@@ -40,6 +41,36 @@ func run() -> void:
 	assert_approx(float(combat_runtime_config.get("default_enemy_aps", 0.0)), 1.0, "M1 enemy APS baseline")
 	assert_approx(float(combat_runtime_config.get("max_battle_duration_seconds", 0.0)), 600.0, "M1 timeout baseline")
 	assert_equal(int(combat_runtime_config.get("max_processed_events", 0)), 100000, "M1 event safety limit")
+	assert_equal(
+		session_runtime_config.get("balance_version"),
+		"0.1.1",
+		"session runtime keeps the shared balance bundle version"
+	)
+	assert_approx(
+		float(session_runtime_config.get("encounter_transition_seconds", 0.0)),
+		0.5,
+		"M2 encounter transition baseline"
+	)
+	assert_approx(
+		float(session_runtime_config.get("revive_delay_seconds", 0.0)),
+		5.0,
+		"M2 revive delay baseline"
+	)
+	assert_equal(
+		int(session_runtime_config.get("boss_failures_before_fallback", 0)),
+		3,
+		"M2 Boss fallback threshold"
+	)
+	assert_approx(
+		float(session_runtime_config.get("boss_bottleneck_hint_seconds", 0.0)),
+		180.0,
+		"M2 Boss bottleneck hint baseline"
+	)
+	assert_equal(
+		int(session_runtime_config.get("max_session_transitions_per_advance", 0)),
+		10000,
+		"M2 session transition safety limit"
+	)
 	var priority_ids: Array[String] = []
 	for priority_value in combat_runtime_config.get("same_timestamp_priorities", []):
 		priority_ids.append(String((priority_value as Dictionary).get("id", "")))
@@ -57,6 +88,17 @@ func run() -> void:
 		repository.get_config("core_stats").get("balance_version"),
 		"0.1.1",
 		"repository returns isolated config copies"
+	)
+	var copied_session_runtime := repository.get_config("session_runtime")
+	copied_session_runtime["encounter_transition_seconds"] = 99.0
+	assert_approx(
+		float(
+			repository.get_config("session_runtime").get(
+				"encounter_transition_seconds", 0.0
+			)
+		),
+		0.5,
+		"repository returns an isolated session runtime copy"
 	)
 	var invalid_repository = BalanceRepositoryScript.new()
 	assert_false(

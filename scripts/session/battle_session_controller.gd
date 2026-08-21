@@ -1,0 +1,931 @@
+class_name BattleSessionController
+extends RefCounted
+
+const BalanceValidatorScript = preload("res://scripts/core/balance_validator.gd")
+const CombatEngineScript = preload("res://scripts/combat/combat_engine.gd")
+const GameRNGScript = preload("res://scripts/core/game_rng.gd")
+const StatCalculatorScript = preload("res://scripts/character/stat_calculator.gd")
+const BattleSessionStateScript = preload("res://scripts/session/battle_session_state.gd")
+
+const REASON_MISSING_DEPENDENCIES := "missing_dependencies"
+const REASON_INVALID_RUNTIME_CONFIG := "invalid_runtime_config"
+const REASON_INVALID_STAGE := "invalid_stage"
+const REASON_INVALID_CHARACTER_STATE := "invalid_character_state"
+const REASON_INVALID_PROFESSION := "invalid_profession"
+const REASON_INVALID_PLAYER_STATS := "invalid_player_stats"
+const REASON_INVALID_ENEMY := "invalid_enemy"
+const REASON_INVALID_SKILL := "invalid_skill"
+const REASON_COMBAT_RNG_CREATION_FAILED := "combat_rng_creation_failed"
+const REASON_COMBAT_ENGINE_CREATION_FAILED := "combat_engine_creation_failed"
+const REASON_COMBAT_START_REJECTED := "combat_start_rejected"
+const REASON_COMBAT_RESULT_MISSING := "combat_result_missing"
+const REASON_UNSUPPORTED_COMBAT_OUTCOME := "unsupported_combat_outcome"
+const REASON_MAX_SESSION_TRANSITIONS := "max_session_transitions_per_advance"
+
+const ENEMY_TYPE_NORMAL := "normal"
+const ENEMY_TYPE_ELITE := "elite"
+const ENEMY_TYPE_BOSS := "boss"
+
+var _state = BattleSessionStateScript.new()
+var _character_state
+var _stage_repository
+var _enemy_factory
+var _skill_repository
+var _session_rng
+var _core_stats_config: Dictionary = {}
+var _professions_config: Dictionary = {}
+var _combat_runtime_config: Dictionary = {}
+var _session_runtime_config: Dictionary = {}
+var _combat_rng_factory: Callable
+var _combat_engine_factory: Callable
+
+var _current_combat_engine
+var _current_combat_event_cursor: int = 0
+var _active_encounter_metadata: Dictionary = {}
+var _combat_stream_sequence: int = 0
+var _pending_combat_events: Array[Dictionary] = []
+var _next_encounter_stage_number: int = 0
+var _boss_fallback_pending: bool = false
+
+var _time_epsilon: float = 0.0
+var _max_transitions_per_advance: int = 0
+var _is_advancing: bool = false
+var _advance_transition_count: int = 0
+
+
+func _init(dependencies: Dictionary = {}) -> void:
+	_character_state = dependencies.get("character_state")
+	_stage_repository = dependencies.get("stage_repository")
+	_enemy_factory = dependencies.get("enemy_factory")
+	_skill_repository = dependencies.get("skill_repository")
+	_session_rng = dependencies.get("session_rng")
+	_core_stats_config = _dictionary_copy(dependencies.get("core_stats"))
+	_professions_config = _dictionary_copy(dependencies.get("professions"))
+	_combat_runtime_config = _dictionary_copy(dependencies.get("combat_runtime"))
+	_session_runtime_config = _dictionary_copy(dependencies.get("session_runtime"))
+	_time_epsilon = float(_combat_runtime_config.get("time_epsilon", 0.0))
+	_max_transitions_per_advance = int(
+		_session_runtime_config.get("max_session_transitions_per_advance", 0)
+	)
+
+	var combat_rng_factory_value: Variant = dependencies.get("combat_rng_factory")
+	if typeof(combat_rng_factory_value) == TYPE_CALLABLE:
+		_combat_rng_factory = combat_rng_factory_value
+	else:
+		_combat_rng_factory = Callable(self, "_create_default_combat_rng")
+	var combat_engine_factory_value: Variant = dependencies.get("combat_engine_factory")
+	if typeof(combat_engine_factory_value) == TYPE_CALLABLE:
+		_combat_engine_factory = combat_engine_factory_value
+	else:
+		_combat_engine_factory = Callable(self, "_create_default_combat_engine")
+
+
+func start_auto_battle() -> bool:
+	if _state.phase == BattleSessionStateScript.PHASE_TECHNICAL_STOP:
+		return false
+	if _state.phase != BattleSessionStateScript.PHASE_IDLE:
+		return resume_auto_battle() if _state.is_paused else false
+	_state.is_paused = false
+	_state.technical_stop_reason = ""
+	_state.append_event("auto_battle_started")
+	if not _apply_next_encounter_boundary():
+		return false
+	return _start_encounter(false)
+
+
+func pause_auto_battle() -> bool:
+	if _state.is_paused or _state.phase == BattleSessionStateScript.PHASE_TECHNICAL_STOP:
+		return false
+	_state.is_paused = true
+	_state.append_event("auto_battle_paused")
+	return true
+
+
+func resume_auto_battle() -> bool:
+	if (
+		not _state.is_paused
+		or _state.phase == BattleSessionStateScript.PHASE_IDLE
+		or _state.phase == BattleSessionStateScript.PHASE_TECHNICAL_STOP
+	):
+		return false
+	_state.is_paused = false
+	_state.append_event("auto_battle_resumed")
+	return true
+
+
+func advance(delta_seconds: float) -> void:
+	if (
+		delta_seconds < 0.0
+		or _state.is_paused
+		or _state.phase == BattleSessionStateScript.PHASE_IDLE
+		or _state.phase == BattleSessionStateScript.PHASE_TECHNICAL_STOP
+	):
+		return
+	var remaining_delta := delta_seconds
+	_is_advancing = true
+	_advance_transition_count = 0
+	while true:
+		if _state.phase == BattleSessionStateScript.PHASE_BATTLE:
+			var consumed := _advance_current_battle(maxf(0.0, remaining_delta))
+			remaining_delta = maxf(0.0, remaining_delta - consumed)
+			if _state.phase == BattleSessionStateScript.PHASE_TECHNICAL_STOP:
+				break
+			if _state.phase == BattleSessionStateScript.PHASE_BATTLE:
+				break
+			continue
+		if (
+			_state.phase == BattleSessionStateScript.PHASE_INTERMISSION
+			or _state.phase == BattleSessionStateScript.PHASE_REVIVE
+		):
+			if _state.phase_time_remaining > _time_epsilon:
+				if remaining_delta <= _time_epsilon:
+					break
+				var timer_consumed := minf(
+					remaining_delta, _state.phase_time_remaining
+				)
+				_state.phase_time_remaining = maxf(
+					0.0, _state.phase_time_remaining - timer_consumed
+				)
+				_state.session_time += timer_consumed
+				remaining_delta = maxf(0.0, remaining_delta - timer_consumed)
+			if _state.phase_time_remaining <= _time_epsilon:
+				_state.phase_time_remaining = 0.0
+				if not _start_next_encounter():
+					break
+				continue
+			break
+		break
+	_is_advancing = false
+	_advance_transition_count = 0
+
+
+func get_state() -> Dictionary:
+	return _state.to_dictionary()
+
+
+func get_session_events() -> Array[Dictionary]:
+	return _state.get_events()
+
+
+func get_session_events_since(sequence_exclusive: int) -> Array[Dictionary]:
+	return _state.get_events_since(sequence_exclusive)
+
+
+func get_current_combat_state() -> Dictionary:
+	if not _object_has_method(_current_combat_engine, "get_state"):
+		return {}
+	var state_value: Variant = _current_combat_engine.call("get_state")
+	return _dictionary_copy(state_value)
+
+
+func get_active_encounter_metadata() -> Dictionary:
+	return _active_encounter_metadata.duplicate(true)
+
+
+func has_active_battle() -> bool:
+	return (
+		_state.phase == BattleSessionStateScript.PHASE_BATTLE
+		and _current_combat_engine != null
+	)
+
+
+func debug_set_stage(stage_number: int) -> bool:
+	if (
+		_is_advancing
+		or has_active_battle()
+		or _current_combat_engine != null
+		or _state.phase == BattleSessionStateScript.PHASE_BATTLE
+		or _state.phase == BattleSessionStateScript.PHASE_TECHNICAL_STOP
+		or _state.phase not in [
+			BattleSessionStateScript.PHASE_IDLE,
+			BattleSessionStateScript.PHASE_INTERMISSION,
+			BattleSessionStateScript.PHASE_REVIVE,
+		]
+	):
+		return false
+	var stage := _get_stage(stage_number)
+	if (
+		not _valid_stage(stage, stage_number)
+		or not _is_debug_stage_progression_consistent(stage_number, stage)
+	):
+		return false
+
+	var previous_pending_challenge := int(_state.pending_challenge_stage)
+	_state.pending_challenge_stage = 0
+	_boss_fallback_pending = false
+	if _state.phase in [
+		BattleSessionStateScript.PHASE_INTERMISSION,
+		BattleSessionStateScript.PHASE_REVIVE,
+	]:
+		_next_encounter_stage_number = stage_number
+	else:
+		_next_encounter_stage_number = 0
+	_change_current_stage(stage_number, "debug_override")
+	_state.append_event(
+		"debug_stage_overridden",
+		{
+			"stage_number": stage_number,
+			"phase": _state.phase,
+			"cleared_pending_challenge": previous_pending_challenge > 0,
+		},
+	)
+	return true
+
+
+func debug_set_session_seed(seed_value: int) -> bool:
+	if _is_advancing:
+		return false
+	_session_rng = GameRNGScript.new(seed_value)
+	return true
+
+
+func drain_pending_combat_events() -> Array[Dictionary]:
+	var drained: Array[Dictionary] = []
+	for envelope in _pending_combat_events:
+		drained.append(envelope.duplicate(true))
+	_pending_combat_events.clear()
+	return drained
+
+
+func can_request_profession_change() -> bool:
+	if _state.phase == BattleSessionStateScript.PHASE_TECHNICAL_STOP:
+		return false
+	if _state.phase == BattleSessionStateScript.PHASE_BATTLE:
+		if not has_active_battle() or _active_encounter_metadata.is_empty():
+			return false
+		return String(
+			_active_encounter_metadata.get("enemy_type_id", "")
+		) in [ENEMY_TYPE_NORMAL, ENEMY_TYPE_ELITE]
+	return _state.phase in [
+		BattleSessionStateScript.PHASE_IDLE,
+		BattleSessionStateScript.PHASE_INTERMISSION,
+		BattleSessionStateScript.PHASE_REVIVE,
+	]
+
+
+func request_profession_change(profession_id: String) -> bool:
+	if (
+		not can_request_profession_change()
+		or not _profession_exists(profession_id)
+		or not _object_has_method(_character_state, "switch_profession")
+	):
+		return false
+	var previous_profession_id := String(_character_state.get("profession_id"))
+	if profession_id == previous_profession_id:
+		return false
+	var current_battle_unchanged: bool = (
+		_state.phase == BattleSessionStateScript.PHASE_BATTLE
+	)
+	if not bool(_character_state.call("switch_profession", profession_id)):
+		return false
+	_state.append_event(
+		"profession_changed",
+		{
+			"previous_profession_id": previous_profession_id,
+			"new_profession_id": profession_id,
+			"applies_next_encounter": true,
+			"current_battle_unchanged": current_battle_unchanged,
+		},
+	)
+	return true
+
+
+func continue_challenge() -> bool:
+	if not _state.progression_blocked_by_boss:
+		return false
+	var target_stage_number: int = int(_state.highest_cleared_stage) + 1
+	var target_stage := _get_stage(target_stage_number)
+	if (
+		not _valid_stage(target_stage, target_stage_number)
+		or String(target_stage.get("enemy_type_id", "")) != ENEMY_TYPE_BOSS
+	):
+		return false
+	if _state.pending_challenge_stage == target_stage_number:
+		return true
+	if _state.pending_challenge_stage != 0:
+		return false
+	_state.pending_challenge_stage = target_stage_number
+	_state.append_event(
+		"challenge_requested", {"stage_number": target_stage_number}
+	)
+	return true
+
+
+func _start_next_encounter() -> bool:
+	if not _reserve_advance_transition():
+		return false
+	if not _apply_next_encounter_boundary():
+		return false
+	return _start_encounter(false)
+
+
+func _start_encounter(count_transition: bool) -> bool:
+	var preflight := _build_preflight()
+	var preflight_error := String(preflight.get("error", ""))
+	if not preflight_error.is_empty():
+		_enter_technical_stop(preflight_error)
+		return false
+	if count_transition and not _reserve_advance_transition():
+		return false
+
+	var battle_seed := int(_session_rng.call("next_seed"))
+	_state.start_attempt_serial += 1
+	_state.last_start_attempt_seed = battle_seed
+	var combat_rng = _combat_rng_factory.call(battle_seed)
+	if (
+		typeof(combat_rng) != TYPE_OBJECT
+		or combat_rng == null
+		or combat_rng == _session_rng
+		or not combat_rng.has_method("next_float")
+	):
+		_enter_technical_stop(REASON_COMBAT_RNG_CREATION_FAILED)
+		return false
+	var combat_engine = _combat_engine_factory.call(
+		_core_stats_config.duplicate(true),
+		_combat_runtime_config.duplicate(true),
+		combat_rng
+	)
+	if not _is_usable_combat_engine(combat_engine):
+		_enter_technical_stop(REASON_COMBAT_ENGINE_CREATION_FAILED)
+		return false
+	var accepted := bool(
+		combat_engine.call(
+			"start_battle",
+			preflight["player_stats"],
+			preflight["profession_id"],
+			preflight["profession_level"],
+			preflight["enemy"],
+			preflight["skill"]
+		)
+	)
+	if not accepted:
+		_enter_technical_stop(REASON_COMBAT_START_REJECTED)
+		return false
+
+	_current_combat_engine = combat_engine
+	_current_combat_event_cursor = 0
+	_state.battle_serial += 1
+	_state.last_battle_seed = battle_seed
+	_active_encounter_metadata = {
+		"battle_serial": _state.battle_serial,
+		"stage_number": int((preflight["stage"] as Dictionary)["number"]),
+		"battle_seed": battle_seed,
+		"enemy_type_id": String(
+			(preflight["stage"] as Dictionary)["enemy_type_id"]
+		),
+	}
+	_set_phase_raw(BattleSessionStateScript.PHASE_BATTLE, 0.0)
+	_state.append_event(
+		"encounter_started",
+		{
+			"stage_number": _active_encounter_metadata["stage_number"],
+			"battle_serial": _active_encounter_metadata["battle_serial"],
+			"battle_seed": battle_seed,
+		}
+	)
+	_drain_current_combat_events()
+	return true
+
+
+func _build_preflight() -> Dictionary:
+	if (
+		_character_state == null
+		or _stage_repository == null
+		or _enemy_factory == null
+		or _skill_repository == null
+		or _session_rng == null
+		or not _object_has_method(_stage_repository, "get_stage")
+		or not _object_has_method(_stage_repository, "get_stage_numbers")
+		or not _object_has_method(_enemy_factory, "create_from_stage")
+		or not _object_has_method(_skill_repository, "get_primary_skill")
+		or not _object_has_method(_session_rng, "next_seed")
+		or not _combat_rng_factory.is_valid()
+		or not _combat_engine_factory.is_valid()
+		or _core_stats_config.is_empty()
+		or _professions_config.is_empty()
+	):
+		return {"error": REASON_MISSING_DEPENDENCIES}
+	if not BalanceValidatorScript.validate_runtime_configs(
+		_combat_runtime_config, _session_runtime_config
+	).is_empty():
+		return {"error": REASON_INVALID_RUNTIME_CONFIG}
+
+	var stage := _get_stage(_state.current_stage_number)
+	if not _valid_stage(stage, _state.current_stage_number):
+		return {"error": REASON_INVALID_STAGE}
+	if (
+		not _object_has_method(_character_state, "foundation_snapshot")
+		or not _object_has_method(_character_state, "to_dictionary")
+	):
+		return {"error": REASON_INVALID_CHARACTER_STATE}
+	var profession_id := String(_character_state.get("profession_id"))
+	var profession_level := int(_character_state.get("profession_level"))
+	if (
+		profession_id.is_empty()
+		or profession_level <= 0
+		or not _profession_exists(profession_id)
+	):
+		return {"error": REASON_INVALID_PROFESSION}
+	var player_stats: Dictionary = StatCalculatorScript.calculate(
+		_character_state, _core_stats_config, _professions_config
+	)
+	if not _valid_player_stats(player_stats):
+		return {"error": REASON_INVALID_PLAYER_STATS}
+
+	var enemy = _enemy_factory.call("create_from_stage", stage.duplicate(true))
+	if not _object_has_method(enemy, "to_dictionary"):
+		return {"error": REASON_INVALID_ENEMY}
+	var enemy_snapshot := _dictionary_copy(enemy.call("to_dictionary"))
+	if (
+		enemy_snapshot.is_empty()
+		or int(enemy_snapshot.get("stage_number", 0)) != int(stage["number"])
+		or String(enemy_snapshot.get("enemy_type_id", ""))
+		!= String(stage["enemy_type_id"])
+		or float(enemy_snapshot.get("max_hp", 0.0)) <= 0.0
+		or float(enemy_snapshot.get("current_hp", 0.0)) <= 0.0
+	):
+		return {"error": REASON_INVALID_ENEMY}
+
+	var skill := _dictionary_copy(
+		_skill_repository.call("get_primary_skill", profession_id)
+	)
+	if (
+		skill.is_empty()
+		or String(skill.get("id", "")).is_empty()
+		or String(skill.get("profession_id", "")) != profession_id
+	):
+		return {"error": REASON_INVALID_SKILL}
+	return {
+		"stage": stage,
+		"player_stats": player_stats,
+		"profession_id": profession_id,
+		"profession_level": profession_level,
+		"enemy": enemy,
+		"skill": skill,
+	}
+
+
+func _advance_current_battle(delta_seconds: float) -> float:
+	if _current_combat_engine == null:
+		_enter_technical_stop(REASON_COMBAT_ENGINE_CREATION_FAILED)
+		return 0.0
+	var before_state := get_current_combat_state()
+	var before_time := float(before_state.get("simulation_time", 0.0))
+	_current_combat_engine.call("advance", delta_seconds)
+	var after_state := get_current_combat_state()
+	var after_time := float(after_state.get("simulation_time", before_time))
+	var consumed := clampf(after_time - before_time, 0.0, delta_seconds)
+	_state.session_time += consumed
+	_drain_current_combat_events()
+	if bool(_current_combat_engine.call("is_finished")):
+		_finish_current_battle()
+	return consumed
+
+
+func _finish_current_battle() -> void:
+	_drain_current_combat_events()
+	var encounter_metadata := _active_encounter_metadata.duplicate(true)
+	var result = _current_combat_engine.call("get_result")
+	if not _object_has_method(result, "to_dictionary"):
+		_enter_technical_stop(REASON_COMBAT_RESULT_MISSING)
+		return
+	var result_dictionary := _dictionary_copy(result.call("to_dictionary"))
+	_state.last_combat_result = result_dictionary.duplicate(true)
+	_state.append_event(
+		"battle_finished",
+		{
+			"stage_number": encounter_metadata.get("stage_number", 0),
+			"battle_serial": encounter_metadata.get("battle_serial", 0),
+			"battle_seed": encounter_metadata.get("battle_seed", 0),
+			"outcome": result_dictionary.get("outcome", ""),
+			"termination_reason": result_dictionary.get("termination_reason", ""),
+			"duration_seconds": result_dictionary.get("duration_seconds", 0.0),
+		}
+	)
+	_clear_active_combat_engine()
+	match String(result_dictionary.get("outcome", "")):
+		"victory":
+			_handle_victory(encounter_metadata)
+		"defeat":
+			_handle_defeat(encounter_metadata)
+		"timeout":
+			_enter_technical_stop(
+				String(result_dictionary.get("termination_reason", ""))
+			)
+		_:
+			_enter_technical_stop(REASON_UNSUPPORTED_COMBAT_OUTCOME)
+
+
+func _handle_victory(encounter_metadata: Dictionary) -> void:
+	var stage_number := int(encounter_metadata.get("stage_number", 0))
+	var enemy_type_id := String(encounter_metadata.get("enemy_type_id", ""))
+	if not _is_supported_enemy_type(enemy_type_id):
+		_enter_technical_stop(REASON_INVALID_STAGE)
+		return
+
+	if enemy_type_id == ENEMY_TYPE_BOSS:
+		_state.boss_failure_stage = 0
+		_state.consecutive_boss_failures = 0
+
+	var first_continuous_clear: bool = (
+		stage_number == int(_state.highest_cleared_stage) + 1
+	)
+	var final_stage_number := _get_final_stage_number()
+	if final_stage_number <= 0:
+		_enter_technical_stop(REASON_INVALID_STAGE)
+		return
+	if first_continuous_clear:
+		_state.highest_cleared_stage = stage_number
+		if enemy_type_id == ENEMY_TYPE_NORMAL:
+			_state.highest_stable_normal_stage = stage_number
+		_state.append_event(
+			"stage_cleared",
+			{
+				"stage_number": stage_number,
+				"enemy_type_id": enemy_type_id,
+			},
+		)
+		if stage_number == final_stage_number:
+			_state.progression_complete = true
+			_state.append_event(
+				"progression_completed", {"stage_number": stage_number}
+			)
+			_schedule_next_encounter(stage_number)
+		else:
+			_schedule_next_encounter(stage_number + 1)
+	else:
+		_schedule_next_encounter(stage_number)
+
+	_transition_to_timer_phase(
+		BattleSessionStateScript.PHASE_INTERMISSION,
+		float(
+			_session_runtime_config.get("encounter_transition_seconds", 0.0)
+		),
+	)
+
+
+func _handle_defeat(encounter_metadata: Dictionary) -> void:
+	var stage_number := int(encounter_metadata.get("stage_number", 0))
+	var enemy_type_id := String(encounter_metadata.get("enemy_type_id", ""))
+	if not _is_supported_enemy_type(enemy_type_id):
+		_enter_technical_stop(REASON_INVALID_STAGE)
+		return
+
+	if enemy_type_id == ENEMY_TYPE_BOSS:
+		if _state.boss_failure_stage != stage_number:
+			_state.boss_failure_stage = stage_number
+			_state.consecutive_boss_failures = 0
+		_state.consecutive_boss_failures += 1
+		_state.append_event(
+			"boss_failure_recorded",
+			{
+				"stage_number": stage_number,
+				"consecutive_failures": _state.consecutive_boss_failures,
+			},
+		)
+		var fallback_threshold := int(
+			_session_runtime_config.get("boss_failures_before_fallback", 0)
+		)
+		if _state.consecutive_boss_failures >= fallback_threshold:
+			_schedule_next_encounter(_state.highest_stable_normal_stage, true)
+			_state.append_event(
+				"boss_fallback_scheduled",
+				{
+					"boss_stage_number": stage_number,
+					"fallback_stage_number": _state.highest_stable_normal_stage,
+				},
+			)
+		else:
+			_schedule_next_encounter(stage_number)
+	else:
+		_schedule_next_encounter(stage_number)
+
+	_transition_to_timer_phase(
+		BattleSessionStateScript.PHASE_REVIVE,
+		float(_session_runtime_config.get("revive_delay_seconds", 0.0)),
+	)
+
+
+func _schedule_next_encounter(
+	stage_number: int, boss_fallback: bool = false
+) -> void:
+	_next_encounter_stage_number = stage_number
+	_boss_fallback_pending = boss_fallback
+
+
+func _apply_next_encounter_boundary() -> bool:
+	if _state.pending_challenge_stage > 0:
+		var challenge_stage_number: int = int(_state.pending_challenge_stage)
+		var challenge_stage := _get_stage(challenge_stage_number)
+		if (
+			not _valid_stage(challenge_stage, challenge_stage_number)
+			or String(challenge_stage.get("enemy_type_id", ""))
+			!= ENEMY_TYPE_BOSS
+		):
+			_enter_technical_stop(REASON_INVALID_STAGE)
+			return false
+		_change_current_stage(challenge_stage_number, "continue_challenge")
+		_state.progression_blocked_by_boss = false
+		_state.boss_failure_stage = 0
+		_state.consecutive_boss_failures = 0
+		_state.pending_challenge_stage = 0
+		_next_encounter_stage_number = 0
+		_boss_fallback_pending = false
+		_state.append_event(
+			"challenge_applied", {"stage_number": challenge_stage_number}
+		)
+		return true
+
+	if _next_encounter_stage_number <= 0:
+		return true
+	var next_stage_number := _next_encounter_stage_number
+	var next_stage := _get_stage(next_stage_number)
+	if not _valid_stage(next_stage, next_stage_number):
+		_enter_technical_stop(REASON_INVALID_STAGE)
+		return false
+	if (
+		_boss_fallback_pending
+		and String(next_stage.get("enemy_type_id", "")) != ENEMY_TYPE_NORMAL
+	):
+		_enter_technical_stop(REASON_INVALID_STAGE)
+		return false
+
+	var is_boss_fallback := _boss_fallback_pending
+	_change_current_stage(
+		next_stage_number,
+		"boss_fallback" if is_boss_fallback else "scheduled",
+	)
+	_next_encounter_stage_number = 0
+	_boss_fallback_pending = false
+	if is_boss_fallback:
+		_state.progression_blocked_by_boss = true
+		_state.append_event(
+			"boss_fallback_applied", {"stage_number": next_stage_number}
+		)
+	return true
+
+
+func _change_current_stage(stage_number: int, reason: String) -> void:
+	var previous_stage_number: int = int(_state.current_stage_number)
+	_state.current_stage_number = stage_number
+	if previous_stage_number != stage_number:
+		_state.append_event(
+			"stage_changed",
+			{
+				"from_stage_number": previous_stage_number,
+				"to_stage_number": stage_number,
+				"reason": reason,
+			},
+		)
+
+
+func _transition_to_timer_phase(next_phase: String, duration_seconds: float) -> void:
+	if not _reserve_advance_transition():
+		return
+	_set_phase_raw(next_phase, duration_seconds)
+
+
+func _reserve_advance_transition() -> bool:
+	if not _is_advancing:
+		return true
+	if _advance_transition_count >= _max_transitions_per_advance:
+		_enter_technical_stop(REASON_MAX_SESSION_TRANSITIONS)
+		return false
+	_advance_transition_count += 1
+	return true
+
+
+func _set_phase_raw(next_phase: String, timer_seconds: float) -> void:
+	var previous_phase: String = _state.phase
+	_state.phase = next_phase
+	_state.phase_time_remaining = maxf(0.0, timer_seconds)
+	if previous_phase != next_phase:
+		_state.append_event(
+			"phase_changed",
+			{
+				"from_phase": previous_phase,
+				"to_phase": next_phase,
+				"phase_time_remaining": _state.phase_time_remaining,
+			}
+		)
+
+
+func _enter_technical_stop(reason: String) -> void:
+	_clear_active_combat_engine()
+	_state.is_paused = true
+	_state.technical_stop_reason = reason
+	_set_phase_raw(BattleSessionStateScript.PHASE_TECHNICAL_STOP, 0.0)
+	_state.append_event("technical_stop", {"reason": reason})
+
+
+func _clear_active_combat_engine() -> void:
+	_drain_current_combat_events()
+	_current_combat_engine = null
+	_current_combat_event_cursor = 0
+	_active_encounter_metadata = {}
+	_state.boss_bottleneck_hint_active = false
+
+
+func _drain_current_combat_events() -> void:
+	if (
+		not _object_has_method(_current_combat_engine, "get_events_since")
+		or _active_encounter_metadata.is_empty()
+	):
+		return
+	var events_value: Variant = _current_combat_engine.call(
+		"get_events_since", _current_combat_event_cursor
+	)
+	if typeof(events_value) != TYPE_ARRAY:
+		return
+	for event_value in events_value:
+		if typeof(event_value) != TYPE_DICTIONARY:
+			continue
+		var event: Dictionary = (event_value as Dictionary).duplicate(true)
+		var combat_sequence := int(event.get("sequence", 0))
+		if combat_sequence <= _current_combat_event_cursor:
+			continue
+		_combat_stream_sequence += 1
+		_pending_combat_events.append(
+			{
+				"stream_sequence": _combat_stream_sequence,
+				"battle_serial": _active_encounter_metadata["battle_serial"],
+				"stage_number": _active_encounter_metadata["stage_number"],
+				"battle_seed": _active_encounter_metadata["battle_seed"],
+				"combat_sequence": combat_sequence,
+				"event": event,
+			}
+		)
+		_current_combat_event_cursor = combat_sequence
+
+
+func _profession_exists(profession_id: String) -> bool:
+	for profession_value in _professions_config.get("professions", []):
+		if typeof(profession_value) != TYPE_DICTIONARY:
+			continue
+		if String((profession_value as Dictionary).get("id", "")) == profession_id:
+			return true
+	return false
+
+
+func _get_stage(stage_number: int) -> Dictionary:
+	if not _object_has_method(_stage_repository, "get_stage"):
+		return {}
+	return _dictionary_copy(_stage_repository.call("get_stage", stage_number))
+
+
+func _get_final_stage_number() -> int:
+	if not _object_has_method(_stage_repository, "get_stage_numbers"):
+		return 0
+	var stage_numbers_value: Variant = _stage_repository.call("get_stage_numbers")
+	if typeof(stage_numbers_value) != TYPE_ARRAY:
+		return 0
+	var final_stage_number := 0
+	for stage_number_value in stage_numbers_value:
+		var stage_number := int(stage_number_value)
+		if stage_number > final_stage_number:
+			final_stage_number = stage_number
+	return final_stage_number
+
+
+func _is_debug_stage_progression_consistent(
+	stage_number: int, stage: Dictionary
+) -> bool:
+	if _boss_fallback_pending:
+		return false
+	var final_stage_number := _get_final_stage_number()
+	var highest_cleared := int(_state.highest_cleared_stage)
+	var highest_stable_normal := int(_state.highest_stable_normal_stage)
+	if (
+		final_stage_number <= 0
+		or highest_cleared < 0
+		or highest_cleared > final_stage_number
+		or highest_stable_normal < 0
+		or highest_stable_normal > highest_cleared
+		or (_state.progression_complete and highest_cleared != final_stage_number)
+		or (highest_cleared == final_stage_number and not _state.progression_complete)
+	):
+		return false
+	if highest_stable_normal > 0:
+		var stable_stage := _get_stage(highest_stable_normal)
+		if (
+			not _valid_stage(stable_stage, highest_stable_normal)
+			or String(stable_stage.get("enemy_type_id", ""))
+			!= ENEMY_TYPE_NORMAL
+		):
+			return false
+
+	var boss_failure_stage := int(_state.boss_failure_stage)
+	var boss_failure_count := int(_state.consecutive_boss_failures)
+	if _state.progression_blocked_by_boss:
+		var blocked_boss_stage_number := highest_cleared + 1
+		var blocked_boss_stage := _get_stage(blocked_boss_stage_number)
+		var fallback_threshold := int(
+			_session_runtime_config.get("boss_failures_before_fallback", 0)
+		)
+		return (
+			highest_stable_normal > 0
+			and stage_number == highest_stable_normal
+			and String(stage.get("enemy_type_id", "")) == ENEMY_TYPE_NORMAL
+			and _valid_stage(blocked_boss_stage, blocked_boss_stage_number)
+			and String(blocked_boss_stage.get("enemy_type_id", ""))
+			== ENEMY_TYPE_BOSS
+			and boss_failure_stage == blocked_boss_stage_number
+			and fallback_threshold > 0
+			and boss_failure_count >= fallback_threshold
+		)
+
+	if _state.pending_challenge_stage != 0 or stage_number > highest_cleared + 1:
+		return false
+	if boss_failure_stage == 0 and boss_failure_count == 0:
+		return true
+	if boss_failure_stage <= 0 or boss_failure_count <= 0:
+		return false
+	var failed_boss_stage := _get_stage(boss_failure_stage)
+	return (
+		stage_number == boss_failure_stage
+		and boss_failure_stage == highest_cleared + 1
+		and _valid_stage(failed_boss_stage, boss_failure_stage)
+		and String(failed_boss_stage.get("enemy_type_id", ""))
+		== ENEMY_TYPE_BOSS
+	)
+
+
+func _valid_stage(stage: Dictionary, expected_stage_number: int) -> bool:
+	if (
+		stage.is_empty()
+		or int(stage.get("number", 0)) != expected_stage_number
+		or not _is_supported_enemy_type(String(stage.get("enemy_type_id", "")))
+	):
+		return false
+	for stat_id in ["hp", "atk", "def"]:
+		var stat_value: Variant = stage.get(stat_id)
+		if not _is_number(stat_value) or float(stat_value) < 0.0:
+			return false
+	return float(stage.get("hp", 0.0)) > 0.0
+
+
+func _is_supported_enemy_type(enemy_type_id: String) -> bool:
+	return enemy_type_id in [
+		ENEMY_TYPE_NORMAL,
+		ENEMY_TYPE_ELITE,
+		ENEMY_TYPE_BOSS,
+	]
+
+
+func _valid_player_stats(player_stats: Dictionary) -> bool:
+	for stat_id in [
+		"hp",
+		"atk",
+		"def",
+		"aps",
+		"crit_rate",
+		"crit_damage_multiplier",
+		"penetration",
+		"haste",
+		"skill_damage_multiplier",
+		"burn_damage_multiplier",
+	]:
+		var stat_value: Variant = player_stats.get(stat_id)
+		if not _is_number(stat_value) or float(stat_value) < 0.0:
+			return false
+	return float(player_stats.get("hp", 0.0)) > 0.0
+
+
+func _is_usable_combat_engine(combat_engine: Variant) -> bool:
+	if typeof(combat_engine) != TYPE_OBJECT or combat_engine == null:
+		return false
+	for method_name in [
+		"start_battle",
+		"advance",
+		"is_finished",
+		"get_result",
+		"get_state",
+		"get_events_since",
+	]:
+		if not combat_engine.has_method(method_name):
+			return false
+	return true
+
+
+func _create_default_combat_rng(seed_value: int):
+	return GameRNGScript.new(seed_value)
+
+
+func _create_default_combat_engine(
+	core_stats: Dictionary, combat_runtime: Dictionary, combat_rng: RefCounted
+):
+	return CombatEngineScript.new(core_stats, combat_runtime, combat_rng)
+
+
+static func _dictionary_copy(value: Variant) -> Dictionary:
+	if typeof(value) != TYPE_DICTIONARY:
+		return {}
+	return (value as Dictionary).duplicate(true)
+
+
+static func _is_number(value: Variant) -> bool:
+	return typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT
+
+
+static func _object_has_method(value: Variant, method_name: String) -> bool:
+	return typeof(value) == TYPE_OBJECT and value != null and value.has_method(method_name)

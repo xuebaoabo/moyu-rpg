@@ -1,0 +1,654 @@
+extends "res://tests/support/test_suite.gd"
+
+const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.gd")
+const CharacterStateScript = preload("res://scripts/character/character_state.gd")
+const CombatLogFormatterScript = preload(
+	"res://scripts/ui/combat_log_formatter.gd"
+)
+const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
+
+const MAIN_SCENE_PATH := "res://scenes/main/main.tscn"
+
+var _configs: Dictionary = {}
+var _main_scene: PackedScene
+
+
+class FakeSessionController:
+	extends RefCounted
+
+	var state: Dictionary = {
+		"phase": "idle",
+		"is_paused": true,
+		"current_stage_number": 1,
+		"highest_cleared_stage": 0,
+		"highest_stable_normal_stage": 0,
+		"boss_failure_stage": 0,
+		"consecutive_boss_failures": 0,
+		"progression_blocked_by_boss": false,
+		"progression_complete": false,
+		"phase_time_remaining": 0.0,
+		"pending_challenge_stage": 0,
+		"last_combat_result": {},
+		"technical_stop_reason": "",
+	}
+	var combat_state: Dictionary = {}
+	var pending_envelopes: Array[Dictionary] = []
+	var character_state
+	var advance_calls: int = 0
+	var last_advance_delta: float = 0.0
+	var start_calls: int = 0
+	var pause_calls: int = 0
+	var resume_calls: int = 0
+	var continue_calls: int = 0
+	var profession_change_calls: int = 0
+	var last_profession_change_id: String = ""
+
+	func advance(delta_seconds: float) -> void:
+		advance_calls += 1
+		last_advance_delta = delta_seconds
+
+	func start_auto_battle() -> bool:
+		start_calls += 1
+		if String(state.get("phase", "")) != "idle":
+			return false
+		state["phase"] = "battle"
+		state["is_paused"] = false
+		combat_state = _sample_combat_state()
+		pending_envelopes.append(
+			_envelope(1, 1, "battle_started", {"stage_number": 1})
+		)
+		return true
+
+	func pause_auto_battle() -> bool:
+		pause_calls += 1
+		if bool(state.get("is_paused", false)):
+			return false
+		state["is_paused"] = true
+		return true
+
+	func resume_auto_battle() -> bool:
+		resume_calls += 1
+		if not bool(state.get("is_paused", false)):
+			return false
+		state["is_paused"] = false
+		return true
+
+	func continue_challenge() -> bool:
+		continue_calls += 1
+		if not bool(state.get("progression_blocked_by_boss", false)):
+			return false
+		if int(state.get("pending_challenge_stage", 0)) == 0:
+			state["pending_challenge_stage"] = int(
+				state.get("highest_cleared_stage", 0)
+			) + 1
+		return true
+
+	func can_request_profession_change() -> bool:
+		var phase_id := String(state.get("phase", ""))
+		if phase_id == "technical_stop":
+			return false
+		if phase_id == "battle":
+			var enemy: Dictionary = combat_state.get("enemy", {})
+			return String(enemy.get("enemy_type_id", "")) in ["normal", "elite"]
+		return phase_id in ["idle", "intermission", "revive"]
+
+	func request_profession_change(profession_id: String) -> bool:
+		profession_change_calls += 1
+		last_profession_change_id = profession_id
+		if not can_request_profession_change() or character_state == null:
+			return false
+		if String(character_state.get("profession_id")) == profession_id:
+			return false
+		return bool(character_state.call("switch_profession", profession_id))
+
+	func get_state() -> Dictionary:
+		return state.duplicate(true)
+
+	func get_current_combat_state() -> Dictionary:
+		return combat_state.duplicate(true)
+
+	func drain_pending_combat_events() -> Array[Dictionary]:
+		var drained: Array[Dictionary] = []
+		for envelope in pending_envelopes:
+			drained.append(envelope.duplicate(true))
+		pending_envelopes.clear()
+		return drained
+
+	static func _sample_combat_state() -> Dictionary:
+		return {
+			"simulation_time": 1.5,
+			"player": {
+				"max_hp": 120.0,
+				"current_hp": 92.0,
+				"profession_id": "warrior",
+				"profession_level": 1,
+			},
+			"enemy": {
+				"stage_number": 1,
+				"enemy_type_id": "normal",
+				"max_hp": 100.0,
+				"current_hp": 25.0,
+			},
+			"metrics": {
+				"player_basic_attack_count": 3,
+				"skill_cast_count": 1,
+				"critical_hit_count": 2,
+			},
+			"skill": {
+				"id": "warrior_heavy_slash",
+				"profession_id": "warrior",
+			},
+			"battle_status": "running",
+		}
+
+	static func _envelope(
+		battle_serial: int,
+		stage_number: int,
+		event_type: String,
+		payload: Dictionary = {}
+	) -> Dictionary:
+		return {
+			"stream_sequence": battle_serial,
+			"battle_serial": battle_serial,
+			"stage_number": stage_number,
+			"battle_seed": battle_serial * 100,
+			"combat_sequence": 1,
+			"event": {
+				"sequence": 1,
+				"sim_time": 0.0,
+				"type": event_type,
+				"source_id": "",
+				"target_id": "",
+				"payload": payload.duplicate(true),
+			},
+		}
+
+
+func run() -> void:
+	var balance = BalanceRepositoryScript.new()
+	assert_true(balance.load_from_directory(), balance.get_error_report())
+	if not balance.errors.is_empty():
+		return
+	for config_id in [
+		"core_stats",
+		"progression",
+		"equipment_slots",
+		"professions",
+		"stages",
+		"combat_runtime",
+		"session_runtime",
+		"skills",
+	]:
+		_configs[config_id] = balance.get_config(config_id)
+	_main_scene = load(MAIN_SCENE_PATH)
+	_test_project_main_scene_and_scene_structure()
+	_test_real_main_controller_initialization_smoke()
+	_test_real_main_profession_switch_integration()
+	_test_phase_hp_statistics_and_boss_hint_refresh()
+	_test_buttons_only_forward_to_session_api()
+	_test_profession_options_use_config_ids_and_forward_to_session()
+	_test_profession_controls_follow_session_rules_and_preserve_snapshot()
+	_test_process_drains_cross_battle_bridge()
+	_test_visible_combat_log_is_bounded()
+	_test_instant_kill_dps_sentinel()
+
+
+func _test_project_main_scene_and_scene_structure() -> void:
+	assert_equal(
+		String(ProjectSettings.get_setting("application/run/main_scene", "")),
+		MAIN_SCENE_PATH,
+		"project.godot points to the formal Main Scene",
+	)
+	assert_true(_main_scene != null, "formal Main Scene loads headlessly")
+	if _main_scene == null:
+		return
+	var main = _main_scene.instantiate()
+	assert_equal(main.name, "Main", "formal scene root has stable name")
+	assert_true(main is Control, "formal scene root is a Control")
+	assert_true(main.find_child("PlayerPanel", true, false) != null, "scene has player panel")
+	assert_true(main.find_child("BattlePanel", true, false) != null, "scene has battle panel")
+	assert_true(main.find_child("StatsPanel", true, false) != null, "scene has statistics panel")
+	assert_true(main.find_child("CombatLog", true, false) is RichTextLabel, "scene has combat log")
+	assert_true(main.find_child("StartButton", true, false) is Button, "scene has Start button")
+	assert_true(main.find_child("PauseButton", true, false) is Button, "scene has Pause button")
+	assert_true(
+		main.find_child("ContinueChallengeButton", true, false) is Button,
+		"scene has continue challenge button",
+	)
+	assert_true(
+		main.find_child("ProfessionOption", true, false) is OptionButton,
+		"M2-06 scene has a profession selector",
+	)
+	assert_true(
+		main.find_child("ProfessionChangeHint", true, false) is Label,
+		"M2-06 scene has a next-encounter hint",
+	)
+	assert_true(main.find_child("DebugPanel", true, false) == null, "M2-05 has no Debug Panel")
+	main.free()
+
+
+func _test_real_main_controller_initialization_smoke() -> void:
+	var main = _main_scene.instantiate()
+	_add_main(main)
+	assert_true(main.is_runtime_ready(), "real MainController initializes formal dependencies")
+	assert_equal(main.get_initialization_error(), "", "real initialization has no error")
+	assert_equal(_label(main, "PhaseValue").text, "待机", "initial phase is Chinese idle")
+	assert_equal(_label(main, "ProfessionValue").text, "战士", "profession display comes from config")
+	assert_equal(_label(main, "RealmValue").text, "凡体境 · 第 1 层", "realm display comes from config")
+	assert_equal(_label(main, "RegionValue").text, "青石村外", "region display comes from config")
+	assert_equal(_label(main, "StageValue").text, "第 1 关", "initial Stage is visible")
+	assert_false(_button(main, "StartButton").disabled, "idle Main can start battle")
+	assert_true(_button(main, "PauseButton").disabled, "idle Main cannot pause")
+	assert_true(_button(main, "ContinueChallengeButton").disabled, "non-blocked challenge is disabled")
+	assert_false(_option(main, "ProfessionOption").disabled, "idle profession selector is enabled")
+	_button(main, "StartButton").emit_signal("pressed")
+	assert_equal(_label(main, "PhaseValue").text, "战斗中", "real Start creates a live battle")
+	main._process(8.0)
+	assert_true(
+		int(_label(main, "HighestClearedValue").text) >= 1,
+		"real Session advances after the first victory",
+	)
+	assert_true(main.get_visible_log_lines().size() > 0, "real battle emits visible Chinese logs")
+	_button(main, "PauseButton").emit_signal("pressed")
+	var paused_battle_time := _label(main, "BattleTimeValue").text
+	main._process(10.0)
+	assert_equal(
+		_label(main, "BattleTimeValue").text,
+		paused_battle_time,
+		"real Pause freezes Session simulation",
+	)
+	_button(main, "PauseButton").emit_signal("pressed")
+	assert_false(
+		_label(main, "PhaseValue").text.contains("已暂停"),
+		"real Resume continues the original Session phase",
+	)
+	_free_main(main)
+
+
+func _test_real_main_profession_switch_integration() -> void:
+	var main = _main_scene.instantiate()
+	_add_main(main)
+	var session_controller = main.get("_session_controller")
+	var character = main.get("_character_state")
+	_button(main, "StartButton").emit_signal("pressed")
+	var warrior_combat: Dictionary = session_controller.get_current_combat_state()
+	assert_equal(warrior_combat["player"]["profession_id"], "warrior", "real current battle starts warrior")
+	assert_equal(warrior_combat["skill"]["id"], "warrior_heavy_slash", "real current battle uses warrior skill")
+	var option := _option(main, "ProfessionOption")
+	var mage_index := _profession_option_index(option, "mage")
+	option.select(mage_index)
+	option.emit_signal("item_selected", mage_index)
+	assert_equal(character.profession_id, "mage", "real UI changes long-term profession to mage")
+	assert_equal(
+		session_controller.get_current_combat_state(),
+		warrior_combat,
+		"real UI leaves active warrior CombatState byte-for-byte unchanged",
+	)
+	assert_true(_label(main, "ProfessionChangeHint").visible, "real UI shows next-battle hint")
+
+	for _step in range(200):
+		var session_state: Dictionary = session_controller.get_state()
+		if int(session_state.get("battle_serial", 0)) >= 2 and String(
+			session_state.get("phase", "")
+		) == "battle":
+			break
+		main._process(0.1)
+	var next_combat: Dictionary = session_controller.get_current_combat_state()
+	assert_equal(session_controller.get_state()["battle_serial"], 2, "real Session reaches one next encounter")
+	assert_equal(next_combat["player"]["profession_id"], "mage", "real next encounter snapshots mage")
+	assert_equal(next_combat["skill"]["id"], "mage_fireball", "real next encounter uses mage skill")
+	assert_false(_label(main, "ProfessionChangeHint").visible, "real next encounter consumes the hint")
+	_free_main(main)
+
+
+func _test_phase_hp_statistics_and_boss_hint_refresh() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake: FakeSessionController = fixture["fake"]
+	var character = fixture["character"]
+	var character_before: Dictionary = character.to_dictionary()
+
+	var phase_names := {
+		"idle": "待机",
+		"battle": "战斗中",
+		"intermission": "战斗间隔",
+		"revive": "复活中",
+		"technical_stop": "技术停止",
+	}
+	for phase_id in phase_names:
+		fake.state["phase"] = phase_id
+		fake.state["is_paused"] = phase_id == "technical_stop"
+		fake.state["technical_stop_reason"] = (
+			"max_processed_events" if phase_id == "technical_stop" else ""
+		)
+		fake.combat_state = (
+			FakeSessionController._sample_combat_state()
+			if phase_id == "battle"
+			else {}
+		)
+		main.refresh_from_session()
+		assert_equal(
+			_label(main, "PhaseValue").text,
+			phase_names[phase_id],
+			"%s phase refresh is safe and localized" % phase_id,
+		)
+
+	fake.state["phase"] = "battle"
+	fake.combat_state = FakeSessionController._sample_combat_state()
+	main.refresh_from_session()
+	assert_approx(_progress(main, "PlayerHPBar").value, 92.0, "player HP uses combat snapshot")
+	assert_approx(_progress(main, "EnemyHPBar").value, 25.0, "enemy HP uses combat snapshot")
+	assert_equal(_label(main, "BattleTimeValue").text, "1.50 秒", "battle time uses simulation time")
+	assert_equal(_label(main, "BasicAttackValue").text, "3", "basic count uses combat metrics")
+	assert_equal(_label(main, "SkillCastValue").text, "1", "skill count uses combat metrics")
+	assert_equal(_label(main, "CriticalValue").text, "2", "critical count uses combat metrics")
+
+	fake.state["phase"] = "technical_stop"
+	fake.state["technical_stop_reason"] = "max_processed_events"
+	fake.combat_state = {}
+	main.refresh_from_session()
+	assert_true(_label(main, "TechnicalReason").visible, "technical stop reason is visible")
+	assert_contains(
+		_label(main, "TechnicalReason").text,
+		"max_processed_events",
+		"technical stop preserves stable reason ID",
+	)
+	assert_equal(_label(main, "OutcomeValue").text, "技术停止", "technical stop is not shown as defeat")
+
+	var boss_combat := FakeSessionController._sample_combat_state()
+	(boss_combat["enemy"] as Dictionary)["enemy_type_id"] = "boss"
+	boss_combat["simulation_time"] = 180.0
+	fake.state["phase"] = "battle"
+	fake.state["technical_stop_reason"] = ""
+	fake.combat_state = boss_combat
+	var state_before := fake.state.duplicate(true)
+	var combat_before := fake.combat_state.duplicate(true)
+	main.refresh_from_session()
+	assert_true(_label(main, "BottleneckHint").visible, "running Boss at 180s shows hint")
+	assert_equal(fake.state, state_before, "Boss hint does not modify Session state")
+	assert_equal(fake.combat_state, combat_before, "Boss hint does not modify combat snapshot")
+	assert_equal(character.to_dictionary(), character_before, "UI refresh grants no rewards")
+	_free_main(main)
+
+
+func _test_buttons_only_forward_to_session_api() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake: FakeSessionController = fixture["fake"]
+	_button(main, "StartButton").emit_signal("pressed")
+	assert_equal(fake.start_calls, 1, "Start button calls Session start once")
+	assert_equal(fake.advance_calls, 0, "Start button does not advance simulation directly")
+	assert_equal(fake.state["phase"], "battle", "Start result comes from fake Session")
+	assert_equal(main.get_visible_log_lines().size(), 1, "Start drains Session combat bridge")
+
+	_button(main, "PauseButton").emit_signal("pressed")
+	assert_equal(fake.pause_calls, 1, "Pause button calls Session pause")
+	assert_true(fake.state["is_paused"], "Session owns paused state")
+	assert_equal(_button(main, "PauseButton").text, "继续自动战斗", "paused UI offers Resume")
+	_button(main, "PauseButton").emit_signal("pressed")
+	assert_equal(fake.resume_calls, 1, "Resume button calls Session resume")
+	assert_false(fake.state["is_paused"], "Session owns resumed state")
+
+	fake.state["current_stage_number"] = 8
+	fake.state["highest_cleared_stage"] = 9
+	fake.state["progression_blocked_by_boss"] = true
+	fake.state["pending_challenge_stage"] = 0
+	main.refresh_from_session()
+	assert_false(_button(main, "ContinueChallengeButton").disabled, "blocked Session enables challenge")
+	_button(main, "ContinueChallengeButton").emit_signal("pressed")
+	assert_equal(fake.continue_calls, 1, "challenge button calls Session API once")
+	assert_equal(fake.state["current_stage_number"], 8, "UI never rewrites active Stage")
+	assert_equal(fake.state["pending_challenge_stage"], 10, "Session records pending challenge")
+	assert_true(_button(main, "ContinueChallengeButton").disabled, "registered challenge disables duplicate input")
+	_free_main(main)
+
+
+func _test_profession_options_use_config_ids_and_forward_to_session() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake: FakeSessionController = fixture["fake"]
+	var character = fixture["character"]
+	var option := _option(main, "ProfessionOption")
+	assert_equal(option.item_count, 3, "profession option count comes from formal config")
+	var expected := [
+		["warrior", "战士"],
+		["ranger", "游侠"],
+		["mage", "法师"],
+	]
+	for item_index in range(expected.size()):
+		assert_equal(
+			String(option.get_item_metadata(item_index)),
+			expected[item_index][0],
+			"profession option stores stable English ID",
+		)
+		assert_equal(
+			option.get_item_text(item_index),
+			expected[item_index][1],
+			"profession option displays configured Chinese name",
+		)
+	assert_equal(
+		String(option.get_item_metadata(option.selected)),
+		"warrior",
+		"selector follows CharacterState profession",
+	)
+
+	var mage_index := _profession_option_index(option, "mage")
+	option.select(mage_index)
+	option.emit_signal("item_selected", mage_index)
+	assert_equal(fake.profession_change_calls, 1, "UI forwards one profession request to Session")
+	assert_equal(fake.last_profession_change_id, "mage", "UI forwards metadata ID, not Chinese text")
+	assert_equal(character.profession_id, "mage", "fake Session owns CharacterState change")
+	assert_equal(_label(main, "ProfessionValue").text, "法师", "current profession display refreshes")
+	assert_true(_label(main, "ProfessionChangeHint").visible, "successful change shows hint")
+	assert_contains(
+		_label(main, "ProfessionChangeHint").text,
+		"下场战斗生效",
+		"success hint makes snapshot timing explicit",
+	)
+	option.emit_signal("item_selected", mage_index)
+	assert_equal(
+		fake.profession_change_calls,
+		1,
+		"same profession is a UI-safe no-op without duplicate Session request",
+	)
+
+	fake.pending_envelopes.append(
+		FakeSessionController._envelope(
+			2,
+			2,
+			"battle_started",
+			{"stage_number": 2, "profession_id": "mage"},
+		)
+	)
+	main._process(0.0)
+	assert_false(
+		_label(main, "ProfessionChangeHint").visible,
+		"matching next battle_started clears next-encounter hint",
+	)
+	_free_main(main)
+
+
+func _test_profession_controls_follow_session_rules_and_preserve_snapshot() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake: FakeSessionController = fixture["fake"]
+	var character = fixture["character"]
+	var option := _option(main, "ProfessionOption")
+	var mage_index := _profession_option_index(option, "mage")
+
+	fake.state["phase"] = "battle"
+	fake.combat_state = FakeSessionController._sample_combat_state()
+	var normal_snapshot := fake.combat_state.duplicate(true)
+	main.refresh_from_session()
+	assert_false(option.disabled, "normal active battle enables profession selector")
+	option.select(mage_index)
+	option.emit_signal("item_selected", mage_index)
+	assert_equal(character.profession_id, "mage", "normal UI request changes CharacterState")
+	assert_equal(fake.combat_state, normal_snapshot, "normal UI request cannot modify battle snapshot")
+	assert_equal(fake.combat_state["skill"]["id"], "warrior_heavy_slash", "current UI fixture skill remains warrior")
+
+	assert_true(character.switch_profession("warrior"), "fixture returns to warrior")
+	var elite_combat := FakeSessionController._sample_combat_state()
+	(elite_combat["enemy"] as Dictionary)["enemy_type_id"] = "elite"
+	fake.combat_state = elite_combat
+	main.refresh_from_session()
+	assert_false(option.disabled, "elite active battle enables profession selector")
+
+	var boss_combat := FakeSessionController._sample_combat_state()
+	(boss_combat["enemy"] as Dictionary)["enemy_type_id"] = "boss"
+	fake.combat_state = boss_combat
+	var boss_snapshot := fake.combat_state.duplicate(true)
+	main.refresh_from_session()
+	assert_true(option.disabled, "Boss active battle disables profession selector")
+	option.select(mage_index)
+	option.emit_signal("item_selected", mage_index)
+	assert_equal(character.profession_id, "warrior", "Boss rejection leaves CharacterState unchanged")
+	assert_equal(fake.combat_state, boss_snapshot, "Boss rejection leaves battle snapshot unchanged")
+	assert_contains(
+		_label(main, "ProfessionChangeHint").text,
+		"不能切换职业",
+		"programmatic rejected input receives a clear UI message",
+	)
+
+	for phase_id in ["idle", "intermission", "revive"]:
+		fake.state["phase"] = phase_id
+		fake.combat_state = {}
+		main.refresh_from_session()
+		assert_false(option.disabled, "%s phase permits profession change" % phase_id)
+	fake.state["phase"] = "technical_stop"
+	main.refresh_from_session()
+	assert_true(option.disabled, "technical stop disables profession selector")
+	_free_main(main)
+
+
+func _test_process_drains_cross_battle_bridge() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake: FakeSessionController = fixture["fake"]
+	fake.pending_envelopes = [
+		FakeSessionController._envelope(
+			1, 1, "battle_ended", {"outcome": "victory", "duration_seconds": 0.0}
+		),
+		FakeSessionController._envelope(
+			2, 2, "battle_started", {"stage_number": 2}
+		),
+	]
+	main._process(0.25)
+	assert_equal(fake.advance_calls, 1, "Main _process advances only through Session")
+	assert_approx(fake.last_advance_delta, 0.25, "Main forwards frame delta unchanged")
+	var lines: Array[String] = main.get_visible_log_lines()
+	assert_equal(lines.size(), 2, "one drain keeps events from both battle serials")
+	assert_contains(lines[0], "第 1 场", "old battle event remains available")
+	assert_contains(lines[1], "第 2 场", "new battle event is also consumed")
+	assert_true(fake.pending_envelopes.is_empty(), "UI consumes the Session queue once")
+	_free_main(main)
+
+
+func _test_visible_combat_log_is_bounded() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var envelopes: Array[Dictionary] = []
+	for event_index in range(105):
+		envelopes.append(
+			FakeSessionController._envelope(
+				1,
+				1,
+				"custom_%d" % event_index,
+			)
+		)
+	main.consume_combat_event_envelopes(envelopes)
+	var lines: Array[String] = main.get_visible_log_lines()
+	assert_equal(lines.size(), 100, "visible combat log retains exactly 100 lines")
+	assert_contains(lines[0], "custom_5", "bounded log removes the five oldest lines")
+	assert_contains(lines[-1], "custom_104", "bounded log keeps the newest line")
+	assert_equal(envelopes.size(), 105, "bounded display does not delete formal event input")
+	_free_main(main)
+
+
+func _test_instant_kill_dps_sentinel() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake: FakeSessionController = fixture["fake"]
+	fake.state["phase"] = "intermission"
+	fake.state["last_combat_result"] = {
+		"outcome": "victory",
+		"duration_seconds": 0.0,
+		"average_dps": 0.0,
+		"player_hp_remaining": 100.0,
+		"enemy_hp_remaining": 0.0,
+	}
+	main.refresh_from_session()
+	assert_equal(_label(main, "DpsValue").text, "瞬杀", "t=0 DPS sentinel displays instant kill")
+	fake.state["last_combat_result"]["duration_seconds"] = 1.0
+	main.refresh_from_session()
+	assert_equal(_label(main, "DpsValue").text, "0.0", "positive-duration zero DPS is not instant kill")
+	_free_main(main)
+
+
+func _new_fake_main() -> Dictionary:
+	var fake = FakeSessionController.new()
+	var character = CharacterStateScript.create_default(
+		_configs["core_stats"],
+		_configs["progression"],
+		_configs["equipment_slots"],
+		"warrior",
+	)
+	fake.character_state = character
+	var main = _main_scene.instantiate()
+	assert_true(
+		main.configure_for_testing(
+			{
+				"character_state": character,
+				"session_controller": fake,
+				"stage_repository": StageRepositoryScript.new(_configs["stages"]),
+				"core_stats": _configs["core_stats"],
+				"progression": _configs["progression"],
+				"equipment_slots": _configs["equipment_slots"],
+				"professions": _configs["professions"],
+				"stages": _configs["stages"],
+				"combat_runtime": _configs["combat_runtime"],
+				"session_runtime": _configs["session_runtime"],
+				"skills": _configs["skills"],
+				"log_formatter": CombatLogFormatterScript.new(_configs["skills"]),
+			},
+		),
+		"test fixture configures dependencies before Ready",
+	)
+	_add_main(main)
+	assert_true(main.is_runtime_ready(), "fake Main fixture initializes")
+	return {"main": main, "fake": fake, "character": character}
+
+
+func _add_main(main) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	tree.root.add_child(main)
+	main.set_process(false)
+
+
+func _free_main(main) -> void:
+	if main.get_parent() != null:
+		main.get_parent().remove_child(main)
+	main.free()
+
+
+func _label(main, unique_name: String) -> Label:
+	return main.get_node("%%%s" % unique_name) as Label
+
+
+func _button(main, unique_name: String) -> Button:
+	return main.get_node("%%%s" % unique_name) as Button
+
+
+func _progress(main, unique_name: String) -> ProgressBar:
+	return main.get_node("%%%s" % unique_name) as ProgressBar
+
+
+func _option(main, unique_name: String) -> OptionButton:
+	return main.get_node("%%%s" % unique_name) as OptionButton
+
+
+func _profession_option_index(option: OptionButton, profession_id: String) -> int:
+	for item_index in range(option.item_count):
+		if String(option.get_item_metadata(item_index)) == profession_id:
+			return item_index
+	return -1

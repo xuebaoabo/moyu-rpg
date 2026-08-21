@@ -15,5 +15,9 @@ func next_float() -> float:
 	return _random.randf()
 
 
+func next_seed() -> int:
+	return int(_random.randi())
+
+
 func get_seed() -> int:
 	return _initial_seed

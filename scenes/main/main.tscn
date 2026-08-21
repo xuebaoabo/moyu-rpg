@@ -1,0 +1,432 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/main/main_controller.gd" id="1_main"]
+
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_main")
+
+[node name="MainMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="RootVBox" type="VBoxContainer" parent="MainMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="MainMargin/RootVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "摸鱼修炼录 · 自动战斗竖切"
+horizontal_alignment = 1
+
+[node name="Content" type="HBoxContainer" parent="MainMargin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="PlayerPanel" type="PanelContainer" parent="MainMargin/RootVBox/Content"]
+custom_minimum_size = Vector2(270, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.9
+
+[node name="PlayerMargin" type="MarginContainer" parent="MainMargin/RootVBox/Content/PlayerPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="PlayerVBox" type="VBoxContainer" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "玩家"
+horizontal_alignment = 1
+
+[node name="PlayerGrid" type="GridContainer" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="LevelLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+layout_mode = 2
+text = "等级"
+
+[node name="LevelValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+horizontal_alignment = 2
+
+[node name="RealmLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+layout_mode = 2
+text = "境界"
+
+[node name="RealmValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+horizontal_alignment = 2
+
+[node name="ProfessionLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+layout_mode = 2
+text = "当前职业"
+
+[node name="ProfessionValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+horizontal_alignment = 2
+
+[node name="BattlePowerLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+layout_mode = 2
+text = "战斗力"
+
+[node name="BattlePowerValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+horizontal_alignment = 2
+
+[node name="ExpLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+layout_mode = 2
+text = "当前经验"
+
+[node name="ExpValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+horizontal_alignment = 2
+
+[node name="CultivationLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+layout_mode = 2
+text = "修为"
+
+[node name="CultivationValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+horizontal_alignment = 2
+
+[node name="PlayerHPTitle" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+layout_mode = 2
+text = "玩家生命"
+
+[node name="PlayerHPLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "-- / --"
+horizontal_alignment = 1
+
+[node name="PlayerHPBar" type="ProgressBar" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+show_percentage = false
+
+[node name="PlayerNote" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+layout_mode = 2
+size_flags_vertical = 10
+text = "M2 战斗不会发放经验、金币或修为。"
+autowrap_mode = 2
+
+[node name="BattlePanel" type="PanelContainer" parent="MainMargin/RootVBox/Content"]
+custom_minimum_size = Vector2(480, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.8
+
+[node name="BattleMargin" type="MarginContainer" parent="MainMargin/RootVBox/Content/BattlePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="BattleVBox" type="VBoxContainer" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin"]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Header" type="Label" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "当前战斗"
+horizontal_alignment = 1
+
+[node name="BattleGrid" type="GridContainer" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 6
+columns = 2
+
+[node name="RegionLabel" type="Label" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox/BattleGrid"]
+layout_mode = 2
+text = "当前区域"
+
+[node name="RegionValue" type="Label" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox/BattleGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+horizontal_alignment = 2
+
+[node name="StageLabel" type="Label" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox/BattleGrid"]
+layout_mode = 2
+text = "当前关卡"
+
+[node name="StageValue" type="Label" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox/BattleGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+horizontal_alignment = 2
+
+[node name="EnemyLabel" type="Label" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox/BattleGrid"]
+layout_mode = 2
+text = "敌人 / 类型"
+
+[node name="EnemyTypeValue" type="Label" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox/BattleGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+horizontal_alignment = 2
+
+[node name="PhaseLabel" type="Label" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox/BattleGrid"]
+layout_mode = 2
+text = "Session 状态"
+
+[node name="PhaseValue" type="Label" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox/BattleGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "待机"
+horizontal_alignment = 2
+
+[node name="EnemyHPTitle" type="Label" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox"]
+layout_mode = 2
+text = "敌人生命"
+
+[node name="EnemyHPLabel" type="Label" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "-- / --"
+horizontal_alignment = 1
+
+[node name="EnemyHPBar" type="ProgressBar" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+show_percentage = false
+
+[node name="ProgressionValue" type="Label" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "连续通关：第 0 关"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="CombatLogTitle" type="Label" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox"]
+layout_mode = 2
+text = "战斗日志（最近 100 条）"
+
+[node name="CombatLog" type="RichTextLabel" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 250)
+layout_mode = 2
+size_flags_vertical = 3
+scroll_following = true
+
+[node name="StatsPanel" type="PanelContainer" parent="MainMargin/RootVBox/Content"]
+custom_minimum_size = Vector2(270, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.9
+
+[node name="StatsMargin" type="MarginContainer" parent="MainMargin/RootVBox/Content/StatsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="StatsVBox" type="VBoxContainer" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "战斗统计"
+horizontal_alignment = 1
+
+[node name="StatsGrid" type="GridContainer" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="DpsLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+layout_mode = 2
+text = "上一场 DPS"
+
+[node name="DpsValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+horizontal_alignment = 2
+
+[node name="BattleTimeLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+layout_mode = 2
+text = "战斗时间"
+
+[node name="BattleTimeValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0.00 秒"
+horizontal_alignment = 2
+
+[node name="OutcomeLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+layout_mode = 2
+text = "上一场结果"
+
+[node name="OutcomeValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+horizontal_alignment = 2
+
+[node name="BasicAttackLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+layout_mode = 2
+text = "玩家普攻次数"
+
+[node name="BasicAttackValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+horizontal_alignment = 2
+
+[node name="SkillCastLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+layout_mode = 2
+text = "技能次数"
+
+[node name="SkillCastValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+horizontal_alignment = 2
+
+[node name="CriticalLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+layout_mode = 2
+text = "暴击次数"
+
+[node name="CriticalValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+horizontal_alignment = 2
+
+[node name="HighestClearedLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+layout_mode = 2
+text = "最高通关"
+
+[node name="HighestClearedValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+horizontal_alignment = 2
+
+[node name="BossFailureLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+layout_mode = 2
+text = "首领连续失败"
+
+[node name="BossFailureValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+horizontal_alignment = 2
+
+[node name="BottleneckHint" type="Label" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.72, 0.24, 1)
+text = "当前构筑可能遇到输出瓶颈"
+horizontal_alignment = 1
+
+[node name="TechnicalReason" type="Label" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.38, 0.38, 1)
+text = "技术停止"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ProfessionChangeHint" type="Label" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
+text = "下场战斗生效"
+horizontal_alignment = 1
+
+[node name="ControlsPanel" type="PanelContainer" parent="MainMargin/RootVBox"]
+layout_mode = 2
+
+[node name="ControlsMargin" type="MarginContainer" parent="MainMargin/RootVBox/ControlsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="Controls" type="HBoxContainer" parent="MainMargin/RootVBox/ControlsPanel/ControlsMargin"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 12
+
+[node name="StartButton" type="Button" parent="MainMargin/RootVBox/ControlsPanel/ControlsMargin/Controls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 42)
+layout_mode = 2
+text = "开始自动战斗"
+
+[node name="PauseButton" type="Button" parent="MainMargin/RootVBox/ControlsPanel/ControlsMargin/Controls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 42)
+layout_mode = 2
+disabled = true
+text = "暂停自动战斗"
+
+[node name="ContinueChallengeButton" type="Button" parent="MainMargin/RootVBox/ControlsPanel/ControlsMargin/Controls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 42)
+layout_mode = 2
+disabled = true
+text = "继续挑战"
+
+[node name="ProfessionSelectLabel" type="Label" parent="MainMargin/RootVBox/ControlsPanel/ControlsMargin/Controls"]
+layout_mode = 2
+text = "职业选择"
+vertical_alignment = 1
+
+[node name="ProfessionOption" type="OptionButton" parent="MainMargin/RootVBox/ControlsPanel/ControlsMargin/Controls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 42)
+layout_mode = 2
