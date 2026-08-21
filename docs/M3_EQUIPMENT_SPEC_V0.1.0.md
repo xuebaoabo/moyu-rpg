@@ -188,7 +188,7 @@ CombatEngine
 
 ↓
 
-CombatResult / Session battle_finished
+CombatResult / Session `battle_finished`
 
 ↓
 
@@ -210,9 +210,9 @@ EquipmentGenerator
 
 - Session RNG
 - Combat RNG
-- Loot RNG
+- Loot seed stream / per-victory Loot RNG
 
-装备生成只能消耗注入的 Loot RNG，不得消费 Combat RNG 或 Session RNG。
+Loot 系统不得消费 Combat RNG 或 Session RNG。
 
 ## 5.1 M3-03 最小 Loot 范围
 
@@ -223,7 +223,7 @@ M3-03 只实现足以跑通装备获得链路的基础掉落：
 - elite / boss 使用 `loot.json` 的基础 guaranteed equipment count
 - 品质使用 `loot.json` 的基础 `quality_weights`
 - ItemLevel 直接使用当前 `stages.json` / StageRepository 的 `item_level_min` ～ `item_level_max` 运行时真相，不在 LootGenerator 中重新套 Stage offset 公式
-- 装备 Template / 槽位从正式 EquipmentRepository 的可用 Template 中选择
+- 装备 Template / 槽位从正式 EquipmentRepository 的可用 Template 中等概率选择；M3 不引入额外 slot weight
 - 最终调用 M3-02 EquipmentGenerator 生成固定 EquipmentInstance
 
 M3-03 暂不实现以下已存在于完整 Alpha GDD / `loot.json` 中的高级掉落规则：
@@ -236,6 +236,37 @@ M3-03 暂不实现以下已存在于完整 Alpha GDD / `loot.json` 中的高级�
 这些字段保留为后续 Alpha 阶段能力，不得因为 M3 最小闭环而删除或改写正式 Balance 数据。
 
 M3-03 本身不写入 Inventory；生成结果先以独立 LootResult / pending drops 形式输出，M3-04 再负责持有和装备管理。
+
+## 5.2 Loot RNG 语义
+
+Loot 使用与 Session RNG / Combat RNG 完全独立的 root loot seed stream。
+
+每个合法 victory 在完成所有不应消耗 RNG 的 preflight 后，恰好从 root loot seed stream 分配 1 个不回滚、不复用的 `loot_seed`。随后创建该 victory 独立的 Loot RNG，并用它完成：
+
+- normal 掉落判定
+- Template / 槽位选择
+- ItemLevel roll
+- Rarity roll
+- M3-02 EquipmentGenerator 的 Affix / value roll
+
+同一 victory 内增加或减少随机 roll，不得改变后续 victory 的 loot_seed；因此未来扩展某场掉落细节时，不应污染后续战斗的 Loot 随机序列。
+
+Defeat / timeout 不分配 loot_seed。
+
+任何在 seed allocation 之前发现的非法 stage、非法配置、缺失依赖等 preflight failure 都不得消耗 root loot seed。
+
+LootResult 必须记录足够的来源元数据，至少包括：
+
+- source session event sequence
+- battle_serial
+- stage_number
+- enemy_type_id
+- loot_seed
+- drops
+
+应用层对 Session event stream 采用增量 cursor，重复处理同一批事件不得重复生成 Loot；一次大 `advance(delta)` 跨多场 battle 时也不得漏掉任何 `battle_finished`。
+
+instance_id 的生成必须与 Loot 数值 RNG 解耦；M3-03 通过调用方注入的 instance_id factory 或等价机制生成身份，不得额外消费该 victory 的 Loot RNG 来生成 ID。
 
 ---
 
