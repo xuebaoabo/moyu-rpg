@@ -21,20 +21,29 @@
 
 ## 2. 新会话接手顺序
 
-M2 已完成并冻结。开始 M3 前依次读取：
+M2 已完成并冻结。M3 已通过 Design Review 并进入实现阶段。
+
+新会话依次读取：
 
 1. `docs/PROJECT_STATUS.md`
 2. `docs/DECISIONS.md`
 3. `docs/PROJECT_GDD.md`
-4. 未来正式创建并通过 Review 的 M3 规格与实施计划
-
-在 M3 正式文档创建并 Approved 前，不要自行推断装备闭环的实现细节，也不要继续扩大 M2。
+4. `docs/M3_EQUIPMENT_SPEC_V0.1.0.md`
+5. `docs/CODEX_GUIDE.md`
+6. `docs/CHANGELOG.md`
 
 M2 历史真相源继续保存在：
 
 - `docs/M2_VERTICAL_SLICE_SPEC_V0.1.3.md`
 - `docs/M2_IMPLEMENTATION_PLAN_V0.1.3.md`
 - GitHub Issue #3：`M2: 首个可玩竖切与跨战斗 Session`
+
+M3 当前跟踪：
+
+- M3 spec：`docs/M3_EQUIPMENT_SPEC_V0.1.0.md`
+- GitHub Issue #4：`M3: 装备闭环设计与实现`
+- Design Review：Approved
+- 当前实施顺序：M3-01 → M3-02 → M3-03 → M3-04 → M3-05 → M3-06 → M3-07
 
 若本文件与正式设计文档冲突，以正式设计文档为准；本文件只负责状态导航。
 
@@ -167,39 +176,83 @@ M2 没有实现奖励、经验、金币、修为收益、Loot、装备、Save、
 
 ---
 
-## 6. 当前 main 状态
+## 6. M3：装备闭环
 
-`main` 已包含：
+状态：**Design Approved / Implementation In Progress**
+
+正式设计：
+
+- `docs/M3_EQUIPMENT_SPEC_V0.1.0.md`
+- GitHub Issue #4
+
+正式范围：
+
+- 装备基础领域模型
+- 装备生成与普通 Affix
+- 最小 Loot
+- Inventory / EquipmentManager / EquipmentLoadout
+- 属性计算接入
+- 基础装备 UI
+- Debug / 测试
+
+明确不包含：
+
+- 槽位强化
+- 宝石
+- 洗练
+- 套装
+- 传奇规则词条及其战斗效果
+- 自动分解 / 自动换装
+- Boss 首杀特殊掉落
+- Legendary pity
+
+当前开发工作区进度（尚未 commit / push 到 main）：
+
+- M3-01：装备基础数据模型 — Review Approved
+- M3-02：装备生成与 Affix 系统 — Review Approved
+- M3-03：最小 Loot 流程 — 下一步
+
+M3-01 / M3-02 runtime 尚未属于 main 正式代码；在最终 commit / push 前仍以 Review 工作区状态看待。
+
+---
+
+## 7. 当前 main 状态
+
+`main` 当前已包含：
 
 - M0 正式代码、配置、测试与文档
 - M1 确定性单场 CombatEngine、技能、CLI Demo 与最终 Review 修正
-- M2 v0.1.3 正式设计
-- M2-01～M2-09 runtime、Session、Main Scene、UI、Debug 工具、完整测试与最终状态文档
+- M2 v0.1.3 正式设计与全部 runtime
+- M3 Design Review Approved 的正式 Spec 与 Issue 跟踪文档
+
+M3 runtime 当前仍在本地 Review 工作区中，尚未 commit / push。
 
 Review patch 只作为本地审查产物，不属于正式提交。
 
 ---
 
-## 7. 当前下一阶段
+## 8. 当前下一阶段
 
 - M0：**Completed**
 - M1：**Completed**
 - M2：**Completed / Approved / Frozen**
-- 下一阶段：**M3：装备闭环设计与实现（尚未开始）**
+- M3：**Implementation In Progress**
+- 当前下一阶段：**M3-03：最小 Loot 流程接入**
 
-M3 开始前必须：
+M3 必须继续遵守：
 
-1. 读取 `docs/PROJECT_STATUS.md`。
-2. 读取 `docs/DECISIONS.md`。
-3. 读取 `docs/PROJECT_GDD.md`。
-4. 创建并 Review M3 正式规格与实施计划。
-5. 规格 Approved 后才开始 M3 runtime。
+1. CombatEngine 只负责单场战斗。
+2. Loot / Equipment 不消费 Combat RNG 或 Session RNG。
+3. EquipmentInstance 保存最终 roll，不通过 seed 重建。
+4. 装备变化只从下一场 CombatState snapshot 生效。
+5. UI / Debug 不直接修改 live battle state。
+6. 每一阶段完成后先 Review，再进入下一阶段；最终统一 commit / push。
 
-不要继续修改 M2；如发现 M2 bug，先建立明确问题与 Review 范围，不得借 M3 开工扩大 M2。
+不要借 M3 修改或扩大已冻结的 M2；如发现 M2 bug，先建立明确问题与 Review 范围。
 
 ---
 
-## 8. 文档管理纪律
+## 9. 文档管理纪律
 
 正式流程保持：
 
