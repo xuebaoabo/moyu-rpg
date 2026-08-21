@@ -1,7 +1,7 @@
 # 《摸鱼修炼录》M3 装备闭环规格文档
 
 版本：v0.1.0  
-状态：Design Review Approved
+状态：Design Review Approved / Implementation In Progress
 
 ---
 
@@ -31,6 +31,10 @@ CombatEngine 只负责单场战斗。
 
 装备属性流程：
 
+CharacterState（foundation / profession progress）
+
++
+
 EquipmentLoadout
 
 ↓
@@ -59,19 +63,21 @@ EquipmentLoadout 更新
 
 ↓
 
-BattleSession 创建新的 CombatState
+下一次 encounter 创建新的最终属性与 CombatState
 
 ↓
 
 CombatEngine 使用新的属性快照
 
-禁止战斗过程中修改 CombatState。
+禁止战斗过程中修改已经创建的 CombatState。
+
+M3-04 本身不修改 BattleSessionController / CombatEngine，也不通过 Session 状态禁止 equip / unequip；当前战斗因为使用独立 snapshot 而保持不变，M3-05 再正式接入下一场属性计算。
 
 ## 2.3 CharacterState 边界
 
 EquipmentLoadout 是独立装备领域对象，不把新的装备运行时继续塞入 CharacterState。
 
-当前 CharacterState 中历史 `equipped_items` / `slot_enhancement_levels` 占位字段在 M3-01 暂时保留；新的装备模型不得依赖 `CharacterState.equipped_items`。其迁移或废弃方案在后续 EquipmentLoadout / 属性接入阶段单独处理。
+当前 CharacterState 中历史 `equipped_items` / `slot_enhancement_levels` 占位字段暂时保留；新的装备模型不得依赖 `CharacterState.equipped_items`。其迁移或废弃在后续属性接入阶段单独处理。
 
 ---
 
@@ -108,6 +114,9 @@ EquipmentLoadout 是独立装备领域对象，不把新的装备运行时继续
 - Boss 专属掉落
 - Boss 首杀特殊掉落规则
 - Legendary pity / 传奇保底
+- M3 Inventory 容量限制
+- 溢出箱 / 邮件箱
+- 装备销毁 / 分解
 
 说明：M3 仍保留 Legendary / 传奇作为正式装备品质，但不实现 Legendary Rule Affix。
 
@@ -127,7 +136,7 @@ EquipmentLoadout 是独立装备领域对象，不把新的装备运行时继续
 - 基础属性定义
 - `affix_pool_id: String`
 
-`affix_pool_id` 是稳定的词条池 ID 引用。Template 不复制整套具体词条定义。正式 Affix Pool 数据与解析在 M3-02 实现。
+`affix_pool_id` 是稳定的词条池 ID 引用。Template 不复制整套具体词条定义。
 
 ## 4.2 EquipmentInstance
 
@@ -144,9 +153,11 @@ EquipmentLoadout 是独立装备领域对象，不把新的装备运行时继续
 
 装备实例必须保存已经确定的主属性和词条 roll 结果，不允许只保存 seed 并在读取时重新随机生成。
 
-生命周期：
+M3 中实例只允许处于以下所有权状态之一：
 
-Generated → Inventory → Equipped → Unequipped → Removed
+Generated / pending Loot → Inventory → Equipped → Inventory
+
+M3 不实现 Removed / Salvaged 的正式运行时流程。
 
 ## 4.3 EquipmentSlot
 
@@ -174,7 +185,7 @@ Alpha v0.1 正式四个品质必须与 GDD / Balance 一致：
 
 M3 不新增 Uncommon。
 
-Legendary 品质本身属于 M3 装备领域模型；传奇规则词条及其特殊战斗逻辑不属于 M3 本阶段范围。
+Legendary 品质本身属于 M3 装备领域模型；传奇规则词条及其特殊战斗逻辑不属于 M3 范围。
 
 ---
 
@@ -192,7 +203,7 @@ CombatResult / Session `battle_finished`
 
 ↓
 
-Reward / Loot application layer
+SessionLootBridge / Loot application layer
 
 ↓
 
@@ -204,7 +215,15 @@ EquipmentGenerator
 
 ↓
 
-后续 M3-04 Inventory
+LootResult
+
+↓
+
+M3-04 Inventory application layer
+
+↓
+
+EquipmentInventory
 
 随机系统必须隔离：
 
@@ -222,26 +241,24 @@ M3-03 只实现足以跑通装备获得链路的基础掉落：
 - normal 使用 `loot.json` 的基础 equipment drop chance
 - elite / boss 使用 `loot.json` 的基础 guaranteed equipment count
 - 品质使用 `loot.json` 的基础 `quality_weights`
-- ItemLevel 直接使用当前 `stages.json` / StageRepository 的 `item_level_min` ～ `item_level_max` 运行时真相，不在 LootGenerator 中重新套 Stage offset 公式
-- 装备 Template / 槽位从正式 EquipmentRepository 的可用 Template 中等概率选择；M3 不引入额外 slot weight
+- ItemLevel 直接使用当前 `stages.json` / StageRepository 的 `item_level_min` ～ `item_level_max`
+- 装备 Template / 槽位从正式 EquipmentRepository 的可用 Template 中等概率选择
 - 最终调用 M3-02 EquipmentGenerator 生成固定 EquipmentInstance
 
-M3-03 暂不实现以下已存在于完整 Alpha GDD / `loot.json` 中的高级掉落规则：
+M3-03 暂不实现：
 
 - elite `quality_upward_rerolls`
 - `boss_first_kill`
 - `legendary_pity_drop_count`
 - salvage / 自动分解相关规则
 
-这些字段保留为后续 Alpha 阶段能力，不得因为 M3 最小闭环而删除或改写正式 Balance 数据。
-
-M3-03 本身不写入 Inventory；生成结果先以独立 LootResult / pending drops 形式输出，M3-04 再负责持有和装备管理。
+M3-03 不写入 Inventory；生成结果以独立 LootResult / pending results 输出。
 
 ## 5.2 Loot RNG 语义
 
 Loot 使用与 Session RNG / Combat RNG 完全独立的 root loot seed stream。
 
-每个合法 victory 在完成所有不应消耗 RNG 的 preflight 后，恰好从 root loot seed stream 分配 1 个不回滚、不复用的 `loot_seed`。随后创建该 victory 独立的 Loot RNG，并用它完成：
+每个合法 victory 在 preflight 后恰好分配 1 个不回滚、不复用的 `loot_seed`，随后创建该 victory 独立 Loot RNG，并完成：
 
 - normal 掉落判定
 - Template / 槽位选择
@@ -249,13 +266,13 @@ Loot 使用与 Session RNG / Combat RNG 完全独立的 root loot seed stream。
 - Rarity roll
 - M3-02 EquipmentGenerator 的 Affix / value roll
 
-同一 victory 内增加或减少随机 roll，不得改变后续 victory 的 loot_seed；因此未来扩展某场掉落细节时，不应污染后续战斗的 Loot 随机序列。
+同一 victory 内增加或减少随机 roll，不得改变后续 victory 的 loot_seed。
 
 Defeat / timeout 不分配 loot_seed。
 
-任何在 seed allocation 之前发现的非法 stage、非法配置、缺失依赖等 preflight failure 都不得消耗 root loot seed。
+seed allocation 前发现的非法 stage、非法配置、缺失依赖等 preflight failure 不得消耗 root loot seed。
 
-LootResult 必须记录足够的来源元数据，至少包括：
+LootResult 至少记录：
 
 - source session event sequence
 - battle_serial
@@ -264,15 +281,15 @@ LootResult 必须记录足够的来源元数据，至少包括：
 - loot_seed
 - drops
 
-应用层对 Session event stream 采用增量 cursor，重复处理同一批事件不得重复生成 Loot；一次大 `advance(delta)` 跨多场 battle 时也不得漏掉任何 `battle_finished`。
+应用层对 Session event stream 使用增量 cursor；同一 battle_finished 不得重复生成 Loot。
 
-instance_id 的生成必须与 Loot 数值 RNG 解耦；M3-03 通过调用方注入的 instance_id factory 或等价机制生成身份，不得额外消费该 victory 的 Loot RNG 来生成 ID。
+instance_id 与 Loot 数值 RNG 解耦。
 
 ---
 
 # 6. 装备生成
 
-M3-02 的 EquipmentGenerator 输入：
+M3-02 EquipmentGenerator 输入：
 
 - 已确定的 ItemLevel
 - EquipmentTemplate
@@ -280,50 +297,153 @@ M3-02 的 EquipmentGenerator 输入：
 - 调用方提供的 instance_id
 - 注入的 Loot RNG
 
-输出：
+输出：EquipmentInstance。
 
-- EquipmentInstance
-
-EquipmentGenerator 负责生成：
+EquipmentGenerator 负责：
 
 - 主属性
 - 普通随机词条
 - 词条 Tier
 - 词条最终数值
 
-EquipmentGenerator 不负责抽取 Rarity，也不读取 `loot.json` 的品质权重。
+EquipmentGenerator 不负责抽取 Rarity，也不读取 `loot.json` 品质权重。
 
-主属性、品质倍率、词条数量与 Tier 必须优先复用并对齐现有 `equipment.json`、`equipment_slots.json`、`affixes.json` 与最新 Balance 基线，不得另造与正式数值冲突的品质、槽位或词条体系。
+主属性、品质倍率、词条数量与 Tier 必须复用 `equipment.json`、`equipment_slots.json`、`affixes.json` 与最新 Balance。
 
-Legendary 在 M3-02 使用正式品质倍率并生成 4 个普通 Affix；M3 暂不生成 `legendary_rules`，也不实现传奇规则词条的战斗效果。
-
-EquipmentInstance 保存最终 roll 结果；instance_id 与装备数值 RNG 解耦，不得因为生成对象身份改变装备属性随机序列。
+Legendary 在 M3-02 使用正式品质倍率并生成 4 个普通 Affix；M3 暂不生成 `legendary_rules`。
 
 ---
 
-# 7. 属性计算
+# 7. M3-04 Inventory / EquipmentLoadout / EquipmentManager
 
-最终属性由：
+## 7.1 EquipmentInventory
 
-CharacterState
+M3-04 正式选择：**Inventory 暂时无容量上限**。
 
-+
+原因：M3 目标是验证 Loot → Inventory → 手动穿戴 → Loadout，不提前引入容量、溢出、自动分解或邮件箱系统。
 
-ProfessionState
+规则：
 
-+
+- 只保存未穿戴 EquipmentInstance。
+- 按获得顺序稳定保存。
+- `instance_id` 必须非空且唯一。
+- 相同 `instance_id` 不得重复加入。
+- M3 不提供删除、销毁、分解 API。
+- API 仍应返回明确成功 / 失败，方便未来加入容量限制时保持调用方兼容。
+- 查询返回不得允许调用方绕过领域 API 直接破坏 Inventory 内部所有权。
 
-EquipmentLoadout
+LootResult 写入 Inventory 时必须先完整 preflight：
 
-共同计算。
+- LootResult 成功且 drops 合法
+- 所有 drop 都是合法 EquipmentInstance
+- batch 内 instance_id 无重复
+- 与当前 Inventory / Loadout 现有 instance_id 无冲突
 
-StatCalculator 输出 FinalCombatStats。
+任一检查失败时整批拒绝，禁止部分插入。
+
+## 7.2 EquipmentLoadout
+
+EquipmentLoadout 是独立领域对象。
+
+固定包含正式八槽：
+
+- weapon
+- helmet
+- chest
+- gloves
+- boots
+- necklace
+- ring
+- talisman
+
+规则：
+
+- 每槽 0 或 1 件 EquipmentInstance。
+- 装备的 Template slot 必须与目标槽一致。
+- Inventory 与 Loadout 的实例所有权互斥。
+- Loadout 不依赖 CharacterState.equipped_items。
+- M3-04 不负责 StatCalculator 汇总；M3-05 再消费 Loadout。
+
+## 7.3 EquipmentManager
+
+EquipmentManager 是 equip / unequip 的唯一穿戴变更入口。
+
+### Equip
+
+输入：Inventory 中某个 instance_id。
+
+流程：
+
+1. 完整校验 inventory、loadout、item 与 slot。
+2. 读取目标槽当前旧装备。
+3. 从 Inventory 移出新装备。
+4. 若有旧装备，旧装备追加回 Inventory 尾部。
+5. 将新装备放入目标 Loadout slot。
+
+整个过程必须具有原子语义：
+
+- 成功时所有权完整转移。
+- 失败时 Inventory / Loadout 均保持调用前状态。
+- 不允许复制或丢失 EquipmentInstance。
+
+### Unequip
+
+输入：正式 slot id。
+
+流程：
+
+1. 校验 slot 与当前装备。
+2. 从 Loadout 移出装备。
+3. 将装备追加回 Inventory 尾部。
+
+空槽 unequip 返回明确失败，不修改状态。
+
+## 7.4 Loot → Inventory 接入
+
+SessionLootBridge 继续只负责 Session event → LootResult。
+
+M3-04 增加独立 Inventory application layer / collector（具体类名遵循现有代码风格），职责为：
+
+- 接收或 drain 已生成的 LootResult
+- 对成功 LootResult 做 batch preflight
+- 将 drops 原子写入 EquipmentInventory
+- 不监听 CombatEngine
+- 不修改 BattleSessionController
+- 不修改 CombatState
+- 不消耗任何 RNG
+
+EquipmentManager 不负责监听 Session event。
+
+## 7.5 战斗期间换装
+
+M3-04 不增加“战斗中禁止换装”的领域限制。
+
+即使 active battle 期间 Inventory / Loadout 发生变化：
+
+- 当前 CombatState 不变
+- 当前 CombatEngine 不变
+- 当前战斗结果不被回写影响
+
+M3-05 将 EquipmentLoadout 接入下一次 encounter 的 StatCalculator / CombatState snapshot。
+
+---
+
+# 8. 属性计算
+
+M3-05 的最终属性来源为：
+
+- CharacterState 中的永久 foundation 与当前 profession 信息
+- EquipmentLoadout
+
+由 StatCalculator 输出 FinalCombatStats。
+
+不引入额外 `ProfessionState` 运行时真相源；职业信息继续遵循当前 CharacterState / professions config 架构。
 
 CombatEngine 不感知装备来源。
 
 ---
 
-# 8. UI 范围
+# 9. UI 范围
 
 包含：
 
@@ -338,10 +458,11 @@ CombatEngine 不感知装备来源。
 - 自动换装
 - 高级筛选
 - 自动整理
+- 背包容量 / 溢出 UI
 
 ---
 
-# 9. Debug 与测试
+# 10. Debug 与测试
 
 Debug 支持：
 
@@ -350,30 +471,37 @@ Debug 支持：
 - 指定品质
 - 指定 seed
 
-测试要求：
+核心测试要求：
 
 - 同 seed 装备生成一致
-- Loot RNG 不影响 Combat RNG
-- 装备正确进入 StatCalculator
-- 装备变化只影响下一场 CombatState
-- EquipmentSlot / EquipmentRarity 与正式 Balance ID 一致
+- Loot RNG 不影响 Combat RNG / Session RNG
+- LootResult 不重复结算
+- Inventory acquisition order 稳定
+- duplicate instance_id 拒绝且 batch 不部分写入
+- Inventory / Loadout ownership 互斥
+- equip / swap / unequip 原子
+- slot mismatch 拒绝且状态不变
+- active battle 当前 CombatState 不因 Loadout 修改而变化
+- M3-05 后装备变化只影响下一场 CombatState
 - M2 确定性测试继续通过
 
 ---
 
-# 10. 实施拆分
+# 11. 实施拆分
 
 ## M3-01
-装备基础数据模型
+装备基础数据模型 — Review Approved / merged into main
 
 ## M3-02
-装备生成与 Affix 系统
+装备生成与 Affix 系统 — Review Approved / merged into main
 
 ## M3-03
-最小 Loot 流程接入
+最小 Loot 流程接入 — Review Approved / merged into main
+
+正式 checkpoint：`a86199dfd380deea383cdf7d39d1fc02a3d3e778`
 
 ## M3-04
-Inventory 与 EquipmentManager
+Inventory、EquipmentLoadout 与 EquipmentManager — 当前阶段
 
 ## M3-05
 属性计算与战斗接入
