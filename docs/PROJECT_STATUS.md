@@ -4,15 +4,18 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M6 — 装备精华、分解与槽位强化闭环
-- 状态：M6 Design Review Approved / Final；runtime 尚未开始实现
+- 状态：M6 implementation in progress；M6-01 Code Review Approved / merged
 - 正式规格：`docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
+- 品质视觉补充规格：`docs/M6_RARITY_VISUAL_ADDENDUM_V0.1.0.md`
 - GitHub Issue：#7 `M6: 装备精华、分解与槽位强化闭环` — Open
 - GDD 当前结构基线：v0.1.5
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M6 架构 / 产品决策：`docs/DECISIONS.md` D-029～D-032
 - M5 最终实现 checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`
-- 当前完整测试基线：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures（M5 final；M6 尚未实现）
-- M6 正式最低 acceptance：50 项
+- M5 最终完整测试基线：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures
+- M6-01 checkpoint：`8475f378292adb48e4ab6094a9b9b924a9b4e8a2`
+- M6-01 风险匹配验证：14 suites / 2323 assertions / 0 failures；补充 Repository / EquipmentGenerator 复跑 352 assertions / 0 failures
+- M6 正式最低 acceptance：基础规格 50 项 + rarity visual addendum 验证要求
 
 ## 已完成里程碑
 
@@ -22,7 +25,7 @@
 - M3：Completed / Approved / merged
 - M4：Completed / Approved / merged
 - M5：Completed / Approved / merged
-- M6：Design Review Approved / Final；implementation not started
+- M6：implementation in progress；M6-01 Code Review Approved / merged；当前进入 M6-02
 
 ### M4 最终完成状态
 
@@ -113,6 +116,7 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
 
 - Equipment Essence 使用既有 ResourceWallet，不新增独立 EssenceWallet。
 - Common / Rare / Epic / Legendary 分解收益分别为 1 / 3 / 12 / 50 Equipment Essence，数据驱动。
+- Common / Rare / Epic / Legendary 装备名称颜色分别为 `#C8C8C8` / `#4DA3FF` / `#B56CFF` / `#FFB347`，rarity visual metadata 数据驱动；M6-06 再正式接入 UI。
 - 手动分解在基础 Inventory 管理层可用；Epic / Legendary UI 二次确认。
 - Batch salvage all-or-nothing；任何失败都必须恢复 Inventory / Wallet，不能部分提交。
 - 槽位强化绑定 slot，不绑定 EquipmentInstance。
@@ -130,24 +134,31 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
 - 自动分解失败时装备保留、Essence 不增加，不回滚已合法完成的 battle reward / loot / stage progression。
 - M6 不实现 Save / Load、Offline、完整智能推荐、Boss mechanics、第二技能、职业专精、Legendary Rule Affix、套装等后续系统。
 
-## M6 实施拆分
+## M6 实施状态
 
-- M6-01 — Equipment Progression Data Contract
-- M6-02 — Manual Salvage + Equipment Essence
-- M6-03 — Slot Enhancement Transaction
-- M6-04 — Stats / Comparison / Encounter Integration
-- M6-05 — Safe Auto Salvage V1
-- M6-06 — Main UI + Debug
-- M6-07 — Finalization
+- M6-01 — Equipment Progression Data Contract：**Code Review Approved / merged**
+  - checkpoint：`8475f378292adb48e4ab6094a9b9b924a9b4e8a2`
+  - `equipment_essence` 已进入 ResourceWallet material 契约。
+  - rarity salvage yield 与 display color 已迁移 / 建立为 Equipment rarity 单一数据真相源。
+  - `SlotEnhancementState`、`AutoSalvageSettings`、`FeatureUnlockResolver` 已建立。
+  - `CharacterState.slot_enhancement_levels` 仅保留 legacy placeholder；新状态不做双向同步。
+  - 定向及共享回归：14 suites / 2323 assertions / 0 failures；补充 Repository / EquipmentGenerator 复跑 352 assertions / 0 failures。
+  - Code Review 未发现阻塞问题；未提前实现 M6-02～M6-06。
+- M6-02 — Manual Salvage + Equipment Essence：**当前下一阶段**
+- M6-03 — Slot Enhancement Transaction：未开始
+- M6-04 — Stats / Comparison / Encounter Integration：未开始
+- M6-05 — Safe Auto Salvage V1：未开始
+- M6-06 — Main UI + Debug：未开始
+- M6-07 — Finalization：未开始
 
-完整范围、错误语义、事务规则与 50 项最低 acceptance 以 `docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md` 为准。
+完整范围、错误语义、事务规则与 50 项最低 acceptance 以 `docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md` 为准；rarity display color 与 M6-06 视觉要求以 `docs/M6_RARITY_VISUAL_ADDENDUM_V0.1.0.md` 为准。
 
 ## 当前下一步
 
-M6 Design Review 已 Approved / Final，Issue #7 已建立，`PROJECT_GDD.md` v0.1.5、`DECISIONS.md` D-029～D-032 与 `CHANGELOG.md` 已完成同步；**M6 runtime 尚未开始实现**。
+M6-01 已 Code Review Approved / merged。当前进入 **M6-02 — Manual Salvage + Equipment Essence**。
 
-下一步为 **M6-01 — Equipment Progression Data Contract**。应先向 Codex 下发只覆盖 M6-01 的 implementation prompt，完成实现、测试与 Review 后再进入 M6-02，不提前实现后续子阶段。
+M6-02 只实现正式手动单件 / 批量分解、Inventory ownership 校验、rarity yield 聚合、ResourceWallet Equipment Essence grant 与跨 Inventory / Wallet 的原子 rollback 边界；完成实现、风险匹配测试与 Code Review 后再进入 M6-03，不提前实现强化 transaction、属性接入、Auto Salvage pipeline 或 UI。
 
 ## 验证策略
 
-M2～M5 已冻结。M6 继续遵守 D-024 风险分级：低风险 UI 改动针对性验证；中风险领域逻辑执行 unit / integration；Inventory ownership、Wallet + SlotEnhancement 原子事务、Stat Aggregator、next-encounter snapshot 与 Loot RNG isolation 等高风险边界执行跨系统回归；M6-07 Finalization 再执行完整 M2～M6 正式回归。
+M2～M5 已冻结。M6 继续遵守 D-024 风险分级：低风险 UI 改动针对性验证；中风险领域逻辑执行 unit / integration；Inventory ownership、Wallet + SlotEnhancement 原子事务、Stat Aggregator、next-encounter snapshot 与 Loot RNG isolation 等高风险边界执行对应跨系统回归；M6-07 Finalization 再执行完整 M2～M6 正式回归。
