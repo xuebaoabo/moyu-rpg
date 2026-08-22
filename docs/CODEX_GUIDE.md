@@ -407,7 +407,7 @@ ChatGPT 在给 Codex 任务前应先把正式需求、边界、关键实现约�
 - 复杂 Code Review / 根因分析，不能只按既定实现清单执行。
 - high 连续实现偏离正式设计，且问题不是提示词遗漏造成的。
 
-M4-05 Session Integration 属于需要在开始前重新评估、很可能使用 xhigh 的典型阶段，但不机械预设；仍以当时实际任务复杂度决定。
+M4-05 Session Integration 使用 **xhigh**；如果后续 xhigh 实现或 Review 暴露出难以解释的跨系统时序/状态问题，再评估是否临时升到 max。
 
 ### 16.4 何时使用 max
 
