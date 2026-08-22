@@ -7,7 +7,7 @@
 结构与产品方向：
 
 1. `docs/DECISIONS.md`
-2. 当前里程碑的最新正式规格（M4：`docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`）
+2. 当前里程碑的最新正式规格
 3. `docs/PROJECT_GDD.md`
 
 当前正式数值：
@@ -48,38 +48,41 @@
 - M3 最终实现 checkpoint：`724bd6880c66353ff9e9c3c6315e450ce80ecbad`
 - M3 最终测试基线：Godot 4.7.2 / 37 suites / 6024 assertions / 0 failures
 - M3 之后独立 Alpha modal UI polish：`fc54af45599086eb6eb97ef8ac4e77a81209f64e`
-- Alpha playtest 已确认：当前战斗胜利不增加角色经验 / 修为 / 金币 / 职业经验，是未实现系统，不是 bug
-- M4：战斗奖励与角色成长闭环
+- M4：战斗奖励与角色成长闭环，**Completed / Approved / merged**
 - M4 正式规格：`docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
-- M4 状态：**Implementation In Progress**
 - M4 架构决策：`docs/DECISIONS.md` D-020～D-024
-- M4 跟踪：GitHub Issue #5：`M4: 战斗奖励与角色成长闭环`
+- M4 跟踪：GitHub Issue #5，Closed / completed
 - M4-01 Reward 数据契约：**Review Approved / merged**；checkpoint `b5c054be303675e2d453460d7907a6c52230e327`
 - M4-02 Character Growth：**Review Approved / merged**；checkpoint `204d5e27da4d04dd3fe9ef79f52cc726b96de0a7`
 - M4-03 Profession Growth + ResourceWallet：**Review Approved / merged**；checkpoint `1fc1dd9b22aef0e14e42eaef3c1bedd2f8c9460e`
 - M4-04 Reward Settlement：**Review Approved / merged**；checkpoint `15d171d7e1d330d1825d7e946d73312ca11975e8`
 - M4-05 Session Integration：**Review Approved / merged**；checkpoint `394751ac65146b94782736bcad4b4b7d425ec6b6`
-- M4 实施拆分：M4-01 Reward 数据契约；M4-02 Character Growth；M4-03 Profession Growth + ResourceWallet；M4-04 Reward Settlement；M4-05 Session Integration；M4-06 Main UI；M4-07 Finalization
-- 当前实施阶段：**M4-06 Main UI**
+- M4-06 Main UI：**Review Approved / merged**；checkpoint `6ec1705af4359bd6dbe5bbd7ff054d9e918c7c65`
+- M4-07 Finalization：**Review Approved / merged**；checkpoint `77956446e39bebb40473f48261e6c8a5f506d2ce`
+- M4 最终测试基线：Godot 4.7.2 / 44 suites / 6878 assertions / 0 failures
+- M4 30 / 30 acceptance：PASS
+- 当前实施阶段：**M4 已完成；下一里程碑尚未启动**
 
-新 ChatGPT / Codex 接手及继续 M4 前必须依次阅读：
+新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
 1. `docs/PROJECT_STATUS.md`
 2. `docs/DECISIONS.md`
-3. `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
+3. 当前里程碑正式规格（若尚未建立，则先完成设计与范围确认）
 4. `docs/PROJECT_GDD.md`
 5. `docs/BALANCE_V0.1.1.md`
 6. `docs/CODEX_GUIDE.md`
 7. `docs/CHANGELOG.md`
-8. GitHub Issue #5
+8. 当前 GitHub tracking issue（若已建立）
 
-需要核对历史实现边界时再读取：
+需要核对已完成 M4 的历史实现边界时再读取：
 
+- `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
+- GitHub Issue #5
 - `docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3 已完成。除非存在明确批准的 bugfix / maintenance 范围，不要继续扩大或重写已完成里程碑。
+M2 已冻结，M3、M4 已完成。除非存在明确批准的 bugfix / maintenance 范围，不要继续扩大或重写已完成里程碑。
 
 ## 4. 目录约定
 
@@ -246,7 +249,7 @@ StageRepository 返回的 materialized Stage 数据是 runtime 关卡奖励真�
 
 M1 已提供无 UI 的战斗 Demo。
 
-M2 DebugCharacterBuilder 按正式 level_up / breakthrough 规则重建 canonical foundation；Set Level 不得只改 level。Global layer 是唯一权威境界输入，major realm / minor layer 从 Progression 配置派生。Debug Set Stage 仅无 active battle 时允许。Batch simulation 必须调用正式 CombatEngine，并使用独立 state 与 seed stream，不污染 live Session。
+M2 DebugCharacterBuilder 按正式 level_up / breakthrough 规则重建 canonical foundation；Set Level 不得只改 level。Global layer 是唯一权威境界输入，major realm / minor_layer 从 Progression 配置派生。Debug Set Stage 仅无 active battle 时允许。Batch simulation 必须调用正式 CombatEngine，并使用独立 state 与 seed stream，不污染 live Session。
 
 调试入口不得出现在正式发布构建中。
 
@@ -275,25 +278,29 @@ M2 DebugCharacterBuilder 按正式 level_up / breakthrough 规则重建 canonica
 - M2：首个可玩竖切、SessionController、最小中文 UI、连续推进、失败/复活/Boss fallback、开发调试面板
 - M3：装备闭环；M3-01～M3-07 全部 Approved / merged
 - M4 Design：`M4_REWARD_PROGRESSION_SPEC_V0.1.0.md` Design Review Approved / Final
-- M4 Tracking：GitHub Issue #5 Open
+- M4 Tracking：GitHub Issue #5 Closed / completed
 - M4-01：Reward 数据契约，Review Approved / merged；checkpoint `b5c054be303675e2d453460d7907a6c52230e327`
 - M4-02：Character Growth，Review Approved / merged；checkpoint `204d5e27da4d04dd3fe9ef79f52cc726b96de0a7`
 - M4-03：Profession Growth + ResourceWallet，Review Approved / merged；checkpoint `1fc1dd9b22aef0e14e42eaef3c1bedd2f8c9460e`
 - M4-04：Reward Settlement，Review Approved / merged；checkpoint `15d171d7e1d330d1825d7e946d73312ca11975e8`
 - M4-05：Session Integration，Review Approved / merged；checkpoint `394751ac65146b94782736bcad4b4b7d425ec6b6`
+- M4-06：Main UI，Review Approved / merged；checkpoint `6ec1705af4359bd6dbe5bbd7ff054d9e918c7c65`
+- M4-07：Finalization，Review Approved / merged；checkpoint `77956446e39bebb40473f48261e6c8a5f506d2ce`
+- M4 最终基线：Godot 4.7.2 / 44 suites / 6878 assertions / 0 failures；30 / 30 acceptance PASS
 
 当前阶段：
 
-- M4-06 Main UI
+- M4 Completed / Approved
+- 下一里程碑尚未启动
 
-M4-06 Review Approved 前不得提前实现 M4-07，也不得越界实现 Save / Offline / 境界突破 / 装备强化 / Boss mechanics / Legendary Rule Affix / Profession Combat Passive。
+在新的正式规格与 tracking issue 建立前，不得自行开始 M5 或其他未来系统；也不得借下一阶段重写 M2～M4 已批准边界。
 
 ## 13. 每次代码改动前
 
 Codex 应先：
 
 1. 阅读相关 Decision。
-2. 阅读 M4 正式规格、GitHub Issue #5 及当前子阶段范围。
+2. 阅读当前正式规格、GitHub tracking issue 及当前子阶段范围。
 3. 阅读 GDD 对应章节。
 4. 阅读最新 Balance 文件对应章节。
 5. 检查现有数据结构和相关测试。
@@ -333,7 +340,7 @@ Codex 应先：
 
 ### Milestone Finalization
 
-M4-07 再执行完整正式回归、Main smoke 与最终 Review。
+每个新里程碑 Finalization 执行完整正式回归、Main smoke 与最终 Review；M4-07 已按此策略完成。
 
 所有代码改动仍应检查：
 
@@ -346,8 +353,8 @@ M4-07 再执行完整正式回归、Main smoke 与最终 Review。
 ## 15. 禁止事项
 
 - M2 已冻结；未经明确批准的 bugfix / maintenance 范围，不得继续扩大或重写 M2。
-- M3 已完成；不得借 M4 重写 M3 Equipment / Loot 已批准边界。
-- M4 必须遵守 `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`、GitHub Issue #5 与 M4-01～M4-07 分阶段范围。
+- M3、M4 已完成；不得借后续阶段重写其已批准 Equipment / Loot / Reward / Progression 边界。
+- M4 maintenance 必须继续遵守 `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`、D-020～D-024 与最终验收边界。
 - 不得为了快速实现把单件装备、单个 Boss 或某一 Stage 的逻辑散落硬编码在 UI / Session 脚本中。
 - 不得以动画信号决定实际伤害时机或成长结算时机。
 - 不得让 CombatEngine 负责关卡奖励、掉落、最高关、复活、Character EXP、Profession EXP、Cultivation 或 Gold。
@@ -363,7 +370,7 @@ M4-07 再执行完整正式回归、Main smoke 与最终 Review。
 - 不得添加体力、签到、充值战力等与项目红线冲突的设计。
 - 不得用新的高阶系统直接让旧成长系统整体失效。
 - 不得为了方便测试而压缩正式玩家的长期成长曲线。
-- 不得把“完整审计 + 全量回归”当作所有小改动的固定仪式；按实际风险验证，M4-07 再完整收口。
+- 不得把“完整审计 + 全量回归”当作所有小改动的固定仪式；按实际风险验证，在里程碑 Finalization 再完整收口。
 
 ## 16. ChatGPT → Codex 工作流、提示词与推理档位
 
@@ -411,7 +418,7 @@ M4-06 Main UI 使用 **high**。
 - 复杂 Code Review / 根因分析，不能只按既定实现清单执行。
 - high 连续实现偏离正式设计，且问题不是提示词遗漏造成的。
 
-M4-05 Session Integration 使用 **xhigh**；如果后续 xhigh 实现或 Review 暴露出难以解释的跨系统时序/状态问题，再评估是否临时升到 max。
+M4-05 Session Integration 与 M4-07 Finalization 使用 **xhigh**。
 
 ### 16.4 何时使用 max
 
@@ -435,5 +442,7 @@ ChatGPT 在给出 Codex 实现提示词前自行判断：
 - 默认 high。
 - 需要 xhigh 时，明确告诉用户本阶段建议切到 xhigh，并说明核心原因。
 - 需要 max 时，明确说明为什么 high / xhigh 不够，以及 max 的具体收益点。
+
+推理档位必须通过 Codex / 产品本身的模型设置选择；**不要把“high / xhigh / max”写进提示词正文并假装它能配置 reasoning effort**。ChatGPT 应在可复制提示词之外告诉用户建议档位。
 
 档位选择的目标是 **在保证实现正确性的前提下控制额度与执行成本**，而不是默认追求最高档位。
