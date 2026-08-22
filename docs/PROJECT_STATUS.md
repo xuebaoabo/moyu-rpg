@@ -44,7 +44,8 @@ M3 当前跟踪：
 - GitHub Issue #4：`M3: 装备闭环设计与实现`
 - Design Review：Approved
 - M3-01～M3-03：Review Approved / merged into main
-- 当前阶段：M3-04 Inventory / EquipmentLoadout / EquipmentManager
+- M3-04：Review Approved
+- 当前下一阶段：M3-05 属性计算与战斗接入
 
 若本文件与正式设计文档冲突，以正式设计文档为准；本文件只负责状态导航。
 
@@ -164,7 +165,7 @@ M3-01～M3-03 正式 checkpoint：
 - M3-03：LootRepository / LootGenerator / LootResult / SessionLootBridge
 - M3-01～M3-03 自动测试
 
-正式测试基线：
+M3-01～M3-03 正式测试基线：
 
 - 24 suites
 - 4940 assertions
@@ -176,10 +177,17 @@ M3-01～M3-03 正式 checkpoint：
 - M3-01：装备基础数据模型 — **Review Approved / merged into main**
 - M3-02：装备生成与 Affix 系统 — **Review Approved / merged into main**
 - M3-03：最小 Loot 流程 — **Review Approved / merged into main**
-- M3-04：Inventory / EquipmentLoadout / EquipmentManager — **Design decision locked，下一实现阶段**
-- M3-05：属性计算与战斗接入 — 未开始
+- M3-04：Inventory / EquipmentLoadout / EquipmentManager — **Review Approved**
+- M3-05：属性计算与战斗接入 — **下一阶段**
 - M3-06：基础装备 UI — 未开始
 - M3-07：Debug、测试与回归 — 未开始
+
+M3-04 Review Approved 内容：
+
+- `EquipmentInventory`
+- `EquipmentLoadout`
+- `EquipmentManager`
+- `LootInventoryCollector`
 
 M3-04 已批准关键规则：
 
@@ -193,6 +201,14 @@ M3-04 已批准关键规则：
 - 卸下装备回到 Inventory。
 - M3-04 不修改 CombatEngine / BattleSessionController / CombatState。
 - active battle 期间允许修改 Loadout，但当前 CombatState 不变；M3-05 接入后只从下一场 encounter 生效。
+
+M3-04 正式测试基线：
+
+- 28 suites
+- 5130 assertions
+- 0 failures
+- M0、M1、M2、M3-01～M3-04 全部回归通过
+- `git diff --check` 通过
 
 明确不包含：
 
@@ -217,7 +233,7 @@ M3-04 已批准关键规则：
 - M2 v0.1.3 正式设计与全部 runtime
 - M3 Design Review Approved 的正式 Spec
 - M3-01～M3-03 正式 runtime 与测试 checkpoint `a86199d...`
-- 最新 M3-04 Inventory 设计规则文档
+- M3-04 EquipmentInventory / EquipmentLoadout / EquipmentManager / LootInventoryCollector 与测试
 
 Review patch 只作为本地审查产物，不属于正式提交。
 
@@ -232,7 +248,8 @@ Review patch 只作为本地审查产物，不属于正式提交。
 - M3-01：**Approved / merged**
 - M3-02：**Approved / merged**
 - M3-03：**Approved / merged**
-- 当前下一阶段：**M3-04：Inventory / EquipmentLoadout / EquipmentManager**
+- M3-04：**Review Approved**
+- 当前下一阶段：**M3-05：属性计算与战斗接入**
 
 M3 必须继续遵守：
 

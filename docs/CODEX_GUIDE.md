@@ -44,10 +44,15 @@
 - M3 装备闭环：Design Approved / Implementation In Progress
 - M3 正式规格：`docs/M3_EQUIPMENT_SPEC_V0.1.0.md`
 - M3 跟踪：GitHub Issue #4
-- M3-01：Review Approved
-- M3-02：Review Approved
-- M3-03：Review Approved
-- 下一阶段：M3-04 Inventory / EquipmentManager
+- M3-01：Approved / merged
+- M3-02：Approved / merged
+- M3-03：Approved / merged
+- M3-04：Review Approved
+- M3-04 内容：EquipmentInventory / EquipmentLoadout / EquipmentManager / LootInventoryCollector
+- M3-04 规则：Inventory 无容量上限；Inventory / Loadout 所有权互斥；equip / swap / unequip 原子化
+- M3-04 战斗边界：active battle 当前 CombatState 不受装备操作影响
+- M3-04 测试基线：28 suites / 5130 assertions / 0 failures
+- 下一阶段：M3-05 属性计算与战斗接入
 
 新 ChatGPT / Codex 接手及继续 M3 前必须依次阅读：
 
@@ -224,13 +229,14 @@ M2 必须新增 DebugCharacterBuilder，按正式 level_up / breakthrough 规则
 当前实施阶段：
 
 - M3：装备闭环 — Implementation In Progress
-- M3-01：装备基础数据模型 — Review Approved
-- M3-02：装备生成与 Affix 系统 — Review Approved
-- M3-03：最小 Loot 流程 — Review Approved
+- M3-01：装备基础数据模型 — Approved / merged
+- M3-02：装备生成与 Affix 系统 — Approved / merged
+- M3-03：最小 Loot 流程 — Approved / merged
+- M3-04：Inventory / EquipmentLoadout / EquipmentManager — Review Approved
 
 下一阶段：
 
-- M3-04：Inventory / EquipmentManager
+- M3-05：属性计算与战斗接入
 
 之后：
 
