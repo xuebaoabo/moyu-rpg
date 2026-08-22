@@ -39,7 +39,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = 10
 
 [node name="PlayerPanel" type="PanelContainer" parent="MainMargin/RootVBox/Content"]
-custom_minimum_size = Vector2(270, 0)
+custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 0.9
@@ -53,7 +53,7 @@ theme_override_constants/margin_bottom = 12
 
 [node name="PlayerVBox" type="VBoxContainer" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 5
 
 [node name="Header" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
 layout_mode = 2
@@ -64,12 +64,12 @@ horizontal_alignment = 1
 [node name="PlayerGrid" type="GridContainer" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
 layout_mode = 2
 theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 8
+theme_override_constants/v_separation = 5
 columns = 2
 
 [node name="LevelLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
 layout_mode = 2
-text = "等级"
+text = "角色等级"
 
 [node name="LevelValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
@@ -89,7 +89,7 @@ horizontal_alignment = 2
 
 [node name="ProfessionLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
 layout_mode = 2
-text = "当前职业"
+text = "职业 / 等级"
 
 [node name="ProfessionValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
@@ -109,7 +109,7 @@ horizontal_alignment = 2
 
 [node name="ExpLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
 layout_mode = 2
-text = "当前经验"
+text = "角色经验"
 
 [node name="ExpValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
@@ -122,6 +122,26 @@ layout_mode = 2
 text = "修为"
 
 [node name="CultivationValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+horizontal_alignment = 2
+
+[node name="ProfessionExpLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+layout_mode = 2
+text = "职业经验"
+
+[node name="ProfessionExpValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+horizontal_alignment = 2
+
+[node name="GoldLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+layout_mode = 2
+text = "金币"
+
+[node name="GoldValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
@@ -143,10 +163,24 @@ custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 show_percentage = false
 
-[node name="PlayerNote" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+[node name="LastRewardTitle" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
 layout_mode = 2
-size_flags_vertical = 10
-text = "战斗胜利可掉落装备；经验、金币和修为仍未接入。"
+text = "最近奖励"
+
+[node name="LastRewardValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+autowrap_mode = 2
+
+[node name="GrowthFeedbackTitle" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+layout_mode = 2
+text = "成长反馈"
+
+[node name="GrowthFeedbackValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
 autowrap_mode = 2
 
 [node name="BattlePanel" type="PanelContainer" parent="MainMargin/RootVBox/Content"]

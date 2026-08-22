@@ -29,6 +29,7 @@ class FakeSessionController:
 		"phase_time_remaining": 0.0,
 		"pending_challenge_stage": 0,
 		"last_combat_result": {},
+		"last_reward_settlement": {},
 		"technical_stop_reason": "",
 	}
 	var combat_state: Dictionary = {}
@@ -185,6 +186,7 @@ func run() -> void:
 	_test_project_main_scene_and_scene_structure()
 	_test_real_main_controller_initialization_smoke()
 	_test_real_main_profession_switch_integration()
+	_test_reward_growth_and_max_feedback()
 	_test_phase_hp_statistics_and_boss_hint_refresh()
 	_test_buttons_only_forward_to_session_api()
 	_test_profession_options_use_config_ids_and_forward_to_session()
@@ -224,6 +226,22 @@ func _test_project_main_scene_and_scene_structure() -> void:
 		main.find_child("ProfessionChangeHint", true, false) is Label,
 		"M2-06 scene has a next-encounter hint",
 	)
+	assert_true(
+		main.find_child("ProfessionExpValue", true, false) is Label,
+		"M4-06 scene has Profession EXP",
+	)
+	assert_true(
+		main.find_child("GoldValue", true, false) is Label,
+		"M4-06 scene has Gold",
+	)
+	assert_true(
+		main.find_child("LastRewardValue", true, false) is Label,
+		"M4-06 scene has Last Reward",
+	)
+	assert_true(
+		main.find_child("GrowthFeedbackValue", true, false) is Label,
+		"M4-06 scene has aggregated growth feedback",
+	)
 	assert_true(main.find_child("DebugPanel", true, false) == null, "M2-05 has no Debug Panel")
 	main.free()
 
@@ -238,7 +256,14 @@ func _test_real_main_controller_initialization_smoke() -> void:
 	assert_true(main.get("_battle_reward_resolver") != null, "real Main holds BattleRewardResolver")
 	assert_true(main.get("_battle_reward_settlement_service") != null, "real Main holds BattleRewardSettlementService")
 	assert_equal(_label(main, "PhaseValue").text, "待机", "initial phase is Chinese idle")
-	assert_equal(_label(main, "ProfessionValue").text, "战士", "profession display comes from config")
+	assert_equal(_label(main, "LevelValue").text, "Lv.1", "initial Character Level is visible")
+	assert_equal(_label(main, "ExpValue").text, "0 / 100", "initial Character EXP uses formal requirement")
+	assert_equal(_label(main, "CultivationValue").text, "0 / 25000", "initial Cultivation uses minor-layer requirement")
+	assert_equal(_label(main, "ProfessionValue").text, "战士 · Lv.1", "profession name and level come from config/state")
+	assert_equal(_label(main, "ProfessionExpValue").text, "0 / 80", "initial Profession EXP uses formal requirement")
+	assert_equal(_label(main, "GoldValue").text, "0", "initial Gold reads the formal wallet")
+	assert_equal(_label(main, "LastRewardValue").text, "--", "no settlement has no Last Reward")
+	assert_equal(_label(main, "GrowthFeedbackValue").text, "--", "no settlement has no growth feedback")
 	assert_equal(_label(main, "RealmValue").text, "凡体境 · 第 1 层", "realm display comes from config")
 	assert_equal(_label(main, "RegionValue").text, "青石村外", "region display comes from config")
 	assert_equal(_label(main, "StageValue").text, "第 1 关", "initial Stage is visible")
@@ -261,6 +286,37 @@ func _test_real_main_controller_initialization_smoke() -> void:
 		main.get("_session_controller").get_state()["last_reward_settlement"].is_empty(),
 		"real Main Session records a successful production settlement",
 	)
+	var last_reward_text := _label(main, "LastRewardValue").text
+	for reward_line in ["经验 +", "修为 +", "金币 +", "战士经验 +"]:
+		assert_contains(
+			last_reward_text,
+			reward_line,
+			"normal victory exposes %s in Last Reward" % reward_line,
+		)
+	assert_equal(
+		_label(main, "GoldValue").text,
+		str(main.get("_resource_wallet").get_gold()),
+		"Gold UI reads the current formal wallet balance",
+	)
+	var character_before_refresh: Dictionary = main.get("_character_state").to_dictionary()
+	var wallet_before_refresh: Dictionary = main.get("_resource_wallet").to_dictionary()
+	var session_before_refresh: Dictionary = main.get("_session_controller").get_state()
+	main.refresh_from_session()
+	assert_equal(
+		main.get("_character_state").to_dictionary(),
+		character_before_refresh,
+		"UI refresh does not modify CharacterState",
+	)
+	assert_equal(
+		main.get("_resource_wallet").to_dictionary(),
+		wallet_before_refresh,
+		"UI refresh does not modify ResourceWallet",
+	)
+	assert_equal(
+		main.get("_session_controller").get_state(),
+		session_before_refresh,
+		"UI refresh does not modify Session progression",
+	)
 	assert_true(main.get_visible_log_lines().size() > 0, "real battle emits visible Chinese logs")
 	_button(main, "PauseButton").emit_signal("pressed")
 	var paused_battle_time := _label(main, "BattleTimeValue").text
@@ -274,6 +330,104 @@ func _test_real_main_controller_initialization_smoke() -> void:
 	assert_false(
 		_label(main, "PhaseValue").text.contains("已暂停"),
 		"real Resume continues the original Session phase",
+	)
+	_free_main(main)
+
+
+func _test_reward_growth_and_max_feedback() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake: FakeSessionController = fixture["fake"]
+	var character = fixture["character"]
+	assert_equal(
+		_label(main, "GoldValue").text,
+		"--",
+		"test override without complete M4 runtime safely displays missing wallet",
+	)
+	fake.state["last_reward_settlement"] = {
+		"error": "reward_settlement_failed",
+		"success": false,
+	}
+	main.refresh_from_session()
+	assert_equal(
+		_label(main, "LastRewardValue").text,
+		"--",
+		"failed settlement is not presented as a successful Last Reward",
+	)
+	fake.state["last_reward_settlement"] = _sample_reward_settlement()
+	var state_before := fake.state.duplicate(true)
+	var character_before: Dictionary = character.to_dictionary()
+	main.refresh_from_session()
+	var reward_text := _label(main, "LastRewardValue").text
+	for expected in [
+		"经验 +120",
+		"修为 +14",
+		"金币 +8",
+		"战士经验 +40",
+		"经验溢出 17 → 修为 +11",
+		"首通经验加成 +40",
+	]:
+		assert_contains(reward_text, expected, "Last Reward shows %s" % expected)
+	var growth_text := _label(main, "GrowthFeedbackValue").text
+	assert_contains(
+		growth_text,
+		"角色升级：Lv.12 → Lv.15（+3）",
+		"Character multi-level feedback is aggregated",
+	)
+	assert_contains(
+		growth_text,
+		"战士升级：Lv.9 → Lv.11（+2）",
+		"Profession multi-level feedback is aggregated and localized",
+	)
+	assert_contains(
+		growth_text,
+		"职业里程碑：战士 Lv.10",
+		"Profession milestone feedback exposes no internal parameter key",
+	)
+	assert_contains(
+		growth_text,
+		"职业里程碑：战士 Lv.30",
+		"parameter-only Profession milestone uses generic localized feedback",
+	)
+	assert_false(
+		growth_text.contains("fighting_spirit_max_stacks"),
+		"parameter-only milestone never exposes its internal parameter key",
+	)
+	assert_equal(fake.state, state_before, "reward UI reads a Session snapshot without mutation")
+	assert_equal(character.to_dictionary(), character_before, "reward UI does not mutate CharacterState")
+
+	character.level = int(_configs["progression"]["character_level"]["maximum"])
+	character.current_exp = 0
+	character.profession_level = int(
+		_configs["progression"]["profession_level"]["alpha_maximum"]
+	)
+	character.profession_exp = 0
+	main.refresh_from_session()
+	assert_contains(_label(main, "ExpValue").text, "MAX", "Character maximum displays MAX")
+	assert_contains(
+		_label(main, "ExpValue").text,
+		"70%",
+		"Character maximum overflow hint uses configured conversion rate",
+	)
+	assert_equal(_label(main, "ProfessionExpValue").text, "MAX", "Profession Alpha maximum displays MAX")
+
+	character.minor_layer = int(
+		_configs["progression"]["cultivation"]["minor_layer_count"]
+	)
+	character.major_realm = "mortal_body"
+	character.cultivation = 9
+	main.refresh_from_session()
+	assert_equal(
+		_label(main, "CultivationValue").text,
+		"9 / 1250000",
+		"final minor layer uses formal major-breakthrough requirement",
+	)
+	character.major_realm = "foundation_establishment"
+	main.refresh_from_session()
+	assert_equal(
+		_label(main, "CultivationValue").text,
+		"9 / --",
+		"realm without a formal major-breakthrough requirement displays --",
 	)
 	_free_main(main)
 
@@ -367,6 +521,22 @@ func _test_phase_hp_statistics_and_boss_hint_refresh() -> void:
 		"technical stop preserves stable reason ID",
 	)
 	assert_equal(_label(main, "OutcomeValue").text, "技术停止", "technical stop is not shown as defeat")
+	for technical_reason in [
+		["invalid_reward_settlement_dependency", "奖励结算依赖无效"],
+		["reward_settlement_failed", "奖励结算失败"],
+	]:
+		fake.state["technical_stop_reason"] = technical_reason[0]
+		main.refresh_from_session()
+		assert_contains(
+			_label(main, "TechnicalReason").text,
+			technical_reason[1],
+			"M4 technical reason has a Chinese display name",
+		)
+		assert_contains(
+			_label(main, "TechnicalReason").text,
+			technical_reason[0],
+			"M4 technical reason preserves its stable internal ID",
+		)
 
 	var boss_combat := FakeSessionController._sample_combat_state()
 	(boss_combat["enemy"] as Dictionary)["enemy_type_id"] = "boss"
@@ -451,7 +621,7 @@ func _test_profession_options_use_config_ids_and_forward_to_session() -> void:
 	assert_equal(fake.profession_change_calls, 1, "UI forwards one profession request to Session")
 	assert_equal(fake.last_profession_change_id, "mage", "UI forwards metadata ID, not Chinese text")
 	assert_equal(character.profession_id, "mage", "fake Session owns CharacterState change")
-	assert_equal(_label(main, "ProfessionValue").text, "法师", "current profession display refreshes")
+	assert_equal(_label(main, "ProfessionValue").text, "法师 · Lv.1", "current profession display refreshes")
 	assert_true(_label(main, "ProfessionChangeHint").visible, "successful change shows hint")
 	assert_contains(
 		_label(main, "ProfessionChangeHint").text,
@@ -596,6 +766,46 @@ func _test_instant_kill_dps_sentinel() -> void:
 	main.refresh_from_session()
 	assert_equal(_label(main, "DpsValue").text, "0.0", "positive-duration zero DPS is not instant kill")
 	_free_main(main)
+
+
+func _sample_reward_settlement() -> Dictionary:
+	return {
+		"error": "",
+		"success": true,
+		"battle_serial": 7,
+		"stage_number": 10,
+		"enemy_type_id": "boss",
+		"first_progression_clear": true,
+		"profession_id_snapshot": "warrior",
+		"grant": {
+			"character_exp": 120,
+			"cultivation": 3,
+			"gold": 8,
+			"profession_exp": 40,
+			"boss_first_clear_exp_bonus": 40,
+		},
+		"character_progression": {
+			"character_exp_granted": 120,
+			"character_level_before": 12,
+			"character_level_after": 15,
+			"character_levels_gained": 3,
+			"base_cultivation_reward": 3,
+			"overflow_exp": 17,
+			"overflow_cultivation": 11,
+			"total_cultivation_gained": 14,
+		},
+		"profession_progression": {
+			"profession_id": "warrior",
+			"profession_exp_granted": 40,
+			"profession_level_before": 9,
+			"profession_level_after": 11,
+			"profession_levels_gained": 2,
+			"milestones_reached": [10, 30],
+		},
+		"gold_before": 0,
+		"gold_after": 8,
+		"gold_gained": 8,
+	}
 
 
 func _new_fake_main() -> Dictionary:

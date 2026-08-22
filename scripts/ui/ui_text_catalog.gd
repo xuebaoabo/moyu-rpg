@@ -43,6 +43,8 @@ const TECHNICAL_REASON_NAMES := {
 	"combat_start_rejected": "战斗启动被拒绝",
 	"combat_result_missing": "战斗结果缺失",
 	"unsupported_combat_outcome": "战斗结果类型不受支持",
+	"invalid_reward_settlement_dependency": "奖励结算依赖无效",
+	"reward_settlement_failed": "奖励结算失败",
 }
 
 

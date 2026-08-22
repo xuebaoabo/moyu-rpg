@@ -43,6 +43,7 @@ const CharacterProgressionServiceScript = preload(
 	"res://scripts/reward/character_progression_service.gd"
 )
 const ResourceWalletScript = preload("res://scripts/reward/resource_wallet.gd")
+const ProgressionMathScript = preload("res://scripts/core/progression_math.gd")
 const LootGeneratorScript = preload("res://scripts/loot/loot_generator.gd")
 const LootInventoryCollectorScript = preload(
 	"res://scripts/loot/loot_inventory_collector.gd"
@@ -67,6 +68,10 @@ const MAX_VISIBLE_LOG_LINES := 100
 @onready var _player_hp_bar: ProgressBar = %PlayerHPBar
 @onready var _exp_value: Label = %ExpValue
 @onready var _cultivation_value: Label = %CultivationValue
+@onready var _profession_exp_value: Label = %ProfessionExpValue
+@onready var _gold_value: Label = %GoldValue
+@onready var _last_reward_value: Label = %LastRewardValue
+@onready var _growth_feedback_value: Label = %GrowthFeedbackValue
 
 @onready var _region_value: Label = %RegionValue
 @onready var _stage_value: Label = %StageValue
@@ -118,6 +123,7 @@ var _equipment_manager
 var _equipment_comparison_service
 var _session_rng
 var _resource_wallet
+var _progression_math
 var _character_progression_service
 var _battle_reward_resolver
 var _battle_reward_settlement_service
@@ -237,7 +243,11 @@ func refresh_from_session() -> void:
 	var last_result := _dictionary_copy(session_state.get("last_combat_result"))
 
 	_refresh_player_panel(
-		character_snapshot, final_stats, combat_state, last_result
+		character_snapshot,
+		final_stats,
+		combat_state,
+		last_result,
+		session_state,
 	)
 	_refresh_encounter_panel(session_state, combat_state, stage, last_result)
 	_refresh_statistics_panel(session_state, combat_state, last_result)
@@ -388,6 +398,7 @@ func _initialize_runtime() -> bool:
 		}
 	)
 	_log_formatter = CombatLogFormatterScript.new(_skills_config)
+	_progression_math = ProgressionMathScript.new(_progression_config)
 	return _validate_runtime_dependencies()
 
 
@@ -451,6 +462,7 @@ func _initialize_from_overrides() -> bool:
 	_combat_math = _dependency_overrides.get(
 		"combat_math", CombatMathScript.new(_core_stats_config)
 	)
+	_progression_math = ProgressionMathScript.new(_progression_config)
 	return _validate_runtime_dependencies()
 
 
@@ -460,6 +472,12 @@ func _validate_runtime_dependencies() -> bool:
 		or not _object_has_method(_character_state, "foundation_snapshot")
 		or not _object_has_method(_stage_repository, "get_stage")
 		or not _object_has_method(_combat_math, "battle_power")
+		or not _object_has_method(_progression_math, "exp_to_next_level")
+		or not _object_has_method(_progression_math, "profession_exp_to_next")
+		or not _object_has_method(_progression_math, "cultivation_required")
+		or not _object_has_method(
+			_progression_math, "major_breakthrough_cultivation"
+		)
 		or not _object_has_method(_log_formatter, "format_envelope")
 		or _core_stats_config.is_empty()
 		or _progression_config.is_empty()
@@ -738,9 +756,11 @@ func _refresh_player_panel(
 	character: Dictionary,
 	final_stats: Dictionary,
 	combat_state: Dictionary,
-	last_result: Dictionary
+	last_result: Dictionary,
+	session_state: Dictionary
 ) -> void:
-	_level_value.text = str(int(character.get("level", 0)))
+	var level := int(character.get("level", 0))
+	_level_value.text = "Lv.%d" % level
 	var realm_id := String(character.get("major_realm", ""))
 	var realm_name := _find_display_name(
 		_progression_config.get("major_realms", []), realm_id
@@ -750,12 +770,17 @@ func _refresh_player_panel(
 		int(character.get("minor_layer", 0)),
 	]
 	var profession_id := String(character.get("profession_id", ""))
-	_profession_value.text = _find_display_name(
+	var profession_name := _find_display_name(
 		_professions_config.get("professions", []), profession_id
 	)
+	var profession_level := int(character.get("profession_level", 0))
+	_profession_value.text = "%s · Lv.%d" % [
+		profession_name,
+		profession_level,
+	]
 	_battle_power_value.text = str(int(_combat_math.call("battle_power", final_stats)))
-	_exp_value.text = str(int(character.get("current_exp", 0)))
-	_cultivation_value.text = str(int(character.get("cultivation", 0)))
+	_refresh_growth_values(character, level, profession_level, realm_id)
+	_refresh_reward_feedback(session_state)
 
 	var maximum_hp := maxf(0.0, float(final_stats.get("hp", 0.0)))
 	var current_hp := maximum_hp
@@ -766,6 +791,198 @@ func _refresh_player_panel(
 	elif not last_result.is_empty():
 		current_hp = float(last_result.get("player_hp_remaining", maximum_hp))
 	_set_hp_display(_player_hp_bar, _player_hp_label, current_hp, maximum_hp)
+
+
+func _refresh_growth_values(
+	character: Dictionary,
+	level: int,
+	profession_level: int,
+	major_realm: String
+) -> void:
+	var character_level_rules: Dictionary = _progression_config.get(
+		"character_level", {}
+	)
+	var character_maximum := int(character_level_rules.get("maximum", 0))
+	if character_maximum > 0 and level >= character_maximum:
+		var overflow_rate := float(
+			character_level_rules.get("overflow_exp_to_cultivation_rate", 0.0)
+		)
+		_exp_value.text = "MAX（战斗经验按 %s%% 转修为）" % (
+			_format_percentage(overflow_rate)
+		)
+	else:
+		var exp_requirement := int(
+			_progression_math.call(
+				"exp_to_next_level",
+				level,
+				int(character.get("global_layer", 0)),
+			)
+		)
+		_exp_value.text = _format_current_requirement(
+			int(character.get("current_exp", 0)), exp_requirement
+		)
+
+	var profession_rules: Dictionary = _progression_config.get(
+		"profession_level", {}
+	)
+	var profession_maximum := int(profession_rules.get("alpha_maximum", 0))
+	if profession_maximum > 0 and profession_level >= profession_maximum:
+		_profession_exp_value.text = "MAX"
+	else:
+		var profession_requirement := int(
+			_progression_math.call(
+				"profession_exp_to_next", profession_level
+			)
+		)
+		_profession_exp_value.text = _format_current_requirement(
+			int(character.get("profession_exp", 0)), profession_requirement
+		)
+
+	var minor_layer := int(character.get("minor_layer", 0))
+	var minor_layer_count := int(
+		(_progression_config.get("cultivation", {}) as Dictionary).get(
+			"minor_layer_count", 0
+		)
+	)
+	var cultivation_requirement := 0
+	if minor_layer_count > 0 and minor_layer == minor_layer_count:
+		cultivation_requirement = int(
+			_progression_math.call(
+				"major_breakthrough_cultivation", major_realm
+			)
+		)
+	elif minor_layer > 0 and (
+		minor_layer_count <= 0 or minor_layer < minor_layer_count
+	):
+		cultivation_requirement = int(
+			_progression_math.call("cultivation_required", minor_layer)
+		)
+	_cultivation_value.text = _format_current_requirement(
+		int(character.get("cultivation", 0)), cultivation_requirement
+	)
+
+	_gold_value.text = "--"
+	if _object_has_method(_resource_wallet, "get_gold"):
+		_gold_value.text = str(int(_resource_wallet.call("get_gold")))
+
+
+func _refresh_reward_feedback(session_state: Dictionary) -> void:
+	var settlement := _dictionary_copy(
+		session_state.get("last_reward_settlement")
+	)
+	if not _is_successful_settlement(settlement):
+		_last_reward_value.text = "--"
+		_growth_feedback_value.text = "--"
+		return
+
+	var grant := _dictionary_copy(settlement.get("grant"))
+	var character_progression := _dictionary_copy(
+		settlement.get("character_progression")
+	)
+	var profession_progression := _dictionary_copy(
+		settlement.get("profession_progression")
+	)
+	var profession_id := String(
+		profession_progression.get(
+			"profession_id", settlement.get("profession_id_snapshot", "")
+		)
+	)
+	var profession_name := _find_display_name(
+		_professions_config.get("professions", []), profession_id
+	)
+	var cultivation_gained := int(
+		character_progression.get(
+			"total_cultivation_gained", grant.get("cultivation", 0)
+		)
+	)
+	var reward_lines: Array[String] = [
+		"经验 +%d" % int(grant.get("character_exp", 0)),
+		"修为 +%d" % cultivation_gained,
+		"金币 +%d" % int(settlement.get("gold_gained", 0)),
+		"%s经验 +%d" % [
+			profession_name,
+			int(
+				profession_progression.get(
+					"profession_exp_granted",
+					grant.get("profession_exp", 0),
+				)
+			),
+		],
+	]
+	var overflow_exp := int(character_progression.get("overflow_exp", 0))
+	if overflow_exp > 0:
+		reward_lines.append(
+			"经验溢出 %d → 修为 +%d" % [
+				overflow_exp,
+				int(character_progression.get("overflow_cultivation", 0)),
+			]
+		)
+	var first_clear_bonus := int(
+		grant.get("boss_first_clear_exp_bonus", 0)
+	)
+	if first_clear_bonus > 0:
+		reward_lines.append("首通经验加成 +%d" % first_clear_bonus)
+	_last_reward_value.text = "\n".join(reward_lines)
+
+	var growth_lines: Array[String] = []
+	var character_levels_gained := int(
+		character_progression.get("character_levels_gained", 0)
+	)
+	if character_levels_gained > 0:
+		growth_lines.append(
+			"角色升级：Lv.%d → Lv.%d（+%d）" % [
+				int(character_progression.get("character_level_before", 0)),
+				int(character_progression.get("character_level_after", 0)),
+				character_levels_gained,
+			]
+		)
+	var profession_levels_gained := int(
+		profession_progression.get("profession_levels_gained", 0)
+	)
+	if profession_levels_gained > 0:
+		growth_lines.append(
+			"%s升级：Lv.%d → Lv.%d（+%d）" % [
+				profession_name,
+				int(profession_progression.get("profession_level_before", 0)),
+				int(profession_progression.get("profession_level_after", 0)),
+				profession_levels_gained,
+			]
+		)
+	var milestones_value: Variant = profession_progression.get(
+		"milestones_reached", []
+	)
+	if typeof(milestones_value) == TYPE_ARRAY:
+		for milestone_value in milestones_value:
+			if typeof(milestone_value) != TYPE_INT:
+				continue
+			growth_lines.append(
+				"职业里程碑：%s Lv.%d" % [
+					profession_name,
+					int(milestone_value),
+				]
+			)
+	_growth_feedback_value.text = (
+		"--" if growth_lines.is_empty() else "\n".join(growth_lines)
+	)
+
+
+func _is_successful_settlement(settlement: Dictionary) -> bool:
+	if settlement.is_empty() or not String(settlement.get("error", "")).is_empty():
+		return false
+	return bool(settlement.get("success", false))
+
+
+func _format_current_requirement(current_value: int, requirement: int) -> String:
+	if requirement <= 0:
+		return "%d / --" % current_value
+	return "%d / %d" % [current_value, requirement]
+
+
+func _format_percentage(rate: float) -> String:
+	var percentage := rate * 100.0
+	if is_equal_approx(percentage, float(roundi(percentage))):
+		return str(roundi(percentage))
+	return "%.1f" % percentage
 
 
 func _refresh_encounter_panel(
