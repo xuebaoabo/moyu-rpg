@@ -4,14 +4,14 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M5 — 境界突破与突破材料闭环
-- 状态：M5-05 Code Review Approved / merged；M5-06 next
+- 状态：M5-06 Code Review Approved / merged；M5-07 next
 - 正式规格：`docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
 - GitHub Issue：#6 `M5: 境界突破与突破材料闭环` — Open
 - GDD 当前结构基线：v0.1.4
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M5 架构 / 产品决策：`docs/DECISIONS.md` D-025～D-028
-- 当前实现基线：M5-05 checkpoint `ce42b6646f92a5893fae9e276863e03eca9ee1b2`
-- 当前完整测试基线：Godot 4.7.2 / 47 suites / 7615 assertions / 0 failures
+- 当前实现基线：M5-06 checkpoint `bc1aa2c1fe4bb4dd5cfa88357329d7d1224cbb39`
+- 当前完整测试基线：Godot 4.7.2 / 47 suites / 7706 assertions / 0 failures
 
 ## 已完成里程碑
 
@@ -136,12 +136,19 @@ M5 正式主题：**境界突破与突破材料闭环**。
   - breakthrough technical failure blocks Stage boundary / preflight / new seed
   - 10 / 30 / 60 FPS / same-seed / large-delta / RNG isolation regression
   - 47 suites / 7615 assertions / 0 failures
-- M5-06 — Main UI + Debug：Not started / next
-- M5-07 — Finalization：Not started
+- M5-06 — Main UI + Debug：Code Review Approved / merged
+  - checkpoint：`bc1aa2c1fe4bb4dd5cfa88357329d7d1224cbb39`
+  - data-driven Realm / Layer / Cultivation / Core / Readiness UI
+  - localized blockers / pending / success / rejection / technical / cap feedback
+  - formal UI hides breakthrough realm / resource / blocker / technical internal IDs
+  - Debug high-layer / Level / EXP / Cultivation / material controls
+  - debug-only safe-state progression gateway / shared Realm resolver / atomic Wallet delta
+  - 47 suites / 7706 assertions / 0 failures
+- M5-07 — Finalization：Not started / next
 
 ## 当前下一步
 
-M5-05 已完成实现并通过 Code Review。下一阶段为 **M5-06 — Main UI + Debug**。
+M5-06 已完成实现并通过 Code Review。下一阶段为 **M5-07 — Finalization**。
 
 在 Codex 开始前必须读取最新：
 
@@ -154,8 +161,8 @@ M5-05 已完成实现并通过 Code Review。下一阶段为 **M5-06 — Main UI
 7. `docs/CHANGELOG.md`
 8. GitHub Issue #6
 
-不得越过 M5-06 直接实现 M5-07+。
+不得在 M5-07 Finalization 中擅自扩大 M5 正式范围；只允许为正式 acceptance 发现的问题做最小修复。
 
 ## 验证策略
 
-继续按风险分级验证：低风险 targeted validation；中风险相关 unit / integration；Session / snapshot / RNG / Wallet / breakthrough atomicity 属于高风险边界，执行对应跨系统回归；M5-07 Finalization 再执行完整正式回归与 Main production smoke。
+M5-07 执行完整正式 acceptance、M2/M3/M4 回归、deterministic / 10-30-60 FPS / same-seed / large-delta、RNG isolation、Main production smoke 与最终收口。
