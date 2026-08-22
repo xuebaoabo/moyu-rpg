@@ -2,7 +2,41 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M5 v0.1.0 — 2026-08-22
+
+### M5 Design Review Approved / Final
+
+- 新增 `M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`，正式定义 M5“境界突破与突破材料闭环”。
+- M5 正式闭环为：战斗 / M4 成长 → 当前层 Lv.100 + Cultivation → Breakthrough Evaluation → 玩家主动突破 → 小层消费修为 / 大境界消费修为 + Boss Core → global layer 推进 → Lv.1 / current EXP reset → 永久成长保留 → 下一 encounter 使用新层状态。
+- 小层突破与大境界突破同属 M5，但按 M5-01～M5-07 分阶段实现，不一次性扩张为整套高境界系统。
+- `global_layer` 冻结为正式境界层映射权威；production / Debug 必须复用同一数据驱动 Realm / Global Layer resolver。
+- 突破修为需求正式定义为“实际消费”而不仅是资格门槛；成功后精确扣除本次需求，超额修为保留。
+- 突破后只重置当前层 `level / current_exp`；permanent foundation、Profession progression、Equipment / Loadout、Stage progression 等长期成长不得回退。
+- Breakthrough Readiness 正式定义为 Level / Cultivation / required materials 完成度的 derived view，不新增持久化准备度资源；`is_eligible == true` 与 readiness 100% 必须等价。
+- Boss Core 正式定义为 deterministic stackable progression material，不属于 Equipment Loot，不进入 LootGenerator，不消耗 Combat / Session / Loot RNG。
+- Alpha 首轮 Core mapping：Stage 10 / 20 / 30 Boss first progression clear 分别固定提供进入炼体 / 聚气 / 筑基所需 Core；重复击杀已正式通关 Boss 不重复获得，映射必须数据驱动。
+- Boss Core grant 作为 M4 Reward Settlement 的 M5 扩展，与 Character / Profession / Gold 等本场奖励保持原子提交；境界突破本身仍是独立玩家操作，不并入 victory settlement。
+- ResourceWallet 在 M5 需要通用 stackable materials 与 all-or-nothing resource delta；正式跨资源事务不得通过顺序 `add_gold()` / `add_material()` 或多个 spend 调用模拟原子性。
+- active battle 中 eligible 突破只登记幂等 pending intent，不改变当前 CombatState；真正提交前必须重新 Evaluate。
+- timer 结束后的固定顺序冻结为：pending breakthrough → 既有 scheduled / fallback / continue-challenge boundary → next encounter preflight；large delta 不得越过突破边界先创建旧状态下一场。
+- 正常资格不足仅 gameplay rejection，不进入 technical stop；内部 transaction commit / rollback 一致性错误才阻止下一 encounter，且不得反向撤销此前已合法完成的 battle reward / stage progression。
+- 筑基九层为当前 Alpha realm cap，不伪造下一境界、不消费修为或材料。
+- M5 明确不实现装备强化、自动分解、闭关、Offline、Save / Load、Boss mechanics、第二技能、职业专精、Legendary Rule Affix、套装等后续系统。
+- `DECISIONS.md` 新增 D-025～D-028：突破资源消费、Readiness 派生语义、Boss Core 确定性材料边界、active battle pending breakthrough 安全边界。
+- `PROJECT_GDD.md` 升级为 v0.1.4，正式同步突破消费、派生准备度、Boss Core 与 encounter-boundary 规则。
+- GitHub tracking Issue #6 `M5: 境界突破与突破材料闭环` 已创建并保持 Open。
+- M5 实施拆分冻结为 M5-01 Realm / Breakthrough Data Contract、M5-02 Minor Layer Breakthrough、M5-03 Boss Core Reward + ResourceWallet Materials、M5-04 Major Realm Breakthrough、M5-05 Session Boundary Integration、M5-06 Main UI + Debug、M5-07 Finalization。
+- 当前状态：M5 Design Review Approved / Final；runtime 尚未开始实现；下一步为 M5-01。
+
 ## M4 v0.1.0 — 2026-08-22
+
+### M4 Completed / Closeout
+
+- M4-01～M4-07 已全部 Review Approved / merged，GitHub Issue #5 已 Closed / completed。
+- M4 最终实现 checkpoint：`77956446e39bebb40473f48261e6c8a5f506d2ce`。
+- M4 最终测试基线：Godot 4.7.2 / 44 suites / 6878 assertions / 0 failures。
+- M4 30 / 30 acceptance PASS；deterministic、10 / 30 / 60 FPS、same-seed、large-delta、snapshot、profession ownership、settlement atomicity、Reward 0 RNG、M3 Loot isolation 与 Main production smoke 均通过。
+- M4 正式冻结；后续 M5 只在已批准 Reward / Progression 边界上扩展 Boss Core material grant，不重写 M4 settlement timing、Profession snapshot 或 CombatEngine 职责。
 
 ### M4 Design Review Approved / Final
 
@@ -24,7 +58,7 @@
 - M4 实施拆分冻结为 M4-01 Reward 数据契约、M4-02 Character Growth、M4-03 Profession Growth + ResourceWallet、M4-04 Reward Settlement、M4-05 Session Integration、M4-06 Main UI、M4-07 Finalization。
 - `DECISIONS.md` 新增 D-020～D-024，记录 Reward / Progression 分层、encounter-boundary 同步结算、ResourceWallet、Profession snapshot 归属，以及风险分级验证策略。
 - 开发验证改为按风险分级：低风险展示改动只做针对性验证 / 必要 smoke；中风险逻辑执行相关 unit / integration；Session / snapshot / RNG / settlement timing 等高风险边界执行跨系统回归；里程碑 Finalization 再执行完整正式回归。
-- 当前状态：M4 Design Review Approved / Final；M4 GitHub Issue 尚未创建；M4 runtime 尚未开始实现。
+- 本节记录 M4 Design Review 当时的设计基线；M4 后续已按上方 Closeout 完成实现并正式冻结。
 
 ## M3 v0.1.1 — 2026-08-22
 
@@ -34,7 +68,7 @@
 - `M3_EQUIPMENT_SPEC_V0.1.1.md` 取代 v0.1.0，成为 M3 当前正式规格。
 - M3-06 基础装备 UI + 正式 Main Loot / Inventory runtime 接线已 Review Approved / merged；实现 checkpoint 为 `06a49a51b34b6b7cacd62862611d97c18141fbc8`。
 - M3-07 正式补充规格为 `M3_M307_FINALIZATION_SPEC_V0.1.0.md`，Design Review Approved 基线为 `2b4e7095187da0cdbbe337f09208e707bf4e3226`。
-- M3-07 Code Review Approved / merged；实现 checkpoint 为 `724bd6880c66353ff9e9c3c6315e450ce80ecbad`。
+- M3-07 Code Review Approved / merged；实现 checkpoint 为 `724bd6880c66353ff9e9c3b019eef6c90f2`。
 
 ### M3 Completed — M3-07 Code Review Approved / merged
 
@@ -103,7 +137,7 @@
 - R2：active battle 内 current stage 必须与 encounter snapshot 一致。continue challenge 只登记 pending target，在当前 fallback battle 及 intermission / revive 完成后的下一 encounter 边界应用；重复点击幂等。
 - R2：Debug Set Stage 正式选择方案 A，仅无 active battle 时允许；active battle 中返回 false，不修改 Stage、snapshot 或 pending request。
 - R3：Encounter 创建拆为无 RNG pre-flight 与 seed allocation / start attempt。Pre-flight failure 消耗 0 seed；start rejection 保留已经消费的 1 个 seed，不回滚、不复用，battle serial 只在 start 被接受后增加。
-- Session event history 在 M2 可暂存用于测试，但 UI 必须增量消费；长期 soak / 后续里程碑前需要 bounded history 或流式策略。
+- Session event history 在 M2 可暂存用于测试，但 UI 必须增量消费；长期 soak / 后续里程碑前需要 bounded 或流式策略。
 - DebugCharacterBuilder 不接受 global layer / major realm / minor layer 冲突三元组；以 global layer 为唯一权威，通过 Progression 配置派生其余字段。
 
 ### 范围调整
@@ -133,7 +167,7 @@
 - 确定同时间戳优先级：DOT Tick → 玩家技能 → 玩家普攻 → 敌人普攻 → 状态过期。
 - 确定每个伤害 packet 后立即检查死亡；死亡后同时间戳未执行事件取消，不做双方同时死亡批量结算。
 - 确定伤害与 HP 运行时使用浮点，DPS 使用 effective damage，不计 overkill。
-- 明确 `duration_seconds <= time_epsilon` 的瞬杀场景使用 `average_dps = 0.0` 作为平均 DPS 无可定义的 sentinel；未来 UI 应显示“瞬杀”，而不是把它解释为真实的 0 DPS。
+- 明确 `duration_seconds <= time_epsilon` 的瞬杀场景使用 `average_dps = 0.0` 作为平均 DPS 无可定义值的 sentinel；未来 UI 应显示“瞬杀”，而不是把它解释为真实的 0 DPS。
 - 确定 CombatEvent / CombatResult 的最低字段与统计口径。
 - 确定所有战斗随机通过可注入 GameRNG/seed；未来战斗、掉落、词条使用独立随机流。
 - 增加 600 秒单场技术 timeout，避免异常配置造成无限循环。
