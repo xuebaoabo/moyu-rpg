@@ -6,6 +6,22 @@ const CombatLogFormatterScript = preload(
 	"res://scripts/ui/combat_log_formatter.gd"
 )
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
+const AffixRepositoryScript = preload("res://scripts/equipment/affix_repository.gd")
+const EquipmentGeneratorScript = preload(
+	"res://scripts/equipment/equipment_generator.gd"
+)
+const EquipmentInventoryScript = preload(
+	"res://scripts/equipment/equipment_inventory.gd"
+)
+const EquipmentLoadoutScript = preload(
+	"res://scripts/equipment/equipment_loadout.gd"
+)
+const EquipmentRarityScript = preload(
+	"res://scripts/equipment/equipment_rarity.gd"
+)
+const EquipmentRepositoryScript = preload(
+	"res://scripts/equipment/equipment_repository.gd"
+)
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
 
 const DEBUG_PANEL_SCENE_PATH := "res://scenes/ui/debug_panel.tscn"
@@ -99,6 +115,21 @@ class FakeLiveSession:
 		return int(_live_session_rng.next_seed())
 
 
+class FailingDebugEquipmentService:
+	extends RefCounted
+
+	func is_valid() -> bool:
+		return true
+
+	func generate_to_inventory(
+		_template_id: String, _item_level: int, _rarity: int, _seed_value: int
+	):
+		return null
+
+	func get_last_error() -> String:
+		return "Injected visible Debug equipment failure"
+
+
 func run() -> void:
 	var balance = BalanceRepositoryScript.new()
 	assert_true(balance.load_from_directory(), balance.get_error_report())
@@ -107,7 +138,9 @@ func run() -> void:
 	for config_id in [
 		"core_stats",
 		"progression",
+		"equipment",
 		"equipment_slots",
+		"affixes",
 		"professions",
 		"stages",
 		"combat_runtime",
@@ -121,6 +154,8 @@ func run() -> void:
 	_test_debug_gate_creates_toggle_and_panel_only_when_enabled()
 	_test_debug_character_controls_and_final_stats_are_isolated()
 	_test_stage_boundary_and_batch_buttons_preserve_live_state()
+	_test_debug_equipment_failure_is_visible()
+	_test_formal_main_debug_equipment_generation_smoke()
 
 
 func _test_debug_gate_prevents_release_entry_instantiation() -> void:
@@ -143,8 +178,20 @@ func _test_debug_gate_prevents_release_entry_instantiation() -> void:
 	var panel = _new_panel(false, character, fake)
 	assert_false(panel.is_debug_enabled(), "non-debug panel controller keeps gate closed")
 	assert_false(panel.is_runtime_ready(), "non-debug panel initializes no Debug services")
+	assert_false(panel.is_debug_equipment_available(), "non-debug panel exposes no equipment tool")
 	assert_false(panel.visible, "non-debug panel is never visible")
 	assert_true(panel.run_simulations(1).is_empty(), "non-debug panel cannot invoke simulation")
+	assert_false(
+		panel.generate_debug_equipment(
+			{
+				"template_id": "weapon",
+				"item_level": 1,
+				"rarity": EquipmentRarityScript.COMMON,
+				"seed": 1,
+			}
+		),
+		"non-debug panel cannot generate equipment"
+	)
 	_free_node(panel)
 
 
@@ -293,6 +340,96 @@ func _test_stage_boundary_and_batch_buttons_preserve_live_state() -> void:
 	_free_node(panel)
 
 
+func _test_formal_main_debug_equipment_generation_smoke() -> void:
+	var main = _main_scene.instantiate()
+	_add_node(main)
+	assert_true(main.is_runtime_ready(), "formal Main initializes for Debug Equipment smoke")
+	var panel = main.find_child("DebugPanel", true, false)
+	assert_true(panel != null, "debug build instantiates the formal Debug Panel")
+	if panel == null:
+		_free_node(main)
+		return
+	assert_true(panel.is_debug_equipment_available(), "formal Main wires live equipment dependencies")
+	var template_option := panel.get_node("%EquipmentTemplateOption") as OptionButton
+	var rarity_option := panel.get_node("%EquipmentRarityOption") as OptionButton
+	var item_level_spin := panel.get_node("%EquipmentItemLevelSpin") as SpinBox
+	var seed_edit := panel.get_node("%EquipmentSeedEdit") as LineEdit
+	assert_equal(template_option.item_count, 8, "Debug Template selector uses all formal Repository templates")
+	assert_equal(rarity_option.item_count, 4, "Debug Rarity selector uses all formal qualities")
+	assert_equal(int(item_level_spin.min_value), 1, "Debug ItemLevel minimum comes from formal tier data")
+	assert_equal(int(item_level_spin.max_value), 54, "Debug ItemLevel maximum comes from formal tier data")
+	item_level_spin.value = 41
+	seed_edit.text = "13579"
+	for item_index in range(rarity_option.item_count):
+		if int(rarity_option.get_item_metadata(item_index)) == EquipmentRarityScript.LEGENDARY:
+			rarity_option.select(item_index)
+			break
+	var inventory = main.get("_equipment_inventory")
+	var inventory_count_before := int(inventory.get_count())
+	(panel.get_node("%GenerateEquipmentButton") as Button).emit_signal("pressed")
+	assert_equal(inventory.get_count(), inventory_count_before + 1, "Debug UI button writes one live Inventory item")
+	var generated: Dictionary = panel.get_last_generated_equipment_snapshot()
+	assert_false(String(generated.get("instance_id", "")).is_empty(), "Debug UI reports a non-empty instance_id")
+	assert_equal(generated.get("item_level"), 41, "Debug UI forwards ItemLevel")
+	assert_equal(generated.get("rarity"), "legendary", "Debug UI forwards formal Rarity")
+	var result_text := (panel.get_node("%EquipmentGenerationResult") as RichTextLabel).text
+	assert_contains(result_text, String(generated.get("instance_id", "")), "Debug result displays instance_id")
+	assert_contains(result_text, "main_stats", "Debug result displays generated main_stats")
+	assert_contains(result_text, "Affix 数量：4", "Debug result displays generated Affix count")
+
+	var equipment_panel = main.get("_equipment_panel")
+	assert_true(equipment_panel.open_panel(), "formal EquipmentPanel opens after Debug generation")
+	equipment_panel.refresh_view()
+	assert_true(
+		equipment_panel.get_inventory_view_instance_ids().has(
+			String(generated.get("instance_id", ""))
+		),
+		"formal EquipmentPanel sees the generated live Inventory item"
+	)
+	assert_true(
+		main.get("_equipment_manager").equip(String(generated.get("instance_id", ""))),
+		"generated UI item equips through the formal EquipmentManager"
+	)
+	assert_true(
+		main.get("_equipment_loadout").has_instance_id(
+			String(generated.get("instance_id", ""))
+		),
+		"formal Loadout owns the equipped Debug item"
+	)
+	_free_node(main)
+
+
+func _test_debug_equipment_failure_is_visible() -> void:
+	var character = _new_character()
+	var fake = FakeLiveSession.new()
+	fake.character_state = character
+	var panel = _new_panel(
+		true, character, fake, FailingDebugEquipmentService.new()
+	)
+	assert_true(panel.is_debug_equipment_available(), "failing service remains an available Debug tool")
+	assert_false(
+		panel.generate_debug_equipment(
+			{
+				"template_id": "weapon",
+				"item_level": 1,
+				"rarity": EquipmentRarityScript.COMMON,
+				"seed": 123,
+			}
+		),
+		"Debug Panel reports an injected generation failure",
+	)
+	assert_contains(
+		(panel.get_node("%EquipmentGenerationResult") as RichTextLabel).text,
+		"Injected visible Debug equipment failure",
+		"Debug Panel renders the service error",
+	)
+	assert_true(
+		panel.get_last_generated_equipment_snapshot().is_empty(),
+		"failed Debug generation exposes no stale result snapshot",
+	)
+	_free_node(panel)
+
+
 func _new_main(debug_enabled: bool) -> Dictionary:
 	var character = _new_character()
 	var fake = FakeLiveSession.new()
@@ -322,24 +459,45 @@ func _new_main(debug_enabled: bool) -> Dictionary:
 	return {"main": main, "character": character, "session": fake}
 
 
-func _new_panel(debug_enabled: bool, live_character, live_session):
+func _new_panel(
+	debug_enabled: bool,
+	live_character,
+	live_session,
+	debug_equipment_service = null,
+):
+	var equipment_repository = EquipmentRepositoryScript.new(
+		_configs["equipment"], _configs["equipment_slots"]
+	)
+	var affix_repository = AffixRepositoryScript.new(_configs["affixes"])
+	var equipment_generator = EquipmentGeneratorScript.new(
+		equipment_repository, affix_repository
+	)
+	var equipment_inventory = EquipmentInventoryScript.new()
+	var equipment_loadout = EquipmentLoadoutScript.new()
 	var panel = _debug_panel_scene.instantiate()
+	var dependencies := {
+		"debug_enabled": debug_enabled,
+		"live_character_state": live_character,
+		"live_session_controller": live_session,
+		"stage_repository": StageRepositoryScript.new(_configs["stages"]),
+		"core_stats": _configs["core_stats"],
+		"progression": _configs["progression"],
+		"equipment_slots": _configs["equipment_slots"],
+		"affixes": _configs["affixes"],
+		"professions": _configs["professions"],
+		"stages": _configs["stages"],
+		"combat_runtime": _configs["combat_runtime"],
+		"skills": _configs["skills"],
+		"equipment_repository": equipment_repository,
+		"affix_repository": affix_repository,
+		"equipment_generator": equipment_generator,
+		"equipment_inventory": equipment_inventory,
+		"equipment_loadout": equipment_loadout,
+	}
+	if debug_equipment_service != null:
+		dependencies["debug_equipment_service"] = debug_equipment_service
 	assert_true(
-		panel.configure(
-			{
-				"debug_enabled": debug_enabled,
-				"live_character_state": live_character,
-				"live_session_controller": live_session,
-				"stage_repository": StageRepositoryScript.new(_configs["stages"]),
-				"core_stats": _configs["core_stats"],
-				"progression": _configs["progression"],
-				"equipment_slots": _configs["equipment_slots"],
-				"professions": _configs["professions"],
-				"stages": _configs["stages"],
-				"combat_runtime": _configs["combat_runtime"],
-				"skills": _configs["skills"],
-			},
-		),
+		panel.configure(dependencies),
 		"panel fixture configures before Ready",
 	)
 	_add_node(panel)

@@ -9,6 +9,12 @@ const BatchSimulationServiceScript = preload(
 const DebugCharacterBuilderScript = preload(
 	"res://scripts/debug/debug_character_builder.gd"
 )
+const DebugEquipmentServiceScript = preload(
+	"res://scripts/debug/debug_equipment_service.gd"
+)
+const EquipmentRarityScript = preload(
+	"res://scripts/equipment/equipment_rarity.gd"
+)
 const StatCalculatorScript = preload("res://scripts/character/stat_calculator.gd")
 
 const DEFAULT_DEBUG_SESSION_SEED := 12345
@@ -35,6 +41,12 @@ const DEFAULT_DEBUG_SESSION_SEED := 12345
 @onready var _run_hundred_button: Button = %RunHundredButton
 @onready var _run_thousand_button: Button = %RunThousandButton
 @onready var _batch_result_text: RichTextLabel = %BatchResultText
+@onready var _equipment_template_option: OptionButton = %EquipmentTemplateOption
+@onready var _equipment_item_level_spin: SpinBox = %EquipmentItemLevelSpin
+@onready var _equipment_rarity_option: OptionButton = %EquipmentRarityOption
+@onready var _equipment_seed_edit: LineEdit = %EquipmentSeedEdit
+@onready var _generate_equipment_button: Button = %GenerateEquipmentButton
+@onready var _equipment_result_text: RichTextLabel = %EquipmentGenerationResult
 @onready var _status_label: Label = %DebugStatusLabel
 
 var _dependency_overrides: Dictionary = {}
@@ -45,11 +57,18 @@ var _live_session_controller
 var _stage_repository
 var _builder
 var _batch_service
+var _debug_equipment_service
 var _debug_character_state
+var _equipment_repository
+var _affix_repository
+var _equipment_generator
+var _equipment_inventory
+var _equipment_loadout
 
 var _core_stats_config: Dictionary = {}
 var _progression_config: Dictionary = {}
 var _equipment_slots_config: Dictionary = {}
+var _affixes_config: Dictionary = {}
 var _professions_config: Dictionary = {}
 var _stages_config: Dictionary = {}
 var _combat_runtime_config: Dictionary = {}
@@ -59,6 +78,8 @@ var _debug_stage_number: int = 1
 var _debug_session_seed: int = DEFAULT_DEBUG_SESSION_SEED
 var _last_batch_result: Dictionary = {}
 var _final_stats: Dictionary = {}
+var _last_generated_equipment_snapshot: Dictionary = {}
+var _debug_equipment_ready: bool = false
 
 
 func configure(dependencies: Dictionary) -> bool:
@@ -80,6 +101,7 @@ func _ready() -> void:
 		_status_label.text = "Debug 初始化失败"
 		return
 	_configure_controls()
+	_set_equipment_controls_disabled(not _debug_equipment_ready)
 	_initialize_debug_state_from_live()
 
 
@@ -89,6 +111,10 @@ func is_debug_enabled() -> bool:
 
 func is_runtime_ready() -> bool:
 	return _runtime_ready
+
+
+func is_debug_equipment_available() -> bool:
+	return _debug_enabled and _runtime_ready and _debug_equipment_ready
 
 
 func rebuild_debug_character(request: Dictionary) -> bool:
@@ -178,6 +204,35 @@ func get_last_batch_result() -> Dictionary:
 	return _last_batch_result.duplicate(true)
 
 
+func generate_debug_equipment(request: Dictionary) -> bool:
+	if not is_debug_equipment_available():
+		_equipment_result_text.text = "装备生成不可用"
+		return false
+	var generated = _debug_equipment_service.call(
+		"generate_to_inventory",
+		String(request.get("template_id", "")),
+		int(request.get("item_level", 0)),
+		int(request.get("rarity", EquipmentRarityScript.INVALID)),
+		int(request.get("seed", 0)),
+	)
+	if generated == null:
+		_last_generated_equipment_snapshot.clear()
+		var message := String(_debug_equipment_service.call("get_last_error"))
+		if message.is_empty():
+			message = "未知错误"
+		_equipment_result_text.text = "生成失败：%s" % message
+		_status_label.text = "Debug 装备生成失败"
+		return false
+	_last_generated_equipment_snapshot = generated.to_dictionary().duplicate(true)
+	_refresh_equipment_generation_result(generated)
+	_status_label.text = "装备已生成到 live 背包；请在正式装备面板中查看或穿戴"
+	return true
+
+
+func get_last_generated_equipment_snapshot() -> Dictionary:
+	return _last_generated_equipment_snapshot.duplicate(true)
+
+
 func _initialize_dependencies() -> bool:
 	_live_character_state = _dependency_overrides.get("live_character_state")
 	_live_session_controller = _dependency_overrides.get("live_session_controller")
@@ -187,6 +242,7 @@ func _initialize_dependencies() -> bool:
 	_equipment_slots_config = _dictionary_copy(
 		_dependency_overrides.get("equipment_slots")
 	)
+	_affixes_config = _dictionary_copy(_dependency_overrides.get("affixes"))
 	_professions_config = _dictionary_copy(
 		_dependency_overrides.get("professions")
 	)
@@ -213,6 +269,32 @@ func _initialize_dependencies() -> bool:
 			_combat_runtime_config,
 			_skills_config,
 		),
+	)
+	_equipment_repository = _dependency_overrides.get("equipment_repository")
+	_affix_repository = _dependency_overrides.get("affix_repository")
+	_equipment_generator = _dependency_overrides.get("equipment_generator")
+	_equipment_inventory = _dependency_overrides.get("equipment_inventory")
+	_equipment_loadout = _dependency_overrides.get("equipment_loadout")
+	_debug_equipment_service = _dependency_overrides.get("debug_equipment_service")
+	if _debug_equipment_service == null:
+		_debug_equipment_service = DebugEquipmentServiceScript.new(
+			{
+				"equipment_repository": _equipment_repository,
+				"affix_repository": _affix_repository,
+				"equipment_generator": _equipment_generator,
+				"equipment_inventory": _equipment_inventory,
+				"equipment_loadout": _equipment_loadout,
+			}
+		)
+	_debug_equipment_ready = (
+		_object_has_method(_debug_equipment_service, "is_valid")
+		and _object_has_method(_debug_equipment_service, "generate_to_inventory")
+		and _object_has_method(_debug_equipment_service, "get_last_error")
+		and bool(_debug_equipment_service.call("is_valid"))
+		and _object_has_method(_equipment_repository, "get_template_ids")
+		and _object_has_method(_equipment_repository, "get_template")
+		and _object_has_method(_equipment_repository, "get_quality")
+		and not _item_level_bounds().is_empty()
 	)
 	return (
 		_object_has_method(_live_character_state, "to_dictionary")
@@ -245,6 +327,7 @@ func _connect_controls() -> void:
 	_run_single_button.pressed.connect(func() -> void: run_simulations(1))
 	_run_hundred_button.pressed.connect(func() -> void: run_simulations(100))
 	_run_thousand_button.pressed.connect(func() -> void: run_simulations(1000))
+	_generate_equipment_button.pressed.connect(_on_generate_equipment_pressed)
 	_global_layer_spin.value_changed.connect(_on_global_layer_changed)
 
 
@@ -290,6 +373,53 @@ func _configure_controls() -> void:
 		_stage_spin.max_value = stage_numbers[-1]
 	_stage_spin.step = 1.0
 	_seed_edit.text = str(_debug_session_seed)
+	_configure_equipment_controls()
+
+
+func _configure_equipment_controls() -> void:
+	_equipment_template_option.clear()
+	_equipment_rarity_option.clear()
+	_equipment_result_text.text = "尚未生成"
+	if not _debug_equipment_ready:
+		_equipment_result_text.text = "装备生成不可用"
+		return
+	var template_ids_value: Variant = _equipment_repository.call("get_template_ids")
+	if typeof(template_ids_value) != TYPE_ARRAY:
+		_debug_equipment_ready = false
+		_equipment_result_text.text = "装备 Template 列表不可用"
+		return
+	for template_id_value in template_ids_value:
+		var template_id := String(template_id_value)
+		var template = _equipment_repository.call("get_template", template_id)
+		if template == null:
+			continue
+		var item_index := _equipment_template_option.item_count
+		_equipment_template_option.add_item(String(template.name))
+		_equipment_template_option.set_item_metadata(item_index, template_id)
+	for rarity in EquipmentRarityScript.all_values():
+		var quality_value: Variant = _equipment_repository.call("get_quality", rarity)
+		if typeof(quality_value) != TYPE_DICTIONARY:
+			continue
+		var quality: Dictionary = quality_value
+		if quality.is_empty():
+			continue
+		var item_index := _equipment_rarity_option.item_count
+		_equipment_rarity_option.add_item(
+			String(quality.get("display_name_zh", EquipmentRarityScript.to_id(rarity)))
+		)
+		_equipment_rarity_option.set_item_metadata(item_index, rarity)
+	var item_level_bounds := _item_level_bounds()
+	_equipment_item_level_spin.min_value = int(item_level_bounds["minimum"])
+	_equipment_item_level_spin.max_value = int(item_level_bounds["maximum"])
+	_equipment_item_level_spin.step = 1.0
+	_equipment_item_level_spin.value = int(item_level_bounds["minimum"])
+	_equipment_seed_edit.text = "24680"
+	if (
+		_equipment_template_option.item_count == 0
+		or _equipment_rarity_option.item_count == 0
+	):
+		_debug_equipment_ready = false
+		_equipment_result_text.text = "正式装备选项不可用"
 
 
 func _initialize_debug_state_from_live() -> void:
@@ -395,6 +525,29 @@ func _refresh_batch_result() -> void:
 	)
 
 
+func _refresh_equipment_generation_result(item) -> void:
+	var template = _equipment_repository.call(
+		"get_template", String(item.template_id)
+	)
+	var quality: Dictionary = _equipment_repository.call(
+		"get_quality", int(item.rarity)
+	)
+	var template_name := (
+		String(template.name) if template != null else String(item.template_id)
+	)
+	_equipment_result_text.text = (
+		"生成成功\ninstance_id：%s\nTemplate：%s\nItemLevel：%d\n"
+		+ "Rarity：%s\nmain_stats：%s\nAffix 数量：%d"
+	) % [
+		String(item.instance_id),
+		template_name,
+		int(item.item_level),
+		String(quality.get("display_name_zh", EquipmentRarityScript.to_id(int(item.rarity)))),
+		JSON.stringify(item.main_stats),
+		(item.affixes as Array).size(),
+	]
+
+
 func _on_rebuild_pressed() -> void:
 	rebuild_debug_character(_request_from_controls())
 
@@ -421,6 +574,31 @@ func _on_set_stage_pressed() -> void:
 
 func _on_set_seed_pressed() -> void:
 	set_debug_session_seed(_seed_edit.text.to_int())
+
+
+func _on_generate_equipment_pressed() -> void:
+	if (
+		not is_debug_equipment_available()
+		or _equipment_template_option.selected < 0
+		or _equipment_rarity_option.selected < 0
+	):
+		return
+	generate_debug_equipment(
+		{
+			"template_id": String(
+				_equipment_template_option.get_item_metadata(
+					_equipment_template_option.selected
+				)
+			),
+			"item_level": int(_equipment_item_level_spin.value),
+			"rarity": int(
+				_equipment_rarity_option.get_item_metadata(
+					_equipment_rarity_option.selected
+				)
+			),
+			"seed": _equipment_seed_edit.text.to_int(),
+		}
+	)
 
 
 func _on_global_layer_changed(value: float) -> void:
@@ -451,6 +629,36 @@ func _set_controls_disabled(disabled: bool) -> void:
 		_run_thousand_button,
 	]:
 		button.disabled = disabled
+	_set_equipment_controls_disabled(disabled or not _debug_equipment_ready)
+
+
+func _set_equipment_controls_disabled(disabled: bool) -> void:
+	_equipment_template_option.disabled = disabled
+	_equipment_item_level_spin.editable = not disabled
+	_equipment_rarity_option.disabled = disabled
+	_equipment_seed_edit.editable = not disabled
+	_generate_equipment_button.disabled = disabled
+
+
+func _item_level_bounds() -> Dictionary:
+	var tiers_value: Variant = _affixes_config.get("tiers")
+	if typeof(tiers_value) != TYPE_ARRAY:
+		return {}
+	var minimum := 0
+	var maximum := 0
+	for tier_value in tiers_value:
+		if typeof(tier_value) != TYPE_DICTIONARY:
+			return {}
+		var tier: Dictionary = tier_value
+		var tier_minimum := int(tier.get("item_level_min", 0))
+		var tier_maximum := int(tier.get("item_level_max", 0))
+		if tier_minimum < 1 or tier_maximum < tier_minimum:
+			return {}
+		minimum = tier_minimum if minimum == 0 else mini(minimum, tier_minimum)
+		maximum = maxi(maximum, tier_maximum)
+	if minimum == 0 or maximum < minimum:
+		return {}
+	return {"minimum": minimum, "maximum": maximum}
 
 
 static func _dictionary_copy(value: Variant) -> Dictionary:

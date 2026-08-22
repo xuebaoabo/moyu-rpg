@@ -10,6 +10,8 @@ const EquipmentRarityScript = preload(
 )
 const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 
+const NO_PENDING_BATTLE_SERIAL := -1
+
 const CORE_STAT_DISPLAY := {
 	"hp": "生命",
 	"atk": "攻击",
@@ -69,6 +71,7 @@ var _loadout_render_initialized: bool = false
 var _inventory_render_revision: int = 0
 var _loadout_render_revision: int = 0
 var _last_error: String = ""
+var _pending_next_encounter_battle_serial: int = NO_PENDING_BATTLE_SERIAL
 
 
 func configure(dependencies: Dictionary) -> bool:
@@ -155,6 +158,7 @@ func refresh_view() -> void:
 		_refresh_loadout_list(items_by_slot)
 	_sync_list_selections()
 	_refresh_detail()
+	_refresh_operation_hint_lifecycle()
 	_refresh_battle_hint()
 	_refresh_error_label()
 
@@ -421,11 +425,7 @@ func _perform_equip() -> bool:
 	_selected_slot = target_slot
 	_selected_instance_id = String(candidate.instance_id)
 	_clear_error()
-	_operation_hint.text = (
-		"已换装，将从下一场战斗开始生效。"
-		if _is_active_battle()
-		else "装备配置已更新。"
-	)
+	_set_operation_hint_after_change()
 	refresh_view()
 	equipment_changed.emit()
 	return true
@@ -449,11 +449,7 @@ func _perform_unequip() -> bool:
 	_selected_slot = EquipmentSlotScript.INVALID
 	_selected_instance_id = instance_id
 	_clear_error()
-	_operation_hint.text = (
-		"已换装，将从下一场战斗开始生效。"
-		if _is_active_battle()
-		else "装备配置已更新。"
-	)
+	_set_operation_hint_after_change()
 	refresh_view()
 	equipment_changed.emit()
 	return true
@@ -531,11 +527,21 @@ func _comparison_result_text(comparison: Dictionary) -> String:
 	)
 	lines.append("")
 	lines.append("最终属性变化")
+	var current_stats: Dictionary = comparison.get("current_final_stats", {})
+	var preview_stats: Dictionary = comparison.get("preview_final_stats", {})
 	var stat_deltas: Dictionary = comparison.get("stat_deltas", {})
 	for field_id in CORE_STAT_DISPLAY:
+		var current_value := float(current_stats.get(field_id, 0.0))
+		var preview_value := float(preview_stats.get(field_id, 0.0))
 		var delta := float(stat_deltas.get(field_id, 0.0))
 		lines.append(
-			"%s %s" % [CORE_STAT_DISPLAY[field_id], _format_stat_delta(field_id, delta)]
+			"%s %s → %s（%s）"
+			% [
+				CORE_STAT_DISPLAY[field_id],
+				_format_core_stat_value(field_id, current_value),
+				_format_core_stat_value(field_id, preview_value),
+				_format_stat_delta(field_id, delta),
+			]
 		)
 	var build_deltas: Dictionary = comparison.get("build_modifier_deltas", {})
 	var changed_build_lines: Array[String] = []
@@ -588,14 +594,39 @@ func _refresh_battle_hint() -> void:
 	)
 
 
+func _set_operation_hint_after_change() -> void:
+	var session_state := _session_state()
+	if String(session_state.get("phase", "")) == "battle":
+		_pending_next_encounter_battle_serial = int(
+			session_state.get("battle_serial", 0)
+		)
+		_operation_hint.text = "已换装，将从下一场战斗开始生效。"
+		return
+	_pending_next_encounter_battle_serial = NO_PENDING_BATTLE_SERIAL
+	_operation_hint.text = "装备配置已更新。"
+
+
+func _refresh_operation_hint_lifecycle() -> void:
+	if _pending_next_encounter_battle_serial == NO_PENDING_BATTLE_SERIAL:
+		return
+	var session_state := _session_state()
+	if int(session_state.get("battle_serial", 0)) <= _pending_next_encounter_battle_serial:
+		return
+	_pending_next_encounter_battle_serial = NO_PENDING_BATTLE_SERIAL
+	_operation_hint.text = ""
+
+
 func _is_active_battle() -> bool:
+	return String(_session_state().get("phase", "")) == "battle"
+
+
+func _session_state() -> Dictionary:
 	if not _object_has_methods(_session_controller, ["get_state"]):
-		return false
+		return {}
 	var state_value: Variant = _session_controller.call("get_state")
-	return (
-		typeof(state_value) == TYPE_DICTIONARY
-		and String((state_value as Dictionary).get("phase", "")) == "battle"
-	)
+	if typeof(state_value) != TYPE_DICTIONARY:
+		return {}
+	return (state_value as Dictionary).duplicate(true)
 
 
 func _set_error(message: String) -> void:
@@ -660,6 +691,12 @@ static func _format_stat_delta(field_id: String, delta: float) -> String:
 	if field_id in ["crit_rate", "crit_damage_multiplier", "haste"]:
 		return _format_percentage_delta(delta)
 	return _signed_number(delta)
+
+
+static func _format_core_stat_value(field_id: String, value: float) -> String:
+	if field_id in ["crit_rate", "crit_damage_multiplier", "haste"]:
+		return "%.2f%%" % (value * 100.0)
+	return _format_number(value)
 
 
 static func _format_percentage_delta(delta: float) -> String:

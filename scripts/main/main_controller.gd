@@ -1003,10 +1003,16 @@ func _initialize_debug_tools() -> void:
 				"core_stats": _core_stats_config,
 				"progression": _progression_config,
 				"equipment_slots": _equipment_slots_config,
+				"affixes": _affixes_config,
 				"professions": _professions_config,
 				"stages": _stages_config,
 				"combat_runtime": _combat_runtime_config,
 				"skills": _skills_config,
+				"equipment_repository": _equipment_repository,
+				"affix_repository": _affix_repository,
+				"equipment_generator": _equipment_generator,
+				"equipment_inventory": _equipment_inventory,
+				"equipment_loadout": _equipment_loadout,
 			},
 		)
 	):

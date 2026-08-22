@@ -54,7 +54,11 @@ var _affix_repository
 class DisplaySession:
 	extends RefCounted
 
-	var state: Dictionary = {"phase": "idle", "is_paused": false}
+	var state: Dictionary = {
+		"phase": "idle",
+		"is_paused": false,
+		"battle_serial": 0,
+	}
 	var pause_calls: int = 0
 
 	func get_state() -> Dictionary:
@@ -89,7 +93,9 @@ func run() -> void:
 	_test_empty_state_newest_first_and_selection_stability()
 	_test_noop_refresh_preserves_render_state()
 	_test_details_render_every_ordinary_affix()
+	_test_core_stat_comparison_shows_current_preview_and_delta()
 	_test_equip_swap_and_unequip_use_domain_ownership()
+	_test_next_encounter_hint_tracks_battle_serial()
 	_test_active_battle_equip_only_changes_next_encounter()
 
 
@@ -330,6 +336,57 @@ func _test_details_render_every_ordinary_affix() -> void:
 	_free_node(panel)
 
 
+func _test_core_stat_comparison_shows_current_preview_and_delta() -> void:
+	var fixture := _new_panel_fixture(DisplaySession.new())
+	var panel = fixture["panel"]
+	var inventory = fixture["inventory"]
+	assert_true(
+		inventory.add_item(
+			_common_item("ui-core-comparison", "weapon", {"atk": 12.5})
+		),
+		"core comparison fixture enters Inventory"
+	)
+	panel.open_panel()
+	assert_true(
+		panel.select_inventory_item("ui-core-comparison"),
+		"core comparison fixture selects"
+	)
+	var comparison_text: String = panel.get_comparison_text()
+	for display_name in [
+		"生命",
+		"攻击",
+		"防御",
+		"攻速",
+		"暴击率",
+		"暴击伤害",
+		"穿透",
+		"技能急速",
+	]:
+		var comparison_line := _line_starting_with(
+			comparison_text, "%s " % display_name
+		)
+		assert_false(
+			comparison_line.is_empty(),
+			"core comparison renders %s" % display_name
+		)
+		assert_contains(
+			comparison_line,
+			" → ",
+			"%s shows current to preview values" % display_name
+		)
+		assert_contains(
+			comparison_line,
+			"（",
+			"%s shows a parenthesized delta" % display_name
+		)
+	assert_contains(
+		_line_starting_with(comparison_text, "攻击 "),
+		"（+",
+		"increased ATK shows a positive delta"
+	)
+	_free_node(panel)
+
+
 func _test_equip_swap_and_unequip_use_domain_ownership() -> void:
 	var session = DisplaySession.new()
 	var fixture := _new_panel_fixture(session)
@@ -363,6 +420,52 @@ func _test_equip_swap_and_unequip_use_domain_ownership() -> void:
 	_free_node(panel)
 
 
+func _test_next_encounter_hint_tracks_battle_serial() -> void:
+	var session = DisplaySession.new()
+	session.state["phase"] = "battle"
+	session.state["battle_serial"] = 7
+	var fixture := _new_panel_fixture(session)
+	var panel = fixture["panel"]
+	var inventory = fixture["inventory"]
+	assert_true(
+		inventory.add_items(
+			[
+				_common_item("hint-first", "weapon", {"atk": 1.0}),
+				_common_item("hint-second", "weapon", {"atk": 2.0}),
+			]
+		),
+		"hint lifecycle fixtures enter Inventory"
+	)
+	panel.open_panel()
+	assert_true(panel.select_inventory_item("hint-first"), "first hint item selects")
+	assert_true(panel.equip_selected(), "first active-battle equip succeeds")
+	assert_contains(panel.get_operation_hint(), "下一场战斗", "first active-battle equip creates pending hint")
+	assert_true(panel.select_inventory_item("hint-second"), "same-battle replacement selects")
+	assert_true(panel.equip_selected(), "same-battle replacement succeeds")
+	assert_contains(panel.get_operation_hint(), "下一场战斗", "multiple changes in one battle share the pending hint")
+
+	session.state["phase"] = "intermission"
+	panel.refresh_view()
+	assert_contains(
+		panel.get_operation_hint(),
+		"下一场战斗",
+		"ending the old battle does not clear the hint before a new encounter starts"
+	)
+	session.state["phase"] = "battle"
+	session.state["battle_serial"] = 8
+	panel.refresh_view()
+	assert_equal(panel.get_operation_hint(), "", "next battle serial clears the applied operation hint")
+	assert_true((panel.get_node("%ActiveBattleHint") as Label).visible, "general active-battle rule remains visible")
+
+	assert_true(panel.select_loadout_slot(EquipmentSlotScript.WEAPON), "new battle equipped slot selects")
+	assert_true(panel.unequip_selected(), "new battle unequip creates a new pending lifecycle")
+	assert_contains(panel.get_operation_hint(), "下一场战斗", "new-battle unequip recreates pending hint")
+	session.state["battle_serial"] = 9
+	panel.refresh_view()
+	assert_equal(panel.get_operation_hint(), "", "following encounter clears the recreated hint")
+	_free_node(panel)
+
+
 func _test_active_battle_equip_only_changes_next_encounter() -> void:
 	var equipped_character = _new_safe_character()
 	var control_character = _new_safe_character()
@@ -389,6 +492,7 @@ func _test_active_battle_equip_only_changes_next_encounter() -> void:
 	assert_true(equipped_session.start_auto_battle(), "UI equipment Battle A starts")
 	assert_true(control_session.start_auto_battle(), "control Battle A starts")
 	var battle_a_snapshot: Dictionary = equipped_session.get_current_combat_state()
+	var battle_a_seed := int(equipped_session.get_state()["last_battle_seed"])
 	assert_equal(battle_a_snapshot, control_session.get_current_combat_state(), "both Battle A snapshots start equal")
 
 	var inventory = EquipmentInventoryScript.new()
@@ -406,6 +510,7 @@ func _test_active_battle_equip_only_changes_next_encounter() -> void:
 	assert_true(panel.select_inventory_item("ui-next-battle"), "active-battle candidate is selected")
 	assert_true(panel.equip_selected(), "active-battle UI request updates only Loadout")
 	assert_equal(equipped_session.get_current_combat_state(), battle_a_snapshot, "UI equip leaves current CombatState byte-for-byte unchanged")
+	assert_equal(equipped_session.get_state()["last_battle_seed"], battle_a_seed, "UI equip leaves current battle seed unchanged")
 	assert_contains(panel.get_operation_hint(), "下一场战斗", "active-battle UI confirms next-encounter effect")
 
 	_finish_battle(equipped_session, "UI-equipped Battle A")
@@ -417,6 +522,8 @@ func _test_active_battle_equip_only_changes_next_encounter() -> void:
 	)
 	_start_next_encounter(equipped_session, "UI-equipped Battle B")
 	_start_next_encounter(control_session, "control Battle B")
+	panel.refresh_view()
+	assert_equal(panel.get_operation_hint(), "", "Battle B start clears the next-encounter operation hint")
 	var equipped_b: Dictionary = equipped_session.get_current_combat_state()
 	var control_b: Dictionary = control_session.get_current_combat_state()
 	assert_true(
@@ -589,6 +696,13 @@ func _instance_ids(items: Array) -> Array[String]:
 	for item in items:
 		result.append(String(item.instance_id))
 	return result
+
+
+func _line_starting_with(text: String, prefix: String) -> String:
+	for line in text.split("\n"):
+		if String(line).begins_with(prefix):
+			return String(line)
+	return ""
 
 
 func _add_node(node) -> void:

@@ -29,8 +29,9 @@ M2 已完成并冻结。M3 已通过 Design Review 并进入实现阶段。
 2. `docs/DECISIONS.md`
 3. `docs/PROJECT_GDD.md`
 4. `docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
-5. `docs/CODEX_GUIDE.md`
-6. `docs/CHANGELOG.md`
+5. `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
+6. `docs/CODEX_GUIDE.md`
+7. `docs/CHANGELOG.md`
 
 M2 历史真相源：
 
@@ -41,11 +42,13 @@ M2 历史真相源：
 M3 当前跟踪：
 
 - M3 spec：`docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
+- M3-07 补充规格：`docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - GitHub Issue #4：`M3: 装备闭环设计与实现`
 - Design Review：Approved
-- M3-01～M3-05：Review Approved / merged into main
-- M3-06：Review Approved
-- 当前下一阶段：M3-07 Debug、测试与最终回归（未开始）
+- M3-01～M3-06：Review Approved / merged into main
+- M3-06 checkpoint：`06a49a51b34b6b7cacd62862611d97c18141fbc8`
+- M3-07：Code Review Approved / checkpoint pending
+- M3-07 设计基线：`2b4e7095187da0cdbbe337f09208e707bf4e3226`
 
 若本文件与正式设计文档冲突，以正式设计文档为准；本文件只负责状态导航。
 
@@ -150,6 +153,7 @@ M2 没有实现奖励、经验、金币、修为收益、Loot、装备、Save、
 正式设计：
 
 - `docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
+- `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - GitHub Issue #4
 
 M3-01～M3-03 正式 checkpoint：
@@ -179,8 +183,8 @@ M3-01～M3-03 正式测试基线：
 - M3-03：最小 Loot 流程 — **Review Approved / merged into main**
 - M3-04：Inventory / EquipmentLoadout / EquipmentManager — **Review Approved / merged into main**
 - M3-05：属性计算与战斗接入 — **Review Approved / merged into main**
-- M3-06：基础装备 UI + 正式 Main Loot / Inventory runtime 接线 — **Review Approved**
-- M3-07：Debug、测试与最终回归 — 下一阶段，未开始
+- M3-06：基础装备 UI + 正式 Main Loot / Inventory runtime 接线 — **Review Approved / merged into main**
+- M3-07：Debug、测试与最终回归 — **Code Review Approved / checkpoint pending**
 
 M3-04 Review Approved 内容：
 
@@ -250,6 +254,12 @@ M3-06 已批准设计基线：
 
 提交信息：`Define M3-06 equipment UI and runtime integration`
 
+M3-06 已批准实现 checkpoint：
+
+`06a49a51b34b6b7cacd62862611d97c18141fbc8`
+
+提交信息：`Implement M3 equipment UI and runtime integration`
+
 M3-06 Review Approved 内容：
 
 - 正式 Main 持有独立 root Loot seed stream，并按 Session advance → SessionLootBridge → LootInventoryCollector → UI refresh 顺序接线。
@@ -268,6 +278,43 @@ M3-06 正式测试基线：
 - Main Scene headless smoke 通过
 - 既有 10 / 30 / 60 FPS、same-seed replay 与 large-delta 回归通过
 - `git diff --check` 通过
+
+M3-07 正式补充规格：
+
+`docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
+
+M3-07 已批准设计基线：
+
+`2b4e7095187da0cdbbe337f09208e707bf4e3226`
+
+提交信息：`Define M3-07 finalization scope`
+
+M3-07 当前状态：**Code Review Approved / checkpoint pending**
+
+M3-07 Code Review Approved 内容：
+
+- 新增独立 `DebugEquipmentService`，每次请求创建独立 `GameRNG(seed)`，复用正式 `EquipmentGenerator.generate(...)` 并通过 `EquipmentInventory.add_item(...)` 写入 live 背包。
+- Debug `instance_id` 使用可读 monotonic suffix，检查 Inventory 与 Loadout 冲突且不消耗 RNG；Debug 不自动装备。
+- Debug Panel 的 Template / Rarity / ItemLevel 范围来自正式 Repository 与 Affix tier 配置，Main 复用已经初始化的正式装备 runtime 依赖。
+- EquipmentPanel 八个核心最终属性显示 current → preview（delta），继续直接读取 `EquipmentComparisonService` 结果。
+- active battle 换装提示记录 `battle_serial`，只在后续 encounter 实际开始后清除；不修改当前 `CombatState`。
+- 新增 1000 个合法 victory event 的 Loot / Inventory 应用层 soak，覆盖 normal / elite / boss、bridge cursor、幂等处理与 Inventory 唯一所有权。
+- M3-06 no-op render、selection / scroll、战斗 snapshot、10 / 30 / 60 FPS、same-seed replay 与 large-delta 回归继续锁定。
+
+M3-07 Code Review Approved 测试基线：
+
+- Godot 4.7.2
+- 37 suites
+- 6024 assertions
+- 0 failures
+- M0、M1、M2、M3-01～M3-07 全部回归通过
+- Main Scene headless smoke 通过
+- Debug Panel / Debug Equipment generation smoke 通过
+- 10 / 30 / 60 FPS、same-seed replay 与 large-delta 回归通过
+- 1000-event Loot / Inventory soak 通过
+- `git diff --check` 通过
+
+M3 尚未 Completed；GitHub Issue #4 继续保持打开，等待 M3-07 checkpoint commit、push 与远端确认。
 
 明确不包含：
 
@@ -294,9 +341,10 @@ M3-06 正式测试基线：
 - M3-01～M3-03 正式 runtime 与测试 checkpoint `a86199d...`
 - M3-04 EquipmentInventory / EquipmentLoadout / EquipmentManager / LootInventoryCollector 与测试
 - M3-05 装备属性聚合、战斗属性接入、encounter snapshot 与测试 checkpoint `b1aef92...`
-- M3-06 正式规格 v0.1.1、基础装备 UI、正式 Main Loot / Inventory / EquipmentManager runtime 接线与测试（Review Approved）
+- M3-06 正式规格 v0.1.1、基础装备 UI、正式 Main Loot / Inventory / EquipmentManager runtime 接线与测试 checkpoint `06a49a5...`
+- M3-07 正式补充规格与设计基线 `2b4e709...`
 
-当前下一阶段为 M3-07 Debug、测试与最终回归；M3-07 尚未开始。
+当前本地 M3-07 实现与最终回归已 **Code Review Approved / checkpoint pending**，尚未进入 `main`；M3 与 Issue #4 均未完成。
 
 Review patch 只作为本地审查产物，不属于正式提交。
 
@@ -313,8 +361,8 @@ Review patch 只作为本地审查产物，不属于正式提交。
 - M3-03：**Approved / merged**
 - M3-04：**Approved / merged**
 - M3-05：**Approved / merged**
-- M3-06：**Review Approved**
-- M3-07：**下一阶段 / 未开始**
+- M3-06：**Approved / merged**
+- M3-07：**Code Review Approved / checkpoint pending**
 
 M3 必须继续遵守：
 

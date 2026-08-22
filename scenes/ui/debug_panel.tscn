@@ -190,6 +190,62 @@ custom_minimum_size = Vector2(0, 150)
 layout_mode = 2
 fit_content = true
 
+[node name="EquipmentHeader" type="Label" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "装备生成（写入 live 背包）"
+
+[node name="EquipmentGrid" type="GridContainer" parent="Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 6
+columns = 4
+
+[node name="EquipmentTemplateLabel" type="Label" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+layout_mode = 2
+text = "Template"
+
+[node name="EquipmentTemplateOption" type="OptionButton" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="EquipmentItemLevelLabel" type="Label" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+layout_mode = 2
+text = "ItemLevel"
+
+[node name="EquipmentItemLevelSpin" type="SpinBox" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="EquipmentRarityLabel" type="Label" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+layout_mode = 2
+text = "Rarity"
+
+[node name="EquipmentRarityOption" type="OptionButton" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="EquipmentSeedLabel" type="Label" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+layout_mode = 2
+text = "独立 Debug Seed"
+
+[node name="EquipmentSeedEdit" type="LineEdit" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "24680"
+
+[node name="GenerateEquipmentButton" type="Button" parent="Margin/VBox/Scroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "生成到背包"
+
+[node name="EquipmentGenerationResult" type="RichTextLabel" parent="Margin/VBox/Scroll/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 130)
+layout_mode = 2
+fit_content = true
+text = "尚未生成"
+
 [node name="SimulationHeader" type="Label" parent="Margin/VBox/Scroll/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18

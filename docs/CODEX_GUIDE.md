@@ -57,11 +57,16 @@
 - M3-05 边界：Legendary Rule Affix 未实现；BattlePower 公式未修改；CharacterState 不接管新的 EquipmentLoadout；active battle 换装只影响下一场；invalid equipment preflight 不消费 battle seed
 - M3-05 测试基线：32 suites / 5529 assertions / 0 failures
 - M3-06：Review Approved；design baseline `f1b1c85e9a610b297fd5466856d3fe19057cd03e`
-- M3-06 当前状态：Review Approved
+- M3-06 当前状态：Review Approved / merged；checkpoint `06a49a51b34b6b7cacd62862611d97c18141fbc8`
 - M3-06 内容：正式 Main Loot / Inventory runtime 接线、独立 root Loot seed stream、稳定 instance ID、纯 EquipmentComparisonService、独立覆盖式 EquipmentPanel、最新优先 Inventory view、EquipmentManager equip / swap / unequip
 - M3-06 边界：Inventory 领域获得顺序不变；preview 不修改真实状态且不消费 RNG；active battle 换装只影响下一场；BattlePower 复用既有公式；不实现自动推荐、评分或 Legendary Rule Affix
 - M3-06 正式测试基线：35 suites / 5873 assertions / 0 failures
-- M3-07：下一阶段，尚未开始
+- M3-07 正式补充规格：`docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
+- M3-07：Code Review Approved / checkpoint pending；design baseline `2b4e7095187da0cdbbe337f09208e707bf4e3226`
+- M3-07 内容：独立 DebugEquipmentService 与 live Inventory 写入、正式 Debug Panel 装备生成入口、八项核心属性 current → preview（delta）、基于 battle_serial 的 next-encounter hint、1000-event Loot / Inventory soak 与 M3 最终回归
+- M3-07 边界：Debug 每次请求使用独立 GameRNG；Debug instance_id 检查 Inventory + Loadout 且消耗 0 RNG；Debug 不自动装备；不修改正式装备公式、CombatMath.battle_power() 或当前战斗 snapshot
+- M3-07 Code Review Approved 测试基线：37 suites / 6024 assertions / 0 failures；Main Scene、Debug Panel / Debug Equipment smoke、10 / 30 / 60 FPS、same-seed replay、large-delta、1000-event Loot / Inventory soak 与 `git diff --check` 通过
+- M3 尚未 Completed；Issue #4 保持打开，等待 M3-07 checkpoint commit、push 与远端确认
 
 新 ChatGPT / Codex 接手及继续 M3 前必须依次阅读：
 
@@ -69,7 +74,9 @@
 2. `docs/DECISIONS.md`
 3. `docs/PROJECT_GDD.md`
 4. `docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
-5. `docs/CODEX_GUIDE.md`
+5. `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
+6. `docs/CODEX_GUIDE.md`
+7. `docs/CHANGELOG.md`
 
 M2 已冻结。除非存在明确批准的 bugfix / maintenance 范围，不要继续修改 M2；M3 runtime 必须按已 Approved 的正式规格和分阶段 Review 范围实施。
 
@@ -247,13 +254,10 @@ M2 必须新增 DebugCharacterBuilder，按正式 level_up / breakthrough 规则
 - M3-03：最小 Loot 流程 — Approved / merged
 - M3-04：Inventory / EquipmentLoadout / EquipmentManager — Approved / merged
 - M3-05：属性计算与战斗接入 — Approved / merged
-- M3-06：基础装备 UI + 正式 Main Loot / Inventory runtime 接线 — Review Approved
+- M3-06：基础装备 UI + 正式 Main Loot / Inventory runtime 接线 — Approved / merged
+- M3-07：Debug、测试与回归 — Code Review Approved / checkpoint pending
 
-未开始：
-
-- M3-07：Debug、测试与回归
-
-之后：
+后续（未开始）：
 
 - M4：首个完整 Alpha 核心循环
 - 存档 / 离线 / 自动整理 / 正式 Boss 机制 / 办公模式
