@@ -453,3 +453,67 @@ M5 扩展现有 Reward Settlement，使关键 Boss Core 与 Character EXP / Cult
 
 ### 影响
 当前 CombatState 永远不受突破反向修改；large delta 也不得越过 pending boundary 先创建下一场。正常资格不足只拒绝突破、不 technical stop；已通过资格后发生内部 mutation / rollback 一致性错误时必须阻止创建下一 encounter，但不得撤销此前已经合法完成的 battle reward / stage progression。
+
+---
+
+## D-029：槽位强化使用独立 Equipment Progression State，不把 EquipmentInstance 或 CharacterState 作为正式强化真相源
+
+**日期：2026-08-22**  
+**状态：已采纳**
+
+### 决策
+M6 正式新增独立 `SlotEnhancementState`，作为八个装备槽强化等级的唯一 production truth。强化继续绑定槽位而非 EquipmentInstance。历史 `CharacterState.slot_enhancement_levels` 从 M6 起仅作为 legacy placeholder 保留，不参与 production 读取，不与新状态双向同步，也不允许形成第二套可独立修改的强化真相源。
+
+### 原因
+M3 已将 Inventory 与 Loadout 从 CharacterState 分离，槽位强化属于 Equipment progression 而不是角色本体属性。若继续把正式强化塞回 CharacterState，会重新耦合 Equipment、未来 Save / Offline 与角色成长；若同时维护 CharacterState 与独立状态，又会制造同步漂移。
+
+### 影响
+EquipmentStatAggregator、EquipmentComparisonService、Main UI、Debug 与未来 Save 必须以 `SlotEnhancementState` 为正式输入。M5 breakthrough 不拥有、不重置该状态；换装或卸装也不得影响其等级。
+
+---
+
+## D-030：装备分解是 0 RNG 的原子所有权转换，成功后 Equipment 消失并由 ResourceWallet 获得 Equipment Essence
+
+**日期：2026-08-22**  
+**状态：已采纳**
+
+### 决策
+装备分解定义为 `EquipmentInventory ownership → Equipment Essence ownership` 的 deterministic transaction。单件与批量分解都必须 all-or-nothing：成功时目标 EquipmentInstance 从 Inventory 消失并按 rarity 配置精确增加 Equipment Essence；任何 ownership、配置、Wallet 或 commit 失败都必须保持 / 恢复调用前状态。
+
+### 原因
+分解跨越 EquipmentInventory 与 ResourceWallet 两个长期状态域。若先删装备再加资源，或逐件提交 batch，会出现不可接受的部分提交、资源重复或装备丢失风险。
+
+### 影响
+UI 不得直接删除 Inventory item 再调用 Wallet。M6 必须通过正式 EquipmentSalvageService 或等价事务 gateway；分解不得消耗 Combat / Session / Loot RNG。自动分解失败时优先保留装备，不回滚已合法战斗、掉落或关卡进度。
+
+---
+
+## D-031：M6 自动分解采用保守安全策略，不以 BattlePower 代替 Build 判断
+
+**日期：2026-08-22**  
+**状态：已采纳**
+
+### 决策
+M6 Auto Salvage V1 仅处理本次新掉落且可确定被当前同槽装备支配的 Common：当前槽必须已有装备，candidate 的全部正式 main stat 均不得高于当前装备。slot 为空、任一 main stat 更高、状态无法确定，或 rarity 为 Rare / Epic / Legendary 时一律保留。M6 不实现基于 BattlePower 的“智能垃圾判定”。
+
+### 原因
+D-004 已明确 BattlePower 只是参考值；Rare+ 装备存在 affix / Build 价值，当前项目又尚未冻结完整 Equipment Recommendation / Build Candidate 算法。此时扩大自动分解范围可能永久删除玩家真正需要的装备。
+
+### 影响
+Auto Salvage 必须发生在完整 Loot / Equipment 生成并进入 Inventory 之后，只评估本批新增 instance，不扫描历史 Inventory，不改变 Loot RNG consumption。未来 Rare / low ItemLevel / collection / Build candidate 规则必须通过新的正式设计扩展。
+
+---
+
+## D-032：高境界功能解锁使用统一数据驱动 Feature Unlock Resolver
+
+**日期：2026-08-22**  
+**状态：已采纳**
+
+### 决策
+从 M6 起，槽位强化、自动分解以及未来第二技能、职业专精、Legendary Rule 等 realm-gated feature 通过统一数据定义 + Feature Unlock Resolver 查询；`global_layer` 继续作为境界权威。业务系统、UI 与 Debug 不得分别硬编码 `major_realm` / realm 名称判断。
+
+### 原因
+GDD 已定义多个大境界功能解锁。如果每个功能各写一套境界 if/else，未来新增境界、调整解锁层或 Debug 构造状态时会产生漂移。M5 已确立 global_layer + resolver 的单一境界映射原则，功能解锁应延续同一架构。
+
+### 影响
+M6 首批正式 feature key 为 `slot_enhancement` 与 `auto_salvage`，最低要求均为炼体境一层对应 global layer。Production、UI 与 Debug 共用同一 resolver；后续 feature 可复用，但不得因为 resolver 已存在就视为对应玩法已实现。
