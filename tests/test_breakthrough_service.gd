@@ -8,6 +8,16 @@ const BreakthroughServiceScript = preload(
 	"res://scripts/cultivation/breakthrough_service.gd"
 )
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
+const EquipmentInstanceScript = preload(
+	"res://scripts/equipment/equipment_instance.gd"
+)
+const EquipmentInventoryScript = preload(
+	"res://scripts/equipment/equipment_inventory.gd"
+)
+const EquipmentLoadoutScript = preload(
+	"res://scripts/equipment/equipment_loadout.gd"
+)
+const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 const FailingBreakthroughCharacterStateScript = preload(
 	"res://tests/support/failing_breakthrough_character_state.gd"
 )
@@ -43,6 +53,7 @@ func run() -> void:
 	_test_readiness_and_blockers()
 	_test_minor_breakthrough_success_cases()
 	_test_long_term_state_is_preserved()
+	_test_formal_m3_equipment_ownership_is_preserved()
 	_test_major_boundaries_and_cap_reject_without_mutation()
 	_test_invalid_state_and_config_are_technical_failures()
 	_test_commit_failure_and_mismatch_roll_back()
@@ -159,6 +170,59 @@ func _test_long_term_state_is_preserved() -> void:
 	assert_true(character.equipped_items["weapon"] == equipped_marker, "equipped item ownership is preserved")
 	assert_equal(character.equipped_items, before["equipped_items"], "all equipped slots are preserved")
 	assert_equal(character.slot_enhancement_levels, before["slot_enhancement_levels"], "enhancement levels are preserved")
+
+
+func _test_formal_m3_equipment_ownership_is_preserved() -> void:
+	var inventory = EquipmentInventoryScript.new()
+	var loadout = EquipmentLoadoutScript.new()
+	var inventory_item = EquipmentInstanceScript.new(
+		"m5-acceptance-inventory", "weapon_wooden_sword", 1
+	)
+	var equipped_item = EquipmentInstanceScript.new(
+		"m5-acceptance-equipped", "weapon_wooden_sword", 1
+	)
+	assert_true(inventory.add_item(inventory_item), "formal Inventory fixture owns one item")
+	assert_true(
+		loadout._set_item_for_transfer(EquipmentSlotScript.WEAPON, equipped_item),
+		"formal Loadout fixture owns one equipped item",
+	)
+	var inventory_before: Array = inventory.get_items()
+	var loadout_before: Dictionary = loadout.get_items_by_slot()
+
+	var minor_character = _new_character(2, 100, 38750)
+	assert_true(
+		_service.attempt_breakthrough(minor_character).is_success(),
+		"minor acceptance fixture succeeds",
+	)
+	var major_character = _new_character(9, 100, 1250000)
+	var wallet = ResourceWalletScript.new(_configs["resources"])
+	assert_true(
+		wallet.add_material("body_refinement_core", 1),
+		"major acceptance fixture owns its required Core",
+	)
+	assert_true(
+		_service.attempt_breakthrough(major_character, wallet).is_success(),
+		"major acceptance fixture succeeds",
+	)
+
+	assert_equal(
+		inventory.get_items(),
+		inventory_before,
+		"minor and major breakthrough preserve formal Inventory ownership",
+	)
+	assert_equal(
+		loadout.get_items_by_slot(),
+		loadout_before,
+		"minor and major breakthrough preserve formal Loadout ownership",
+	)
+	assert_true(
+		inventory.get_item("m5-acceptance-inventory") == inventory_item,
+		"Inventory retains the exact EquipmentInstance identity",
+	)
+	assert_true(
+		loadout.get_item(EquipmentSlotScript.WEAPON) == equipped_item,
+		"Loadout retains the exact equipped EquipmentInstance identity",
+	)
 
 
 func _test_major_boundaries_and_cap_reject_without_mutation() -> void:
