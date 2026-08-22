@@ -76,6 +76,7 @@ func run() -> void:
 	for config_id in [
 		"core_stats",
 		"progression",
+		"resources",
 		"reward_policy",
 		"equipment",
 		"equipment_slots",

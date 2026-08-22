@@ -34,6 +34,8 @@ var _progression: Dictionary = {}
 var _professions: Dictionary = {}
 var _equipment_slots: Dictionary = {}
 var _reward_policy: Dictionary = {}
+var _resources: Dictionary = {}
+var _stages: Dictionary = {}
 var _progression_math
 
 
@@ -87,12 +89,15 @@ func run() -> void:
 	_professions = repository.get_config("professions")
 	_equipment_slots = repository.get_config("equipment_slots")
 	_reward_policy = repository.get_config("reward_policy")
+	_resources = repository.get_config("resources")
+	_stages = repository.get_config("stages")
 	_progression_math = ProgressionMathScript.new(_progression)
 
 	_test_normal_victory_settlement()
 	_test_character_growth_results()
 	_test_profession_growth_results()
 	_test_snapshot_profession_ownership()
+	_test_gold_and_core_settle_atomically()
 	_test_preflight_failures_are_atomic()
 	_test_commit_failures_are_atomic()
 	_test_preview_commit_mismatch_is_atomic()
@@ -229,6 +234,48 @@ func _test_snapshot_profession_ownership() -> void:
 	)
 
 
+func _test_gold_and_core_settle_atomically() -> void:
+	var wallet = FailingResourceWalletScript.new(_resources)
+	assert_true(wallet.add_gold(7), "Boss settlement fixture seeds existing Gold")
+	var service = _new_settlement_service(wallet)
+	var state = _new_state()
+	var stage_ten := _formal_stage(10)
+	var result = service.settle_victory(
+		state,
+		_context(stage_ten, "warrior", 1, true),
+	)
+	assert_true(result.is_success(), "Boss first progression clear settlement succeeds")
+	assert_equal(wallet.can_apply_delta_call_count, 1, "Settlement performs one Wallet delta preflight")
+	assert_equal(wallet.apply_delta_call_count, 1, "Settlement performs one Wallet delta commit")
+	assert_equal(wallet.get_gold(), 7 + int(stage_ten["gold_reward"]), "Gold commits in the Wallet delta")
+	assert_equal(wallet.get_material("body_refinement_core"), 1, "Boss Core commits in the same Wallet delta")
+	assert_equal(result.grant["materials"], {"body_refinement_core": 1}, "grant snapshot exposes Core")
+	assert_equal(result.materials_before["body_refinement_core"], 0, "result snapshots material balance before")
+	assert_equal(result.materials_after["body_refinement_core"], 1, "result snapshots material balance after")
+	assert_equal(result.materials_gained, {"body_refinement_core": 1}, "result snapshots exact material gain")
+	for fixture in [
+		{"stage": 20, "resource_id": "qi_gathering_core"},
+		{"stage": 30, "resource_id": "foundation_establishment_core"},
+	]:
+		var stage_number := int(fixture["stage"])
+		var core_id := String(fixture["resource_id"])
+		var stage := _formal_stage(stage_number)
+		var stage_wallet = ResourceWalletScript.new(_resources)
+		var stage_result = _new_settlement_service(stage_wallet).settle_victory(
+			_new_state(),
+			_context(stage, "warrior", 1, true),
+		)
+		assert_true(stage_result.is_success(), "Stage %d first-clear settlement succeeds" % stage_number)
+		assert_equal(stage_wallet.get_material(core_id), 1, "Stage %d grants its data-defined Core" % stage_number)
+		var expected_materials: Dictionary = {}
+		expected_materials[core_id] = 1
+		assert_equal(
+			stage_result.materials_gained,
+			expected_materials,
+			"Stage %d Result exposes exact Core" % stage_number,
+		)
+
+
 func _test_preflight_failures_are_atomic() -> void:
 	var resolver_wallet = ResourceWalletScript.new()
 	var resolver_service = _new_settlement_service(resolver_wallet)
@@ -305,6 +352,25 @@ func _test_preflight_failures_are_atomic() -> void:
 		"Wallet preflight failure",
 	)
 
+	var unknown_wallet = ResourceWalletScript.new(_resources)
+	unknown_wallet.add_gold(19)
+	unknown_wallet.add_material("body_refinement_core", 2)
+	var unknown_state = _new_state()
+	var unknown_state_before := _full_state_snapshot(unknown_state)
+	var unknown_wallet_before := unknown_wallet.to_dictionary()
+	var unknown_stage := _formal_stage(10)
+	unknown_stage["first_progression_clear_material_rewards"] = [
+		{"resource_id": "missing_core", "amount": 1}
+	]
+	var unknown_result = _new_settlement_service(unknown_wallet).settle_victory(
+		unknown_state,
+		_context(unknown_stage, "warrior", 1, true),
+	)
+	assert_false(unknown_result.is_success(), "unknown material fails Wallet preflight")
+	assert_equal(unknown_result.error, "wallet_preflight_failed", "unknown material uses stable Wallet preflight error")
+	assert_equal(_full_state_snapshot(unknown_state), unknown_state_before, "unknown material preflight mutates no growth")
+	assert_equal(unknown_wallet.to_dictionary(), unknown_wallet_before, "unknown material preflight preserves Gold and every Core")
+
 
 func _test_commit_failures_are_atomic() -> void:
 	var character_wallet = ResourceWalletScript.new()
@@ -345,24 +411,29 @@ func _test_commit_failures_are_atomic() -> void:
 		"Profession commit failure after Character commit",
 	)
 
-	var wallet = FailingResourceWalletScript.new()
-	wallet.fail_add_gold = true
+	var wallet = FailingResourceWalletScript.new(_resources)
+	wallet.add_gold(11)
+	wallet.add_material("body_refinement_core", 2)
+	wallet.fail_apply_delta = true
 	var wallet_service = _new_settlement_service(wallet)
 	var wallet_state = _new_state()
 	var wallet_before := _full_state_snapshot(wallet_state)
+	var wallet_resources_before := wallet.to_dictionary()
+	var wallet_stage := _stage(13, "boss", 100, 1, 8, 80)
+	wallet_stage["first_progression_clear_material_rewards"] = [
+		{"resource_id": "body_refinement_core", "amount": 1}
+	]
 	var wallet_result = wallet_service.settle_victory(
 		wallet_state,
-		_context(_stage(13, "normal", 100, 1, 8, 80), "warrior"),
+		_context(wallet_stage, "warrior", 1, true),
 	)
-	_assert_atomic_failure(
-		wallet_result,
-		"wallet",
-		wallet_state,
-		wallet_before,
-		wallet,
-		0,
-		"Wallet commit failure after Character and Profession commits",
-	)
+	assert_false(wallet_result.is_success(), "Wallet commit failure returns failure")
+	assert_equal(wallet_result.error, "wallet_commit_failed", "Wallet commit failure is stable")
+	assert_equal(wallet_result.error_source, "wallet", "Wallet commit failure identifies source")
+	assert_equal(_full_state_snapshot(wallet_state), wallet_before, "Wallet commit failure restores Character and Profession")
+	assert_equal(wallet.to_dictionary(), wallet_resources_before, "Wallet commit failure preserves existing Gold and all Core")
+	assert_equal(wallet.can_apply_delta_call_count, 1, "Wallet commit failure still has one preflight")
+	assert_equal(wallet.apply_delta_call_count, 1, "Wallet commit failure uses one atomic commit attempt")
 
 
 func _test_preview_commit_mismatch_is_atomic() -> void:
@@ -424,6 +495,21 @@ func _test_result_isolation_and_determinism() -> void:
 	var serialized: Dictionary = result_a.to_dictionary()
 	(serialized["grant"] as Dictionary)["gold"] = -1
 	assert_equal(result_a.to_dictionary()["grant"]["gold"], 9, "serialized settlement result is isolated")
+
+	var material_wallet = ResourceWalletScript.new(_resources)
+	var material_result = _new_settlement_service(material_wallet).settle_victory(
+		_new_state(),
+		_context(_formal_stage(10), "warrior", 1, true),
+	)
+	var grant_materials: Dictionary = material_result.grant["materials"]
+	grant_materials["body_refinement_core"] = 99
+	var materials_after: Dictionary = material_result.materials_after
+	materials_after["body_refinement_core"] = 99
+	var material_serialized: Dictionary = material_result.to_dictionary()
+	(material_serialized["materials_gained"] as Dictionary)["body_refinement_core"] = 99
+	assert_equal(material_result.grant["materials"], {"body_refinement_core": 1}, "Result grant materials are isolated")
+	assert_equal(material_result.materials_after["body_refinement_core"], 1, "Result materials_after is isolated")
+	assert_equal(material_result.materials_gained, {"body_refinement_core": 1}, "serialized Result material snapshots are isolated")
 
 
 func _test_dependency_and_rng_boundaries() -> void:
@@ -515,6 +601,16 @@ func _stage(
 		"gold_reward": gold,
 		"profession_exp_reward": profession_exp,
 	}
+
+
+func _formal_stage(stage_number: int) -> Dictionary:
+	for stage_value in _stages.get("stages", []):
+		if typeof(stage_value) != TYPE_DICTIONARY:
+			continue
+		var stage: Dictionary = stage_value
+		if int(stage.get("number", 0)) == stage_number:
+			return stage.duplicate(true)
+	return {}
 
 
 func _context(

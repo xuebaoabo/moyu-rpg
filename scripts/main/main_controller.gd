@@ -141,6 +141,7 @@ var _equipment_slots_config: Dictionary = {}
 var _affixes_config: Dictionary = {}
 var _loot_config: Dictionary = {}
 var _reward_policy_config: Dictionary = {}
+var _resources_config: Dictionary = {}
 var _professions_config: Dictionary = {}
 var _stages_config: Dictionary = {}
 var _combat_runtime_config: Dictionary = {}
@@ -271,6 +272,7 @@ func _initialize_runtime() -> bool:
 	_affixes_config = balance_repository.get_config("affixes")
 	_loot_config = balance_repository.get_config("loot")
 	_reward_policy_config = balance_repository.get_config("reward_policy")
+	_resources_config = balance_repository.get_config("resources")
 	_professions_config = balance_repository.get_config("professions")
 	_stages_config = balance_repository.get_config("stages")
 	_combat_runtime_config = balance_repository.get_config("combat_runtime")
@@ -318,7 +320,7 @@ func _initialize_runtime() -> bool:
 	_stage_repository = StageRepositoryScript.new(_stages_config)
 	_combat_math = CombatMathScript.new(_core_stats_config)
 	_session_rng = GameRNGScript.new(_create_session_seed())
-	_resource_wallet = ResourceWalletScript.new()
+	_resource_wallet = ResourceWalletScript.new(_resources_config)
 	_character_progression_service = CharacterProgressionServiceScript.new(
 		_core_stats_config,
 		_progression_config,
@@ -417,6 +419,7 @@ func _initialize_from_overrides() -> bool:
 	_reward_policy_config = _dictionary_copy(
 		_dependency_overrides.get("reward_policy")
 	)
+	_resources_config = _dictionary_copy(_dependency_overrides.get("resources"))
 	_professions_config = _dictionary_copy(_dependency_overrides.get("professions"))
 	_stages_config = _dictionary_copy(_dependency_overrides.get("stages"))
 	_combat_runtime_config = _dictionary_copy(
@@ -568,13 +571,18 @@ func _validate_runtime_dependencies() -> bool:
 
 
 func _validate_m4_runtime_dependencies() -> bool:
-	if _reward_policy_config.is_empty():
-		_initialization_error = "MainController Reward Policy 配置无效"
+	if (
+		_reward_policy_config.is_empty()
+		or (_dependency_overrides.is_empty() and _resources_config.is_empty())
+	):
+		_initialization_error = "MainController Reward / Resources 配置无效"
 		return false
 	if (
 		not _object_has_method(_resource_wallet, "get_gold")
-		or not _object_has_method(_resource_wallet, "can_add_gold")
-		or not _object_has_method(_resource_wallet, "add_gold")
+		or not _object_has_method(_resource_wallet, "get_material")
+		or not _object_has_method(_resource_wallet, "can_apply_delta")
+		or not _object_has_method(_resource_wallet, "apply_delta")
+		or not _object_has_method(_resource_wallet, "to_dictionary")
 		or not _object_has_method(
 			_character_progression_service, "apply_character_growth"
 		)

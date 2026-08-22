@@ -37,6 +37,7 @@ func run() -> void:
 	for config_id in [
 		"core_stats",
 		"progression",
+		"resources",
 		"reward_policy",
 		"equipment_slots",
 		"professions",
@@ -158,8 +159,10 @@ func _test_elite_and_boss_materialized_rewards_and_repeat_bonus() -> void:
 		assert_false(repeat_boss["first_progression_clear"], "repeat Boss is not progression clear")
 		assert_equal(first_boss["grant"]["character_exp"], int(stage_ten["exp_reward"]) * 2, "first Boss doubles Character EXP")
 		assert_equal(first_boss["grant"]["boss_first_clear_exp_bonus"], stage_ten["exp_reward"], "first Boss bonus equals base EXP")
+		assert_equal(first_boss["grant"]["materials"], {"body_refinement_core": 1}, "first Boss reward event exposes configured Core")
 		assert_equal(repeat_boss["grant"]["character_exp"], stage_ten["exp_reward"], "repeat Boss retains base EXP")
 		assert_equal(repeat_boss["grant"]["boss_first_clear_exp_bonus"], 0, "repeat Boss has no first-clear bonus")
+		assert_equal(repeat_boss["grant"]["materials"], {}, "repeat Boss reward event exposes no Core")
 		for reward_id in ["cultivation", "gold", "profession_exp"]:
 			var stage_reward_id: String = {
 				"cultivation": "cultivation_reward",
@@ -168,6 +171,7 @@ func _test_elite_and_boss_materialized_rewards_and_repeat_bonus() -> void:
 			}[reward_id]
 			assert_equal(first_boss["grant"][reward_id], stage_ten[stage_reward_id], "first Boss leaves %s unchanged" % reward_id)
 			assert_equal(repeat_boss["grant"][reward_id], stage_ten[stage_reward_id], "repeat Boss grants base %s" % reward_id)
+	assert_equal(fixture["wallet"].get_material("body_refinement_core"), 1, "Session first-clear history grants exactly one Core across repeat Boss")
 
 
 func _test_defeat_and_timeout_settle_nothing() -> void:
@@ -342,7 +346,7 @@ func _test_mid_battle_profession_switch_preserves_reward_ownership() -> void:
 
 
 func _test_settlement_failure_is_atomic_technical_stop() -> void:
-	var wallet = FailingResourceWalletScript.new()
+	var wallet = FailingResourceWalletScript.new(_configs["resources"])
 	wallet.fail_add_gold = true
 	var character = _new_character()
 	_set_instant_victory_profile(character)
@@ -375,7 +379,7 @@ func _test_settlement_failure_is_atomic_technical_stop() -> void:
 
 
 func _test_boss_settlement_failure_preserves_failure_cycle() -> void:
-	var wallet = FailingResourceWalletScript.new()
+	var wallet = FailingResourceWalletScript.new(_configs["resources"])
 	var character = _new_character()
 	_set_instant_victory_profile(character)
 	var fixture := _new_fixture(character, {}, wallet)

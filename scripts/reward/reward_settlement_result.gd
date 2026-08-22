@@ -16,6 +16,9 @@ var gold_gained: int = 0
 var _grant: Dictionary = {}
 var _character_progression: Dictionary = {}
 var _profession_progression: Dictionary = {}
+var _materials_before: Dictionary = {}
+var _materials_after: Dictionary = {}
+var _materials_gained: Dictionary = {}
 
 var grant: Dictionary:
 	get:
@@ -35,6 +38,24 @@ var profession_progression: Dictionary:
 	set(value):
 		_profession_progression = value.duplicate(true)
 
+var materials_before: Dictionary:
+	get:
+		return _materials_before.duplicate(true)
+	set(value):
+		_materials_before = value.duplicate(true)
+
+var materials_after: Dictionary:
+	get:
+		return _materials_after.duplicate(true)
+	set(value):
+		_materials_after = value.duplicate(true)
+
+var materials_gained: Dictionary:
+	get:
+		return _materials_gained.duplicate(true)
+	set(value):
+		_materials_gained = value.duplicate(true)
+
 
 func _init(
 	p_error: String = "",
@@ -50,7 +71,10 @@ func _init(
 	p_gold_before: int = 0,
 	p_gold_after: int = 0,
 	p_gold_gained: int = 0,
-	p_profession_level_snapshot: int = 0
+	p_profession_level_snapshot: int = 0,
+	p_materials_before: Dictionary = {},
+	p_materials_after: Dictionary = {},
+	p_materials_gained: Dictionary = {}
 ) -> void:
 	error = p_error
 	error_source = p_error_source
@@ -66,6 +90,9 @@ func _init(
 	gold_before = p_gold_before
 	gold_after = p_gold_after
 	gold_gained = p_gold_gained
+	_materials_before = p_materials_before.duplicate(true)
+	_materials_after = p_materials_after.duplicate(true)
+	_materials_gained = p_materials_gained.duplicate(true)
 
 
 func is_success() -> bool:
@@ -89,4 +116,7 @@ func to_dictionary() -> Dictionary:
 		"gold_before": gold_before,
 		"gold_after": gold_after,
 		"gold_gained": gold_gained,
+		"materials_before": _materials_before.duplicate(true),
+		"materials_after": _materials_after.duplicate(true),
+		"materials_gained": _materials_gained.duplicate(true),
 	}

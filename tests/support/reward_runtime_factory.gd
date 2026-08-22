@@ -15,7 +15,9 @@ const ResourceWalletScript = preload("res://scripts/reward/resource_wallet.gd")
 
 static func create(configs: Dictionary, wallet_override = null) -> Dictionary:
 	var wallet = (
-		wallet_override if wallet_override != null else ResourceWalletScript.new()
+		wallet_override
+		if wallet_override != null
+		else ResourceWalletScript.new(configs.get("resources", {}))
 	)
 	var progression_service = CharacterProgressionServiceScript.new(
 		configs.get("core_stats", {}),

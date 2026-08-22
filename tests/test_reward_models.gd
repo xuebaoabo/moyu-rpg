@@ -68,16 +68,23 @@ func _test_battle_reward_grant() -> void:
 			"gold": 0,
 			"profession_exp": 0,
 			"boss_first_clear_exp_bonus": 0,
+			"materials": {},
 		},
 		"reward grant defaults every value to zero"
 	)
 
-	var grant = BattleRewardGrantScript.new(1650, 20, 220, 5, 825)
+	var source_materials := {"body_refinement_core": 1}
+	var grant = BattleRewardGrantScript.new(1650, 20, 220, 5, 825, source_materials)
+	source_materials["body_refinement_core"] = 99
 	assert_equal(grant.character_exp, 1650, "reward grant stores Character EXP")
 	assert_equal(grant.cultivation, 20, "reward grant stores cultivation")
 	assert_equal(grant.gold, 220, "reward grant stores gold")
 	assert_equal(grant.profession_exp, 5, "reward grant stores Profession EXP")
 	assert_equal(grant.boss_first_clear_exp_bonus, 825, "reward grant stores Boss EXP bonus")
+	assert_equal(grant.materials, {"body_refinement_core": 1}, "reward grant deep-copies material input")
+	var exposed_materials: Dictionary = grant.materials
+	exposed_materials["body_refinement_core"] = 99
+	assert_equal(grant.materials, {"body_refinement_core": 1}, "reward grant material getter is isolated")
 	assert_equal(
 		grant.to_dictionary(),
 		{
@@ -86,6 +93,7 @@ func _test_battle_reward_grant() -> void:
 			"gold": 220,
 			"profession_exp": 5,
 			"boss_first_clear_exp_bonus": 825,
+			"materials": {"body_refinement_core": 1},
 		},
 		"reward grant serializes explicit values"
 	)

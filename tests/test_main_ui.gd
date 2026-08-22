@@ -252,6 +252,16 @@ func _test_real_main_controller_initialization_smoke() -> void:
 	assert_true(main.is_runtime_ready(), "real MainController initializes formal dependencies")
 	assert_equal(main.get_initialization_error(), "", "real initialization has no error")
 	assert_true(main.get("_resource_wallet") != null, "real Main holds ResourceWallet")
+	assert_true(main.get("_resource_wallet").is_valid(), "production ResourceWallet accepts resources config")
+	assert_equal(
+		main.get("_resource_wallet").materials_snapshot(),
+		{
+			"body_refinement_core": 0,
+			"qi_gathering_core": 0,
+			"foundation_establishment_core": 0,
+		},
+		"production ResourceWallet initializes all configured progression materials",
+	)
 	assert_true(main.get("_character_progression_service") != null, "real Main holds CharacterProgressionService")
 	assert_true(main.get("_battle_reward_resolver") != null, "real Main holds BattleRewardResolver")
 	assert_true(main.get("_battle_reward_settlement_service") != null, "real Main holds BattleRewardSettlementService")

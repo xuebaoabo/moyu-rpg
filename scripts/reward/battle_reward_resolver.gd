@@ -32,6 +32,7 @@ func resolve(context) -> BattleRewardGrantScript:
 	var base_character_exp: int = int(stage["exp_reward"])
 	var character_exp: int = base_character_exp
 	var boss_bonus: int = 0
+	var material_grants: Dictionary = {}
 	if context.enemy_type_id == "boss" and context.first_progression_clear:
 		var policy: Dictionary = _reward_policy["boss_first_progression_clear"]
 		var multiplier: float = float(policy["character_exp_multiplier"])
@@ -44,6 +45,13 @@ func resolve(context) -> BattleRewardGrantScript:
 			return null
 		character_exp = roundi(scaled_exp)
 		boss_bonus = character_exp - base_character_exp
+		for material_value in stage.get(
+			"first_progression_clear_material_rewards", []
+		) as Array:
+			var material: Dictionary = material_value
+			material_grants[String(material["resource_id"])] = int(
+				material["amount"]
+			)
 
 	_last_error = ""
 	return BattleRewardGrantScript.new(
@@ -52,6 +60,7 @@ func resolve(context) -> BattleRewardGrantScript:
 		int(stage["gold_reward"]),
 		int(stage["profession_exp_reward"]),
 		boss_bonus,
+		material_grants,
 	)
 
 
@@ -113,6 +122,26 @@ func _get_context_error(context) -> String:
 			return ERROR_INVALID_STAGE_REWARD
 		if int(stage[reward_id]) < 0:
 			return ERROR_INVALID_STAGE_REWARD
+	var material_rewards_value: Variant = stage.get(
+		"first_progression_clear_material_rewards", []
+	)
+	if typeof(material_rewards_value) != TYPE_ARRAY:
+		return ERROR_INVALID_STAGE_REWARD
+	var material_ids: Dictionary = {}
+	for material_value in material_rewards_value as Array:
+		if typeof(material_value) != TYPE_DICTIONARY:
+			return ERROR_INVALID_STAGE_REWARD
+		var material: Dictionary = material_value
+		var resource_id_value: Variant = material.get("resource_id")
+		if (
+			typeof(resource_id_value) != TYPE_STRING
+			or String(resource_id_value).is_empty()
+			or material_ids.has(String(resource_id_value))
+			or not _is_integer_value(material.get("amount"))
+			or int(material["amount"]) <= 0
+		):
+			return ERROR_INVALID_STAGE_REWARD
+		material_ids[String(resource_id_value)] = true
 	return ""
 
 

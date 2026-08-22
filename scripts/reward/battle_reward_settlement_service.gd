@@ -9,8 +9,8 @@ const VictoryRewardContextScript = preload(
 )
 
 const ERROR_INVALID_DEPENDENCIES := "invalid_dependencies"
-const ERROR_GOLD_PREFLIGHT_FAILED := "gold_preflight_failed"
-const ERROR_GOLD_COMMIT_FAILED := "gold_commit_failed"
+const ERROR_WALLET_PREFLIGHT_FAILED := "wallet_preflight_failed"
+const ERROR_WALLET_COMMIT_FAILED := "wallet_commit_failed"
 const ERROR_PREVIEW_COMMIT_MISMATCH := "preview_commit_mismatch"
 
 var _resolver
@@ -30,7 +30,8 @@ func settle_victory(character_state, context) -> RewardSettlementResultScript:
 		return _failure_result(
 			ERROR_INVALID_DEPENDENCIES, "settlement", metadata
 		)
-	var gold_before: int = int(_wallet.get_gold())
+	var wallet_before: Dictionary = _wallet.to_dictionary()
+	var gold_before := int(wallet_before.get("gold", 0))
 
 	var grant = _resolver.resolve(context)
 	if grant == null:
@@ -41,7 +42,7 @@ func settle_victory(character_state, context) -> RewardSettlementResultScript:
 			{},
 			{},
 			{},
-			gold_before,
+			wallet_before,
 		)
 	var grant_snapshot: Dictionary = grant.to_dictionary()
 
@@ -58,7 +59,7 @@ func settle_victory(character_state, context) -> RewardSettlementResultScript:
 			grant_snapshot,
 			character_preview.to_dictionary(),
 			{},
-			gold_before,
+			wallet_before,
 		)
 
 	var profession_preview = _progression_service.preview_profession_growth(
@@ -74,18 +75,22 @@ func settle_victory(character_state, context) -> RewardSettlementResultScript:
 			grant_snapshot,
 			character_preview.to_dictionary(),
 			profession_preview.to_dictionary(),
-			gold_before,
+			wallet_before,
 		)
 
-	if not bool(_wallet.can_add_gold(int(grant.gold))):
+	var wallet_delta := {
+		"gold": int(grant.gold),
+		"materials": grant.materials,
+	}
+	if not bool(_wallet.can_apply_delta(wallet_delta)):
 		return _failure_result(
-			ERROR_GOLD_PREFLIGHT_FAILED,
+			ERROR_WALLET_PREFLIGHT_FAILED,
 			"wallet",
 			metadata,
 			grant_snapshot,
 			character_preview.to_dictionary(),
 			profession_preview.to_dictionary(),
-			gold_before,
+			wallet_before,
 		)
 
 	var state_before: Dictionary = _snapshot_growth_state(character_state)
@@ -103,7 +108,7 @@ func settle_victory(character_state, context) -> RewardSettlementResultScript:
 			grant_snapshot,
 			character_result.to_dictionary(),
 			profession_preview.to_dictionary(),
-			gold_before,
+			wallet_before,
 		)
 	if character_result.to_dictionary() != character_preview.to_dictionary():
 		_restore_growth_state(character_state, state_before)
@@ -114,7 +119,7 @@ func settle_victory(character_state, context) -> RewardSettlementResultScript:
 			grant_snapshot,
 			character_result.to_dictionary(),
 			profession_preview.to_dictionary(),
-			gold_before,
+			wallet_before,
 		)
 
 	var profession_result = _progression_service.apply_profession_growth(
@@ -131,7 +136,7 @@ func settle_victory(character_state, context) -> RewardSettlementResultScript:
 			grant_snapshot,
 			character_result.to_dictionary(),
 			profession_result.to_dictionary(),
-			gold_before,
+			wallet_before,
 		)
 	if profession_result.to_dictionary() != profession_preview.to_dictionary():
 		_restore_growth_state(character_state, state_before)
@@ -142,22 +147,25 @@ func settle_victory(character_state, context) -> RewardSettlementResultScript:
 			grant_snapshot,
 			character_result.to_dictionary(),
 			profession_result.to_dictionary(),
-			gold_before,
+			wallet_before,
 		)
 
-	if not bool(_wallet.add_gold(int(grant.gold))):
+	if not bool(_wallet.apply_delta(wallet_delta)):
 		_restore_growth_state(character_state, state_before)
 		return _failure_result(
-			ERROR_GOLD_COMMIT_FAILED,
+			ERROR_WALLET_COMMIT_FAILED,
 			"wallet",
 			metadata,
 			grant_snapshot,
 			character_result.to_dictionary(),
 			profession_result.to_dictionary(),
-			gold_before,
+			wallet_before,
 		)
 
-	var gold_after: int = int(_wallet.get_gold())
+	var wallet_after: Dictionary = _wallet.to_dictionary()
+	var gold_after := int(wallet_after.get("gold", 0))
+	var materials_before: Dictionary = wallet_before.get("materials", {})
+	var materials_after: Dictionary = wallet_after.get("materials", {})
 	return RewardSettlementResultScript.new(
 		"",
 		"",
@@ -173,6 +181,9 @@ func settle_victory(character_state, context) -> RewardSettlementResultScript:
 		gold_after,
 		int(grant.gold),
 		int(metadata.get("profession_level_snapshot", 0)),
+		materials_before,
+		materials_after,
+		grant.materials,
 	)
 
 
@@ -191,8 +202,9 @@ func _dependencies_are_valid() -> bool:
 		and typeof(_wallet) == TYPE_OBJECT
 		and _wallet != null
 		and _wallet.has_method("get_gold")
-		and _wallet.has_method("can_add_gold")
-		and _wallet.has_method("add_gold")
+		and _wallet.has_method("can_apply_delta")
+		and _wallet.has_method("apply_delta")
+		and _wallet.has_method("to_dictionary")
 	)
 
 
@@ -254,8 +266,15 @@ static func _failure_result(
 	grant: Dictionary = {},
 	character_progression: Dictionary = {},
 	profession_progression: Dictionary = {},
-	gold_before: int = 0
+	wallet_before: Dictionary = {}
 ) -> RewardSettlementResultScript:
+	var gold_before := int(wallet_before.get("gold", 0))
+	var materials_before_value: Variant = wallet_before.get("materials", {})
+	var materials_before: Dictionary = (
+		materials_before_value
+		if typeof(materials_before_value) == TYPE_DICTIONARY
+		else {}
+	)
 	return RewardSettlementResultScript.new(
 		error,
 		error_source,
@@ -271,4 +290,7 @@ static func _failure_result(
 		gold_before,
 		0,
 		int(metadata.get("profession_level_snapshot", 0)),
+		materials_before,
+		materials_before,
+		{},
 	)

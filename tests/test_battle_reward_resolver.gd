@@ -22,6 +22,7 @@ func run() -> void:
 
 	_test_materialized_rewards()
 	_test_boss_first_clear_bonus()
+	_test_data_driven_material_grants()
 	_test_invalid_inputs()
 	_test_config_snapshot_and_rng_boundary()
 
@@ -49,6 +50,7 @@ func _test_boss_first_clear_bonus() -> void:
 	var repeat_grant = resolver.resolve(_context(boss_stage, false))
 	assert_equal(repeat_grant.character_exp, boss_stage["exp_reward"], "repeat Boss uses materialized Character EXP")
 	assert_equal(repeat_grant.boss_first_clear_exp_bonus, 0, "repeat Boss has no first-clear bonus")
+	assert_equal(repeat_grant.materials, {}, "repeat Boss grants no progression material")
 
 	var first_grant = resolver.resolve(_context(boss_stage, true))
 	assert_equal(first_grant.character_exp, int(boss_stage["exp_reward"]) * 2, "Boss first progression clear applies exact 2x Character EXP")
@@ -56,11 +58,35 @@ func _test_boss_first_clear_bonus() -> void:
 	assert_equal(first_grant.cultivation, boss_stage["cultivation_reward"], "Boss bonus does not change cultivation")
 	assert_equal(first_grant.gold, boss_stage["gold_reward"], "Boss bonus does not change Gold")
 	assert_equal(first_grant.profession_exp, boss_stage["profession_exp_reward"], "Boss bonus does not change Profession EXP")
+	assert_equal(first_grant.materials, {"body_refinement_core": 1}, "Stage 10 first progression clear grants configured Core")
 
 	var normal_stage := _stage(1)
 	var normal_first_grant = resolver.resolve(_context(normal_stage, true))
 	assert_equal(normal_first_grant.character_exp, normal_stage["exp_reward"], "non-Boss first progression clear has no EXP bonus")
 	assert_equal(normal_first_grant.boss_first_clear_exp_bonus, 0, "non-Boss first clear records zero Boss bonus")
+	assert_equal(normal_first_grant.materials, {}, "non-Boss first clear grants no material")
+
+
+func _test_data_driven_material_grants() -> void:
+	var resolver = BattleRewardResolverScript.new(_reward_policy)
+	for fixture in [
+		{"stage": 10, "materials": {"body_refinement_core": 1}},
+		{"stage": 20, "materials": {"qi_gathering_core": 1}},
+		{"stage": 30, "materials": {"foundation_establishment_core": 1}},
+		{"stage": 40, "materials": {}},
+		{"stage": 50, "materials": {}},
+	]:
+		var stage := _stage(int(fixture["stage"]))
+		var grant = resolver.resolve(_context(stage, true))
+		assert_true(grant != null, "Stage %d first-clear reward resolves" % fixture["stage"])
+		if grant != null:
+			assert_equal(grant.materials, fixture["materials"], "Stage material grant comes only from Stage data")
+	var isolated_grant = resolver.resolve(_context(_stage(10), true))
+	var material_copy: Dictionary = isolated_grant.materials
+	material_copy["body_refinement_core"] = 99
+	var serialized_copy: Dictionary = isolated_grant.to_dictionary()
+	(serialized_copy["materials"] as Dictionary)["body_refinement_core"] = 99
+	assert_equal(isolated_grant.materials, {"body_refinement_core": 1}, "grant material snapshots are deep-copy isolated")
 
 
 func _test_invalid_inputs() -> void:
@@ -82,6 +108,19 @@ func _test_invalid_inputs() -> void:
 	var fractional_reward := stage.duplicate(true)
 	fractional_reward["exp_reward"] = 40.5
 	_assert_invalid_stage(resolver, fractional_reward, "fractional Stage reward")
+	for invalid_material_rewards in [
+		{},
+		[{"resource_id": "", "amount": 1}],
+		[{"resource_id": "body_refinement_core", "amount": 0}],
+		[{"resource_id": "body_refinement_core", "amount": 1.5}],
+		[
+			{"resource_id": "body_refinement_core", "amount": 1},
+			{"resource_id": "body_refinement_core", "amount": 1},
+		],
+	]:
+		var invalid_material_stage := stage.duplicate(true)
+		invalid_material_stage["first_progression_clear_material_rewards"] = invalid_material_rewards
+		_assert_invalid_stage(resolver, invalid_material_stage, "invalid Stage material reward")
 
 	var number_mismatch = _context(stage, false)
 	number_mismatch.stage_number += 1
