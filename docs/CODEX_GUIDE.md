@@ -55,7 +55,7 @@
 - M4 最终 checkpoint：`77956446e39bebb40473f48261e6c8a5f506d2ce`
 - M4 最终测试基线：Godot 4.7.2 / 44 suites / 6878 assertions / 0 failures
 - M4 30 / 30 acceptance：PASS
-- M5 境界突破与突破材料闭环：**Implementation in progress；M5-05 Code Review Approved**
+- M5 境界突破与突破材料闭环：**Implementation in progress；M5-06 Code Review Approved**
 - M5 正式规格：`docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
 - M5 架构 / 产品决策：D-025～D-028
 - M5 跟踪：GitHub Issue #6，Open
@@ -64,10 +64,11 @@
 - M5-03：Review Approved / merged，checkpoint `011049254870660a65053ab941ff9c7145ecbdc0`
 - M5-04：Review Approved / merged，checkpoint `ba2e411c657ebd1b69e3e4d1c07bdac0d35e8056`
 - M5-05：Review Approved / merged，checkpoint `ce42b6646f92a5893fae9e276863e03eca9ee1b2`
-- M5-06～M5-07：Not started
-- 当前实现基线：M5-05 checkpoint `ce42b6646f92a5893fae9e276863e03eca9ee1b2`
-- 当前测试基线：Godot 4.7.2 / 47 suites / 7615 assertions / 0 failures
-- 当前实施阶段：**M5-06 — Main UI + Debug，next implementation stage**
+- M5-06：Review Approved / merged，checkpoint `bc1aa2c1fe4bb4dd5cfa88357329d7d1224cbb39`
+- M5-07：Not started
+- 当前实现基线：M5-06 checkpoint `bc1aa2c1fe4bb4dd5cfa88357329d7d1224cbb39`
+- 当前测试基线：Godot 4.7.2 / 47 suites / 7706 assertions / 0 failures
+- 当前实施阶段：**M5-07 — Finalization，next implementation stage**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -317,10 +318,10 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M5-03 Boss Core Reward + ResourceWallet Materials：**Review Approved / merged**，checkpoint `011049254870660a65053ab941ff9c7145ecbdc0`
 - M5-04 Major Realm Breakthrough：**Review Approved / merged**，checkpoint `ba2e411c657ebd1b69e3e4d1c07bdac0d35e8056`
 - M5-05 Session Boundary Integration：**Review Approved / merged**，checkpoint `ce42b6646f92a5893fae9e276863e03eca9ee1b2`
-- M5-06 Main UI + Debug：**next implementation stage / Not started**
-- M5-07：Not started
+- M5-06 Main UI + Debug：**Review Approved / merged**，checkpoint `bc1aa2c1fe4bb4dd5cfa88357329d7d1224cbb39`
+- M5-07 Finalization：**next implementation stage / Not started**
 
-不得越过 M5-06 一次性实现后续 M5 内容。每个阶段完成后先提交实现结果给 ChatGPT Review，Review Approved 后再进入下一阶段。
+M5-07 只做正式验收、必要的最小修复与 milestone closeout。不得借 Finalization 扩大 M5 范围或提前实现 M6 功能。
 
 ## 13. 每次代码改动前
 
