@@ -7,7 +7,7 @@
 - 状态：Implementation In Progress
 - 正式规格：`docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
 - GitHub Issue：#5 `M4: 战斗奖励与角色成长闭环`
-- 当前实现基线：`394751ac65146b94782736bcad4b4b7d425ec6b6`
+- 当前实现基线：`6ec1705af4359bd6dbe5bbd7ff054d9e918c7c65`
 
 ## 已完成
 
@@ -39,20 +39,25 @@
   - next encounter re-snapshot / large-delta / FPS / same-seed
   - Reward 0 RNG / M3 Loot isolation
   - 44 suites / 6818 assertions / 0 failures
+- M4-06 — Main UI：Review Approved / merged
+  - checkpoint：`6ec1705af4359bd6dbe5bbd7ff054d9e918c7c65`
+  - Character / Profession EXP requirement、Cultivation requirement、Gold
+  - Last Reward / aggregated Growth Feedback / MAX display
+  - M4 technical-stop 中文文案
+  - 44 suites / 6863 assertions / 0 failures
 
 ## 当前下一步
 
-开始 **M4-06 — Main UI**。
+开始 **M4-07 — Finalization**。
 
-M4-06 Review Approved 前，不提前实现 M4-07。
+M4-07 只做最终回归、必要修复与里程碑收口，不扩大 M4 正式功能范围。
 
 M4 继续遵守 `docs/DECISIONS.md` D-020～D-024、M4 正式 Spec 与 Issue #5 的边界。
 
 ## M4 后续拆分
 
-- M4-06 — Main UI
 - M4-07 — Finalization
 
 ## 验证策略
 
-按风险分级验证：低风险做 targeted validation / smoke；中风险做相关 unit / integration；高风险 Session / snapshot / RNG / settlement timing 做确定性与跨系统回归；M4-07 统一完整收口。
+M4-07 执行完整正式回归：deterministic / large-delta / FPS / snapshot / profession ownership / settlement atomicity / M3 Loot isolation / Main smoke，并进行最终 Review。
