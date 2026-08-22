@@ -309,3 +309,83 @@ CombatEngine 保留 `get_events()` 兼容接口，同时提供按严格递增 se
 
 ### 影响
 每开新战斗时由 Controller 重置内部 Engine cursor，MainController 不拥有 Engine 生命周期 cursor。`drain_pending_combat_events()` 可以一次返回多个 battle serial 并在 deep-copy 后清空 pending queue。Combat log 只保留有限显示窗口；M2 可暂存完整 Session event history 供测试，但 UI 必须增量消费，长期 soak 前需要 bounded 或流式策略。
+
+---
+
+## D-020：战斗奖励与成长结算属于 Session 之上的成长服务，不进入 CombatEngine
+
+**日期：2026-08-22**  
+**状态：已采纳**
+
+### 决策
+角色经验、职业经验、修为、金币以及由这些奖励触发的角色 / 职业成长统一由独立 Reward / Progression 服务处理。CombatEngine 继续只输出单场 CombatResult / CombatEvent，不读取或修改长期成长状态。
+
+### 原因
+奖励结算与单场战斗具有不同生命周期。保持 CombatEngine 纯净，才能继续复用现有确定性战斗、未来离线快速结算以及不同上层玩法流程。
+
+### 影响
+M4 使用 BattleRewardResolver、CharacterProgressionService、BattleRewardSettlementService 等高层服务完成成长闭环；不得为了实现奖励而扩张 CombatEngine 职责。
+
+---
+
+## D-021：Victory 成长必须在下一 encounter 创建前同步结算
+
+**日期：2026-08-22**  
+**状态：已采纳**
+
+### 决策
+合法 victory 的成长结算必须发生在当前 encounter 结束与下一 encounter preflight 之间，并由 Session orchestration 同步完成。不能等 BattleSessionController.advance(delta) 完全返回后再由 MainController 事后应用成长。
+
+### 原因
+Session 可以在一次 large delta 中跨越 battle、intermission 并创建下一场。若成长晚于 advance 返回才应用，下一场可能使用旧 CharacterState，导致 FPS / delta 相关成长结果。
+
+### 影响
+当前 CombatState 永不被结算反向修改；之后创建的第一个 CombatState 必须读取结算后的新状态。该边界需要 large-delta、10 / 30 / 60 FPS 和 same-seed 测试锁定。
+
+---
+
+## D-022：经济资源使用独立 ResourceWallet，不并入 CharacterState
+
+**日期：2026-08-22**  
+**状态：已采纳**
+
+### 决策
+CharacterState 负责角色自身成长状态；Gold 等玩家经济资源由独立 ResourceWallet 持有。M4 第一版只正式接入 Gold，不提前实现 Equipment Essence 或 Boss Core。
+
+### 原因
+角色成长与账号 / 玩家经济资源的生命周期和扩展方向不同。将经济资源继续塞入 CharacterState 会使未来 Save、Offline、强化、商店等系统与角色属性状态耦合。
+
+### 影响
+ResourceWallet 必须与 SceneTree 解耦并具备稳定 mutation / snapshot 边界；未来 Save 应分别持久化 CharacterState 与 ResourceWallet。
+
+---
+
+## D-023：职业经验归属使用 encounter 开始时的 Profession Snapshot
+
+**日期：2026-08-22**  
+**状态：已采纳**
+
+### 决策
+一场战斗产生的 Profession EXP 必须发给该 encounter 开始时的 profession snapshot，而不是战斗结束时 CharacterState 当前 active profession。
+
+### 原因
+M2 已允许 normal / elite 战斗中切职业，但切换只从下一场 CombatState 生效。若当前场奖励按战斗结束时职业归属，会出现“用战士打整场、最后切法师拿法师经验”的状态穿越。
+
+### 影响
+Encounter metadata 必须保存 profession_id / level snapshot；CharacterState 需要支持在不切换 active profession 的情况下查询和更新指定 profession progression。
+
+---
+
+## D-024：开发验证按风险分级，不机械要求所有小改动执行全量审计与回归
+
+**日期：2026-08-22**  
+**状态：已采纳**
+
+### 决策
+测试与 Review 成本必须和修改风险匹配。UI 文案、布局尺寸、非规则展示等低风险改动只做针对性验证 / 必要 smoke；中风险领域逻辑执行相关 unit / integration tests；Session、snapshot、RNG、结算时机等高风险边界执行对应跨系统回归；里程碑 Finalization 再做完整正式回归。
+
+### 原因
+对所有微小改动机械重复完整审计和全量回归会显著拖慢迭代，同时并不会等比例提高质量。真正需要重回归的是可能改变游戏状态、确定性或跨系统契约的修改。
+
+### 影响
+后续 ChatGPT / Codex 不得把“完整审计 + 全量回归”作为每次改动的固定仪式；必须根据改动风险选择验证范围，并在里程碑收尾阶段集中执行完整回归。
