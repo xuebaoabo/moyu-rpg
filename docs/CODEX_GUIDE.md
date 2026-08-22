@@ -51,10 +51,12 @@
 - Alpha playtest 已确认：当前战斗胜利不增加角色经验 / 修为 / 金币 / 职业经验，是未实现系统，不是 bug
 - M4：战斗奖励与角色成长闭环
 - M4 正式规格：`docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
-- M4 状态：**Design Review Approved / Final；Issue #5 Open / Ready for implementation；runtime Not Started**
+- M4 状态：**Implementation In Progress**
 - M4 架构决策：`docs/DECISIONS.md` D-020～D-024
 - M4 跟踪：GitHub Issue #5：`M4: 战斗奖励与角色成长闭环`
+- M4-01 Reward 数据契约：**Review Approved / merged**；checkpoint `b5c054be303675e2d453460d7907a6c52230e327`
 - M4 实施拆分：M4-01 Reward 数据契约；M4-02 Character Growth；M4-03 Profession Growth + ResourceWallet；M4-04 Reward Settlement；M4-05 Session Integration；M4-06 Main UI；M4-07 Finalization
+- 当前实施阶段：**M4-02 Character Growth**
 
 新 ChatGPT / Codex 接手及继续 M4 前必须依次阅读：
 
@@ -270,12 +272,13 @@ M2 DebugCharacterBuilder 按正式 level_up / breakthrough 规则重建 canonica
 - M3：装备闭环；M3-01～M3-07 全部 Approved / merged
 - M4 Design：`M4_REWARD_PROGRESSION_SPEC_V0.1.0.md` Design Review Approved / Final
 - M4 Tracking：GitHub Issue #5 Open
+- M4-01：Reward 数据契约，Review Approved / merged；checkpoint `b5c054be303675e2d453460d7907a6c52230e327`
 
-当前下一阶段：
+当前阶段：
 
-- M4-01 Reward 数据契约
+- M4-02 Character Growth
 
-M4-01 Review Approved 前不得提前实现 M4-02～M4-07，也不得越界实现 Save / Offline / 境界突破 / 装备强化 / Boss mechanics / Legendary Rule Affix / Profession Combat Passive。
+M4-02 Review Approved 前不得提前实现 M4-03～M4-07，也不得越界实现 Save / Offline / 境界突破 / 装备强化 / Boss mechanics / Legendary Rule Affix / Profession Combat Passive。
 
 ## 13. 每次代码改动前
 
@@ -353,3 +356,74 @@ M4-07 再执行完整正式回归、Main smoke 与最终 Review。
 - 不得用新的高阶系统直接让旧成长系统整体失效。
 - 不得为了方便测试而压缩正式玩家的长期成长曲线。
 - 不得把“完整审计 + 全量回归”当作所有小改动的固定仪式；按实际风险验证，M4-07 再完整收口。
+
+## 16. ChatGPT → Codex 工作流、提示词与推理档位
+
+项目默认采用：**ChatGPT 负责设计 / 拆解 / 风险判断 / Review，Codex 负责实现与验证。**
+
+### 16.1 Codex 提示词原则
+
+ChatGPT 在给 Codex 任务前应先把正式需求、边界、关键实现约束、风险点和验收标准分析清楚，再给出可直接执行的提示词。
+
+提示词以 **精准、够用、不重复** 为默认原则：
+
+- 保留会影响实现正确性的目标、范围、硬边界、关键算法 / 数据契约、禁止事项、测试要求与最终汇报项。
+- 已经存在于正式 Spec / Decision / Issue 且 Codex 会先读取的长篇背景，不重复大段抄写；只引用必要章节或强调本阶段容易误解的规则。
+- 不为“显得完整”机械重复同一边界多次，不加入与当前阶段无关的未来设计。
+- 能用清晰短规则表达的，不扩写成长篇解释。
+- 精简不能牺牲准确性；遇到高风险边界、历史兼容或容易误实现的规则，可以保留必要细节。
+
+目标是让 Codex 更快抓住真正约束，而不是单纯追求提示词越短越好。
+
+### 16.2 默认使用 high
+
+当 ChatGPT 已经完成设计与任务拆解、Codex 主要负责按明确方案落地时，默认使用 **high**。
+
+典型 high 任务：
+
+- 明确 Spec 下的数据模型、Repository、Validator、Service、UI 局部实现。
+- 有清楚输入 / 输出 / 边界的领域逻辑。
+- 常规测试补充、局部 bugfix、已确定方案的跨文件实现。
+- 当前阶段类似 M4-01、M4-02 这类“设计已定，按约束实现”的工作。
+
+如果没有特别提示，默认即为 high，不需要用户每次询问。
+
+### 16.3 何时升级到 xhigh
+
+当任务需要 Codex 自己承担明显更多的跨系统推理、架构判断或根因分析时，使用 **xhigh**。
+
+典型情况：
+
+- 同时牵涉多个核心系统，正确性依赖复杂生命周期或调用顺序。
+- Session / snapshot / deterministic / RNG isolation / atomicity 等高风险边界交织。
+- 复杂跨系统 bug，根因不明确，需要阅读较多旧代码自行定位。
+- 大型重构或迁移，需要在多个可行方案间做工程取舍。
+- 复杂 Code Review / 根因分析，不能只按既定实现清单执行。
+- high 连续实现偏离正式设计，且问题不是提示词遗漏造成的。
+
+M4-05 Session Integration 属于需要在开始前重新评估、很可能使用 xhigh 的典型阶段，但不机械预设；仍以当时实际任务复杂度决定。
+
+### 16.4 何时使用 max
+
+**max 不是常驻档位，只用于少数确实值得最高推理成本的任务。**
+
+典型情况：
+
+- xhigh 已尝试仍无法稳定定位或解决的复杂问题。
+- 仓库级、大范围架构重构，且存在多个互相制约的核心边界。
+- 极复杂跨系统故障，现象与根因距离很远，需要大量代码路径联合推断。
+- 关键里程碑最终审查中发现高风险疑点，需要做非常重的全局根因分析。
+
+不要仅因为“任务重要”就使用 max；如果方案已由 ChatGPT 定清，执行工作即使文件较多通常仍可使用 high / xhigh。
+
+### 16.5 档位选择责任
+
+用户不需要每次询问该用哪个档位。
+
+ChatGPT 在给出 Codex 实现提示词前自行判断：
+
+- 默认 high。
+- 需要 xhigh 时，明确告诉用户本阶段建议切到 xhigh，并说明核心原因。
+- 需要 max 时，明确说明为什么 high / xhigh 不够，以及 max 的具体收益点。
+
+档位选择的目标是 **在保证实现正确性的前提下控制额度与执行成本**，而不是默认追求最高档位。
