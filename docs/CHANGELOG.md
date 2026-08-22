@@ -4,6 +4,18 @@
 
 ## M5 v0.1.0 — 2026-08-22
 
+### M5 Completed / Closeout
+
+- M5-01～M5-07 已全部 Code Review Approved / merged，GitHub Issue #6 已 Closed / completed。
+- M5 最终实现 checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`。
+- M5 最终测试基线：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures。
+- M5 38 / 38 acceptance PASS；小层 / 大境界 / Alpha cap、Cultivation 与 Boss Core 精确消费、Foundation / Profession / Equipment / Stage progression 保留均通过。
+- Stage 10 / 20 / 30 deterministic Boss Core、repeat Boss 不重复 Core、Gold + Core Reward Settlement 原子性、Major Character + Wallet rollback 与 gameplay rejection 零消费均通过。
+- active battle pending intent、boundary re-evaluation、scheduled / fallback / continue-challenge ordering、technical-stop 与 next encounter 新 layer snapshot 均通过。
+- 10 / 30 / 60 FPS、same-seed replay、large-delta、Combat / Session / Loot RNG isolation、M2 Session、M3 Loot / Equipment、M4 Reward / Growth 回归与 Main production smoke 全部通过。
+- M5 正式 UI 使用中文展示层，不直接泄漏 breakthrough realm / resource / blocker / technical internal ID；Debug 可构造高层 / Cultivation / Core 验证状态而不压缩正式 Balance。
+- M5 正式冻结；后续如实现装备强化、自动分解、第二技能、职业专精、Legendary / Set、Save / Load、Offline 等内容，必须进入新的里程碑 Design Review，不作为 M5 maintenance 顺带扩张。
+
 ### M5 Design Review Approved / Final
 
 - 新增 `M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`，正式定义 M5“境界突破与突破材料闭环”。
