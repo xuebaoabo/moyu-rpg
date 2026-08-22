@@ -1,6 +1,6 @@
 # 《摸鱼修炼录》项目状态入口
 
-**最后更新：2026-08-21（Asia/Shanghai）**
+**最后更新：2026-08-22（Asia/Shanghai）**
 **用途：新 ChatGPT 会话、Codex 会话和人工接手时的项目入口页**
 
 > 本文件用于快速说明“项目现在做到哪里、下一步做什么”。
@@ -28,7 +28,7 @@ M2 已完成并冻结。M3 已通过 Design Review 并进入实现阶段。
 1. `docs/PROJECT_STATUS.md`
 2. `docs/DECISIONS.md`
 3. `docs/PROJECT_GDD.md`
-4. `docs/M3_EQUIPMENT_SPEC_V0.1.0.md`
+4. `docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
 5. `docs/CODEX_GUIDE.md`
 6. `docs/CHANGELOG.md`
 
@@ -40,12 +40,12 @@ M2 历史真相源：
 
 M3 当前跟踪：
 
-- M3 spec：`docs/M3_EQUIPMENT_SPEC_V0.1.0.md`
+- M3 spec：`docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
 - GitHub Issue #4：`M3: 装备闭环设计与实现`
 - Design Review：Approved
-- M3-01～M3-04：Review Approved / merged into main
-- M3-05：Review Approved
-- 当前下一阶段：M3-06 基础装备 UI
+- M3-01～M3-05：Review Approved / merged into main
+- M3-06：Review Approved
+- 当前下一阶段：M3-07 Debug、测试与最终回归（未开始）
 
 若本文件与正式设计文档冲突，以正式设计文档为准；本文件只负责状态导航。
 
@@ -149,7 +149,7 @@ M2 没有实现奖励、经验、金币、修为收益、Loot、装备、Save、
 
 正式设计：
 
-- `docs/M3_EQUIPMENT_SPEC_V0.1.0.md`
+- `docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
 - GitHub Issue #4
 
 M3-01～M3-03 正式 checkpoint：
@@ -178,9 +178,9 @@ M3-01～M3-03 正式测试基线：
 - M3-02：装备生成与 Affix 系统 — **Review Approved / merged into main**
 - M3-03：最小 Loot 流程 — **Review Approved / merged into main**
 - M3-04：Inventory / EquipmentLoadout / EquipmentManager — **Review Approved / merged into main**
-- M3-05：属性计算与战斗接入 — **Review Approved**
-- M3-06：基础装备 UI — **下一阶段**
-- M3-07：Debug、测试与回归 — 未开始
+- M3-05：属性计算与战斗接入 — **Review Approved / merged into main**
+- M3-06：基础装备 UI + 正式 Main Loot / Inventory runtime 接线 — **Review Approved**
+- M3-07：Debug、测试与最终回归 — 下一阶段，未开始
 
 M3-04 Review Approved 内容：
 
@@ -238,6 +238,37 @@ M3-05 正式测试基线：
 - M0、M1、M2、M3-01～M3-05 全部回归通过
 - `git diff --check` 通过
 
+M3-05 已批准实现 checkpoint：
+
+`b1aef92101adfb615dbb81d6aaef1ffc744be80f`
+
+提交信息：`Implement M3 equipment combat integration`
+
+M3-06 已批准设计基线：
+
+`f1b1c85e9a610b297fd5466856d3fe19057cd03e`
+
+提交信息：`Define M3-06 equipment UI and runtime integration`
+
+M3-06 Review Approved 内容：
+
+- 正式 Main 持有独立 root Loot seed stream，并按 Session advance → SessionLootBridge → LootInventoryCollector → UI refresh 顺序接线。
+- production `instance_id` 由 Session event sequence / battle serial / stage / drop index 稳定构造，不新增 RNG 消耗。
+- 新增纯 `EquipmentComparisonService`，通过 detached Loadout + `EquipmentStatAggregator` + `StatCalculator` 计算完整 current / preview FinalCombatStats，并复用 `CombatMath.battle_power()`。
+- 新增独立覆盖式 `EquipmentPanel`：背包、详情/比较、正式八槽三栏；Inventory 领域顺序不变，UI 使用副本反向展示最新掉落。
+- equip / swap / unequip 只调用 `EquipmentManager`；active battle 当前 `CombatState` / `CombatResult` 不变，下一 encounter 读取新 Loadout。
+- Loot / comparison / EquipmentManager 错误通过 Main / Panel 可见诊断，不改变 Session technical-stop 职责。
+
+M3-06 正式测试基线：
+
+- 35 suites
+- 5873 assertions
+- 0 failures
+- M0、M1、M2、M3-01～M3-06 全部回归通过
+- Main Scene headless smoke 通过
+- 既有 10 / 30 / 60 FPS、same-seed replay 与 large-delta 回归通过
+- `git diff --check` 通过
+
 明确不包含：
 
 - 槽位强化
@@ -262,13 +293,16 @@ M3-05 正式测试基线：
 - M3 Design Review Approved 的正式 Spec
 - M3-01～M3-03 正式 runtime 与测试 checkpoint `a86199d...`
 - M3-04 EquipmentInventory / EquipmentLoadout / EquipmentManager / LootInventoryCollector 与测试
-- M3-05 装备属性聚合、战斗属性接入、encounter snapshot 与测试
+- M3-05 装备属性聚合、战斗属性接入、encounter snapshot 与测试 checkpoint `b1aef92...`
+- M3-06 正式规格 v0.1.1、基础装备 UI、正式 Main Loot / Inventory / EquipmentManager runtime 接线与测试（Review Approved）
+
+当前下一阶段为 M3-07 Debug、测试与最终回归；M3-07 尚未开始。
 
 Review patch 只作为本地审查产物，不属于正式提交。
 
 ---
 
-## 8. 当前下一阶段
+## 8. 当前阶段
 
 - M0：**Completed**
 - M1：**Completed**
@@ -278,8 +312,9 @@ Review patch 只作为本地审查产物，不属于正式提交。
 - M3-02：**Approved / merged**
 - M3-03：**Approved / merged**
 - M3-04：**Approved / merged**
-- M3-05：**Review Approved**
-- 当前下一阶段：**M3-06：基础装备 UI**
+- M3-05：**Approved / merged**
+- M3-06：**Review Approved**
+- M3-07：**下一阶段 / 未开始**
 
 M3 必须继续遵守：
 

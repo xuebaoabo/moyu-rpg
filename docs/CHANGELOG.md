@@ -2,6 +2,33 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M3 v0.1.1 — 2026-08-22
+
+### M3-05 checkpoint 与 M3-06 设计基线
+
+- M3-05 属性计算与战斗接入已 Review Approved / merged；实现 checkpoint 为 `b1aef92101adfb615dbb81d6aaef1ffc744be80f`。
+- `M3_EQUIPMENT_SPEC_V0.1.1.md` 取代 v0.1.0，成为 M3 当前正式规格。
+- M3-06 基础装备 UI + 正式 Main Loot / Inventory runtime 接线已 Review Approved；设计基线为 `f1b1c85e9a610b297fd5466856d3fe19057cd03e`。
+- 当前下一阶段为 M3-07 Debug、测试与最终回归；M3-07 尚未开始。
+
+### M3-06 Review Approved 实现
+
+- 正式 Main 加载 Loot 配置并持有既有 LootRepository、EquipmentGenerator、EquipmentInventory、EquipmentManager、独立 root Loot seed stream、LootGenerator、SessionLootBridge、LootInventoryCollector 与 EquipmentComparisonService。
+- Main 每帧按 BattleSessionController.advance → SessionLootBridge.process → LootInventoryCollector.process → UI refresh 顺序工作；bridge cursor 保证重复 frame 幂等，并在 large delta 中消费全部新增 battle_finished。
+- production 装备实例 ID 使用 source Session event sequence、battle serial、stage number 与 drop index 稳定构造，不消费 Session / Combat / Loot RNG。
+- 新增纯 EquipmentComparisonService：当前配置和 detached hypothetical replacement 都复用 EquipmentStatAggregator + StatCalculator，BattlePower current / preview 复用既有 CombatMath.battle_power()。
+- 新增独立覆盖式 EquipmentPanel，包含背包、装备详情/完整属性比较、正式八槽三栏；打开面板不暂停 Session。
+- EquipmentInventory 继续按获得顺序保存；UI 只反转 get_items() 副本并按 instance_id 保持仍有效的选择。
+- UI 装备详情读取 EquipmentInstance 已保存 main_stats 与 AffixRepository 正式中文名；equip / swap / unequip 只通过 EquipmentManager。
+- active battle 中换装保持当前 CombatState / CombatResult 不变；主界面立即刷新“当前配置战斗力”，面板明确提示从下一场战斗生效。
+- Loot bridge、Inventory collector、EquipmentManager 与 comparison 错误进入 Main / Panel 可见诊断，不扩张 CombatEngine 或 Session technical-stop 语义。
+- 当前回归基线为 Godot 4.7.2、35 suites、5873 assertions、0 failures；Main Scene headless smoke、10 / 30 / 60 FPS、same-seed replay 与 large-delta 测试通过。
+
+### M3-06 范围边界
+
+- 未修改 Balance JSON 数值、CombatMath.battle_power()、CharacterState 所有权或 M3-04 / M3-05 已批准领域边界。
+- 未实现自动装备、自动推荐、装备评分、分解、容量/overflow、强化、宝石、洗练、套装、Legendary Rule Affix、Boss 首杀特殊掉落、Legendary pity 或 Elite quality upward reroll。
+
 ## v0.1.3 — 2026-08-20
 
 ### M2 完成 — 2026-08-21

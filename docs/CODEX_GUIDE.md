@@ -42,7 +42,7 @@
 - 数值基线：v0.1.1
 - 当前数值文件：`docs/BALANCE_V0.1.1.md`
 - M3 装备闭环：Design Approved / Implementation In Progress
-- M3 正式规格：`docs/M3_EQUIPMENT_SPEC_V0.1.0.md`
+- M3 正式规格：`docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
 - M3 跟踪：GitHub Issue #4
 - M3-01：Approved / merged
 - M3-02：Approved / merged
@@ -52,18 +52,23 @@
 - M3-04 规则：Inventory 无容量上限；Inventory / Loadout 所有权互斥；equip / swap / unequip 原子化
 - M3-04 战斗边界：active battle 当前 CombatState 不受装备操作影响
 - M3-04 测试基线：28 suites / 5130 assertions / 0 failures
-- M3-05：Review Approved
+- M3-05：Review Approved / merged；checkpoint `b1aef92101adfb615dbb81d6aaef1ffc744be80f`
 - M3-05 内容：EquipmentStatAggregator / StatCalculator equipment contribution / 15 ordinary Affix / CombatState modifier snapshot / CombatEngine outgoing modifiers / crit-heal shared ICD / BattleSession equipment preflight / next-encounter Loadout snapshot / Main runtime equipment stat wiring
 - M3-05 边界：Legendary Rule Affix 未实现；BattlePower 公式未修改；CharacterState 不接管新的 EquipmentLoadout；active battle 换装只影响下一场；invalid equipment preflight 不消费 battle seed
 - M3-05 测试基线：32 suites / 5529 assertions / 0 failures
-- 下一阶段：M3-06 基础装备 UI
+- M3-06：Review Approved；design baseline `f1b1c85e9a610b297fd5466856d3fe19057cd03e`
+- M3-06 当前状态：Review Approved
+- M3-06 内容：正式 Main Loot / Inventory runtime 接线、独立 root Loot seed stream、稳定 instance ID、纯 EquipmentComparisonService、独立覆盖式 EquipmentPanel、最新优先 Inventory view、EquipmentManager equip / swap / unequip
+- M3-06 边界：Inventory 领域获得顺序不变；preview 不修改真实状态且不消费 RNG；active battle 换装只影响下一场；BattlePower 复用既有公式；不实现自动推荐、评分或 Legendary Rule Affix
+- M3-06 正式测试基线：35 suites / 5873 assertions / 0 failures
+- M3-07：下一阶段，尚未开始
 
 新 ChatGPT / Codex 接手及继续 M3 前必须依次阅读：
 
 1. `docs/PROJECT_STATUS.md`
 2. `docs/DECISIONS.md`
 3. `docs/PROJECT_GDD.md`
-4. `docs/M3_EQUIPMENT_SPEC_V0.1.0.md`
+4. `docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
 5. `docs/CODEX_GUIDE.md`
 
 M2 已冻结。除非存在明确批准的 bugfix / maintenance 范围，不要继续修改 M2；M3 runtime 必须按已 Approved 的正式规格和分阶段 Review 范围实施。
@@ -126,6 +131,10 @@ docs/
 - 所有随机系统必须可注入随机种子，方便测试与复现。
 - Combat RNG 与未来 Loot/Affix RNG 必须使用独立随机流。
 - Session RNG 与每场 combat RNG 必须使用不同实例；pre-flight 不消耗 seed，pre-flight 通过后的每个 start attempt 恰好分配一个不回滚、不复用的 battle seed。
+- root Loot seed stream 必须与 Session RNG / Combat RNG 使用不同对象；每次 victory 再派生独立 per-victory Loot RNG。
+- production 装备 `instance_id` 使用 Session event sequence / battle serial / stage / drop index 稳定构造，不得为 ID 新增随机 roll。
+- `EquipmentComparisonService` 必须通过 detached Loadout + 正式聚合/属性公式计算 preview，不得调用真实 EquipmentManager、修改运行状态或消耗 RNG。
+- EquipmentPanel 只能通过 `EquipmentManager` 执行 equip / swap / unequip；UI 排序只能操作 Inventory 副本。
 - CombatResult timeout 在 Session 中一律进入 technical stop，不得解释成 gameplay defeat。
 - 所有长期成长数值应避免只支持固定上限写死。
 - 离线收益使用快速结算，不逐帧模拟离线时长。
@@ -180,7 +189,7 @@ docs/
 - Stage 50 完成后禁止 Stage 51，后续可以重复 Stage 50。
 - timeout 不增加 Boss 连败、不改进度、不 revive、不 fallback。
 - profession 在进行中的 Boss battle 禁止切换；normal / elite 可切，但只从下一场 snapshot 生效。
-- MainController `_process(delta)` 只调用 SessionController.advance(delta)。
+- MainController `_process(delta)` 先调用 SessionController.advance(delta)，再按 SessionLootBridge.process → LootInventoryCollector.process → UI refresh 顺序处理 M3-06 应用层接线；不得直接推进 CombatEngine 或自行重算 Session。
 - Combat log formatter、Debug UI 与普通 UI 都不得修改 live battle state 或消耗 RNG。
 - Session event history 在 M2 可完整保留供测试，但 UI 必须增量消费；长期 soak 前需要 bounded / streamed history 策略。
 - M2 不发角色 / 职业经验、金币、修为，不做 Loot、装备、Save、Offline 或 Boss mechanics。
@@ -237,11 +246,12 @@ M2 必须新增 DebugCharacterBuilder，按正式 level_up / breakthrough 规则
 - M3-02：装备生成与 Affix 系统 — Approved / merged
 - M3-03：最小 Loot 流程 — Approved / merged
 - M3-04：Inventory / EquipmentLoadout / EquipmentManager — Approved / merged
-- M3-05：属性计算与战斗接入 — Review Approved
+- M3-05：属性计算与战斗接入 — Approved / merged
+- M3-06：基础装备 UI + 正式 Main Loot / Inventory runtime 接线 — Review Approved
 
-下一阶段：
+未开始：
 
-- M3-06：基础装备 UI
+- M3-07：Debug、测试与回归
 
 之后：
 
@@ -278,7 +288,7 @@ Codex 应先：
 ## 14. 禁止事项
 
 - M2 已冻结；未经明确批准的 bugfix / maintenance 范围，不得继续扩大或重写 M2。
-- M3 必须遵守 `docs/M3_EQUIPMENT_SPEC_V0.1.0.md` 与逐阶段 Review；不得未经批准提前实现后续阶段。
+- M3 必须遵守 `docs/M3_EQUIPMENT_SPEC_V0.1.1.md` 与逐阶段 Review；不得未经批准提前实现后续阶段。
 
 - 不得为了快速实现而把单件装备、单个 Boss 的逻辑散落硬编码在 UI 脚本中。
 - 不得以动画信号决定实际伤害时机。

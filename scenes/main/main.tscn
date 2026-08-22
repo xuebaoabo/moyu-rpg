@@ -99,7 +99,7 @@ horizontal_alignment = 2
 
 [node name="BattlePowerLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
 layout_mode = 2
-text = "战斗力"
+text = "当前配置战斗力"
 
 [node name="BattlePowerValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
@@ -146,7 +146,7 @@ show_percentage = false
 [node name="PlayerNote" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
 layout_mode = 2
 size_flags_vertical = 10
-text = "M2 战斗不会发放经验、金币或修为。"
+text = "战斗胜利可掉落装备；经验、金币和修为仍未接入。"
 autowrap_mode = 2
 
 [node name="BattlePanel" type="PanelContainer" parent="MainMargin/RootVBox/Content"]
@@ -378,6 +378,14 @@ text = "技术停止"
 horizontal_alignment = 1
 autowrap_mode = 2
 
+[node name="RuntimeError" type="Label" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.38, 0.38, 1)
+horizontal_alignment = 1
+autowrap_mode = 2
+
 [node name="ProfessionChangeHint" type="Label" parent="MainMargin/RootVBox"]
 unique_name_in_owner = true
 visible = false
@@ -420,6 +428,13 @@ custom_minimum_size = Vector2(180, 42)
 layout_mode = 2
 disabled = true
 text = "继续挑战"
+
+[node name="EquipmentButton" type="Button" parent="MainMargin/RootVBox/ControlsPanel/ControlsMargin/Controls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 42)
+layout_mode = 2
+disabled = true
+text = "装备"
 
 [node name="ProfessionSelectLabel" type="Label" parent="MainMargin/RootVBox/ControlsPanel/ControlsMargin/Controls"]
 layout_mode = 2

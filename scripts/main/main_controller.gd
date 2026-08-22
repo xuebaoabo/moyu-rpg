@@ -13,7 +13,19 @@ const CombatMathScript = preload("res://scripts/combat/combat_math.gd")
 const DebugPanelScene = preload("res://scenes/ui/debug_panel.tscn")
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
 const AffixRepositoryScript = preload("res://scripts/equipment/affix_repository.gd")
+const EquipmentComparisonServiceScript = preload(
+	"res://scripts/equipment/equipment_comparison_service.gd"
+)
+const EquipmentGeneratorScript = preload(
+	"res://scripts/equipment/equipment_generator.gd"
+)
+const EquipmentInventoryScript = preload(
+	"res://scripts/equipment/equipment_inventory.gd"
+)
 const EquipmentLoadoutScript = preload("res://scripts/equipment/equipment_loadout.gd")
+const EquipmentManagerScript = preload(
+	"res://scripts/equipment/equipment_manager.gd"
+)
 const EquipmentRepositoryScript = preload(
 	"res://scripts/equipment/equipment_repository.gd"
 )
@@ -21,10 +33,19 @@ const EquipmentStatAggregatorScript = preload(
 	"res://scripts/equipment/equipment_stat_aggregator.gd"
 )
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
+const LootGeneratorScript = preload("res://scripts/loot/loot_generator.gd")
+const LootInventoryCollectorScript = preload(
+	"res://scripts/loot/loot_inventory_collector.gd"
+)
+const LootRepositoryScript = preload("res://scripts/loot/loot_repository.gd")
+const SessionLootBridgeScript = preload(
+	"res://scripts/loot/session_loot_bridge.gd"
+)
 const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd")
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
 const StatCalculatorScript = preload("res://scripts/character/stat_calculator.gd")
 const UITextCatalogScript = preload("res://scripts/ui/ui_text_catalog.gd")
+const EquipmentPanelScene = preload("res://scenes/ui/equipment_panel.tscn")
 
 const MAX_VISIBLE_LOG_LINES := 100
 
@@ -57,10 +78,12 @@ const MAX_VISIBLE_LOG_LINES := 100
 
 @onready var _bottleneck_hint: Label = %BottleneckHint
 @onready var _technical_reason: Label = %TechnicalReason
+@onready var _runtime_error: Label = %RuntimeError
 @onready var _profession_change_hint: Label = %ProfessionChangeHint
 @onready var _start_button: Button = %StartButton
 @onready var _pause_button: Button = %PauseButton
 @onready var _continue_challenge_button: Button = %ContinueChallengeButton
+@onready var _equipment_button: Button = %EquipmentButton
 @onready var _profession_option: OptionButton = %ProfessionOption
 @onready var _controls_container: HBoxContainer = (
 	$MainMargin/RootVBox/ControlsPanel/ControlsMargin/Controls
@@ -79,12 +102,24 @@ var _equipment_repository
 var _affix_repository
 var _equipment_loadout
 var _equipment_stat_aggregator
+var _equipment_generator
+var _equipment_inventory
+var _equipment_manager
+var _equipment_comparison_service
+var _session_rng
+var _root_loot_seed_stream
+var _loot_repository
+var _loot_generator
+var _session_loot_bridge
+var _loot_inventory_collector
+var _equipment_panel
 
 var _core_stats_config: Dictionary = {}
 var _progression_config: Dictionary = {}
 var _equipment_config: Dictionary = {}
 var _equipment_slots_config: Dictionary = {}
 var _affixes_config: Dictionary = {}
+var _loot_config: Dictionary = {}
 var _professions_config: Dictionary = {}
 var _stages_config: Dictionary = {}
 var _combat_runtime_config: Dictionary = {}
@@ -95,6 +130,7 @@ var _visible_log_lines: Array[String] = []
 var _pending_profession_hint_id: String = ""
 var _debug_panel
 var _debug_toggle_button: Button
+var _runtime_operation_error: String = ""
 
 
 func configure_for_testing(dependencies: Dictionary) -> bool:
@@ -108,8 +144,11 @@ func _ready() -> void:
 	_start_button.pressed.connect(_on_start_pressed)
 	_pause_button.pressed.connect(_on_pause_pressed)
 	_continue_challenge_button.pressed.connect(_on_continue_challenge_pressed)
+	_equipment_button.pressed.connect(_on_equipment_button_pressed)
 	_profession_option.item_selected.connect(_on_profession_selected)
 	_runtime_ready = _initialize_runtime()
+	if _runtime_ready:
+		_runtime_ready = _initialize_equipment_panel()
 	set_process(_runtime_ready)
 	if _runtime_ready:
 		_populate_profession_options()
@@ -124,6 +163,7 @@ func _process(delta: float) -> void:
 	if not _runtime_ready:
 		return
 	_session_controller.call("advance", delta)
+	_process_loot_runtime()
 	_drain_and_display_combat_events()
 	refresh_from_session()
 
@@ -134,6 +174,10 @@ func is_runtime_ready() -> bool:
 
 func get_initialization_error() -> String:
 	return _initialization_error
+
+
+func get_runtime_error() -> String:
+	return _runtime_operation_error
 
 
 func get_visible_log_lines() -> Array[String]:
@@ -183,6 +227,8 @@ func refresh_from_session() -> void:
 	_refresh_encounter_panel(session_state, combat_state, stage, last_result)
 	_refresh_statistics_panel(session_state, combat_state, last_result)
 	_refresh_controls(session_state)
+	_refresh_equipment_panel()
+	_refresh_runtime_error()
 
 
 func _initialize_runtime() -> bool:
@@ -198,6 +244,7 @@ func _initialize_runtime() -> bool:
 	_equipment_config = balance_repository.get_config("equipment")
 	_equipment_slots_config = balance_repository.get_config("equipment_slots")
 	_affixes_config = balance_repository.get_config("affixes")
+	_loot_config = balance_repository.get_config("loot")
 	_professions_config = balance_repository.get_config("professions")
 	_stages_config = balance_repository.get_config("stages")
 	_combat_runtime_config = balance_repository.get_config("combat_runtime")
@@ -234,8 +281,17 @@ func _initialize_runtime() -> bool:
 	if not _equipment_stat_aggregator.is_valid():
 		_initialization_error = "装备属性聚合器初始化失败"
 		return false
+	_equipment_inventory = EquipmentInventoryScript.new()
+	_equipment_manager = EquipmentManagerScript.new(
+		{
+			"inventory": _equipment_inventory,
+			"loadout": _equipment_loadout,
+			"equipment_repository": _equipment_repository,
+		}
+	)
 	_stage_repository = StageRepositoryScript.new(_stages_config)
-	var session_rng = GameRNGScript.new(_create_session_seed())
+	_combat_math = CombatMathScript.new(_core_stats_config)
+	_session_rng = GameRNGScript.new(_create_session_seed())
 	_session_controller = BattleSessionControllerScript.new(
 		{
 			"character_state": _character_state,
@@ -246,13 +302,61 @@ func _initialize_runtime() -> bool:
 			"stage_repository": _stage_repository,
 			"enemy_factory": EnemyFactoryScript.new(_combat_runtime_config),
 			"skill_repository": SkillRepositoryScript.new(_skills_config),
-			"session_rng": session_rng,
+			"session_rng": _session_rng,
 			"equipment_loadout": _equipment_loadout,
 			"equipment_stat_aggregator": _equipment_stat_aggregator,
 		}
 	)
+	_loot_repository = LootRepositoryScript.new(_loot_config)
+	_equipment_generator = EquipmentGeneratorScript.new(
+		_equipment_repository, _affix_repository
+	)
+	if not _loot_repository.is_valid() or not _equipment_generator.is_valid():
+		_initialization_error = "掉落配置或装备生成器无效"
+		var loot_errors := String(_loot_repository.get_error_report())
+		if not loot_errors.is_empty():
+			_initialization_error += "\n" + loot_errors
+		return false
+	_root_loot_seed_stream = GameRNGScript.new(_create_loot_seed())
+	_loot_generator = LootGeneratorScript.new(
+		{
+			"loot_repository": _loot_repository,
+			"equipment_repository": _equipment_repository,
+			"equipment_generator": _equipment_generator,
+			"stage_repository": _stage_repository,
+			"root_loot_seed_stream": _root_loot_seed_stream,
+			"instance_id_factory": Callable(
+				self, "_create_equipment_instance_id"
+			),
+		}
+	)
+	_session_loot_bridge = SessionLootBridgeScript.new(
+		{
+			"session_controller": _session_controller,
+			"loot_generator": _loot_generator,
+		}
+	)
+	_loot_inventory_collector = LootInventoryCollectorScript.new(
+		{
+			"session_loot_bridge": _session_loot_bridge,
+			"inventory": _equipment_inventory,
+			"loadout": _equipment_loadout,
+			"equipment_repository": _equipment_repository,
+		}
+	)
+	_equipment_comparison_service = EquipmentComparisonServiceScript.new(
+		{
+			"character_state": _character_state,
+			"equipment_loadout": _equipment_loadout,
+			"equipment_repository": _equipment_repository,
+			"affix_repository": _affix_repository,
+			"equipment_stat_aggregator": _equipment_stat_aggregator,
+			"core_stats": _core_stats_config,
+			"professions": _professions_config,
+			"combat_math": _combat_math,
+		}
+	)
 	_log_formatter = CombatLogFormatterScript.new(_skills_config)
-	_combat_math = CombatMathScript.new(_core_stats_config)
 	return _validate_runtime_dependencies()
 
 
@@ -267,6 +371,7 @@ func _initialize_from_overrides() -> bool:
 		_dependency_overrides.get("equipment_slots")
 	)
 	_affixes_config = _dictionary_copy(_dependency_overrides.get("affixes"))
+	_loot_config = _dictionary_copy(_dependency_overrides.get("loot"))
 	_professions_config = _dictionary_copy(_dependency_overrides.get("professions"))
 	_stages_config = _dictionary_copy(_dependency_overrides.get("stages"))
 	_combat_runtime_config = _dictionary_copy(
@@ -281,6 +386,20 @@ func _initialize_from_overrides() -> bool:
 	_equipment_loadout = _dependency_overrides.get("equipment_loadout")
 	_equipment_stat_aggregator = _dependency_overrides.get(
 		"equipment_stat_aggregator"
+	)
+	_equipment_generator = _dependency_overrides.get("equipment_generator")
+	_equipment_inventory = _dependency_overrides.get("equipment_inventory")
+	_equipment_manager = _dependency_overrides.get("equipment_manager")
+	_equipment_comparison_service = _dependency_overrides.get(
+		"equipment_comparison_service"
+	)
+	_session_rng = _dependency_overrides.get("session_rng")
+	_root_loot_seed_stream = _dependency_overrides.get("root_loot_seed_stream")
+	_loot_repository = _dependency_overrides.get("loot_repository")
+	_loot_generator = _dependency_overrides.get("loot_generator")
+	_session_loot_bridge = _dependency_overrides.get("session_loot_bridge")
+	_loot_inventory_collector = _dependency_overrides.get(
+		"loot_inventory_collector"
 	)
 	_log_formatter = _dependency_overrides.get(
 		"log_formatter", CombatLogFormatterScript.new(_skills_config)
@@ -320,6 +439,31 @@ func _validate_runtime_dependencies() -> bool:
 		):
 			_initialization_error = "MainController 装备属性依赖无效"
 			return false
+	var m3_06_dependencies := [
+		_equipment_generator,
+		_equipment_inventory,
+		_equipment_manager,
+		_equipment_comparison_service,
+		_session_rng,
+		_root_loot_seed_stream,
+		_loot_repository,
+		_loot_generator,
+		_session_loot_bridge,
+		_loot_inventory_collector,
+	]
+	var provided_m3_06_dependency_count := 0
+	for dependency in m3_06_dependencies:
+		if dependency != null:
+			provided_m3_06_dependency_count += 1
+	if (
+		provided_m3_06_dependency_count > 0
+		and provided_m3_06_dependency_count != m3_06_dependencies.size()
+	):
+		_initialization_error = "MainController M3-06 运行依赖必须完整提供"
+		return false
+	if provided_m3_06_dependency_count == m3_06_dependencies.size():
+		if not _validate_m3_06_runtime_dependencies():
+			return false
 	for method_name in [
 		"advance",
 		"start_auto_battle",
@@ -336,6 +480,147 @@ func _validate_runtime_dependencies() -> bool:
 			_initialization_error = "SessionController 缺少接口：%s" % method_name
 			return false
 	return true
+
+
+func _validate_m3_06_runtime_dependencies() -> bool:
+	if (
+		not _object_has_method(_session_rng, "next_seed")
+		or not _object_has_method(_root_loot_seed_stream, "next_seed")
+		or _root_loot_seed_stream == _session_rng
+	):
+		_initialization_error = "Loot seed stream 必须与 Session RNG 隔离"
+		return false
+	if (
+		not _object_has_method(_loot_repository, "is_valid")
+		or not bool(_loot_repository.call("is_valid"))
+		or not _object_has_method(_equipment_generator, "is_valid")
+		or not bool(_equipment_generator.call("is_valid"))
+	):
+		_initialization_error = "MainController Loot Repository / Generator 无效"
+		return false
+	if (
+		not _object_has_method(_equipment_inventory, "get_items")
+		or not _object_has_method(_equipment_manager, "equip")
+		or not _object_has_method(_equipment_manager, "unequip")
+		or not _object_has_method(_loot_generator, "generate_for_battle_finished")
+		or not _object_has_method(_session_loot_bridge, "process")
+		or not _object_has_method(_session_loot_bridge, "drain_pending_errors")
+		or not _object_has_method(_loot_inventory_collector, "process")
+		or not _object_has_method(_loot_inventory_collector, "drain_pending_errors")
+		or not _object_has_method(_equipment_comparison_service, "is_valid")
+		or not bool(_equipment_comparison_service.call("is_valid"))
+		or not _object_has_method(_session_controller, "get_session_events_since")
+	):
+		_initialization_error = "MainController M3-06 Loot / Inventory 依赖无效"
+		return false
+	return true
+
+
+func _initialize_equipment_panel() -> bool:
+	if not _has_m3_06_runtime():
+		_equipment_button.disabled = true
+		return true
+	_equipment_panel = EquipmentPanelScene.instantiate()
+	if not bool(
+		_equipment_panel.call(
+			"configure",
+			{
+				"inventory": _equipment_inventory,
+				"loadout": _equipment_loadout,
+				"equipment_manager": _equipment_manager,
+				"equipment_repository": _equipment_repository,
+				"affix_repository": _affix_repository,
+				"comparison_service": _equipment_comparison_service,
+				"session_controller": _session_controller,
+			},
+		)
+	):
+		_initialization_error = "装备面板初始化失败"
+		_equipment_panel.free()
+		_equipment_panel = null
+		return false
+	_equipment_panel.equipment_changed.connect(_on_equipment_changed)
+	_equipment_panel.operation_failed.connect(_record_runtime_error)
+	_equipment_panel.close_requested.connect(_on_equipment_panel_closed)
+	add_child(_equipment_panel)
+	_equipment_button.disabled = false
+	return true
+
+
+func _process_loot_runtime() -> bool:
+	if not _has_m3_06_runtime():
+		return true
+	var succeeded := bool(_session_loot_bridge.call("process"))
+	var error_messages: Array[String] = []
+	_append_runtime_errors(
+		error_messages,
+		_session_loot_bridge.call("drain_pending_errors"),
+		"Loot bridge processing error",
+	)
+	if not bool(_loot_inventory_collector.call("process")):
+		succeeded = false
+	_append_runtime_errors(
+		error_messages,
+		_loot_inventory_collector.call("drain_pending_errors"),
+		"Inventory collector error",
+	)
+	if not error_messages.is_empty():
+		_record_runtime_error("\n".join(error_messages))
+	return succeeded and error_messages.is_empty()
+
+
+func _append_runtime_errors(
+	target: Array[String], errors_value: Variant, fallback: String
+) -> void:
+	if typeof(errors_value) != TYPE_ARRAY:
+		target.append(fallback)
+		return
+	for error_value in errors_value:
+		if typeof(error_value) != TYPE_DICTIONARY:
+			target.append(fallback)
+			continue
+		var message := String((error_value as Dictionary).get("error", ""))
+		target.append(message if not message.is_empty() else fallback)
+
+
+func _record_runtime_error(message: String) -> void:
+	if message.is_empty():
+		return
+	_runtime_operation_error = message
+	_refresh_runtime_error()
+	if _equipment_panel != null:
+		_equipment_panel.call("set_runtime_error", message)
+
+
+func _refresh_runtime_error() -> void:
+	if not is_instance_valid(_runtime_error):
+		return
+	_runtime_error.visible = not _runtime_operation_error.is_empty()
+	_runtime_error.text = (
+		"装备运行时错误：%s" % _runtime_operation_error
+		if _runtime_error.visible
+		else ""
+	)
+
+
+func _refresh_equipment_panel() -> void:
+	if _equipment_panel != null and _equipment_panel.visible:
+		_equipment_panel.call("refresh_view")
+
+
+func _has_m3_06_runtime() -> bool:
+	return (
+		_equipment_generator != null
+		and _equipment_inventory != null
+		and _equipment_manager != null
+		and _equipment_comparison_service != null
+		and _session_rng != null
+		and _root_loot_seed_stream != null
+		and _loot_repository != null
+		and _loot_generator != null
+		and _session_loot_bridge != null
+		and _loot_inventory_collector != null
+	)
 
 
 func _calculate_final_stats() -> Dictionary:
@@ -613,6 +898,24 @@ func _on_continue_challenge_pressed() -> void:
 	refresh_from_session()
 
 
+func _on_equipment_button_pressed() -> void:
+	if not _runtime_ready or _equipment_panel == null:
+		return
+	if _equipment_panel.visible:
+		_equipment_panel.call("close_panel")
+	else:
+		_equipment_panel.call("open_panel")
+	_equipment_button.text = "关闭装备" if _equipment_panel.visible else "装备"
+
+
+func _on_equipment_panel_closed() -> void:
+	_equipment_button.text = "装备"
+
+
+func _on_equipment_changed() -> void:
+	refresh_from_session()
+
+
 func _on_profession_selected(item_index: int) -> void:
 	if not _runtime_ready or item_index < 0 or item_index >= _profession_option.item_count:
 		return
@@ -643,6 +946,7 @@ func _show_initialization_error() -> void:
 	_start_button.disabled = true
 	_pause_button.disabled = true
 	_continue_challenge_button.disabled = true
+	_equipment_button.disabled = true
 	_profession_option.disabled = true
 	_profession_change_hint.visible = false
 
@@ -761,6 +1065,24 @@ func _find_display_name(entries: Array, stable_id: String) -> String:
 
 func _create_session_seed() -> int:
 	return int(Time.get_unix_time_from_system() * 1000.0) ^ Time.get_ticks_usec()
+
+
+func _create_loot_seed() -> int:
+	return _create_session_seed() ^ 0x4C4F4F54
+
+
+func _create_equipment_instance_id(
+	source_session_event_sequence: int,
+	battle_serial: int,
+	stage_number: int,
+	drop_index: int
+) -> String:
+	return "loot-%d-%d-%d-%d" % [
+		source_session_event_sequence,
+		battle_serial,
+		stage_number,
+		drop_index,
+	]
 
 
 static func _dictionary_copy(value: Variant) -> Dictionary:

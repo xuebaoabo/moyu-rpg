@@ -1,0 +1,193 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/equipment_panel.gd" id="1_panel"]
+
+[node name="EquipmentPanel" type="PanelContainer"]
+visible = false
+z_index = 100
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("1_panel")
+
+[node name="OuterMargin" type="MarginContainer" parent="."]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="RootVBox" type="VBoxContainer" parent="OuterMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="OuterMargin/RootVBox"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="OuterMargin/RootVBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text = "装备"
+
+[node name="CloseButton" type="Button" parent="OuterMargin/RootVBox/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 40)
+layout_mode = 2
+text = "关闭"
+
+[node name="Columns" type="HBoxContainer" parent="OuterMargin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="InventoryPanel" type="PanelContainer" parent="OuterMargin/RootVBox/Columns"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Margin" type="MarginContainer" parent="OuterMargin/RootVBox/Columns/InventoryPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="OuterMargin/RootVBox/Columns/InventoryPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="OuterMargin/RootVBox/Columns/InventoryPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "背包装备（最新优先）"
+horizontal_alignment = 1
+
+[node name="InventoryEmptyLabel" type="Label" parent="OuterMargin/RootVBox/Columns/InventoryPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "暂无装备"
+horizontal_alignment = 1
+
+[node name="InventoryList" type="ItemList" parent="OuterMargin/RootVBox/Columns/InventoryPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+allow_reselect = true
+
+[node name="DetailPanel" type="PanelContainer" parent="OuterMargin/RootVBox/Columns"]
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.5
+
+[node name="Margin" type="MarginContainer" parent="OuterMargin/RootVBox/Columns/DetailPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="OuterMargin/RootVBox/Columns/DetailPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "装备详情与比较"
+horizontal_alignment = 1
+
+[node name="EquipmentDetailText" type="RichTextLabel" parent="OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 220)
+layout_mode = 2
+size_flags_vertical = 3
+fit_content = true
+
+[node name="Separator" type="HSeparator" parent="OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="EquipmentComparisonText" type="RichTextLabel" parent="OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 220)
+layout_mode = 2
+size_flags_vertical = 3
+fit_content = true
+
+[node name="BattlePowerNote" type="Label" parent="OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
+layout_mode = 2
+text = "战斗力仅供参考，部分构筑词条不计入战斗力。"
+autowrap_mode = 2
+
+[node name="Actions" type="HBoxContainer" parent="OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 12
+
+[node name="EquipButton" type="Button" parent="OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 42)
+layout_mode = 2
+text = "装备"
+
+[node name="UnequipButton" type="Button" parent="OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 42)
+layout_mode = 2
+text = "卸下"
+
+[node name="LoadoutPanel" type="PanelContainer" parent="OuterMargin/RootVBox/Columns"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Margin" type="MarginContainer" parent="OuterMargin/RootVBox/Columns/LoadoutPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="OuterMargin/RootVBox/Columns/LoadoutPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="OuterMargin/RootVBox/Columns/LoadoutPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "当前八槽穿戴"
+horizontal_alignment = 1
+
+[node name="LoadoutList" type="ItemList" parent="OuterMargin/RootVBox/Columns/LoadoutPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+allow_reselect = true
+
+[node name="EquipmentOperationHint" type="Label" parent="OuterMargin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ActiveBattleHint" type="Label" parent="OuterMargin/RootVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.72, 0.24, 1)
+text = "战斗中换装仅影响下一场战斗"
+horizontal_alignment = 1
+
+[node name="EquipmentErrorLabel" type="Label" parent="OuterMargin/RootVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.38, 0.38, 1)
+horizontal_alignment = 1
+autowrap_mode = 2
