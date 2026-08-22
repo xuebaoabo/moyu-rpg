@@ -7,7 +7,7 @@
 - 状态：Implementation In Progress
 - 正式规格：`docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
 - GitHub Issue：#5 `M4: 战斗奖励与角色成长闭环`
-- 当前实现基线：`15d171d7e1d330d1825d7e946d73312ca11975e8`
+- 当前实现基线：`394751ac65146b94782736bcad4b4b7d425ec6b6`
 
 ## 已完成
 
@@ -32,18 +32,24 @@
   - Character / Profession preview + Wallet preflight
   - 跨 Character / Profession / Wallet 原子 settlement 与 rollback
   - 43 suites / 6641 assertions / 0 failures
+- M4-05 — Session Integration：Review Approved / merged
+  - checkpoint：`394751ac65146b94782736bcad4b4b7d425ec6b6`
+  - synchronous victory settlement / encounter profession snapshot
+  - settlement failure → technical stop
+  - next encounter re-snapshot / large-delta / FPS / same-seed
+  - Reward 0 RNG / M3 Loot isolation
+  - 44 suites / 6818 assertions / 0 failures
 
 ## 当前下一步
 
-开始 **M4-05 — Session Integration**。
+开始 **M4-06 — Main UI**。
 
-M4-05 Review Approved 前，不提前实现 M4-06～M4-07。
+M4-06 Review Approved 前，不提前实现 M4-07。
 
 M4 继续遵守 `docs/DECISIONS.md` D-020～D-024、M4 正式 Spec 与 Issue #5 的边界。
 
 ## M4 后续拆分
 
-- M4-05 — Session Integration
 - M4-06 — Main UI
 - M4-07 — Finalization
 
