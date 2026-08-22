@@ -21,15 +21,17 @@
 
 ## 2. 新会话接手顺序
 
-M2 已完成并冻结。M3 装备闭环已完成并进入人工 Alpha playtest 准备阶段。
+M2 已完成并冻结。M3 装备闭环已完成。人工 Alpha playtest 已确认当前最大 runtime 缺口是“战斗胜利尚未结算角色经验、修为、金币和职业经验”；该缺口不是 bug，而是尚未实现的奖励 / 成长系统。
+
+M4 已完成 Design Review，并正式定稿为“战斗奖励与角色成长闭环”；**M4 runtime 尚未开始实现**。
 
 新会话依次读取：
 
 1. `docs/PROJECT_STATUS.md`
 2. `docs/DECISIONS.md`
-3. `docs/PROJECT_GDD.md`
-4. `docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
-5. `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
+3. `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
+4. `docs/PROJECT_GDD.md`
+5. `docs/BALANCE_V0.1.1.md`
 6. `docs/CODEX_GUIDE.md`
 7. `docs/CHANGELOG.md`
 
@@ -39,7 +41,7 @@ M2 历史真相源：
 - `docs/M2_IMPLEMENTATION_PLAN_V0.1.3.md`
 - GitHub Issue #3：`M2: 首个可玩竖切与跨战斗 Session`
 
-M3 当前跟踪：
+M3 历史真相源：
 
 - M3 spec：`docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
 - M3-07 补充规格：`docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
@@ -49,7 +51,16 @@ M3 当前跟踪：
 - M3-06 checkpoint：`06a49a51b34b6b7cacd62862611d97c18141fbc8`
 - M3-07 checkpoint：`724bd6880c66353ff9e9c3c6315e450ce80ecbad`
 - M3-07 设计基线：`2b4e7095187da0cdbbe337f09208e707bf4e3226`
-- 当前下一阶段：人工 Alpha playtest
+
+M4 当前跟踪：
+
+- M4 正式规格：`docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
+- 状态：**Design Review Approved / Final**
+- 范围：战斗胜利 → 角色经验 / 修为 / 金币 / 职业经验 → 角色 / 职业成长 → UI 反馈 → 下一 encounter 使用新成长状态
+- 实施拆分：M4-01～M4-07
+- M4 Issue：尚未创建
+- M4 runtime：尚未开始实现
+- 当前下一阶段：完成 M4 项目文档同步后，建立 M4 跟踪 Issue，再进入 M4-01
 
 若本文件与正式设计文档冲突，以正式设计文档为准；本文件只负责状态导航。
 
@@ -325,7 +336,7 @@ M3 装备闭环已经完成：
 
 **自动战斗 → Loot → Inventory → 查看装备 → 完整属性比较 → 手动 equip / swap / unequip → 下一 encounter 应用新装备 → Debug 装备生成 → 最终回归**
 
-M3-01～M3-07 已全部 Approved / merged。当前下一阶段为：**人工 Alpha playtest**。未开始新的里程碑实现。
+M3-01～M3-07 已全部 Approved / merged。
 
 明确不包含：
 
@@ -341,7 +352,49 @@ M3-01～M3-07 已全部 Approved / merged。当前下一阶段为：**人工 Alp
 
 ---
 
-## 7. 当前 main 状态
+## 7. M4：战斗奖励与角色成长闭环
+
+状态：**Design Review Approved / Final；runtime 尚未开始实现**
+
+正式设计：
+
+- `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
+- `docs/DECISIONS.md` D-020～D-024
+
+M4 已冻结的核心方向：
+
+- CombatEngine 继续只负责单场战斗，不负责奖励与成长。
+- Victory 的长期成长必须在当前 encounter 结束、下一 encounter preflight 之前同步结算。
+- Stage materialized reward 是 runtime 基础奖励真相源；M4 增加 `profession_exp_reward`。
+- 角色经验支持单笔多级升级；每级继续永久沉淀 HP +6 / ATK +1.5 / DEF +0.45。
+- 当前境界层 Lv.100 后剩余 Character EXP 按正式 70% floor 转 Cultivation。
+- Cultivation 在 M4 只累积，不实现境界突破。
+- Gold 进入独立 `ResourceWallet`，不塞入 CharacterState。
+- Profession EXP 发给 encounter 开始时的 profession snapshot；Alpha 只做 Lv.1～30。
+- Lv.30 后 Profession EXP 不 bank。
+- 当前 StatCalculator 已支持的职业 milestone 可以从下一 encounter 生效；未实现的 Profession Combat Passive 不借 M4 扩张实现。
+- Boss first progression clear 在 M4 只实现 Character EXP +100%；Boss Core 与 Epic+ first-kill Loot 暂不实现。
+- Reward / Progression 不新增 RNG，继续保持 Session / Combat / Loot RNG 隔离。
+- M3 Loot 链继续独立，不合并进同步 Growth Settlement。
+- Save / Load 与 Offline 只保留边界，不在 M4 实现。
+
+实施拆分：
+
+- M4-01：Reward 数据契约
+- M4-02：Character Growth
+- M4-03：Profession Growth + ResourceWallet
+- M4-04：Reward Settlement
+- M4-05：Session Integration
+- M4-06：Main UI
+- M4-07：Finalization
+
+M4 从此采用风险分级验证：低风险展示改动只做针对性验证 / 必要 smoke；中风险逻辑做相关 unit / integration；Session / snapshot / RNG / settlement timing 等高风险边界做跨系统回归；M4-07 再执行正式完整回归。
+
+当前尚未创建 M4 GitHub Issue，也尚未开始 M4-01 代码实现。
+
+---
+
+## 8. 当前 main 状态
 
 `main` 当前已包含：
 
@@ -355,14 +408,17 @@ M3-01～M3-07 已全部 Approved / merged。当前下一阶段为：**人工 Alp
 - M3-06 正式规格 v0.1.1、基础装备 UI、正式 Main Loot / Inventory / EquipmentManager runtime 接线与测试 checkpoint `06a49a5...`
 - M3-07 正式补充规格与设计基线 `2b4e709...`
 - M3-07 Debug、UX 收尾、soak 与最终回归 checkpoint `724bd68...`
+- Alpha modal UI polish commit `fc54af4...`
+- M4 正式规格 `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
+- M4 长期架构决策 D-020～D-024
 
-M3-01～M3-07 已全部进入 `main`，M3 状态为 **Completed**。当前下一阶段为人工 Alpha playtest。
+M3-01～M3-07 已全部进入 `main`，M3 状态为 **Completed**。M4 当前仅完成设计与项目文档正式化，尚未进入 runtime 实现。
 
 Review patch 只作为本地审查产物，不属于正式提交。
 
 ---
 
-## 8. 当前阶段
+## 9. 当前阶段
 
 - M0：**Completed**
 - M1：**Completed**
@@ -375,26 +431,33 @@ Review patch 只作为本地审查产物，不属于正式提交。
 - M3-05：**Approved / merged**
 - M3-06：**Approved / merged**
 - M3-07：**Approved / merged**
-- 当前下一阶段：**人工 Alpha playtest**
+- M4 Design：**Review Approved / Final**
+- M4 runtime：**Not Started**
+- 当前下一阶段：**建立 M4 跟踪 Issue，随后进入 M4-01 Reward 数据契约**
 
-M3 必须继续遵守：
+M4 必须继续遵守：
 
-1. CombatEngine 只负责单场战斗。
-2. Loot / Equipment 不消费 Combat RNG 或 Session RNG。
-3. EquipmentInstance 保存最终 roll，不通过 seed 重建。
-4. EquipmentLoadout 独立于 CharacterState。
-5. 装备变化只从下一场 CombatState snapshot 生效。
-6. UI / Debug 不直接修改 live battle state。
-7. 每一阶段完成后先 Review，再进入下一阶段。
+1. CombatEngine 不接管 Reward / Progression。
+2. Victory 成长在 encounter boundary、下一 encounter preflight 前同步结算。
+3. 当前 CombatState 不被成长反向修改；成长只从下一 encounter 生效。
+4. Profession EXP 使用 encounter profession snapshot。
+5. Growth Reward 不消费 RNG，不改变 Session / Combat / Loot RNG 序列。
+6. ResourceWallet 与 CharacterState 分离。
+7. M3 Loot 链继续独立，不与 Growth Settlement 混成一个系统。
+8. M4 不扩张进入 Save / Load、Offline、境界突破、装备强化、Boss mechanics、Legendary Rule Affix 或 Profession Combat Passive。
+9. 验证按风险分级，不为低风险小改动机械执行完整审计和全量回归。
+10. M4-07 再执行正式完整回归与最终 Review。
 
-不要借 M3 修改或扩大已冻结的 M2；如发现 M2 bug，先建立明确问题与 Review 范围。
+不要借 M4 重写已批准的 M0～M3 核心边界；如发现独立 bug，按实际风险建立明确修复范围。
 
 ---
 
-## 9. 文档管理纪律
+## 10. 文档管理纪律
 
 正式流程保持：
 
-**ChatGPT 设计/Review → 正式文档 → Codex 本地实现 → 自动测试 → Review → Approved → commit/push**
+**ChatGPT 设计/Review → 正式文档 → Codex 本地实现 → 与风险匹配的自动测试/验证 → Review → Approved → commit/push**
+
+里程碑 Finalization 负责完整回归；低风险小改动不机械重复全量审计与回归。
 
 任何新聊天都不应凭聊天记忆自行重建设计；先读取仓库文档和当前里程碑 Issue。
