@@ -7,7 +7,7 @@
 - 状态：Implementation In Progress
 - 正式规格：`docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
 - GitHub Issue：#5 `M4: 战斗奖励与角色成长闭环`
-- 当前实现基线：`204d5e27da4d04dd3fe9ef79f52cc726b96de0a7`
+- 当前实现基线：`1fc1dd9b22aef0e14e42eaef3c1bedd2f8c9460e`
 
 ## 已完成
 
@@ -24,23 +24,28 @@
 - M4-02 — Character Growth：Review Approved / merged
   - checkpoint：`204d5e27da4d04dd3fe9ef79f52cc726b96de0a7`
   - CharacterProgressionService
-  - Character EXP / multi-level
-  - Foundation Growth
+  - Character EXP / multi-level / Foundation Growth
   - Lv.maximum overflow → Cultivation
   - Character Growth 自身 mutation rollback
   - 39 suites / 6335 assertions / 0 failures
+- M4-03 — Profession Growth + ResourceWallet：Review Approved / merged
+  - checkpoint：`1fc1dd9b22aef0e14e42eaef3c1bedd2f8c9460e`
+  - 指定 Profession progression mutation
+  - Profession EXP / multi-level / Lv.30 cap / discarded EXP
+  - Profession milestone crossing
+  - ResourceWallet / Gold
+  - 41 suites / 6470 assertions / 0 failures
 
 ## 当前下一步
 
-开始 **M4-03 — Profession Growth + ResourceWallet**。
+开始 **M4-04 — Reward Settlement**。
 
-M4-03 Review Approved 前，不提前实现 M4-04～M4-07。
+M4-04 Review Approved 前，不提前实现 M4-05～M4-07。
 
 M4 继续遵守 `docs/DECISIONS.md` D-020～D-024、M4 正式 Spec 与 Issue #5 的边界。
 
 ## M4 后续拆分
 
-- M4-03 — Profession Growth + ResourceWallet
 - M4-04 — Reward Settlement
 - M4-05 — Session Integration
 - M4-06 — Main UI
