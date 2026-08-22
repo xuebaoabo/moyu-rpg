@@ -17,6 +17,7 @@ func run() -> void:
 	_test_versions()
 	_test_content_counts_are_not_schema_constraints()
 	_test_stage_references_and_ranges()
+	_test_reward_policy()
 	_test_loot_quality_and_enemy_type_correspondence()
 	_test_affix_tiers_and_ranges()
 	_test_profession_modifiers_and_milestones()
@@ -77,6 +78,7 @@ func _test_content_counts_are_not_schema_constraints() -> void:
 			"exp_reward": 0,
 			"gold_reward": 0,
 			"cultivation_reward": 0,
+			"profession_exp_reward": 0,
 			"item_level_min": 49,
 			"item_level_max": 53,
 		}
@@ -142,7 +144,17 @@ func _test_stage_references_and_ranges() -> void:
 			"stage HP %d cannot form a living enemy" % hp_value
 		)
 
-	for field_id in ["atk", "def", "exp_reward", "gold_reward", "cultivation_reward"]:
+	var missing_profession_exp := _copy_configs()
+	_first_stage(missing_profession_exp).erase("profession_exp_reward")
+	_assert_invalid(
+		missing_profession_exp,
+		".profession_exp_reward: expected a number",
+		"stage profession EXP reward is required"
+	)
+
+	for field_id in [
+		"atk", "def", "exp_reward", "gold_reward", "cultivation_reward", "profession_exp_reward"
+	]:
 		var negative_value := _copy_configs()
 		_first_stage(negative_value)[field_id] = -1
 		_assert_invalid(
@@ -159,6 +171,19 @@ func _test_stage_references_and_ranges() -> void:
 			"stage %s remains legal at zero" % zero_allowed_field
 		)
 
+	for invalid_minimum in [-1, 1.5, "invalid"]:
+		var invalid_profession_minimum := _copy_configs()
+		var rewards: Dictionary = (
+			(invalid_profession_minimum["stages"] as Dictionary)["baseline_generation"]
+			as Dictionary
+		)["rewards"]
+		(rewards["profession_exp"] as Dictionary)["minimum"] = invalid_minimum
+		_assert_invalid(
+			invalid_profession_minimum,
+			"stages.baseline_generation.rewards.profession_exp.minimum:",
+			"profession EXP minimum must be a non-negative integer"
+		)
+
 	var reversed_item_level := _copy_configs()
 	_first_stage(reversed_item_level)["item_level_min"] = 4
 	_first_stage(reversed_item_level)["item_level_max"] = 3
@@ -166,6 +191,40 @@ func _test_stage_references_and_ranges() -> void:
 		reversed_item_level,
 		"item_level_min must not exceed item_level_max",
 		"stage ItemLevel minimum cannot exceed maximum"
+	)
+
+
+func _test_reward_policy() -> void:
+	var missing_rule := _copy_configs()
+	(missing_rule["reward_policy"] as Dictionary).erase("boss_first_progression_clear")
+	_assert_invalid(
+		missing_rule,
+		"reward_policy.boss_first_progression_clear: expected an object",
+		"reward policy requires the Boss first progression clear rule"
+	)
+
+	var non_numeric_multiplier := _copy_configs()
+	(
+		(non_numeric_multiplier["reward_policy"] as Dictionary)[
+			"boss_first_progression_clear"
+		] as Dictionary
+	)["character_exp_multiplier"] = "double"
+	_assert_invalid(
+		non_numeric_multiplier,
+		"character_exp_multiplier: expected a number",
+		"Boss first progression clear multiplier must be numeric"
+	)
+
+	var too_small_multiplier := _copy_configs()
+	(
+		(too_small_multiplier["reward_policy"] as Dictionary)[
+			"boss_first_progression_clear"
+		] as Dictionary
+	)["character_exp_multiplier"] = 0.99
+	_assert_invalid(
+		too_small_multiplier,
+		"character_exp_multiplier: must be at least 1",
+		"Boss first progression clear multiplier cannot reduce Character EXP"
 	)
 
 

@@ -13,6 +13,7 @@ const CONFIG_FILES := [
 	{ "id": "affixes", "file_name": "affixes.json" },
 	{ "id": "professions", "file_name": "professions.json" },
 	{ "id": "loot", "file_name": "loot.json" },
+	{ "id": "reward_policy", "file_name": "reward_policy.json" },
 	{ "id": "combat_runtime", "file_name": "combat_runtime.json" },
 	{ "id": "skills", "file_name": "skills.json" },
 	{ "id": "session_runtime", "file_name": "session_runtime.json" },

@@ -36,6 +36,7 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	var affixes := _as_dictionary(configs.get("affixes", {}))
 	var professions := _as_dictionary(configs.get("professions", {}))
 	var loot := _as_dictionary(configs.get("loot", {}))
+	var reward_policy := _as_dictionary(configs.get("reward_policy", {}))
 	var combat_runtime := _as_dictionary(configs.get("combat_runtime", {}))
 	var skills := _as_dictionary(configs.get("skills", {}))
 	var session_runtime := _as_dictionary(configs.get("session_runtime", {}))
@@ -47,6 +48,7 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	_validate_affixes(affixes, errors)
 	_validate_professions(professions, progression, errors)
 	_validate_loot(loot, errors)
+	_validate_reward_policy(reward_policy, errors)
 	_validate_combat_runtime(combat_runtime, errors)
 	_validate_skills(skills, professions, errors)
 	_validate_session_runtime(session_runtime, errors)
@@ -239,7 +241,12 @@ static func _validate_stages(config: Dictionary, errors: Array[String]) -> void:
 			errors.append("%s.enemy_type_id: unknown enemy type '%s'" % [path, enemy_type_id])
 		_require_positive_number(entry, "hp", path, errors)
 		for numeric_key in [
-			"atk", "def", "exp_reward", "gold_reward", "cultivation_reward"
+			"atk",
+			"def",
+			"exp_reward",
+			"gold_reward",
+			"cultivation_reward",
+			"profession_exp_reward",
 		]:
 			_require_non_negative_number(entry, numeric_key, path, errors)
 		for item_level_key in ["item_level_min", "item_level_max"]:
@@ -274,6 +281,14 @@ static func _validate_stage_generation(
 		var rule := _as_dictionary(rewards.get(reward_id, {}))
 		_require_non_negative_number(rule, "base", reward_path, errors)
 		_require_positive_number(rule, "growth", reward_path, errors)
+	var profession_exp := _as_dictionary(rewards.get("profession_exp", {}))
+	_require_integer_at_least(
+		profession_exp,
+		"minimum",
+		"stages.baseline_generation.rewards.profession_exp",
+		0,
+		errors
+	)
 	_require_dictionary(rewards, "cultivation", "stages.baseline_generation.rewards", errors)
 	var cultivation := _as_dictionary(rewards.get("cultivation", {}))
 	_require_non_negative_number(
@@ -301,6 +316,22 @@ static func _validate_stage_generation(
 		for key in ["hp", "atk", "def", "exp", "gold", "cultivation"]:
 			_require_non_negative_number(entry, key, path, errors)
 	return enemy_type_ids
+
+
+static func _validate_reward_policy(config: Dictionary, errors: Array[String]) -> void:
+	_require_dictionary(config, "boss_first_progression_clear", "reward_policy", errors)
+	var boss_first_progression_clear := _as_dictionary(
+		config.get("boss_first_progression_clear", {})
+	)
+	var path := "reward_policy.boss_first_progression_clear"
+	_require_number(
+		boss_first_progression_clear, "character_exp_multiplier", path, errors
+	)
+	if (
+		_is_number(boss_first_progression_clear.get("character_exp_multiplier"))
+		and float(boss_first_progression_clear["character_exp_multiplier"]) < 1.0
+	):
+		errors.append("%s.character_exp_multiplier: must be at least 1" % path)
 
 
 static func _validate_equipment_slots(config: Dictionary, errors: Array[String]) -> void:

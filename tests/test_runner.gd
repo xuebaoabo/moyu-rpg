@@ -3,6 +3,7 @@ extends SceneTree
 const SUITE_SCRIPTS := [
 	preload("res://tests/test_balance_repository.gd"),
 	preload("res://tests/test_balance_validator.gd"),
+	preload("res://tests/test_reward_models.gd"),
 	preload("res://tests/test_character_state.gd"),
 	preload("res://tests/test_stat_calculator.gd"),
 	preload("res://tests/test_progression_math.gd"),
@@ -48,7 +49,7 @@ func _initialize() -> void:
 func _run_all_tests() -> void:
 	var total_assertions := 0
 	var total_failures := 0
-	print("Moyu RPG M0 + M1 + M2 + M3-01 through M3-07 test run")
+	print("Moyu RPG M0 + M1 + M2 + M3 + M4-01 test run")
 	for suite_script in SUITE_SCRIPTS:
 		if not suite_script.can_instantiate():
 			total_failures += 1

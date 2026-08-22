@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "boss_first_progression_clear": {
+    "character_exp_multiplier": 2.0
+  }
+}

@@ -14,6 +14,7 @@ func run() -> void:
 	var professions_config: Dictionary = repository.get_config("professions")
 	var affixes_config: Dictionary = repository.get_config("affixes")
 	var loot_config: Dictionary = repository.get_config("loot")
+	var reward_policy_config: Dictionary = repository.get_config("reward_policy")
 	var combat_runtime_config: Dictionary = repository.get_config("combat_runtime")
 	var skills_config: Dictionary = repository.get_config("skills")
 	var session_runtime_config: Dictionary = repository.get_config("session_runtime")
@@ -37,6 +38,24 @@ func run() -> void:
 	assert_equal(repository.get_stage(50).get("hp"), 2662608, "stage 50 is available")
 	assert_equal(repository.get_stage(9).get("item_level_min"), 8, "elite item level minimum")
 	assert_equal(repository.get_stage(10).get("item_level_min"), 10, "boss item level minimum")
+	assert_equal(repository.get_stage(1).get("profession_exp_reward"), 3, "stage 1 profession EXP")
+	assert_equal(repository.get_stage(9).get("profession_exp_reward"), 4, "elite profession EXP has no type multiplier")
+	assert_equal(repository.get_stage(10).get("profession_exp_reward"), 5, "Boss profession EXP has no type multiplier")
+	assert_equal(repository.get_stage(50).get("profession_exp_reward"), 52, "stage 50 profession EXP")
+	assert_equal(
+		reward_policy_config.get("balance_version"),
+		"0.1.1",
+		"reward policy keeps the shared balance bundle version"
+	)
+	assert_approx(
+		float(
+			(reward_policy_config.get("boss_first_progression_clear", {}) as Dictionary).get(
+				"character_exp_multiplier", 0.0
+			)
+		),
+		2.0,
+		"Boss first progression clear Character EXP multiplier baseline"
+	)
 	assert_equal(combat_runtime_config.get("balance_version"), "0.1.1", "combat runtime keeps the balance bundle version")
 	assert_approx(float(combat_runtime_config.get("default_enemy_aps", 0.0)), 1.0, "M1 enemy APS baseline")
 	assert_approx(float(combat_runtime_config.get("max_battle_duration_seconds", 0.0)), 600.0, "M1 timeout baseline")
@@ -99,6 +118,21 @@ func run() -> void:
 		),
 		0.5,
 		"repository returns an isolated session runtime copy"
+	)
+	var copied_reward_policy := repository.get_config("reward_policy")
+	(copied_reward_policy["boss_first_progression_clear"] as Dictionary)[
+		"character_exp_multiplier"
+	] = 99.0
+	assert_approx(
+		float(
+			(
+				repository.get_config("reward_policy").get(
+					"boss_first_progression_clear", {}
+				) as Dictionary
+			).get("character_exp_multiplier", 0.0)
+		),
+		2.0,
+		"repository returns an isolated reward policy copy"
 	)
 	var invalid_repository = BalanceRepositoryScript.new()
 	assert_false(
@@ -166,6 +200,10 @@ func _assert_stage_baseline(stages_config: Dictionary, loot_config: Dictionary) 
 	for stage_value in stages_config.get("stages", []):
 		var stage: Dictionary = stage_value
 		var number := int(stage["number"])
+		assert_true(
+			stage.has("profession_exp_reward"),
+			"stage %d materializes profession EXP reward" % number
+		)
 		var type_id := String(stage["enemy_type_id"])
 		var multipliers: Dictionary = type_multipliers[type_id]
 		for stat_id in ["hp", "atk", "def"]:
@@ -196,6 +234,19 @@ func _assert_stage_baseline(stages_config: Dictionary, loot_config: Dictionary) 
 			stage["cultivation_reward"],
 			base_cultivation * int(multipliers["cultivation"]),
 			"stage %d cultivation matches baseline formula" % number
+		)
+		var profession_exp_rule: Dictionary = reward_rules["profession_exp"]
+		var expected_profession_exp := maxi(
+			int(profession_exp_rule["minimum"]),
+			floori(
+				float(profession_exp_rule["base"])
+				* pow(float(profession_exp_rule["growth"]), float(number - 1))
+			)
+		)
+		assert_equal(
+			stage["profession_exp_reward"],
+			expected_profession_exp,
+			"stage %d profession EXP matches the unmultiplied baseline formula" % number
 		)
 		var offsets: Dictionary = item_offsets[type_id]
 		assert_equal(
