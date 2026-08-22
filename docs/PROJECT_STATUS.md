@@ -55,12 +55,12 @@ M3 历史真相源：
 M4 当前跟踪：
 
 - M4 正式规格：`docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
-- 状态：**Design Review Approved / Final**
+- GitHub Issue #5：`M4: 战斗奖励与角色成长闭环`
+- 状态：**Design Review Approved / Final；Issue Open / Ready for implementation**
 - 范围：战斗胜利 → 角色经验 / 修为 / 金币 / 职业经验 → 角色 / 职业成长 → UI 反馈 → 下一 encounter 使用新成长状态
 - 实施拆分：M4-01～M4-07
-- M4 Issue：尚未创建
 - M4 runtime：尚未开始实现
-- 当前下一阶段：完成 M4 项目文档同步后，建立 M4 跟踪 Issue，再进入 M4-01
+- 当前下一阶段：M4-01 Reward 数据契约
 
 若本文件与正式设计文档冲突，以正式设计文档为准；本文件只负责状态导航。
 
@@ -354,12 +354,13 @@ M3-01～M3-07 已全部 Approved / merged。
 
 ## 7. M4：战斗奖励与角色成长闭环
 
-状态：**Design Review Approved / Final；runtime 尚未开始实现**
+状态：**Design Review Approved / Final；Issue #5 Open / Ready for implementation；runtime 尚未开始实现**
 
-正式设计：
+正式设计与跟踪：
 
 - `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
 - `docs/DECISIONS.md` D-020～D-024
+- GitHub Issue #5：`M4: 战斗奖励与角色成长闭环`
 
 M4 已冻结的核心方向：
 
@@ -390,7 +391,7 @@ M4 已冻结的核心方向：
 
 M4 从此采用风险分级验证：低风险展示改动只做针对性验证 / 必要 smoke；中风险逻辑做相关 unit / integration；Session / snapshot / RNG / settlement timing 等高风险边界做跨系统回归；M4-07 再执行正式完整回归。
 
-当前尚未创建 M4 GitHub Issue，也尚未开始 M4-01 代码实现。
+当前尚未开始 M4-01 代码实现。
 
 ---
 
@@ -411,8 +412,9 @@ M4 从此采用风险分级验证：低风险展示改动只做针对性验证 /
 - Alpha modal UI polish commit `fc54af4...`
 - M4 正式规格 `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
 - M4 长期架构决策 D-020～D-024
+- M4 GitHub 跟踪 Issue #5
 
-M3-01～M3-07 已全部进入 `main`，M3 状态为 **Completed**。M4 当前仅完成设计与项目文档正式化，尚未进入 runtime 实现。
+M3-01～M3-07 已全部进入 `main`，M3 状态为 **Completed**。M4 当前完成设计、项目文档正式化和 Issue 建立，尚未进入 runtime 实现。
 
 Review patch 只作为本地审查产物，不属于正式提交。
 
@@ -432,8 +434,9 @@ Review patch 只作为本地审查产物，不属于正式提交。
 - M3-06：**Approved / merged**
 - M3-07：**Approved / merged**
 - M4 Design：**Review Approved / Final**
+- M4 Issue：**#5 Open / Ready for implementation**
 - M4 runtime：**Not Started**
-- 当前下一阶段：**建立 M4 跟踪 Issue，随后进入 M4-01 Reward 数据契约**
+- 当前下一阶段：**M4-01 Reward 数据契约**
 
 M4 必须继续遵守：
 
