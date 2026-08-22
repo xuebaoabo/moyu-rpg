@@ -1,10 +1,10 @@
 # 《摸鱼修炼录》项目设计文档（GDD）
 
-**文档版本：v0.1.4**
+**文档版本：v0.1.5**
 
 **基线日期：2026-08-22**
 
-**状态：M5 境界突破规则基线**
+**状态：M6 装备精华、分解与槽位强化规则基线**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -420,7 +420,14 @@ active battle 中发起 eligible 突破只登记 pending intent，不改变当�
 | 聚气境 | 职业专精预览、第二技能槽 |
 | 筑基境 | 传奇规则词条、套装预览 |
 
-M5 只负责角色正式到达新境界；上表尚未实现的系统由后续里程碑独立接入，不因突破完成而自动视为已实现。
+从 M6 起，realm-gated feature 使用统一数据驱动 Feature Unlock Resolver，`global_layer` 继续作为境界权威；业务系统、正式 UI 与 Debug 不得分别硬编码大境界名称判断。
+
+M6 正式接入：
+
+- `slot_enhancement`：炼体境一层解锁；
+- `auto_salvage`：炼体境一层解锁。
+
+达到炼体境只意味着以上功能变为可用，不会自动执行强化，也不会自动开启 Auto Salvage 设置。聚气境、筑基境表中的第二技能、职业专精、传奇规则词条与套装等仍需后续独立里程碑实现，不能因为 Feature Unlock Resolver 已存在就视为已完成。
 
 ---
 
@@ -614,33 +621,56 @@ Boss：
 
 # 20. 自动分解
 
-玩家可设置：自动分解普通、自动分解稀有、自动分解低 Item Level、保留传奇、保留未解锁图鉴、保留 Build 候选。
+长期目标仍是让玩家可配置：自动分解普通、自动分解稀有、自动分解低 Item Level、保留传奇、保留未解锁图鉴、保留 Build 候选；自动整理最终可扩展为“强烈推荐 / Build 候选 / 收藏价值 / 自动分解”。
 
-自动整理结果：强烈推荐 / Build 候选 / 收藏价值 / 自动分解。
+但 M6 Auto Salvage V1 采用保守安全策略，不提前实现完整装备评分：
 
-目标：离线回来即使获得 1000 件装备，玩家真正需要手动查看的装备不超过 10 件。
+- 只有进入炼体境、`auto_salvage` feature 解锁后才可开启；
+- 第一版设置只有“安全自动分解普通装备”；
+- 只检查本次刚刚完整生成并正式进入 Inventory 的新掉落；
+- 只自动分解 Common；Rare / Epic / Legendary 一律保留；
+- 对应槽必须当前已有装备；
+- candidate 的全部正式 raw main stat 都必须 `<=` 当前同槽已装备物品对应 main stat，且不存在任何一项更高；
+- slot 为空、数据无法确定或任一主属性更高时一律保留；
+- 开启功能不扫描历史 Inventory。
+
+Auto Salvage 必须发生在 LootGenerator / EquipmentGenerator 完整消耗既有 Loot RNG、EquipmentInstance 已生成并进入 Inventory 之后，因此打开或关闭自动分解不得改变同 seed 的装备生成序列。
+
+自动分解失败时优先保护玩家所有权：装备继续保留在 Inventory，Equipment Essence 不增加，不回滚已经合法完成的 battle reward、Loot 或 Stage progression，也不因此把整个 BattleSession 切换为 technical stop。
+
+长期目标仍然是：离线回来即使获得 1000 件装备，玩家真正需要手动查看的装备不超过 10 件。Rare+、低 ItemLevel、收藏与 Build 候选等智能规则必须等正式 Equipment Recommendation / Collection 设计后再扩展。
 
 ---
 
 # 21. 装备强化：槽位永久强化
 
-装备本体不承担永久强化等级。
+装备本体不承担永久强化等级，强化绑定永久槽位。
 
 例如：`武器槽强化 +17`
 
-无论换什么武器，该强化继续存在。
+无论换什么武器，该强化继续存在；空槽也允许提前强化。
+
+M6 正式使用独立 `SlotEnhancementState` 保存八槽强化等级，作为 production 唯一真相源。历史 `CharacterState.slot_enhancement_levels` 从 M6 起只属于 legacy placeholder，不参与正式属性计算，也不与新状态双向同步。
 
 首版槽位强化：`+0 ～ +50`
 
-每级：`该槽装备基础属性 +2%`
+强化倍率：
 
-每 +10 级额外：`该槽装备基础属性 +5%`
+`SlotEnhanceMultiplier = 1 + 0.02 × EnhanceLevel + 0.05 × floor(EnhanceLevel / 10)`
 
-强化 100% 成功，无失败、无掉级、无碎装。
+其语义只作用于当前该槽 EquipmentInstance 已生成的 `main_stats`；ordinary affix、角色 permanent foundation、职业修正和其它非装备主属性来源不乘该倍率。
 
-强化成本：
+强化成本从当前等级 `N` 升到 `N + 1` 时计算：
 
-`GoldCost = floor(100 × 1.18^EnhanceLevel)`
+`GoldCost = floor(100 × 1.18^N)`
+
+`EssenceCost = ceil(2 × 1.12^N)`
+
+Gold + Equipment Essence + SlotEnhancementState level increment 必须作为一个逻辑原子事务提交，不能顺序扣资源后留下半完成状态。
+
+强化 100% 成功，0 RNG，无失败、无掉级、无碎装。炼体境一层通过统一 Feature Unlock Resolver 解锁 `slot_enhancement`。
+
+active battle 中可以完成长期槽位强化事务，但当前 CombatState 快照不被反向修改；新的强化属性从下一 encounter preflight 开始生效。
 
 ---
 
@@ -654,6 +684,19 @@ Boss：
 4. 职业经验 —— 职业成长
 5. Boss 核心 —— 大境界/关键系统；属于确定性 stackable progression material，不属于装备 Loot
 
+Equipment Essence 在 M6 正式作为 `equipment_essence` stackable material 进入既有 ResourceWallet，不新增独立 EssenceWallet，也不并入 CharacterState。
+
+装备手动分解作为基础 Inventory 管理能力可在炼体境前使用；炼体境解锁的是 Auto Salvage 与 Slot Enhancement。正式分解收益数据驱动：
+
+| 品质 | Equipment Essence |
+|---|---:|
+| Common / 普通 | 1 |
+| Rare / 稀有 | 3 |
+| Epic / 史诗 | 12 |
+| Legendary / 传奇 | 50 |
+
+手动单件 / 批量分解是 0 RNG 的 `EquipmentInventory ownership → ResourceWallet Equipment Essence` 原子转换。Batch 任一 ownership、duplicate、配置、Wallet overflow 或 commit 条件失败时必须整批保持 / 恢复调用前状态；不能出现装备已消失但精华未到账，或只分解一部分的状态。已装备物品必须先卸下回 Inventory 才能分解；正式 UI 对 Epic / Legendary 提供二次确认。
+
 M5 Alpha 首轮 Boss Core progression mapping：
 
 - Stage 10 Boss first progression clear → `body_refinement_core` ×1
@@ -662,7 +705,7 @@ M5 Alpha 首轮 Boss Core progression mapping：
 
 重复击杀已正式通关 Boss 不重复获得对应 Core。Boss Core grant 0 RNG，不进入 LootGenerator；具体 Stage / resource 映射必须数据驱动。
 
-Gold 与 Boss Core 等玩家资源由独立 ResourceWallet 持有。跨多个 Wallet 资源的正式结算必须 all-or-nothing，不能依靠顺序执行多个 add/spend 调用制造部分提交风险。
+Gold、Equipment Essence 与 Boss Core 等玩家经济 / 材料资源统一由独立 ResourceWallet 持有。跨多个 Wallet 资源的正式结算必须 all-or-nothing，不能依靠顺序执行多个 add/spend 调用制造部分提交风险。
 
 ---
 
@@ -779,13 +822,15 @@ M1 运行时由 StageRepository 直接读取 `stages.json`，再由 EnemyFactory
 
 # 31. 下一批待定设计
 
-1. 自动装备推荐评分算法
+1. 自动装备推荐 / Build 候选评分算法
 2. Boss 评分算法
 3. 存档 JSON Schema
 4. 离线快速结算正式契约
 5. 闭关系统正式契约
-6. 装备强化 / 自动分解里程碑范围
-7. 高境界功能解锁的实际接入顺序
+6. Rare+、低 ItemLevel、收藏 / 锁定等高级自动分解规则
+7. 聚气境 / 筑基境后续功能的实际 runtime 接入顺序（第二技能、职业专精、Legendary Rule、套装等）
+
+M6 已正式冻结“炼体境 → 槽位强化 / Safe Auto Salvage V1”的首批功能解锁，因此“装备强化 / 自动分解里程碑范围”不再属于待定项；高级自动整理仍需未来独立设计。
 
 ---
 
