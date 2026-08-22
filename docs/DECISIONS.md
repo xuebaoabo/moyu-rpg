@@ -389,3 +389,67 @@ Encounter metadata 必须保存 profession_id / level snapshot；CharacterState 
 
 ### 影响
 后续 ChatGPT / Codex 不得把“完整审计 + 全量回归”作为每次改动的固定仪式；必须根据改动风险选择验证范围，并在里程碑收尾阶段集中执行完整回归。
+
+---
+
+## D-025：突破需求是实际消费，超额修为保留，永久根基不回退
+
+**日期：2026-08-22**  
+**状态：已采纳**
+
+### 决策
+小层突破与大境界突破成功时，必须实际扣除本次所需修为；超出需求的修为继续保留。大境界突破同时消费配置要求的 Boss Core。突破只重置当前境界层的 `level` 与 `current_exp`，不得删除已经沉淀的 foundation、Profession progression、Equipment 等长期成长。
+
+### 原因
+如果修为只作为门槛而不消费，玩家可以在某一层长期囤积修为并连续穿透后续多个境界层，破坏 Balance v0.1.1“每一层都是中期成长阶段”的节奏；如果突破清除永久根基，又会违背长期成长与 D-010。
+
+### 影响
+M5 Breakthrough transaction 必须把 cultivation spend 与大境界 material spend 原子化；成功后 `cultivation_after = cultivation_before - requirement`，并将下一层等级重置为正式最小等级、当前经验清零。
+
+---
+
+## D-026：突破准备度是派生视图，不新增第四种持久化成长资源
+
+**日期：2026-08-22**  
+**状态：已采纳**
+
+### 决策
+Alpha v0.1 的 Breakthrough Readiness 由当前等级、修为和所需材料完成度实时派生，范围 0～100%；不在 CharacterState 或 ResourceWallet 中保存、累积或消费独立 `breakthrough_readiness`。
+
+### 原因
+当前正式突破已经有 Lv.100、Cultivation 与 Boss Core 三类明确门槛。此时再增加一条需要单独挂机的准备度资源，会重复制造 grind，并引入获得速度、离线结算、重置规则等一整套尚无必要的新经济。
+
+### 影响
+Readiness 必须 deterministic、0 RNG，并与具体 blocker 同时展示；只有所有 required component 都满足时才能为 100%。未来如试玩证明需要独立准备系统，必须另行设计并记录新的结构性决策。
+
+---
+
+## D-027：Boss Core 是确定性首通成长材料，不进入 Equipment Loot RNG
+
+**日期：2026-08-22**  
+**状态：已采纳**
+
+### 决策
+Boss Core 定义为 stackable progression material。Alpha 首轮由指定关键 Boss 的 first progression clear 固定发放，并由大境界突破消费。Boss Core 不属于 EquipmentInstance，不进入 LootGenerator，不使用 Combat / Session / Loot RNG。其玩家资源所有权由 ResourceWallet 的材料能力承载。
+
+### 原因
+Boss Core 是大境界资格材料而不是随机装备。若把它并入 M3 Loot 链，会把确定性长期进度与装备随机流耦合，并可能因新增 roll 改变已冻结的 Loot RNG 序列。
+
+### 影响
+M5 扩展现有 Reward Settlement，使关键 Boss Core 与 Character EXP / Cultivation / Gold / Profession EXP 一起通过原子 reward plan/commit；重复刷取已通关 Boss 不重复获得 Core。Stage 与 Core 的映射必须数据驱动。
+
+---
+
+## D-028：active battle 中的突破只登记意图，并在下一 encounter preflight 前提交
+
+**日期：2026-08-22**  
+**状态：已采纳**
+
+### 决策
+玩家在 active battle 中发起突破时不得立即修改 CharacterState，只登记幂等的 pending breakthrough intent。上一 encounter 的 CombatResult、M4 Reward Settlement、Stage progression 与既有 intermission / revive 流程先按原规则完成；真正突破在下一 encounter preflight 之前的最后一个长期状态安全边界重新校验并原子提交。
+
+### 原因
+立即突破会让进行中的旧 CombatState 与已经改变的长期境界并存，并可能让 M4 奖励结算在错误层级上解释。反过来，如果把可选突破塞进战斗奖励事务，又会让一次突破失败反向影响已经合法获得的奖励或关卡进度。
+
+### 影响
+当前 CombatState 永远不受突破反向修改；large delta 也不得越过 pending boundary 先创建下一场。正常资格不足只拒绝突破、不 technical stop；已通过资格后发生内部 mutation / rollback 一致性错误时必须阻止创建下一 encounter，但不得撤销此前已经合法完成的 battle reward / stage progression。
