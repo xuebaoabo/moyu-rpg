@@ -43,6 +43,9 @@ const CharacterProgressionServiceScript = preload(
 	"res://scripts/reward/character_progression_service.gd"
 )
 const ResourceWalletScript = preload("res://scripts/reward/resource_wallet.gd")
+const BreakthroughServiceScript = preload(
+	"res://scripts/cultivation/breakthrough_service.gd"
+)
 const ProgressionMathScript = preload("res://scripts/core/progression_math.gd")
 const LootGeneratorScript = preload("res://scripts/loot/loot_generator.gd")
 const LootInventoryCollectorScript = preload(
@@ -127,6 +130,7 @@ var _progression_math
 var _character_progression_service
 var _battle_reward_resolver
 var _battle_reward_settlement_service
+var _breakthrough_service
 var _root_loot_seed_stream
 var _loot_repository
 var _loot_generator
@@ -334,6 +338,7 @@ func _initialize_runtime() -> bool:
 		_character_progression_service,
 		_resource_wallet,
 	)
+	_breakthrough_service = BreakthroughServiceScript.new(_progression_config)
 	_session_controller = BattleSessionControllerScript.new(
 		{
 			"character_state": _character_state,
@@ -348,6 +353,8 @@ func _initialize_runtime() -> bool:
 			"equipment_loadout": _equipment_loadout,
 			"equipment_stat_aggregator": _equipment_stat_aggregator,
 			"reward_settlement_service": _battle_reward_settlement_service,
+			"breakthrough_service": _breakthrough_service,
+			"resource_wallet": _resource_wallet,
 		}
 	)
 	_loot_repository = LootRepositoryScript.new(_loot_config)
@@ -452,6 +459,7 @@ func _initialize_from_overrides() -> bool:
 	_battle_reward_settlement_service = _dependency_overrides.get(
 		"battle_reward_settlement_service"
 	)
+	_breakthrough_service = _dependency_overrides.get("breakthrough_service")
 	_root_loot_seed_stream = _dependency_overrides.get("root_loot_seed_stream")
 	_loot_repository = _dependency_overrides.get("loot_repository")
 	_loot_generator = _dependency_overrides.get("loot_generator")
@@ -513,6 +521,20 @@ func _validate_runtime_dependencies() -> bool:
 	if provided_m4_dependency_count == m4_dependencies.size():
 		if not _validate_m4_runtime_dependencies():
 			return false
+	if (
+		_dependency_overrides.is_empty()
+		or _breakthrough_service != null
+	):
+		if (
+			not _object_has_method(
+				_breakthrough_service, "evaluate_breakthrough"
+			)
+			or not _object_has_method(
+				_breakthrough_service, "attempt_breakthrough"
+			)
+		):
+			_initialization_error = "MainController M5 Breakthrough 运行依赖无效"
+			return false
 	var has_equipment_loadout := _equipment_loadout != null
 	var has_equipment_aggregator := _equipment_stat_aggregator != null
 	if has_equipment_loadout != has_equipment_aggregator:
@@ -560,6 +582,8 @@ func _validate_runtime_dependencies() -> bool:
 		"can_request_profession_change",
 		"request_profession_change",
 		"continue_challenge",
+		"evaluate_breakthrough",
+		"request_breakthrough",
 		"get_state",
 		"get_current_combat_state",
 		"drain_pending_combat_events",

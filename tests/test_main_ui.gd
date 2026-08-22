@@ -84,6 +84,19 @@ class FakeSessionController:
 			) + 1
 		return true
 
+	func evaluate_breakthrough() -> Dictionary:
+		return {}
+
+	func request_breakthrough() -> Dictionary:
+		return {
+			"accepted": false,
+			"pending": false,
+			"immediate": false,
+			"idempotent": false,
+			"evaluation": {},
+			"result": {},
+		}
+
 	func can_request_profession_change() -> bool:
 		var phase_id := String(state.get("phase", ""))
 		if phase_id == "technical_stop":
@@ -252,6 +265,21 @@ func _test_real_main_controller_initialization_smoke() -> void:
 	assert_true(main.is_runtime_ready(), "real MainController initializes formal dependencies")
 	assert_equal(main.get_initialization_error(), "", "real initialization has no error")
 	assert_true(main.get("_resource_wallet") != null, "real Main holds ResourceWallet")
+	assert_true(main.get("_breakthrough_service") != null, "real Main holds BreakthroughService")
+	assert_true(
+		is_same(
+			main.get("_session_controller").get("_resource_wallet"),
+			main.get("_resource_wallet"),
+		),
+		"production Session and Reward composition share one ResourceWallet",
+	)
+	assert_true(
+		is_same(
+			main.get("_session_controller").get("_breakthrough_service"),
+			main.get("_breakthrough_service"),
+		),
+		"production Session receives the formal BreakthroughService",
+	)
 	assert_true(main.get("_resource_wallet").is_valid(), "production ResourceWallet accepts resources config")
 	assert_equal(
 		main.get("_resource_wallet").materials_snapshot(),

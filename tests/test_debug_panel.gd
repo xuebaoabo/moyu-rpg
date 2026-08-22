@@ -73,6 +73,12 @@ class FakeLiveSession:
 	func continue_challenge() -> bool:
 		return false
 
+	func evaluate_breakthrough() -> Dictionary:
+		return {}
+
+	func request_breakthrough() -> Dictionary:
+		return {}
+
 	func can_request_profession_change() -> bool:
 		return String(state.get("phase", "")) != "technical_stop"
 

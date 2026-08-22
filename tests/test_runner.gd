@@ -25,6 +25,7 @@ const SUITE_SCRIPTS := [
 	preload("res://tests/test_battle_session_progression.gd"),
 	preload("res://tests/test_battle_session_profession.gd"),
 	preload("res://tests/test_battle_session_reward_integration.gd"),
+	preload("res://tests/test_battle_session_breakthrough.gd"),
 	preload("res://tests/test_combat_log_formatter.gd"),
 	preload("res://tests/test_main_ui.gd"),
 	preload("res://tests/test_debug_character_builder.gd"),
@@ -57,7 +58,7 @@ func _initialize() -> void:
 func _run_all_tests() -> void:
 	var total_assertions := 0
 	var total_failures := 0
-	print("Moyu RPG M0 + M1 + M2 + M3 + M4 + M5-01 through M5-04 test run")
+	print("Moyu RPG M0 + M1 + M2 + M3 + M4 + M5-01 through M5-05 test run")
 	for suite_script in SUITE_SCRIPTS:
 		if not suite_script.can_instantiate():
 			total_failures += 1

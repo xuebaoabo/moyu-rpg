@@ -100,6 +100,12 @@ class FakeRuntimeSession:
 	func continue_challenge() -> bool:
 		return false
 
+	func evaluate_breakthrough() -> Dictionary:
+		return {}
+
+	func request_breakthrough() -> Dictionary:
+		return {}
+
 	func get_state() -> Dictionary:
 		return state.duplicate(true)
 

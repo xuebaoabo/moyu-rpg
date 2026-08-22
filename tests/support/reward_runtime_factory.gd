@@ -11,6 +11,9 @@ const CharacterProgressionServiceScript = preload(
 	"res://scripts/reward/character_progression_service.gd"
 )
 const ResourceWalletScript = preload("res://scripts/reward/resource_wallet.gd")
+const BreakthroughServiceScript = preload(
+	"res://scripts/cultivation/breakthrough_service.gd"
+)
 
 
 static func create(configs: Dictionary, wallet_override = null) -> Dictionary:
@@ -32,11 +35,15 @@ static func create(configs: Dictionary, wallet_override = null) -> Dictionary:
 		progression_service,
 		wallet,
 	)
+	var breakthrough_service = BreakthroughServiceScript.new(
+		configs.get("progression", {})
+	)
 	return {
 		"wallet": wallet,
 		"progression_service": progression_service,
 		"resolver": resolver,
 		"settlement_service": settlement_service,
+		"breakthrough_service": breakthrough_service,
 	}
 
 

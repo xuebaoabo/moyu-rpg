@@ -32,6 +32,10 @@ const REASON_INVALID_REWARD_SETTLEMENT_DEPENDENCY := (
 	"invalid_reward_settlement_dependency"
 )
 const REASON_REWARD_SETTLEMENT_FAILED := "reward_settlement_failed"
+const REASON_INVALID_BREAKTHROUGH_DEPENDENCY := (
+	"invalid_breakthrough_dependency"
+)
+const REASON_BREAKTHROUGH_FAILED := "breakthrough_transaction_failed"
 
 const ENEMY_TYPE_NORMAL := "normal"
 const ENEMY_TYPE_ELITE := "elite"
@@ -46,6 +50,8 @@ var _session_rng
 var _equipment_loadout
 var _equipment_stat_aggregator
 var _reward_settlement_service
+var _breakthrough_service
+var _resource_wallet
 var _core_stats_config: Dictionary = {}
 var _professions_config: Dictionary = {}
 var _combat_runtime_config: Dictionary = {}
@@ -76,6 +82,8 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_equipment_loadout = dependencies.get("equipment_loadout")
 	_equipment_stat_aggregator = dependencies.get("equipment_stat_aggregator")
 	_reward_settlement_service = dependencies.get("reward_settlement_service")
+	_breakthrough_service = dependencies.get("breakthrough_service")
+	_resource_wallet = dependencies.get("resource_wallet")
 	_core_stats_config = _dictionary_copy(dependencies.get("core_stats"))
 	_professions_config = _dictionary_copy(dependencies.get("professions"))
 	_combat_runtime_config = _dictionary_copy(dependencies.get("combat_runtime"))
@@ -206,6 +214,106 @@ func has_active_battle() -> bool:
 	)
 
 
+func evaluate_breakthrough() -> Dictionary:
+	if not _valid_breakthrough_dependencies():
+		return {}
+	var evaluation = _breakthrough_service.call(
+		"evaluate_breakthrough", _character_state, _resource_wallet
+	)
+	if not _object_has_method(evaluation, "to_dictionary"):
+		return {}
+	return _dictionary_copy(evaluation.call("to_dictionary"))
+
+
+func request_breakthrough() -> Dictionary:
+	if _state.phase == BattleSessionStateScript.PHASE_TECHNICAL_STOP:
+		return _breakthrough_request_response(
+			false,
+			not _state.pending_breakthrough.is_empty(),
+			false,
+			false,
+			{},
+			{
+				"status": "technical_failure",
+				"error": _state.technical_stop_reason,
+			},
+		)
+	if not _state.pending_breakthrough.is_empty():
+		return _breakthrough_request_response(
+			true,
+			true,
+			false,
+			true,
+			{},
+			{},
+		)
+	if not _valid_breakthrough_dependencies():
+		var dependency_failure := {
+			"status": "technical_failure",
+			"error": REASON_INVALID_BREAKTHROUGH_DEPENDENCY,
+			"evaluation": {},
+		}
+		_state.last_breakthrough_result = dependency_failure.duplicate(true)
+		_append_breakthrough_rejected_event(dependency_failure, false)
+		_enter_technical_stop(REASON_INVALID_BREAKTHROUGH_DEPENDENCY)
+		return _breakthrough_request_response(
+			false, false, false, false, {}, dependency_failure
+		)
+
+	var evaluation := evaluate_breakthrough()
+	if evaluation.is_empty():
+		var evaluation_failure := {
+			"status": "technical_failure",
+			"error": REASON_INVALID_BREAKTHROUGH_DEPENDENCY,
+			"evaluation": {},
+		}
+		_state.last_breakthrough_result = evaluation_failure.duplicate(true)
+		_append_breakthrough_rejected_event(evaluation_failure, false)
+		_enter_technical_stop(REASON_INVALID_BREAKTHROUGH_DEPENDENCY)
+		return _breakthrough_request_response(
+			false, false, false, false, {}, evaluation_failure
+		)
+
+	var defer_to_boundary := has_active_battle() or _is_advancing
+	_state.append_event(
+		"breakthrough_requested",
+		{
+			"pending": defer_to_boundary and bool(evaluation.get("is_eligible", false)),
+			"immediate": not defer_to_boundary,
+			"eligible_at_request": bool(evaluation.get("is_eligible", false)),
+			"readiness_at_request": int(evaluation.get("readiness_percent", 0)),
+			"evaluation": evaluation.duplicate(true),
+		},
+	)
+	if defer_to_boundary and bool(evaluation.get("is_eligible", false)):
+		_state.pending_breakthrough = {
+			"requested": true,
+			"requested_phase": _state.phase,
+			"requested_session_time": _state.session_time,
+			"request_event_sequence": _state.session_event_sequence,
+		}
+		return _breakthrough_request_response(
+			true, true, false, false, evaluation, {}
+		)
+
+	var result_snapshot := _attempt_breakthrough_snapshot()
+	if result_snapshot.is_empty():
+		result_snapshot = {
+			"status": "technical_failure",
+			"error": REASON_INVALID_BREAKTHROUGH_DEPENDENCY,
+			"evaluation": evaluation.duplicate(true),
+		}
+	var outcome := _apply_breakthrough_result(result_snapshot, false)
+	return _breakthrough_request_response(
+		bool(outcome.get("success", false)),
+		false,
+		not defer_to_boundary,
+		false,
+		evaluation,
+		result_snapshot,
+	)
+
+
 func debug_set_stage(stage_number: int) -> bool:
 	if (
 		_is_advancing
@@ -328,8 +436,162 @@ func continue_challenge() -> bool:
 	return true
 
 
+func _process_pending_breakthrough_boundary() -> bool:
+	if _state.pending_breakthrough.is_empty():
+		return true
+	if not _valid_breakthrough_dependencies():
+		var dependency_failure := {
+			"status": "technical_failure",
+			"error": REASON_INVALID_BREAKTHROUGH_DEPENDENCY,
+			"evaluation": {},
+		}
+		_apply_breakthrough_result(dependency_failure, true)
+		return false
+
+	var boundary_evaluation := evaluate_breakthrough()
+	if boundary_evaluation.is_empty():
+		var evaluation_failure := {
+			"status": "technical_failure",
+			"error": REASON_INVALID_BREAKTHROUGH_DEPENDENCY,
+			"evaluation": {},
+		}
+		_apply_breakthrough_result(evaluation_failure, true)
+		return false
+	var result_snapshot := _attempt_breakthrough_snapshot()
+	if result_snapshot.is_empty():
+		result_snapshot = {
+			"status": "technical_failure",
+			"error": REASON_INVALID_BREAKTHROUGH_DEPENDENCY,
+			"evaluation": boundary_evaluation.duplicate(true),
+		}
+	var outcome := _apply_breakthrough_result(result_snapshot, true)
+	return not bool(outcome.get("technical_failure", true))
+
+
+func _attempt_breakthrough_snapshot() -> Dictionary:
+	if not _valid_breakthrough_dependencies():
+		return {}
+	var result = _breakthrough_service.call(
+		"attempt_breakthrough", _character_state, _resource_wallet
+	)
+	if not _object_has_method(result, "to_dictionary"):
+		return {}
+	return _dictionary_copy(result.call("to_dictionary"))
+
+
+func _apply_breakthrough_result(
+	result_snapshot: Dictionary,
+	from_pending_boundary: bool
+) -> Dictionary:
+	var status := String(result_snapshot.get("status", ""))
+	if (
+		status not in ["success", "gameplay_rejection", "technical_failure"]
+		or typeof(result_snapshot.get("evaluation")) != TYPE_DICTIONARY
+	):
+		result_snapshot = {
+			"status": "technical_failure",
+			"error": REASON_INVALID_BREAKTHROUGH_DEPENDENCY,
+			"evaluation": {},
+		}
+		status = "technical_failure"
+	_state.last_breakthrough_result = result_snapshot.duplicate(true)
+	if status == "success":
+		if from_pending_boundary:
+			_state.pending_breakthrough = {}
+		_append_breakthrough_succeeded_event(result_snapshot)
+		return {
+			"success": true,
+			"gameplay_rejection": false,
+			"technical_failure": false,
+		}
+	if status == "gameplay_rejection":
+		if from_pending_boundary:
+			_state.pending_breakthrough = {}
+		_append_breakthrough_rejected_event(result_snapshot, false)
+		return {
+			"success": false,
+			"gameplay_rejection": true,
+			"technical_failure": false,
+		}
+	_append_breakthrough_rejected_event(
+		result_snapshot,
+		from_pending_boundary and not _state.pending_breakthrough.is_empty(),
+	)
+	_enter_technical_stop(REASON_BREAKTHROUGH_FAILED)
+	return {
+		"success": false,
+		"gameplay_rejection": false,
+		"technical_failure": true,
+	}
+
+
+func _append_breakthrough_succeeded_event(result_snapshot: Dictionary) -> void:
+	var evaluation := _dictionary_copy(result_snapshot.get("evaluation"))
+	_state.append_event(
+		"breakthrough_succeeded",
+		{
+			"kind": String(evaluation.get("breakthrough_kind", "")),
+			"source_global_layer": int(evaluation.get("source_global_layer", 0)),
+			"target_global_layer": int(evaluation.get("target_global_layer", 0)),
+			"source_major_realm": String(evaluation.get("source_major_realm", "")),
+			"source_minor_layer": int(evaluation.get("source_minor_layer", 0)),
+			"target_major_realm": String(evaluation.get("target_major_realm", "")),
+			"target_minor_layer": int(evaluation.get("target_minor_layer", 0)),
+			"cultivation_spent": int(result_snapshot.get("cultivation_spent", 0)),
+			"cultivation_after": int(result_snapshot.get("cultivation_after", 0)),
+			"materials_spent": _dictionary_copy(result_snapshot.get("materials_spent")),
+			"readiness_before": int(evaluation.get("readiness_percent", 0)),
+			"result": result_snapshot.duplicate(true),
+		},
+	)
+
+
+func _append_breakthrough_rejected_event(
+	result_snapshot: Dictionary,
+	pending_retained: bool
+) -> void:
+	var evaluation := _dictionary_copy(result_snapshot.get("evaluation"))
+	var blockers_value: Variant = evaluation.get("blockers", [])
+	var blockers: Array = (
+		(blockers_value as Array).duplicate(true)
+		if typeof(blockers_value) == TYPE_ARRAY
+		else []
+	)
+	_state.append_event(
+		"breakthrough_rejected",
+		{
+			"status": String(result_snapshot.get("status", "")),
+			"error": String(result_snapshot.get("error", "")),
+			"blockers": blockers,
+			"evaluation": evaluation,
+			"result": result_snapshot.duplicate(true),
+			"pending_retained": pending_retained,
+		},
+	)
+
+
+static func _breakthrough_request_response(
+	accepted: bool,
+	pending: bool,
+	immediate: bool,
+	idempotent: bool,
+	evaluation: Dictionary,
+	result: Dictionary
+) -> Dictionary:
+	return {
+		"accepted": accepted,
+		"pending": pending,
+		"immediate": immediate,
+		"idempotent": idempotent,
+		"evaluation": evaluation.duplicate(true),
+		"result": result.duplicate(true),
+	}
+
+
 func _start_next_encounter() -> bool:
 	if not _reserve_advance_transition():
+		return false
+	if not _process_pending_breakthrough_boundary():
 		return false
 	if not _apply_next_encounter_boundary():
 		return false
@@ -1115,6 +1377,21 @@ func _valid_reward_settlement_dependency() -> bool:
 		and _reward_settlement_service.get_script()
 		== BattleRewardSettlementServiceScript
 		and _reward_settlement_service.has_method("settle_victory")
+	)
+
+
+func _valid_breakthrough_dependencies() -> bool:
+	return (
+		typeof(_breakthrough_service) == TYPE_OBJECT
+		and _breakthrough_service != null
+		and _breakthrough_service.has_method("evaluate_breakthrough")
+		and _breakthrough_service.has_method("attempt_breakthrough")
+		and typeof(_resource_wallet) == TYPE_OBJECT
+		and _resource_wallet != null
+		and _resource_wallet.has_method("get_material")
+		and _resource_wallet.has_method("can_apply_delta")
+		and _resource_wallet.has_method("apply_delta")
+		and _resource_wallet.has_method("to_dictionary")
 	)
 
 

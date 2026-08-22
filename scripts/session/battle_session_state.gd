@@ -23,8 +23,10 @@ var last_battle_seed: int = 0
 var start_attempt_serial: int = 0
 var last_start_attempt_seed: int = 0
 var pending_challenge_stage: int = 0
+var pending_breakthrough: Dictionary = {}
 var last_combat_result: Dictionary = {}
 var last_reward_settlement: Dictionary = {}
+var last_breakthrough_result: Dictionary = {}
 var technical_stop_reason: String = ""
 var boss_bottleneck_hint_active: bool = false
 var session_event_sequence: int = 0
@@ -74,8 +76,10 @@ func to_dictionary() -> Dictionary:
 		"start_attempt_serial": start_attempt_serial,
 		"last_start_attempt_seed": last_start_attempt_seed,
 		"pending_challenge_stage": pending_challenge_stage,
+		"pending_breakthrough": pending_breakthrough.duplicate(true),
 		"last_combat_result": last_combat_result.duplicate(true),
 		"last_reward_settlement": last_reward_settlement.duplicate(true),
+		"last_breakthrough_result": last_breakthrough_result.duplicate(true),
 		"technical_stop_reason": technical_stop_reason,
 		"boss_bottleneck_hint_active": boss_bottleneck_hint_active,
 		"session_event_sequence": session_event_sequence,
