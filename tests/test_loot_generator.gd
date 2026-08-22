@@ -61,6 +61,7 @@ func run() -> void:
 	_test_template_pool_order_and_selection()
 	_test_rarity_is_selected_by_loot_generator()
 	_test_deferred_advanced_rules_are_ignored()
+	_test_m4_growth_metadata_is_loot_inert()
 	_test_same_seed_determinism()
 	_test_per_victory_seed_isolation()
 	_test_preflight_failures_consume_no_seed()
@@ -423,6 +424,42 @@ func _test_deferred_advanced_rules_are_ignored() -> void:
 	)
 
 
+func _test_m4_growth_metadata_is_loot_inert() -> void:
+	var battle_finished := _battle_event(570, 570, 10, "victory")
+	var baseline := _generate_event_with_root_seed(battle_finished, 5700)
+	var with_growth := battle_finished.duplicate(true)
+	var growth_payload: Dictionary = with_growth["payload"]
+	growth_payload["first_progression_clear"] = true
+	growth_payload["boss_first_clear_exp_bonus"] = 600
+	growth_payload["reward_settlement"] = {
+		"character_exp_gained": 1200,
+		"cultivation_gained": 20,
+		"gold_gained": 170,
+		"profession_exp_gained": 5,
+	}
+	var growth_inert := _generate_event_with_root_seed(with_growth, 5700)
+	assert_equal(
+		growth_inert["loot_seed"],
+		baseline["loot_seed"],
+		"Boss first-clear Growth metadata cannot change the Loot seed",
+	)
+	assert_equal(
+		growth_inert["_observed_root_seed_calls"],
+		1,
+		"Boss first-clear Growth metadata still consumes exactly one root Loot seed",
+	)
+	assert_equal(
+		(growth_inert["drops"] as Array).size(),
+		(baseline["drops"] as Array).size(),
+		"Boss first-clear Growth metadata cannot change the Loot drop count",
+	)
+	assert_equal(
+		growth_inert,
+		baseline,
+		"same seed and victory fact keep every Loot roll unchanged with M4 Growth",
+	)
+
+
 func _test_same_seed_determinism() -> void:
 	var first := _generate_event_stream(777777)
 	var replay := _generate_event_stream(777777)
@@ -687,6 +724,20 @@ func _generate_with_config_and_seed(
 	if result == null:
 		return {"error": generator.get_last_error()}
 	return result.to_dictionary()
+
+
+func _generate_event_with_root_seed(
+	battle_finished: Dictionary, root_seed: int
+) -> Dictionary:
+	_reset_factories()
+	var root_rng = ScriptedSeedRNGScript.new([root_seed])
+	var generator = _new_generator(root_rng)
+	var result = generator.generate_for_battle_finished(battle_finished)
+	if result == null:
+		return {"error": generator.get_last_error()}
+	var snapshot: Dictionary = result.to_dictionary()
+	snapshot["_observed_root_seed_calls"] = root_rng.call_count
+	return snapshot
 
 
 func _generate_event_stream(root_seed: int) -> Array[Dictionary]:

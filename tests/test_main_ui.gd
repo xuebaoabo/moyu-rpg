@@ -271,12 +271,29 @@ func _test_real_main_controller_initialization_smoke() -> void:
 	assert_true(_button(main, "PauseButton").disabled, "idle Main cannot pause")
 	assert_true(_button(main, "ContinueChallengeButton").disabled, "non-blocked challenge is disabled")
 	assert_false(_option(main, "ProfessionOption").disabled, "idle profession selector is enabled")
+	var growth_before_battle: Dictionary = main.get("_character_state").to_dictionary()
 	_button(main, "StartButton").emit_signal("pressed")
 	assert_equal(_label(main, "PhaseValue").text, "战斗中", "real Start creates a live battle")
 	main._process(8.0)
+	var growth_after_battle: Dictionary = main.get("_character_state").to_dictionary()
 	assert_true(
 		int(_label(main, "HighestClearedValue").text) >= 1,
 		"real Session advances after the first victory",
+	)
+	assert_true(
+		int(growth_after_battle["current_exp"])
+		> int(growth_before_battle["current_exp"]),
+		"production Main victory changes Character EXP",
+	)
+	assert_true(
+		int(growth_after_battle["cultivation"])
+		> int(growth_before_battle["cultivation"]),
+		"production Main victory accumulates Cultivation",
+	)
+	assert_true(
+		int(growth_after_battle["profession_exp"])
+		> int(growth_before_battle["profession_exp"]),
+		"production Main victory changes active Profession EXP",
 	)
 	assert_true(
 		int(main.get("_resource_wallet").get_gold()) > 0,
@@ -285,6 +302,15 @@ func _test_real_main_controller_initialization_smoke() -> void:
 	assert_false(
 		main.get("_session_controller").get_state()["last_reward_settlement"].is_empty(),
 		"real Main Session records a successful production settlement",
+	)
+	assert_true(
+		int(main.get("_session_controller").get_state()["battle_serial"]) >= 2,
+		"production Main creates a next encounter after the first settlement",
+	)
+	assert_equal(
+		main.get_runtime_error(),
+		"",
+		"production Main continues without Reward, Loot, or Equipment runtime errors",
 	)
 	var last_reward_text := _label(main, "LastRewardValue").text
 	for reward_line in ["经验 +", "修为 +", "金币 +", "战士经验 +"]:

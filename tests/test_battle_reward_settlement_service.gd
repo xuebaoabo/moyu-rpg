@@ -37,6 +37,46 @@ var _reward_policy: Dictionary = {}
 var _progression_math
 
 
+class PreviewMismatchProgressionService:
+	extends RefCounted
+
+	var _delegate
+
+	func _init(delegate) -> void:
+		_delegate = delegate
+
+	func preview_character_growth(
+		character_state, character_exp: int, base_cultivation: int
+	):
+		return _delegate.preview_character_growth(
+			character_state, character_exp, base_cultivation
+		)
+
+	func preview_profession_growth(
+		character_state, profession_id: String, profession_exp: int
+	):
+		return _delegate.preview_profession_growth(
+			character_state, profession_id, profession_exp
+		)
+
+	func apply_character_growth(
+		character_state, character_exp: int, base_cultivation: int
+	):
+		return _delegate.apply_character_growth(
+			character_state, character_exp, base_cultivation
+		)
+
+	func apply_profession_growth(
+		character_state, profession_id: String, profession_exp: int
+	):
+		var result = _delegate.apply_profession_growth(
+			character_state, profession_id, profession_exp
+		)
+		if result.is_success():
+			result.profession_exp_after += 1
+		return result
+
+
 func run() -> void:
 	var repository = BalanceRepositoryScript.new()
 	assert_true(repository.load_from_directory(), repository.get_error_report())
@@ -55,6 +95,7 @@ func run() -> void:
 	_test_snapshot_profession_ownership()
 	_test_preflight_failures_are_atomic()
 	_test_commit_failures_are_atomic()
+	_test_preview_commit_mismatch_is_atomic()
 	_test_result_isolation_and_determinism()
 	_test_dependency_and_rng_boundaries()
 
@@ -321,6 +362,39 @@ func _test_commit_failures_are_atomic() -> void:
 		wallet,
 		0,
 		"Wallet commit failure after Character and Profession commits",
+	)
+
+
+func _test_preview_commit_mismatch_is_atomic() -> void:
+	var wallet = ResourceWalletScript.new()
+	var resolver = BattleRewardResolverScript.new(_reward_policy)
+	var progression_service = CharacterProgressionServiceScript.new(
+		_core_stats, _progression, _professions
+	)
+	var service = BattleRewardSettlementServiceScript.new(
+		resolver,
+		PreviewMismatchProgressionService.new(progression_service),
+		wallet,
+	)
+	var state = _new_state()
+	var before := _full_state_snapshot(state)
+	var result = service.settle_victory(
+		state,
+		_context(_stage(14, "normal", 100, 2, 9, 80), "warrior"),
+	)
+	_assert_atomic_failure(
+		result,
+		"profession",
+		state,
+		before,
+		wallet,
+		0,
+		"Preview/commit mismatch after Character and Profession commits",
+	)
+	assert_equal(
+		result.error,
+		"preview_commit_mismatch",
+		"preview/commit mismatch reports the stable settlement error",
 	)
 
 
