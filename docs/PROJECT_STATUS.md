@@ -7,7 +7,7 @@
 - 状态：Implementation In Progress
 - 正式规格：`docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
 - GitHub Issue：#5 `M4: 战斗奖励与角色成长闭环`
-- 当前实现基线：`1fc1dd9b22aef0e14e42eaef3c1bedd2f8c9460e`
+- 当前实现基线：`15d171d7e1d330d1825d7e946d73312ca11975e8`
 
 ## 已完成
 
@@ -17,36 +17,32 @@
 - M3：Completed / Approved / merged
 - M4-01 — Reward 数据契约：Review Approved / merged
   - checkpoint：`b5c054be303675e2d453460d7907a6c52230e327`
-  - 50 Stage `profession_exp_reward`
-  - `reward_policy.json`
-  - Reward 数据模型与 Validator
   - 38 suites / 6178 assertions / 0 failures
 - M4-02 — Character Growth：Review Approved / merged
   - checkpoint：`204d5e27da4d04dd3fe9ef79f52cc726b96de0a7`
-  - CharacterProgressionService
-  - Character EXP / multi-level / Foundation Growth
-  - Lv.maximum overflow → Cultivation
-  - Character Growth 自身 mutation rollback
+  - Character EXP / multi-level / Foundation / Lv.maximum overflow → Cultivation
   - 39 suites / 6335 assertions / 0 failures
 - M4-03 — Profession Growth + ResourceWallet：Review Approved / merged
   - checkpoint：`1fc1dd9b22aef0e14e42eaef3c1bedd2f8c9460e`
-  - 指定 Profession progression mutation
-  - Profession EXP / multi-level / Lv.30 cap / discarded EXP
-  - Profession milestone crossing
-  - ResourceWallet / Gold
+  - Profession EXP / multi-level / Lv.30 cap / milestone / ResourceWallet
   - 41 suites / 6470 assertions / 0 failures
+- M4-04 — Reward Settlement：Review Approved / merged
+  - checkpoint：`15d171d7e1d330d1825d7e946d73312ca11975e8`
+  - BattleRewardResolver / BattleRewardSettlementService / RewardSettlementResult
+  - Character / Profession preview + Wallet preflight
+  - 跨 Character / Profession / Wallet 原子 settlement 与 rollback
+  - 43 suites / 6641 assertions / 0 failures
 
 ## 当前下一步
 
-开始 **M4-04 — Reward Settlement**。
+开始 **M4-05 — Session Integration**。
 
-M4-04 Review Approved 前，不提前实现 M4-05～M4-07。
+M4-05 Review Approved 前，不提前实现 M4-06～M4-07。
 
 M4 继续遵守 `docs/DECISIONS.md` D-020～D-024、M4 正式 Spec 与 Issue #5 的边界。
 
 ## M4 后续拆分
 
-- M4-04 — Reward Settlement
 - M4-05 — Session Integration
 - M4-06 — Main UI
 - M4-07 — Finalization
