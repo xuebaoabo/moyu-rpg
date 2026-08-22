@@ -55,41 +55,41 @@
 - M4 最终 checkpoint：`77956446e39bebb40473f48261e6c8a5f506d2ce`
 - M4 最终测试基线：Godot 4.7.2 / 44 suites / 6878 assertions / 0 failures
 - M4 30 / 30 acceptance：PASS
-- M5 境界突破与突破材料闭环：**Implementation in progress；M5-06 Code Review Approved**
+- M5 境界突破与突破材料闭环：Completed / Approved / merged
 - M5 正式规格：`docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
 - M5 架构 / 产品决策：D-025～D-028
-- M5 跟踪：GitHub Issue #6，Open
+- M5 跟踪：GitHub Issue #6，Closed / completed
 - M5-01：Review Approved / merged，checkpoint `698f267893ccc9cf6993af29ebc88e30aff8d1d5`
 - M5-02：Review Approved / merged，checkpoint `afc8c504790d734bf1b14f0b66033d1ed1089518`
 - M5-03：Review Approved / merged，checkpoint `011049254870660a65053ab941ff9c7145ecbdc0`
 - M5-04：Review Approved / merged，checkpoint `ba2e411c657ebd1b69e3e4d1c07bdac0d35e8056`
 - M5-05：Review Approved / merged，checkpoint `ce42b6646f92a5893fae9e276863e03eca9ee1b2`
 - M5-06：Review Approved / merged，checkpoint `bc1aa2c1fe4bb4dd5cfa88357329d7d1224cbb39`
-- M5-07：Not started
-- 当前实现基线：M5-06 checkpoint `bc1aa2c1fe4bb4dd5cfa88357329d7d1224cbb39`
-- 当前测试基线：Godot 4.7.2 / 47 suites / 7706 assertions / 0 failures
-- 当前实施阶段：**M5-07 — Finalization，next implementation stage**
+- M5-07：Review Approved / merged，checkpoint `2e18b4101145c7f6d2007324c02b3bfedf201c54`
+- M5 最终测试基线：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures
+- M5 38 / 38 acceptance：PASS
+- 当前实施阶段：**无已批准的新里程碑 implementation stage；下一阶段必须先完成 Design Review**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
 1. `docs/PROJECT_STATUS.md`
 2. `docs/DECISIONS.md`
-3. `docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
-4. `docs/PROJECT_GDD.md`
-5. `docs/BALANCE_V0.1.1.md`
-6. `docs/CODEX_GUIDE.md`
-7. `docs/CHANGELOG.md`
-8. GitHub Issue #6
+3. `docs/PROJECT_GDD.md`
+4. `docs/BALANCE_V0.1.1.md`
+5. `docs/CODEX_GUIDE.md`
+6. `docs/CHANGELOG.md`
 
-需要核对历史实现边界时再读取：
+若任务涉及 M5 或需要核对 M5 已冻结边界，再读取：
 
+- `docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
+- GitHub Issue #6
 - `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
 - GitHub Issue #5
 - `docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3、M4 已完成。除明确批准的 bugfix / maintenance 外，不要重写已批准里程碑。M5 必须按 M5-01～M5-07 顺序逐阶段实现、Review、再进入下一阶段；不得一次性实现整个 M5。
+M2 已冻结，M3、M4、M5 已完成。除明确批准的 bugfix / maintenance 外，不要重写已批准里程碑。当前没有已批准的下一里程碑实现任务；必须先由设计侧冻结正式 Spec / Decisions / Issue / 实施拆分，再允许 Codex 开始新里程碑代码。
 
 ## 4. 目录约定
 
@@ -308,27 +308,26 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M2：SessionController / Main UI / 连续推进 / revive / Boss fallback / Debug
 - M3：Equipment Loot → Inventory → Comparison → Equip / Swap / Unequip → next encounter，Completed
 - M4：Reward / Character & Profession Growth / ResourceWallet / atomic settlement / Session integration / UI，Completed
+- M5：Realm / Breakthrough / Boss Core / ResourceWallet materials / Session boundary / Main UI / Debug，Completed
 
 当前：
 
 - M5 Design Review：Approved / Final
-- M5 Tracking：GitHub Issue #6 Open
-- M5-01 Realm / Breakthrough Data Contract：**Review Approved / merged**，checkpoint `698f267893ccc9cf6993af29ebc88e30aff8d1d5`
-- M5-02 Minor Layer Breakthrough：**Review Approved / merged**，checkpoint `afc8c504790d734bf1b14f0b66033d1ed1089518`
-- M5-03 Boss Core Reward + ResourceWallet Materials：**Review Approved / merged**，checkpoint `011049254870660a65053ab941ff9c7145ecbdc0`
-- M5-04 Major Realm Breakthrough：**Review Approved / merged**，checkpoint `ba2e411c657ebd1b69e3e4d1c07bdac0d35e8056`
-- M5-05 Session Boundary Integration：**Review Approved / merged**，checkpoint `ce42b6646f92a5893fae9e276863e03eca9ee1b2`
-- M5-06 Main UI + Debug：**Review Approved / merged**，checkpoint `bc1aa2c1fe4bb4dd5cfa88357329d7d1224cbb39`
-- M5-07 Finalization：**next implementation stage / Not started**
+- M5 Tracking：GitHub Issue #6 Closed / completed
+- M5-01～M5-07：全部 Review Approved / merged
+- M5 最终 checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`
+- M5 最终测试：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures
+- M5 acceptance：38 / 38 PASS
+- 下一里程碑：尚未 Design Review / 尚未批准实现
 
-M5-07 只做正式验收、必要的最小修复与 milestone closeout。不得借 Finalization 扩大 M5 范围或提前实现 M6 功能。
+在下一里程碑的正式 Spec、Decision、tracking Issue 与实施拆分冻结前，Codex 不得开始新的功能实现，也不得自行把 GDD 中后续功能编号为 M6 并开工。
 
 ## 13. 每次代码改动前
 
 Codex 应先：
 
 1. 阅读相关 Decision。
-2. 阅读当前正式 Spec、Issue #6 和当前子阶段范围。
+2. 阅读当前正式 Spec、Issue 和当前子阶段范围；若当前没有已批准里程碑，则停止实现并报告需要 Design Review。
 3. 阅读 GDD 对应章节。
 4. 阅读最新 Balance 对应章节。
 5. 检查现有数据结构与测试。
@@ -358,14 +357,14 @@ BattleSessionController、encounter boundary、Reward settlement timing、Combat
 
 ### Milestone Finalization
 
-M5-07 执行完整正式回归、Main production smoke 与最终 Review。
+每个里程碑 Finalization 执行该里程碑正式 acceptance、跨系统回归、Main production smoke 与最终 Review。M5-07 已按此流程完成并通过 38 / 38 acceptance。
 
 所有改动仍应检查 `git diff --check`、Schema、中文 ID 分离、数值与正式文档一致性；正式新规则需要同步 CHANGELOG / 状态文档。
 
 ## 15. 禁止事项
 
-- 不扩大 / 重写已冻结 M2 或已完成 M3 / M4，除明确 maintenance。
-- 不借 M5 重写 Equipment / Loot / Reward / Progression 已批准边界。
+- 不扩大 / 重写已冻结 M2 或已完成 M3 / M4 / M5，除明确 maintenance。
+- 不借后续里程碑重写 Equipment / Loot / Reward / Progression / Breakthrough 已批准边界。
 - 不把单装备、单 Boss、单 Stage 逻辑散落硬编码在 UI / Session。
 - 不以动画信号决定伤害、结算或突破时机。
 - 不让 CombatEngine 负责奖励、掉落、最高关、复活、Character / Profession EXP、Cultivation、Gold、Boss Core 或 Breakthrough。
@@ -380,7 +379,7 @@ M5-07 执行完整正式回归、Main production smoke 与最终 Review。
 - 不让修为只检查门槛却不在成功突破时消费。
 - 不顺序 add Gold、再 add Core 来假装 Reward atomicity；正式跨资源提交必须走 Wallet atomic delta。
 - 不在 pending breakthrough 提交前创建下一 encounter。
-- 不把 realm 功能解锁（强化、自动分解、第二技能、Legendary、套装）顺手塞入 M5。
+- 不把 realm 功能解锁（强化、自动分解、第二技能、Legendary、套装）顺手塞入 M5 maintenance。
 - 不未经文档批准重写核心公式。
 - 不添加体力、签到、充值战力等项目红线设计。
 - 不为了测试压缩正式长期成长曲线。
@@ -402,7 +401,7 @@ ChatGPT 先把正式需求、边界、关键约束、风险和验收分析清楚
 
 典型：数据模型、Repository、Validator、Service、局部 UI、常规测试、方案明确的跨文件实现。
 
-M5-01、M5-02、M5-03、M5-04、M5-06 默认从 **high** 开始；如实现中出现明显跨系统疑点，再由 ChatGPT Review 决定是否升级。
+M5-01、M5-02、M5-03、M5-04、M5-06 曾默认从 **high** 开始；未来里程碑同样按任务风险选择，而不是固定套用 M5 编号。
 
 ### 16.3 xhigh
 
@@ -410,7 +409,7 @@ M5-01、M5-02、M5-03、M5-04、M5-06 默认从 **high** 开始；如实现中�
 
 典型：Session / snapshot / deterministic / RNG isolation / atomicity 交织，复杂跨系统 bug，大型迁移，复杂 Code Review。
 
-M5-05 Session Boundary Integration 与 M5-07 Finalization 建议 **xhigh**。
+M5-05 Session Boundary Integration 与 M5-07 Finalization 使用 **xhigh**；未来同类高风险阶段按同样原则处理。
 
 ### 16.4 max
 
