@@ -58,8 +58,9 @@
 - M4-02 Character Growth：**Review Approved / merged**；checkpoint `204d5e27da4d04dd3fe9ef79f52cc726b96de0a7`
 - M4-03 Profession Growth + ResourceWallet：**Review Approved / merged**；checkpoint `1fc1dd9b22aef0e14e42eaef3c1bedd2f8c9460e`
 - M4-04 Reward Settlement：**Review Approved / merged**；checkpoint `15d171d7e1d330d1825d7e946d73312ca11975e8`
+- M4-05 Session Integration：**Review Approved / merged**；checkpoint `394751ac65146b94782736bcad4b4b7d425ec6b6`
 - M4 实施拆分：M4-01 Reward 数据契约；M4-02 Character Growth；M4-03 Profession Growth + ResourceWallet；M4-04 Reward Settlement；M4-05 Session Integration；M4-06 Main UI；M4-07 Finalization
-- 当前实施阶段：**M4-05 Session Integration**
+- 当前实施阶段：**M4-06 Main UI**
 
 新 ChatGPT / Codex 接手及继续 M4 前必须依次阅读：
 
@@ -279,12 +280,13 @@ M2 DebugCharacterBuilder 按正式 level_up / breakthrough 规则重建 canonica
 - M4-02：Character Growth，Review Approved / merged；checkpoint `204d5e27da4d04dd3fe9ef79f52cc726b96de0a7`
 - M4-03：Profession Growth + ResourceWallet，Review Approved / merged；checkpoint `1fc1dd9b22aef0e14e42eaef3c1bedd2f8c9460e`
 - M4-04：Reward Settlement，Review Approved / merged；checkpoint `15d171d7e1d330d1825d7e946d73312ca11975e8`
+- M4-05：Session Integration，Review Approved / merged；checkpoint `394751ac65146b94782736bcad4b4b7d425ec6b6`
 
 当前阶段：
 
-- M4-05 Session Integration
+- M4-06 Main UI
 
-M4-05 Review Approved 前不得提前实现 M4-06～M4-07，也不得越界实现 Save / Offline / 境界突破 / 装备强化 / Boss mechanics / Legendary Rule Affix / Profession Combat Passive。
+M4-06 Review Approved 前不得提前实现 M4-07，也不得越界实现 Save / Offline / 境界突破 / 装备强化 / Boss mechanics / Legendary Rule Affix / Profession Combat Passive。
 
 ## 13. 每次代码改动前
 
@@ -391,6 +393,8 @@ ChatGPT 在给 Codex 任务前应先把正式需求、边界、关键实现约�
 - 有清楚输入 / 输出 / 边界的领域逻辑。
 - 常规测试补充、局部 bugfix、已确定方案的跨文件实现。
 - 当前阶段类似 M4-01、M4-02 这类“设计已定，按约束实现”的工作。
+
+M4-06 Main UI 使用 **high**。
 
 如果没有特别提示，默认即为 high，不需要用户每次询问。
 
