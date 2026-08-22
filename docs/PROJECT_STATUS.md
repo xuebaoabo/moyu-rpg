@@ -3,20 +3,26 @@
 ## 当前阶段
 
 - 项目：摸鱼修炼录 / Moyu RPG
-- 当前里程碑：M4 — 战斗奖励与角色成长闭环
-- 状态：Completed / Approved
-- 正式规格：`docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
-- GitHub Issue：#5 `M4: 战斗奖励与角色成长闭环` — Closed / completed
-- M4 最终实现 checkpoint：`77956446e39bebb40473f48261e6c8a5f506d2ce`
-- M4 最终测试基线：Godot 4.7.2 / 44 suites / 6878 assertions / 0 failures
+- 当前里程碑：M5 — 境界突破与突破材料闭环
+- 状态：Design Review Approved / Final；runtime not started
+- 正式规格：`docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
+- GitHub Issue：#6 `M5: 境界突破与突破材料闭环` — Open
+- GDD 当前结构基线：v0.1.4
+- 数值基线：`docs/BALANCE_V0.1.1.md`
+- M5 架构 / 产品决策：`docs/DECISIONS.md` D-025～D-028
+- 实现基线仍为 M4 最终 checkpoint：`77956446e39bebb40473f48261e6c8a5f506d2ce`
+- 当前完整测试基线仍为 M4 Finalization：Godot 4.7.2 / 44 suites / 6878 assertions / 0 failures
 
-## 已完成
+## 已完成里程碑
 
 - M0：Completed / Approved / merged
 - M1：Completed / Approved / merged
 - M2：Completed / Approved / Frozen
 - M3：Completed / Approved / merged
 - M4：Completed / Approved / merged
+
+### M4 最终完成状态
+
 - M4-01 — Reward 数据契约：Review Approved / merged
   - checkpoint：`b5c054be303675e2d453460d7907a6c52230e327`
   - 38 suites / 6178 assertions / 0 failures
@@ -55,28 +61,67 @@
   - Reward 0 RNG / M3 Loot isolation / Main production smoke PASS
   - 44 suites / 6878 assertions / 0 failures
 
-## M4 完成结论
-
-M4 正式成长闭环已完成并通过最终 Review：
+M4 正式成长闭环：
 
 `战斗胜利 → Character EXP / Cultivation / Gold / Profession EXP → Character / Profession Growth → Foundation / Milestone → UI Feedback → 下一 encounter 使用新的成长状态`
 
-关键边界保持成立：
+M4 已冻结，不因 M5 重写 CombatEngine、Reward timing、Profession snapshot 或 M3 Equipment Loot 边界。
 
-- CombatEngine 不承担 Reward / Progression。
-- Victory Growth 在 encounter boundary 同步 settlement。
-- Settlement 原子化，失败进入 technical stop 且不推进 Stage。
-- Profession EXP 归属 encounter-start profession snapshot。
-- Reward / Progression 0 RNG；Session / Combat / Loot RNG 隔离保持。
-- M3 Equipment Loot 链保持独立。
-- Main UI 只读取长期状态与 settlement snapshot，不参与成长结算。
+## M5 Design Review 结论
+
+M5 正式主题：**境界突破与突破材料闭环**。
+
+目标闭环：
+
+`战斗 / M4 成长 → 当前层 Lv.100 + Cultivation → Breakthrough Evaluation → 玩家主动突破 → 小层消费修为 / 大境界消费修为 + Boss Core → global layer 推进 → Lv.1 / EXP reset → 永久成长保留 → 下一 encounter 使用新层状态`
+
+同时接入：
+
+`关键 Boss first progression clear → deterministic Boss Core → ResourceWallet → 大境界突破消费`
+
+已冻结关键规则：
+
+- 小层与大境界突破同属 M5，但分阶段实现。
+- 首版突破 deterministic / 0 RNG。
+- `global_layer` 是正式境界映射权威，production / Debug 共享 Realm resolver。
+- 突破修为是实际消费，超额修为保留。
+- 突破不删除 permanent foundation、Profession progression、Equipment 或 Stage progression。
+- Boss Core 是 stackable progression material，不属于 M3 Equipment Loot。
+- Stage 10 / 20 / 30 Boss first progression clear 分别提供进入炼体 / 聚气 / 筑基所需 Core；映射数据驱动。
+- Breakthrough Readiness 是显式条件的派生视图，不新增持久化准备度资源。
+- ResourceWallet M5 需要 all-or-nothing resource delta，避免 Gold + Core 顺序 mutation 产生半提交。
+- active battle 中突破只登记 pending intent；当前 CombatState 不变。
+- pending breakthrough 在下一 encounter preflight 前、既有 scheduled / fallback / continue-challenge boundary 之前重新 Evaluate 并提交。
+- 正常资格不足只 gameplay reject；内部 transaction 一致性错误才阻止下一 encounter / technical stop。
+- M5 不实现装备强化、自动分解、闭关、Offline、Save / Load、Boss mechanics、第二技能、职业专精、Legendary Rule Affix 或套装。
+
+## M5 实施拆分
+
+- M5-01 — Realm / Breakthrough Data Contract：Not started
+- M5-02 — Minor Layer Breakthrough：Not started
+- M5-03 — Boss Core Reward + ResourceWallet Materials：Not started
+- M5-04 — Major Realm Breakthrough：Not started
+- M5-05 — Session Boundary Integration：Not started
+- M5-06 — Main UI + Debug：Not started
+- M5-07 — Finalization：Not started
 
 ## 当前下一步
 
-M4 已结束，不继续扩大 M4 范围。
+M5 Design Review 已完成，正式规格与 GitHub Issue #6 已建立；可以开始 M5-01 实现。
 
-下一里程碑尚未启动。开始下一阶段前，应先完成新的设计 / 范围确认并建立对应正式规格与 GitHub tracking issue；在此之前不要直接实施 M5 或其他未来系统。
+在 Codex 开始前必须读取最新：
+
+1. `docs/PROJECT_STATUS.md`
+2. `docs/DECISIONS.md`
+3. `docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
+4. `docs/PROJECT_GDD.md`
+5. `docs/BALANCE_V0.1.1.md`
+6. `docs/CODEX_GUIDE.md`
+7. `docs/CHANGELOG.md`
+8. GitHub Issue #6
+
+不得越过 M5-01 直接一次性实现整个 M5。
 
 ## 验证策略
 
-后续继续按风险分级验证：低风险 targeted validation；中风险相关 unit / integration；高风险 Session / snapshot / RNG / atomicity 做确定性与跨系统回归；每个新里程碑 Finalization 再执行完整正式回归与 Main smoke。
+继续按风险分级验证：低风险 targeted validation；中风险相关 unit / integration；Session / snapshot / RNG / Wallet / breakthrough atomicity 属于高风险边界，执行对应跨系统回归；M5-07 Finalization 再执行完整正式回归与 Main production smoke。
