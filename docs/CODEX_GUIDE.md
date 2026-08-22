@@ -51,10 +51,10 @@
 - Alpha playtest 已确认：当前战斗胜利不增加角色经验 / 修为 / 金币 / 职业经验，是未实现系统，不是 bug
 - M4：战斗奖励与角色成长闭环
 - M4 正式规格：`docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
-- M4 状态：**Design Review Approved / Final；runtime Not Started**
+- M4 状态：**Design Review Approved / Final；Issue #5 Open / Ready for implementation；runtime Not Started**
 - M4 架构决策：`docs/DECISIONS.md` D-020～D-024
+- M4 跟踪：GitHub Issue #5：`M4: 战斗奖励与角色成长闭环`
 - M4 实施拆分：M4-01 Reward 数据契约；M4-02 Character Growth；M4-03 Profession Growth + ResourceWallet；M4-04 Reward Settlement；M4-05 Session Integration；M4-06 Main UI；M4-07 Finalization
-- M4 GitHub Issue：尚未创建
 
 新 ChatGPT / Codex 接手及继续 M4 前必须依次阅读：
 
@@ -65,6 +65,7 @@
 5. `docs/BALANCE_V0.1.1.md`
 6. `docs/CODEX_GUIDE.md`
 7. `docs/CHANGELOG.md`
+8. GitHub Issue #5
 
 需要核对历史实现边界时再读取：
 
@@ -268,20 +269,20 @@ M2 DebugCharacterBuilder 按正式 level_up / breakthrough 规则重建 canonica
 - M2：首个可玩竖切、SessionController、最小中文 UI、连续推进、失败/复活/Boss fallback、开发调试面板
 - M3：装备闭环；M3-01～M3-07 全部 Approved / merged
 - M4 Design：`M4_REWARD_PROGRESSION_SPEC_V0.1.0.md` Design Review Approved / Final
+- M4 Tracking：GitHub Issue #5 Open
 
 当前下一阶段：
 
-- 建立 M4 GitHub 跟踪 Issue
-- 然后进入 M4-01 Reward 数据契约
+- M4-01 Reward 数据契约
 
-不得在 M4-01 前提前实现 M4-02～M4-07，也不得越界实现 Save / Offline / 境界突破 / 装备强化 / Boss mechanics / Legendary Rule Affix / Profession Combat Passive。
+M4-01 Review Approved 前不得提前实现 M4-02～M4-07，也不得越界实现 Save / Offline / 境界突破 / 装备强化 / Boss mechanics / Legendary Rule Affix / Profession Combat Passive。
 
 ## 13. 每次代码改动前
 
 Codex 应先：
 
 1. 阅读相关 Decision。
-2. 阅读 M4 正式规格及当前子阶段范围。
+2. 阅读 M4 正式规格、GitHub Issue #5 及当前子阶段范围。
 3. 阅读 GDD 对应章节。
 4. 阅读最新 Balance 文件对应章节。
 5. 检查现有数据结构和相关测试。
@@ -335,7 +336,7 @@ M4-07 再执行完整正式回归、Main smoke 与最终 Review。
 
 - M2 已冻结；未经明确批准的 bugfix / maintenance 范围，不得继续扩大或重写 M2。
 - M3 已完成；不得借 M4 重写 M3 Equipment / Loot 已批准边界。
-- M4 必须遵守 `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md` 与 M4-01～M4-07 分阶段范围。
+- M4 必须遵守 `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`、GitHub Issue #5 与 M4-01～M4-07 分阶段范围。
 - 不得为了快速实现把单件装备、单个 Boss 或某一 Stage 的逻辑散落硬编码在 UI / Session 脚本中。
 - 不得以动画信号决定实际伤害时机或成长结算时机。
 - 不得让 CombatEngine 负责关卡奖励、掉落、最高关、复活、Character EXP、Profession EXP、Cultivation 或 Gold。
