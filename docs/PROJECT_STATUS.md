@@ -3,16 +3,16 @@
 ## 当前阶段
 
 - 项目：摸鱼修炼录 / Moyu RPG
-- 当前里程碑：M5 — 境界突破与突破材料闭环
-- 状态：M5 Completed / Approved / merged
-- 正式规格：`docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
-- GitHub Issue：#6 `M5: 境界突破与突破材料闭环` — Closed / completed
-- GDD 当前结构基线：v0.1.4
+- 当前里程碑：M6 — 装备精华、分解与槽位强化闭环
+- 状态：M6 Design Review Approved / Final；runtime 尚未开始实现
+- 正式规格：`docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
+- GitHub Issue：#7 `M6: 装备精华、分解与槽位强化闭环` — Open
+- GDD 当前结构基线：v0.1.4（M6 规则以当前正式 M6 spec 为里程碑优先真相源，GDD 同步更新待本轮完成）
 - 数值基线：`docs/BALANCE_V0.1.1.md`
-- M5 架构 / 产品决策：`docs/DECISIONS.md` D-025～D-028
+- M6 架构 / 产品决策：D-029～D-032（本轮同步进入 `docs/DECISIONS.md`）
 - M5 最终实现 checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`
-- M5 最终完整测试基线：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures
-- M5 正式 acceptance：38 / 38 PASS
+- 当前完整测试基线：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures（M5 final；M6 尚未实现）
+- M6 正式最低 acceptance：50 项
 
 ## 已完成里程碑
 
@@ -22,6 +22,7 @@
 - M3：Completed / Approved / merged
 - M4：Completed / Approved / merged
 - M5：Completed / Approved / merged
+- M6：Design Review Approved / Final；implementation not started
 
 ### M4 最终完成状态
 
@@ -69,116 +70,84 @@ M4 正式成长闭环：
 
 M4 已冻结，不因后续里程碑重写 CombatEngine、Reward timing、Profession snapshot 或 M3 Equipment Loot 边界。
 
-## M5 Design Review 结论
+## M5 最终完成状态
 
 M5 正式主题：**境界突破与突破材料闭环**。
 
-目标闭环：
-
-`战斗 / M4 成长 → 当前层 Lv.100 + Cultivation → Breakthrough Evaluation → 玩家主动突破 → 小层消费修为 / 大境界消费修为 + Boss Core → global layer 推进 → Lv.1 / EXP reset → 永久成长保留 → 下一 encounter 使用新层状态`
-
-同时接入：
-
-`关键 Boss first progression clear → deterministic Boss Core → ResourceWallet → 大境界突破消费`
-
-已冻结关键规则：
-
-- 小层与大境界突破同属 M5，但分阶段实现。
-- 首版突破 deterministic / 0 RNG。
-- `global_layer` 是正式境界映射权威，production / Debug 共享 Realm resolver。
-- 突破修为是实际消费，超额修为保留。
-- 突破不删除 permanent foundation、Profession progression、Equipment 或 Stage progression。
-- Boss Core 是 stackable progression material，不属于 M3 Equipment Loot。
-- Stage 10 / 20 / 30 Boss first progression clear 分别提供进入炼体 / 聚气 / 筑基所需 Core；映射数据驱动。
-- Breakthrough Readiness 是显式条件的派生视图，不新增持久化准备度资源。
-- ResourceWallet M5 使用 all-or-nothing resource delta，Gold + Core 不能顺序 mutation 产生半提交。
-- active battle 中突破只登记 pending intent；当前 CombatState 不变。
-- pending breakthrough 在下一 encounter preflight 前、既有 scheduled / fallback / continue-challenge boundary 之前重新 Evaluate 并提交。
-- 正常资格不足只 gameplay reject；内部 transaction 一致性错误才阻止下一 encounter / technical stop。
-- M5 不实现装备强化、自动分解、闭关、Offline、Save / Load、Boss mechanics、第二技能、职业专精、Legendary Rule Affix 或套装。
-
-## M5 实施拆分
-
-- M5-01 — Realm / Breakthrough Data Contract：Code Review Approved / merged
-  - checkpoint：`698f267893ccc9cf6993af29ebc88e30aff8d1d5`
-  - resources / structured major breakthrough / Stage first-clear material schema
-  - shared RealmLayerResolver / Debug reuse / ProgressionMath compatibility
-  - BalanceRepository / BalanceValidator contract validation
-  - 45 suites / 6984 assertions / 0 failures
-- M5-02 — Minor Layer Breakthrough：Code Review Approved / merged
-  - checkpoint：`afc8c504790d734bf1b14f0b66033d1ed1089518`
-  - pure Evaluation / stable blockers / Level + Cultivation Readiness
-  - exact resolver-driven minor transition
-  - Cultivation spend / excess preservation / Lv.1 + EXP reset
-  - long-term state preservation / commit validation / rollback diagnostics
-  - 46 suites / 7082 assertions / 0 failures
-- M5-03 — Boss Core Reward + ResourceWallet Materials：Code Review Approved / merged
-  - checkpoint：`011049254870660a65053ab941ff9c7145ecbdc0`
-  - stackable ResourceWallet materials / signed atomic resource delta
-  - data-driven Boss first progression clear Core reward
-  - repeat Boss no Core / Stage 40-50 no M5 Core
-  - Gold + Core settlement atomicity / Character + Profession rollback
-  - Session first-clear integration / Reward 0 RNG / M3 Loot isolation preserved
-  - 46 suites / 7218 assertions / 0 failures
-- M5-04 — Major Realm Breakthrough：Code Review Approved / merged
-  - checkpoint：`ba2e411c657ebd1b69e3e4d1c07bdac0d35e8056`
-  - generic minor / major / cap BreakthroughService entry
-  - resolver + structured requirement driven major transition
-  - dynamic Level + Cultivation + N materials Readiness
-  - exact Cultivation / Boss Core spend and unrelated resource preservation
-  - CharacterState + ResourceWallet cross-system atomic transaction
-  - final validation / rollback / rollback-failure diagnostics
-  - 46 suites / 7445 assertions / 0 failures
-- M5-05 — Session Boundary Integration：Code Review Approved / merged
-  - checkpoint：`ce42b6646f92a5893fae9e276863e03eca9ee1b2`
-  - Session breakthrough query / request gateway
-  - active battle idempotent pending intent / safe-state immediate commit
-  - pending re-evaluation before scheduled / fallback / continue-challenge boundary
-  - stable requested / succeeded / rejected events and state snapshots
-  - breakthrough technical failure blocks Stage boundary / preflight / new seed
-  - 10 / 30 / 60 FPS / same-seed / large-delta / RNG isolation regression
-  - 47 suites / 7615 assertions / 0 failures
-- M5-06 — Main UI + Debug：Code Review Approved / merged
-  - checkpoint：`bc1aa2c1fe4bb4dd5cfa88357329d7d1224cbb39`
-  - data-driven Realm / Layer / Cultivation / Core / Readiness UI
-  - localized blockers / pending / success / rejection / technical / cap feedback
-  - formal UI hides breakthrough realm / resource / blocker / technical internal IDs
-  - Debug high-layer / Level / EXP / Cultivation / material controls
-  - debug-only safe-state progression gateway / shared Realm resolver / atomic Wallet delta
-  - 47 suites / 7706 assertions / 0 failures
-- M5-07 — Finalization：Code Review Approved / merged
-  - checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`
-  - M5 acceptance：38 / 38 PASS
-  - M2 Session / M3 Equipment & Loot / M4 Reward & Growth regressions PASS
-  - 10 / 30 / 60 FPS / same-seed / large-delta PASS
-  - Breakthrough / Core grant 0 RNG，Session / Combat / Loot RNG isolation PASS
-  - Main production headless smoke PASS
-  - 47 suites / 7715 assertions / 0 failures
-
-## M5 最终完成状态
-
-M5 正式闭环已完成并冻结：
+正式闭环：
 
 `战斗 / M4 成长 → Lv.100 + Cultivation → Breakthrough Evaluation → 玩家主动突破 → 小层消费修为 / 大境界消费修为 + Boss Core → CharacterState 原子推进 global layer → Lv.1 / EXP reset → 永久成长保留 → 下一 encounter 使用新层状态`
 
-Boss Core 闭环同样完成：
+Boss Core 闭环：
 
 `关键 Boss first progression clear → deterministic Boss Core → ResourceWallet → 大境界突破消费`
 
-最终验收确认：
+M5-01～M5-07 已全部 Code Review Approved / merged：
+
+- M5-01 checkpoint：`698f267893ccc9cf6993af29ebc88e30aff8d1d5`
+- M5-02 checkpoint：`afc8c504790d734bf1b14f0b66033d1ed1089518`
+- M5-03 checkpoint：`011049254870660a65053ab941ff9c7145ecbdc0`
+- M5-04 checkpoint：`ba2e411c657ebd1b69e3e4d1c07bdac0d35e8056`
+- M5-05 checkpoint：`ce42b6646f92a5893fae9e276863e03eca9ee1b2`
+- M5-06 checkpoint：`bc1aa2c1fe4bb4dd5cfa88357329d7d1224cbb39`
+- M5-07 checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`
+
+最终验收：
 
 - 38 / 38 M5 acceptance PASS。
+- Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures。
 - Reward Settlement Gold + Core 原子性、Major Character + Wallet 回滚、pending boundary、technical-stop 语义全部通过。
 - 10 / 30 / 60 FPS、same-seed、large-delta、M3 Loot RNG isolation 全部通过。
 - 正式 UI 中文显示与 Debug 高层验证入口通过。
 - Main production smoke PASS。
 
+## M6 Design Review 结论
+
+M6 正式主题：**装备精华、分解与槽位强化闭环**。
+
+目标闭环：
+
+`战斗掉落 → Inventory → 手动分解 / 安全自动分解 → Equipment Essence → Gold + Equipment Essence → 槽位永久强化 → 装备主属性提高 → 下一 encounter 使用强化后属性 → 更高效战斗与后续掉落`
+
+已冻结关键规则：
+
+- Equipment Essence 使用既有 ResourceWallet，不新增独立 EssenceWallet。
+- Common / Rare / Epic / Legendary 分解收益分别为 1 / 3 / 12 / 50 Equipment Essence，数据驱动。
+- 手动分解在基础 Inventory 管理层可用；Epic / Legendary UI 二次确认。
+- Batch salvage all-or-nothing；任何失败都必须恢复 Inventory / Wallet，不能部分提交。
+- 槽位强化绑定 slot，不绑定 EquipmentInstance。
+- M6 正式新增独立 `SlotEnhancementState`；历史 `CharacterState.slot_enhancement_levels` 只保留为 legacy placeholder，不作为 production truth，也不做双向同步。
+- 强化 +0～+50；每级 main stat +2%，每 +10 额外 +5%。
+- `GoldCost = floor(100 × 1.18^N)`；`EssenceCost = ceil(2 × 1.12^N)`，N 为当前等级。
+- 100% 成功、0 RNG、无失败 / 掉级 / 碎装。
+- SlotEnhanceMultiplier 只放大 Equipment main_stats，不放大 ordinary affix。
+- Gold + Essence + SlotEnhancementState 必须原子提交。
+- active battle 可进行强化，但当前 CombatState 不变，下一 encounter 生效。
+- 炼体境正式解锁 `slot_enhancement` 与 `auto_salvage`；通过统一数据驱动 Feature Unlock Resolver 判定。
+- Auto Salvage V1 仅处理本次新掉落、确定被当前同槽装备支配的 Common。
+- Rare / Epic / Legendary 在 M6 V1 永不自动分解。
+- Auto Salvage 必须位于完整 Loot 生成并进入 Inventory 之后，不改变 LootGenerator / EquipmentGenerator RNG consumption。
+- 自动分解失败时装备保留、Essence 不增加，不回滚已合法完成的 battle reward / loot / stage progression。
+- M6 不实现 Save / Load、Offline、完整智能推荐、Boss mechanics、第二技能、职业专精、Legendary Rule Affix、套装等后续系统。
+
+## M6 实施拆分
+
+- M6-01 — Equipment Progression Data Contract
+- M6-02 — Manual Salvage + Equipment Essence
+- M6-03 — Slot Enhancement Transaction
+- M6-04 — Stats / Comparison / Encounter Integration
+- M6-05 — Safe Auto Salvage V1
+- M6-06 — Main UI + Debug
+- M6-07 — Finalization
+
+完整范围、错误语义、事务规则与 50 项最低 acceptance 以 `docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md` 为准。
+
 ## 当前下一步
 
-M5 已 Completed / Approved / merged。当前没有已批准的下一里程碑实现任务。
+M6 Design Review 已 Approved / Final，Issue #7 已建立，但 **M6 runtime 尚未开始实现**。
 
-进入新的开发阶段前，先由 ChatGPT 基于最新 `DECISIONS.md`、`PROJECT_GDD.md`、Balance 与 Alpha 现状完成下一里程碑 Design Review；正式规格、Issue 和实施拆分冻结后，再交给 Codex 开始实现。不得直接把未评审的后续系统当作 M6 开工。
+下一步是在正式文档同步完成后，为 Codex 准备 **M6-01 — Equipment Progression Data Contract** 的 implementation prompt。未经用户明确继续，不自动让 Codex 开始代码实现。
 
 ## 验证策略
 
-M5 已冻结。除明确批准的 bugfix / maintenance 外，不重写 M2～M5 已通过的架构边界。下一里程碑继续按风险分级验证，并在其 Finalization 执行完整跨系统回归。
+M2～M5 已冻结。M6 继续遵守 D-024 风险分级：低风险 UI 改动针对性验证；中风险领域逻辑执行 unit / integration；Inventory ownership、Wallet + SlotEnhancement 原子事务、Stat Aggregator、next-encounter snapshot 与 Loot RNG isolation 等高风险边界执行跨系统回归；M6-07 Finalization 再执行完整 M2～M6 正式回归。
