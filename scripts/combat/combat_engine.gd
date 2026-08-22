@@ -137,6 +137,7 @@ func get_state() -> Dictionary:
 		"next_player_basic_attack_time": _state.next_player_basic_attack_time,
 		"next_enemy_basic_attack_time": _state.next_enemy_basic_attack_time,
 		"next_skill_ready_time": _state.next_skill_ready_time,
+		"next_crit_heal_ready_time": _state.next_crit_heal_ready_time,
 		"active_statuses": _state.active_statuses.duplicate(true),
 		"metrics": _state.metrics.duplicate(true),
 		"battle_status": _state.battle_status,
@@ -304,6 +305,7 @@ func _execute_player_damage_packet(
 	for key in extra_payload:
 		attack_payload[key] = extra_payload[key]
 	_emit_event("attack", "player", target_id, attack_payload)
+	var outgoing_multiplier := _player_outgoing_damage_multiplier(attack_kind)
 	var attempted_damage := 0.0
 	if attack_kind == "basic_attack":
 		attempted_damage = _combat_math.basic_attack_damage(
@@ -318,19 +320,10 @@ func _execute_player_damage_packet(
 			float(_state.enemy.get("def", 0.0)),
 			float(_state.player.get("penetration", 0.0))
 		)
-	if can_crit:
-		var roll := float(_rng.call("next_float"))
-		if _combat_math.is_critical(float(_state.player.get("crit_rate", 0.0)), roll):
-			attempted_damage = _combat_math.critical_damage(
-				attempted_damage,
-				float(_state.player.get("crit_damage_multiplier", 0.0))
-			)
-			_state.metrics["critical_hit_count"] = (
-				int(_state.metrics["critical_hit_count"]) + 1
-			)
-			var critical_payload := attack_payload.duplicate(true)
-			critical_payload["random_roll"] = roll
-			_emit_event("critical_hit", "player", target_id, critical_payload)
+	attempted_damage *= outgoing_multiplier
+	attempted_damage = _apply_player_critical_if_needed(
+		attempted_damage, can_crit, "player", target_id, attack_payload
+	)
 	_deal_damage("player", target_id, attempted_damage, attack_payload)
 
 
@@ -424,26 +417,17 @@ func _process_status_tick(status_key: String, status: Dictionary) -> void:
 		float(_state.enemy.get("def", 0.0)),
 		float(snapshot.get(penetration_stat_id, 0.0))
 	)
-	if bool(config.get("can_crit", false)):
-		var roll := float(_rng.call("next_float"))
-		if _combat_math.is_critical(float(_state.player.get("crit_rate", 0.0)), roll):
-			attempted_damage = _combat_math.critical_damage(
-				attempted_damage,
-				float(_state.player.get("crit_damage_multiplier", 0.0))
-			)
-			_state.metrics["critical_hit_count"] = (
-				int(_state.metrics["critical_hit_count"]) + 1
-			)
-			_emit_event(
-				"critical_hit",
-				String(status.get("source_id", "player")),
-				String(status.get("target_id", "enemy")),
-				{
-					"status_id": String(status.get("status_id", "")),
-					"tick_number": tick_number,
-					"random_roll": roll,
-				}
-			)
+	attempted_damage *= _player_outgoing_damage_multiplier("status_tick")
+	attempted_damage = _apply_player_critical_if_needed(
+		attempted_damage,
+		bool(config.get("can_crit", false)),
+		String(status.get("source_id", "player")),
+		String(status.get("target_id", "enemy")),
+		{
+			"status_id": String(status.get("status_id", "")),
+			"tick_number": tick_number,
+		}
+	)
 	_deal_damage(
 		String(status.get("source_id", "player")),
 		String(status.get("target_id", "enemy")),
@@ -472,6 +456,102 @@ func _process_due_status_expirations() -> void:
 		if not _consume_internal_event():
 			return
 		_state.active_statuses.erase(status_key)
+
+
+func _player_outgoing_damage_multiplier(attack_kind: String) -> float:
+	var multiplier := 1.0
+	if attack_kind == "basic_attack":
+		multiplier *= float(
+			_state.player.get("basic_attack_damage_multiplier", 1.0)
+		)
+	if String(_state.enemy.get("enemy_type_id", "")) == "boss":
+		multiplier *= float(_state.player.get("boss_damage_multiplier", 1.0))
+	var maximum_hp := maxf(0.0, float(_state.player.get("max_hp", 0.0)))
+	var current_hp := clampf(
+		float(_state.player.get("current_hp", 0.0)), 0.0, maximum_hp
+	)
+	if maximum_hp > 0.0 and current_hp >= maximum_hp:
+		multiplier *= float(
+			_state.player.get("full_hp_damage_multiplier", 1.0)
+		)
+	var low_hp_activation_ratio := maxf(
+		0.0, float(_state.player.get("low_hp_damage_activation_ratio", 0.0))
+	)
+	if (
+		maximum_hp > 0.0
+		and low_hp_activation_ratio > 0.0
+		and current_hp < maximum_hp * low_hp_activation_ratio
+	):
+		multiplier *= float(
+			_state.player.get("low_hp_damage_multiplier", 1.0)
+		)
+	return maxf(0.0, multiplier)
+
+
+func _apply_player_critical_if_needed(
+	attempted_damage: float,
+	can_crit: bool,
+	source_id: String,
+	target_id: String,
+	critical_payload: Dictionary
+) -> float:
+	if not can_crit:
+		return attempted_damage
+	var roll := float(_rng.call("next_float"))
+	if not _combat_math.is_critical(
+		float(_state.player.get("crit_rate", 0.0)), roll
+	):
+		return attempted_damage
+	var critical_damage: float = _combat_math.critical_damage(
+		attempted_damage,
+		float(_state.player.get("crit_damage_multiplier", 0.0))
+	)
+	_state.metrics["critical_hit_count"] = (
+		int(_state.metrics["critical_hit_count"]) + 1
+	)
+	var event_payload := critical_payload.duplicate(true)
+	event_payload["random_roll"] = roll
+	_emit_event("critical_hit", source_id, target_id, event_payload)
+	if source_id == "player":
+		_try_apply_crit_heal()
+	return critical_damage
+
+
+func _try_apply_crit_heal() -> void:
+	var heal_ratio := maxf(
+		0.0, float(_state.player.get("crit_heal_max_hp_ratio", 0.0))
+	)
+	if heal_ratio <= 0.0:
+		return
+	if (
+		_state.simulation_time + _time_epsilon
+		< _state.next_crit_heal_ready_time
+	):
+		return
+	var maximum_hp := maxf(0.0, float(_state.player.get("max_hp", 0.0)))
+	if maximum_hp <= 0.0:
+		return
+	var hp_before := clampf(
+		float(_state.player.get("current_hp", 0.0)), 0.0, maximum_hp
+	)
+	var requested_healing := maximum_hp * heal_ratio
+	var hp_after := minf(maximum_hp, hp_before + requested_healing)
+	_state.player["current_hp"] = hp_after
+	_state.metrics["crit_heal_trigger_count"] = (
+		int(_state.metrics["crit_heal_trigger_count"]) + 1
+	)
+	_state.metrics["crit_heal_effective_healing"] = (
+		float(_state.metrics["crit_heal_effective_healing"])
+		+ hp_after
+		- hp_before
+	)
+	var internal_cooldown := maxf(
+		0.0,
+		float(
+			_state.player.get("crit_heal_internal_cooldown_seconds", 0.0)
+		)
+	)
+	_state.next_crit_heal_ready_time = _state.simulation_time + internal_cooldown
 
 
 func _due_status_keys(time_key: String) -> Array[String]:

@@ -47,12 +47,16 @@
 - M3-01：Approved / merged
 - M3-02：Approved / merged
 - M3-03：Approved / merged
-- M3-04：Review Approved
+- M3-04：Approved / merged
 - M3-04 内容：EquipmentInventory / EquipmentLoadout / EquipmentManager / LootInventoryCollector
 - M3-04 规则：Inventory 无容量上限；Inventory / Loadout 所有权互斥；equip / swap / unequip 原子化
 - M3-04 战斗边界：active battle 当前 CombatState 不受装备操作影响
 - M3-04 测试基线：28 suites / 5130 assertions / 0 failures
-- 下一阶段：M3-05 属性计算与战斗接入
+- M3-05：Review Approved
+- M3-05 内容：EquipmentStatAggregator / StatCalculator equipment contribution / 15 ordinary Affix / CombatState modifier snapshot / CombatEngine outgoing modifiers / crit-heal shared ICD / BattleSession equipment preflight / next-encounter Loadout snapshot / Main runtime equipment stat wiring
+- M3-05 边界：Legendary Rule Affix 未实现；BattlePower 公式未修改；CharacterState 不接管新的 EquipmentLoadout；active battle 换装只影响下一场；invalid equipment preflight 不消费 battle seed
+- M3-05 测试基线：32 suites / 5529 assertions / 0 failures
+- 下一阶段：M3-06 基础装备 UI
 
 新 ChatGPT / Codex 接手及继续 M3 前必须依次阅读：
 
@@ -232,11 +236,12 @@ M2 必须新增 DebugCharacterBuilder，按正式 level_up / breakthrough 规则
 - M3-01：装备基础数据模型 — Approved / merged
 - M3-02：装备生成与 Affix 系统 — Approved / merged
 - M3-03：最小 Loot 流程 — Approved / merged
-- M3-04：Inventory / EquipmentLoadout / EquipmentManager — Review Approved
+- M3-04：Inventory / EquipmentLoadout / EquipmentManager — Approved / merged
+- M3-05：属性计算与战斗接入 — Review Approved
 
 下一阶段：
 
-- M3-05：属性计算与战斗接入
+- M3-06：基础装备 UI
 
 之后：
 

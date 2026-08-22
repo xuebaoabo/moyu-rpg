@@ -43,9 +43,9 @@ M3 当前跟踪：
 - M3 spec：`docs/M3_EQUIPMENT_SPEC_V0.1.0.md`
 - GitHub Issue #4：`M3: 装备闭环设计与实现`
 - Design Review：Approved
-- M3-01～M3-03：Review Approved / merged into main
-- M3-04：Review Approved
-- 当前下一阶段：M3-05 属性计算与战斗接入
+- M3-01～M3-04：Review Approved / merged into main
+- M3-05：Review Approved
+- 当前下一阶段：M3-06 基础装备 UI
 
 若本文件与正式设计文档冲突，以正式设计文档为准；本文件只负责状态导航。
 
@@ -177,9 +177,9 @@ M3-01～M3-03 正式测试基线：
 - M3-01：装备基础数据模型 — **Review Approved / merged into main**
 - M3-02：装备生成与 Affix 系统 — **Review Approved / merged into main**
 - M3-03：最小 Loot 流程 — **Review Approved / merged into main**
-- M3-04：Inventory / EquipmentLoadout / EquipmentManager — **Review Approved**
-- M3-05：属性计算与战斗接入 — **下一阶段**
-- M3-06：基础装备 UI — 未开始
+- M3-04：Inventory / EquipmentLoadout / EquipmentManager — **Review Approved / merged into main**
+- M3-05：属性计算与战斗接入 — **Review Approved**
+- M3-06：基础装备 UI — **下一阶段**
 - M3-07：Debug、测试与回归 — 未开始
 
 M3-04 Review Approved 内容：
@@ -210,6 +210,34 @@ M3-04 正式测试基线：
 - M0、M1、M2、M3-01～M3-04 全部回归通过
 - `git diff --check` 通过
 
+M3-05 Review Approved 内容：
+
+- `EquipmentStatAggregator`
+- `StatCalculator` equipment contribution
+- 15 个正式 ordinary Affix 全部生效
+- `CombatState` modifier snapshot
+- `CombatEngine` 通用 outgoing modifiers
+- `crit_heal` 共享 ICD
+- `BattleSessionController` equipment preflight
+- next-encounter Loadout snapshot
+- Main runtime equipment stat wiring
+
+M3-05 已批准关键规则：
+
+- Legendary Rule Affix 仍未实现；Legendary 装备继续只使用普通 Affix。
+- `BattlePower` 继续使用既有正式公式，不纳入 build-only modifier。
+- `CharacterState` 不接管新的 `EquipmentLoadout`，历史装备字段暂时保留。
+- active battle 换装不改变当前 `CombatState`，只影响下一场 encounter。
+- invalid equipment preflight 在 battle seed 分配前失败，不消费 Session RNG。
+
+M3-05 正式测试基线：
+
+- 32 suites
+- 5529 assertions
+- 0 failures
+- M0、M1、M2、M3-01～M3-05 全部回归通过
+- `git diff --check` 通过
+
 明确不包含：
 
 - 槽位强化
@@ -234,6 +262,7 @@ M3-04 正式测试基线：
 - M3 Design Review Approved 的正式 Spec
 - M3-01～M3-03 正式 runtime 与测试 checkpoint `a86199d...`
 - M3-04 EquipmentInventory / EquipmentLoadout / EquipmentManager / LootInventoryCollector 与测试
+- M3-05 装备属性聚合、战斗属性接入、encounter snapshot 与测试
 
 Review patch 只作为本地审查产物，不属于正式提交。
 
@@ -248,8 +277,9 @@ Review patch 只作为本地审查产物，不属于正式提交。
 - M3-01：**Approved / merged**
 - M3-02：**Approved / merged**
 - M3-03：**Approved / merged**
-- M3-04：**Review Approved**
-- 当前下一阶段：**M3-05：属性计算与战斗接入**
+- M3-04：**Approved / merged**
+- M3-05：**Review Approved**
+- 当前下一阶段：**M3-06：基础装备 UI**
 
 M3 必须继续遵守：
 

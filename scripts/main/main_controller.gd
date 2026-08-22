@@ -12,6 +12,14 @@ const CombatLogFormatterScript = preload(
 const CombatMathScript = preload("res://scripts/combat/combat_math.gd")
 const DebugPanelScene = preload("res://scenes/ui/debug_panel.tscn")
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
+const AffixRepositoryScript = preload("res://scripts/equipment/affix_repository.gd")
+const EquipmentLoadoutScript = preload("res://scripts/equipment/equipment_loadout.gd")
+const EquipmentRepositoryScript = preload(
+	"res://scripts/equipment/equipment_repository.gd"
+)
+const EquipmentStatAggregatorScript = preload(
+	"res://scripts/equipment/equipment_stat_aggregator.gd"
+)
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
 const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd")
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
@@ -67,10 +75,16 @@ var _session_controller
 var _stage_repository
 var _combat_math
 var _log_formatter
+var _equipment_repository
+var _affix_repository
+var _equipment_loadout
+var _equipment_stat_aggregator
 
 var _core_stats_config: Dictionary = {}
 var _progression_config: Dictionary = {}
+var _equipment_config: Dictionary = {}
 var _equipment_slots_config: Dictionary = {}
+var _affixes_config: Dictionary = {}
 var _professions_config: Dictionary = {}
 var _stages_config: Dictionary = {}
 var _combat_runtime_config: Dictionary = {}
@@ -158,9 +172,7 @@ func refresh_from_session() -> void:
 		_session_controller.call("get_current_combat_state")
 	)
 	var character_snapshot := _dictionary_copy(_character_state.call("to_dictionary"))
-	var final_stats: Dictionary = StatCalculatorScript.calculate(
-		_character_state, _core_stats_config, _professions_config
-	)
+	var final_stats: Dictionary = _calculate_final_stats()
 	var stage_number := int(session_state.get("current_stage_number", 0))
 	var stage := _dictionary_copy(_stage_repository.call("get_stage", stage_number))
 	var last_result := _dictionary_copy(session_state.get("last_combat_result"))
@@ -183,7 +195,9 @@ func _initialize_runtime() -> bool:
 		return false
 	_core_stats_config = balance_repository.get_config("core_stats")
 	_progression_config = balance_repository.get_config("progression")
+	_equipment_config = balance_repository.get_config("equipment")
 	_equipment_slots_config = balance_repository.get_config("equipment_slots")
+	_affixes_config = balance_repository.get_config("affixes")
 	_professions_config = balance_repository.get_config("professions")
 	_stages_config = balance_repository.get_config("stages")
 	_combat_runtime_config = balance_repository.get_config("combat_runtime")
@@ -200,6 +214,26 @@ func _initialize_runtime() -> bool:
 		_equipment_slots_config,
 		initial_profession_id,
 	)
+	_equipment_repository = EquipmentRepositoryScript.new(
+		_equipment_config, _equipment_slots_config
+	)
+	_affix_repository = AffixRepositoryScript.new(_affixes_config)
+	if not _equipment_repository.is_valid() or not _affix_repository.is_valid():
+		_initialization_error = "装备配置无效"
+		var equipment_errors := String(_equipment_repository.get_error_report())
+		var affix_errors := String(_affix_repository.get_error_report())
+		if not equipment_errors.is_empty():
+			_initialization_error += "\n" + equipment_errors
+		if not affix_errors.is_empty():
+			_initialization_error += "\n" + affix_errors
+		return false
+	_equipment_loadout = EquipmentLoadoutScript.new()
+	_equipment_stat_aggregator = EquipmentStatAggregatorScript.new(
+		_equipment_repository, _affix_repository
+	)
+	if not _equipment_stat_aggregator.is_valid():
+		_initialization_error = "装备属性聚合器初始化失败"
+		return false
 	_stage_repository = StageRepositoryScript.new(_stages_config)
 	var session_rng = GameRNGScript.new(_create_session_seed())
 	_session_controller = BattleSessionControllerScript.new(
@@ -213,6 +247,8 @@ func _initialize_runtime() -> bool:
 			"enemy_factory": EnemyFactoryScript.new(_combat_runtime_config),
 			"skill_repository": SkillRepositoryScript.new(_skills_config),
 			"session_rng": session_rng,
+			"equipment_loadout": _equipment_loadout,
+			"equipment_stat_aggregator": _equipment_stat_aggregator,
 		}
 	)
 	_log_formatter = CombatLogFormatterScript.new(_skills_config)
@@ -226,9 +262,11 @@ func _initialize_from_overrides() -> bool:
 	_stage_repository = _dependency_overrides.get("stage_repository")
 	_core_stats_config = _dictionary_copy(_dependency_overrides.get("core_stats"))
 	_progression_config = _dictionary_copy(_dependency_overrides.get("progression"))
+	_equipment_config = _dictionary_copy(_dependency_overrides.get("equipment"))
 	_equipment_slots_config = _dictionary_copy(
 		_dependency_overrides.get("equipment_slots")
 	)
+	_affixes_config = _dictionary_copy(_dependency_overrides.get("affixes"))
 	_professions_config = _dictionary_copy(_dependency_overrides.get("professions"))
 	_stages_config = _dictionary_copy(_dependency_overrides.get("stages"))
 	_combat_runtime_config = _dictionary_copy(
@@ -238,6 +276,12 @@ func _initialize_from_overrides() -> bool:
 		_dependency_overrides.get("session_runtime")
 	)
 	_skills_config = _dictionary_copy(_dependency_overrides.get("skills"))
+	_equipment_repository = _dependency_overrides.get("equipment_repository")
+	_affix_repository = _dependency_overrides.get("affix_repository")
+	_equipment_loadout = _dependency_overrides.get("equipment_loadout")
+	_equipment_stat_aggregator = _dependency_overrides.get(
+		"equipment_stat_aggregator"
+	)
 	_log_formatter = _dependency_overrides.get(
 		"log_formatter", CombatLogFormatterScript.new(_skills_config)
 	)
@@ -262,6 +306,20 @@ func _validate_runtime_dependencies() -> bool:
 	):
 		_initialization_error = "MainController 运行依赖不完整"
 		return false
+	var has_equipment_loadout := _equipment_loadout != null
+	var has_equipment_aggregator := _equipment_stat_aggregator != null
+	if has_equipment_loadout != has_equipment_aggregator:
+		_initialization_error = "MainController 装备依赖必须成对提供"
+		return false
+	if has_equipment_loadout:
+		if (
+			not _object_has_method(_equipment_loadout, "get_items_by_slot")
+			or not _object_has_method(_equipment_stat_aggregator, "is_valid")
+			or not _object_has_method(_equipment_stat_aggregator, "aggregate")
+			or not bool(_equipment_stat_aggregator.call("is_valid"))
+		):
+			_initialization_error = "MainController 装备属性依赖无效"
+			return false
 	for method_name in [
 		"advance",
 		"start_auto_battle",
@@ -278,6 +336,26 @@ func _validate_runtime_dependencies() -> bool:
 			_initialization_error = "SessionController 缺少接口：%s" % method_name
 			return false
 	return true
+
+
+func _calculate_final_stats() -> Dictionary:
+	var equipment_contribution: Dictionary = {}
+	if _equipment_loadout != null and _equipment_stat_aggregator != null:
+		var contribution_value: Variant = _equipment_stat_aggregator.call(
+			"aggregate", _equipment_loadout
+		)
+		if (
+			typeof(contribution_value) != TYPE_DICTIONARY
+			or (contribution_value as Dictionary).is_empty()
+		):
+			return {}
+		equipment_contribution = (contribution_value as Dictionary).duplicate(true)
+	return StatCalculatorScript.calculate(
+		_character_state,
+		_core_stats_config,
+		_professions_config,
+		equipment_contribution
+	)
 
 
 func _refresh_player_panel(

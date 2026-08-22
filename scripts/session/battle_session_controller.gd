@@ -12,6 +12,7 @@ const REASON_INVALID_RUNTIME_CONFIG := "invalid_runtime_config"
 const REASON_INVALID_STAGE := "invalid_stage"
 const REASON_INVALID_CHARACTER_STATE := "invalid_character_state"
 const REASON_INVALID_PROFESSION := "invalid_profession"
+const REASON_INVALID_EQUIPMENT := "invalid_equipment"
 const REASON_INVALID_PLAYER_STATS := "invalid_player_stats"
 const REASON_INVALID_ENEMY := "invalid_enemy"
 const REASON_INVALID_SKILL := "invalid_skill"
@@ -32,6 +33,8 @@ var _stage_repository
 var _enemy_factory
 var _skill_repository
 var _session_rng
+var _equipment_loadout
+var _equipment_stat_aggregator
 var _core_stats_config: Dictionary = {}
 var _professions_config: Dictionary = {}
 var _combat_runtime_config: Dictionary = {}
@@ -59,6 +62,8 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_enemy_factory = dependencies.get("enemy_factory")
 	_skill_repository = dependencies.get("skill_repository")
 	_session_rng = dependencies.get("session_rng")
+	_equipment_loadout = dependencies.get("equipment_loadout")
+	_equipment_stat_aggregator = dependencies.get("equipment_stat_aggregator")
 	_core_stats_config = _dictionary_copy(dependencies.get("core_stats"))
 	_professions_config = _dictionary_copy(dependencies.get("professions"))
 	_combat_runtime_config = _dictionary_copy(dependencies.get("combat_runtime"))
@@ -409,6 +414,8 @@ func _build_preflight() -> Dictionary:
 		_combat_runtime_config, _session_runtime_config
 	).is_empty():
 		return {"error": REASON_INVALID_RUNTIME_CONFIG}
+	if not _valid_equipment_dependencies():
+		return {"error": REASON_INVALID_EQUIPMENT}
 
 	var stage := _get_stage(_state.current_stage_number)
 	if not _valid_stage(stage, _state.current_stage_number):
@@ -426,8 +433,22 @@ func _build_preflight() -> Dictionary:
 		or not _profession_exists(profession_id)
 	):
 		return {"error": REASON_INVALID_PROFESSION}
+	var equipment_contribution: Dictionary = {}
+	if _equipment_loadout != null and _equipment_stat_aggregator != null:
+		var contribution_value: Variant = _equipment_stat_aggregator.call(
+			"aggregate", _equipment_loadout
+		)
+		if (
+			typeof(contribution_value) != TYPE_DICTIONARY
+			or (contribution_value as Dictionary).is_empty()
+		):
+			return {"error": REASON_INVALID_EQUIPMENT}
+		equipment_contribution = (contribution_value as Dictionary).duplicate(true)
 	var player_stats: Dictionary = StatCalculatorScript.calculate(
-		_character_state, _core_stats_config, _professions_config
+		_character_state,
+		_core_stats_config,
+		_professions_config,
+		equipment_contribution
 	)
 	if not _valid_player_stats(player_stats):
 		return {"error": REASON_INVALID_PLAYER_STATS}
@@ -884,11 +905,38 @@ func _valid_player_stats(player_stats: Dictionary) -> bool:
 		"haste",
 		"skill_damage_multiplier",
 		"burn_damage_multiplier",
+		"basic_attack_damage_multiplier",
+		"boss_damage_multiplier",
+		"full_hp_damage_multiplier",
+		"low_hp_damage_multiplier",
+		"low_hp_damage_activation_ratio",
+		"crit_heal_max_hp_ratio",
+		"crit_heal_internal_cooldown_seconds",
 	]:
 		var stat_value: Variant = player_stats.get(stat_id)
 		if not _is_number(stat_value) or float(stat_value) < 0.0:
 			return false
-	return float(player_stats.get("hp", 0.0)) > 0.0
+	return (
+		float(player_stats.get("hp", 0.0)) > 0.0
+		and float(player_stats.get("low_hp_damage_activation_ratio", 0.0)) <= 1.0
+		and typeof(player_stats.get("profession_parameters")) == TYPE_DICTIONARY
+	)
+
+
+func _valid_equipment_dependencies() -> bool:
+	var has_loadout := _equipment_loadout != null
+	var has_aggregator := _equipment_stat_aggregator != null
+	if has_loadout != has_aggregator:
+		return false
+	if not has_loadout:
+		return true
+	return (
+		_object_has_method(_equipment_loadout, "get_items_by_slot")
+		and _object_has_method(_equipment_stat_aggregator, "is_valid")
+		and _object_has_method(_equipment_stat_aggregator, "aggregate")
+		and _object_has_method(_equipment_stat_aggregator, "get_last_error")
+		and bool(_equipment_stat_aggregator.call("is_valid"))
+	)
 
 
 func _is_usable_combat_engine(combat_engine: Variant) -> bool:
@@ -924,7 +972,10 @@ static func _dictionary_copy(value: Variant) -> Dictionary:
 
 
 static func _is_number(value: Variant) -> bool:
-	return typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT
+	return (
+		(typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT)
+		and is_finite(float(value))
+	)
 
 
 static func _object_has_method(value: Variant, method_name: String) -> bool:

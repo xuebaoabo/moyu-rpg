@@ -8,6 +8,7 @@ var skill: Dictionary = {}
 var next_player_basic_attack_time: float = INF
 var next_enemy_basic_attack_time: float = INF
 var next_skill_ready_time: float = INF
+var next_crit_heal_ready_time: float = 0.0
 var active_statuses: Dictionary = {}
 var event_sequence: int = 0
 var events: Array = []
@@ -32,6 +33,7 @@ func initialize(
 	next_player_basic_attack_time = INF
 	next_enemy_basic_attack_time = INF
 	next_skill_ready_time = 0.0 if not skill.is_empty() else INF
+	next_crit_heal_ready_time = 0.0
 	active_statuses = {}
 	event_sequence = 0
 	events = []
@@ -42,6 +44,8 @@ func initialize(
 		"enemy_basic_attack_count": 0,
 		"skill_cast_count": 0,
 		"critical_hit_count": 0,
+		"crit_heal_trigger_count": 0,
+		"crit_heal_effective_healing": 0.0,
 		"damage_packet_count": 0,
 	}
 	battle_status = "running"
@@ -69,6 +73,10 @@ func get_events_since(sequence_exclusive: int) -> Array[Dictionary]:
 static func _create_player_snapshot(
 	stats: Dictionary, profession_id: String, profession_level: int
 ) -> Dictionary:
+	var profession_parameters: Dictionary = {}
+	var parameters_value: Variant = stats.get("profession_parameters", {})
+	if typeof(parameters_value) == TYPE_DICTIONARY:
+		profession_parameters = (parameters_value as Dictionary).duplicate(true)
 	return {
 		"unit_id": "player",
 		"max_hp": maxf(0.0, float(stats.get("hp", 0.0))),
@@ -88,6 +96,29 @@ static func _create_player_snapshot(
 		"burn_damage_multiplier": maxf(
 			0.0, float(stats.get("burn_damage_multiplier", 0.0))
 		),
+		"basic_attack_damage_multiplier": maxf(
+			0.0, float(stats.get("basic_attack_damage_multiplier", 1.0))
+		),
+		"boss_damage_multiplier": maxf(
+			0.0, float(stats.get("boss_damage_multiplier", 1.0))
+		),
+		"full_hp_damage_multiplier": maxf(
+			0.0, float(stats.get("full_hp_damage_multiplier", 1.0))
+		),
+		"low_hp_damage_multiplier": maxf(
+			0.0, float(stats.get("low_hp_damage_multiplier", 1.0))
+		),
+		"low_hp_damage_activation_ratio": maxf(
+			0.0, float(stats.get("low_hp_damage_activation_ratio", 0.0))
+		),
+		"crit_heal_max_hp_ratio": maxf(
+			0.0, float(stats.get("crit_heal_max_hp_ratio", 0.0))
+		),
+		"crit_heal_internal_cooldown_seconds": maxf(
+			0.0,
+			float(stats.get("crit_heal_internal_cooldown_seconds", 0.0))
+		),
+		"profession_parameters": profession_parameters,
 		"profession_id": profession_id,
 		"profession_level": profession_level,
 	}
