@@ -4,14 +4,14 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M5 — 境界突破与突破材料闭环
-- 状态：M5-02 Code Review Approved / merged；M5-03 next
+- 状态：M5-03 Code Review Approved / merged；M5-04 next
 - 正式规格：`docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
 - GitHub Issue：#6 `M5: 境界突破与突破材料闭环` — Open
 - GDD 当前结构基线：v0.1.4
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M5 架构 / 产品决策：`docs/DECISIONS.md` D-025～D-028
-- 当前实现基线：M5-02 checkpoint `afc8c504790d734bf1b14f0b66033d1ed1089518`
-- 当前完整测试基线：Godot 4.7.2 / 46 suites / 7082 assertions / 0 failures
+- 当前实现基线：M5-03 checkpoint `011049254870660a65053ab941ff9c7145ecbdc0`
+- 当前完整测试基线：Godot 4.7.2 / 46 suites / 7218 assertions / 0 failures
 
 ## 已完成里程碑
 
@@ -89,7 +89,7 @@ M5 正式主题：**境界突破与突破材料闭环**。
 - Boss Core 是 stackable progression material，不属于 M3 Equipment Loot。
 - Stage 10 / 20 / 30 Boss first progression clear 分别提供进入炼体 / 聚气 / 筑基所需 Core；映射数据驱动。
 - Breakthrough Readiness 是显式条件的派生视图，不新增持久化准备度资源。
-- ResourceWallet M5 需要 all-or-nothing resource delta，避免 Gold + Core 顺序 mutation 产生半提交。
+- ResourceWallet M5 使用 all-or-nothing resource delta，Gold + Core 不能顺序 mutation 产生半提交。
 - active battle 中突破只登记 pending intent；当前 CombatState 不变。
 - pending breakthrough 在下一 encounter preflight 前、既有 scheduled / fallback / continue-challenge boundary 之前重新 Evaluate 并提交。
 - 正常资格不足只 gameplay reject；内部 transaction 一致性错误才阻止下一 encounter / technical stop。
@@ -110,15 +110,22 @@ M5 正式主题：**境界突破与突破材料闭环**。
   - Cultivation spend / excess preservation / Lv.1 + EXP reset
   - long-term state preservation / commit validation / rollback diagnostics
   - 46 suites / 7082 assertions / 0 failures
-- M5-03 — Boss Core Reward + ResourceWallet Materials：Not started / next
-- M5-04 — Major Realm Breakthrough：Not started
+- M5-03 — Boss Core Reward + ResourceWallet Materials：Code Review Approved / merged
+  - checkpoint：`011049254870660a65053ab941ff9c7145ecbdc0`
+  - stackable ResourceWallet materials / signed atomic resource delta
+  - data-driven Boss first progression clear Core reward
+  - repeat Boss no Core / Stage 40-50 no M5 Core
+  - Gold + Core settlement atomicity / Character + Profession rollback
+  - Session first-clear integration / Reward 0 RNG / M3 Loot isolation preserved
+  - 46 suites / 7218 assertions / 0 failures
+- M5-04 — Major Realm Breakthrough：Not started / next
 - M5-05 — Session Boundary Integration：Not started
 - M5-06 — Main UI + Debug：Not started
 - M5-07 — Finalization：Not started
 
 ## 当前下一步
 
-M5-02 已完成实现并通过 Code Review。下一阶段为 **M5-03 — Boss Core Reward + ResourceWallet Materials**。
+M5-03 已完成实现并通过 Code Review。下一阶段为 **M5-04 — Major Realm Breakthrough**。
 
 在 Codex 开始前必须读取最新：
 
@@ -131,7 +138,7 @@ M5-02 已完成实现并通过 Code Review。下一阶段为 **M5-03 — Boss Co
 7. `docs/CHANGELOG.md`
 8. GitHub Issue #6
 
-不得越过 M5-03 直接实现 M5-04+。
+不得越过 M5-04 直接实现 M5-05+。
 
 ## 验证策略
 
