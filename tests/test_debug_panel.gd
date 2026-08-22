@@ -23,6 +23,10 @@ const EquipmentRepositoryScript = preload(
 	"res://scripts/equipment/equipment_repository.gd"
 )
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
+const ResourceWalletScript = preload("res://scripts/reward/resource_wallet.gd")
+const RewardRuntimeFactoryScript = preload(
+	"res://tests/support/reward_runtime_factory.gd"
+)
 
 const DEBUG_PANEL_SCENE_PATH := "res://scenes/ui/debug_panel.tscn"
 const MAIN_SCENE_PATH := "res://scenes/main/main.tscn"
@@ -96,10 +100,19 @@ class FakeLiveSession:
 	func drain_pending_combat_events() -> Array[Dictionary]:
 		return []
 
+	func get_session_events_since(_sequence_exclusive: int) -> Array[Dictionary]:
+		return []
+
 	func has_active_battle() -> bool:
 		return (
 			String(state.get("phase", "")) == "battle"
 			and not combat_state.is_empty()
+		)
+
+	func can_debug_mutate_progression() -> bool:
+		return (
+			not has_active_battle()
+			and String(state.get("phase", "")) in ["idle", "intermission", "revive"]
 		)
 
 	func debug_set_stage(stage_number: int) -> bool:
@@ -148,6 +161,8 @@ func run() -> void:
 		"equipment_slots",
 		"affixes",
 		"professions",
+		"reward_policy",
+		"resources",
 		"stages",
 		"combat_runtime",
 		"session_runtime",
@@ -159,6 +174,7 @@ func run() -> void:
 	_test_debug_gate_prevents_release_entry_instantiation()
 	_test_debug_gate_creates_toggle_and_panel_only_when_enabled()
 	_test_debug_character_controls_and_final_stats_are_isolated()
+	_test_live_m5_progression_controls_and_safety_boundary()
 	_test_stage_boundary_and_batch_buttons_preserve_live_state()
 	_test_debug_equipment_failure_is_visible()
 	_test_formal_main_debug_equipment_generation_smoke()
@@ -303,6 +319,104 @@ func _test_debug_character_controls_and_final_stats_are_isolated() -> void:
 	_free_node(panel)
 
 
+func _test_live_m5_progression_controls_and_safety_boundary() -> void:
+	var live_character = _new_character()
+	live_character.set_active_profession_progress(8, 321)
+	live_character.equipped_items["weapon"] = {"debug_preserved": true}
+	var fake = FakeLiveSession.new()
+	fake.character_state = live_character
+	var panel = _new_panel(true, live_character, fake)
+	var wallet = panel.get("_resource_wallet")
+	assert_true(wallet.add_gold(77), "M5 Debug fixture owns preservable Gold")
+	var foundation_before: Dictionary = live_character.foundation_snapshot()
+	var profession_before: Dictionary = live_character.get_profession_progress("warrior")
+	var equipment_before: Dictionary = live_character.equipped_items.duplicate(true)
+	var targets := {
+		"body_refinement_core": 2,
+		"qi_gathering_core": 3,
+		"foundation_establishment_core": 4,
+	}
+	assert_true(
+		panel.apply_live_m5_state(
+			{
+				"level": 100,
+				"global_layer": 10,
+				"current_exp": 456,
+				"cultivation": 1250000,
+			},
+			targets,
+		),
+		"idle Debug applies one validated live M5 state",
+	)
+	assert_equal(live_character.global_layer, 10, "Debug applies authoritative global layer")
+	assert_equal(live_character.major_realm, "body_refinement", "Debug derives realm through shared Builder resolver")
+	assert_equal(live_character.minor_layer, 1, "Debug derives minor layer through shared Builder resolver")
+	assert_equal(live_character.level, 100, "Debug applies Lv.100")
+	assert_equal(live_character.current_exp, 456, "Debug applies exact current EXP")
+	assert_equal(live_character.cultivation, 1250000, "Debug applies exact Cultivation")
+	assert_equal(wallet.materials_snapshot(), targets, "Debug applies all Core targets through Wallet delta")
+	assert_equal(wallet.get_gold(), 77, "Debug material delta preserves Gold")
+	assert_equal(live_character.foundation_snapshot(), foundation_before, "Debug M5 mutation preserves foundation")
+	assert_equal(live_character.get_profession_progress("warrior"), profession_before, "Debug M5 mutation preserves profession progress")
+	assert_equal(live_character.equipped_items, equipment_before, "Debug M5 mutation preserves equipment ownership")
+	assert_equal(panel.get_live_material_targets(), targets, "Debug Core controls synchronize from formal Wallet snapshot")
+	assert_contains((panel.get_node("%LiveM5StateValue") as Label).text, "炼体境", "Debug live status uses shared configured realm display")
+	assert_equal(fake.live_seed_consumption_count, 0, "safe Debug M5 mutation consumes no Session RNG")
+
+	(panel.get_node("%LevelSpin") as SpinBox).value = 1
+	(panel.get_node("%SetLevelMaximumButton") as Button).emit_signal("pressed")
+	assert_equal(int((panel.get_node("%LevelSpin") as SpinBox).value), 100, "Debug provides an explicit Lv.100 shortcut")
+
+	fake.state["phase"] = "battle"
+	fake.combat_state = _sample_combat_state()
+	var character_before_active: Dictionary = live_character.to_dictionary()
+	var wallet_before_active: Dictionary = wallet.to_dictionary()
+	var combat_before_active: Dictionary = fake.combat_state.duplicate(true)
+	assert_false(
+		panel.apply_live_m5_state(
+			{
+				"level": 1,
+				"global_layer": 1,
+				"current_exp": 0,
+				"cultivation": 0,
+			},
+			{
+				"body_refinement_core": 0,
+				"qi_gathering_core": 0,
+				"foundation_establishment_core": 0,
+			},
+		),
+		"active battle rejects live M5 Debug mutation",
+	)
+	assert_equal(live_character.to_dictionary(), character_before_active, "active rejection preserves Character exactly")
+	assert_equal(wallet.to_dictionary(), wallet_before_active, "active rejection preserves Wallet exactly")
+	assert_equal(fake.combat_state, combat_before_active, "active rejection preserves CombatState exactly")
+	assert_equal(fake.live_seed_consumption_count, 0, "rejected Debug M5 mutation consumes no Session RNG")
+	assert_contains((panel.get_node("%DebugStatusLabel") as Label).text, "unsafe_session_state", "Debug rejection remains diagnostic")
+	for safe_phase in ["intermission", "revive"]:
+		fake.state["phase"] = safe_phase
+		fake.combat_state = {}
+		assert_true(
+			panel.apply_live_m5_state(
+				{
+					"level": 100,
+					"global_layer": 10,
+					"current_exp": 456,
+					"cultivation": 1250000,
+				},
+				targets,
+			),
+			"%s without active CombatState is a safe Debug boundary" % safe_phase,
+		)
+		assert_equal(fake.state["phase"], safe_phase, "Debug mutation preserves %s Session phase" % safe_phase)
+	var debug_source := FileAccess.get_file_as_string(
+		"res://scripts/debug/debug_progression_service.gd"
+	)
+	for forbidden_rng_dependency in ["GameRNG", "LootGenerator", "next_float", "next_seed"]:
+		assert_false(debug_source.contains(forbidden_rng_dependency), "Debug M5 service remains isolated from %s" % forbidden_rng_dependency)
+	_free_node(panel)
+
+
 func _test_stage_boundary_and_batch_buttons_preserve_live_state() -> void:
 	var live_character = _new_character()
 	var fake = FakeLiveSession.new()
@@ -377,6 +491,26 @@ func _test_formal_main_debug_equipment_generation_smoke() -> void:
 		_free_node(main)
 		return
 	assert_true(panel.is_debug_equipment_available(), "formal Main wires live equipment dependencies")
+	assert_true(
+		panel.apply_live_m5_state(
+			{
+				"level": 100,
+				"global_layer": 9,
+				"current_exp": 0,
+				"cultivation": 1250000,
+			},
+			{
+				"body_refinement_core": 1,
+				"qi_gathering_core": 0,
+				"foundation_establishment_core": 0,
+			},
+		),
+		"formal Debug wiring constructs an eligible major breakthrough state",
+	)
+	assert_equal(main.get("_character_state").global_layer, 9, "formal Debug updates live Character through its boundary")
+	assert_equal(main.get("_resource_wallet").get_material("body_refinement_core"), 1, "formal Debug updates the shared Wallet")
+	assert_equal((main.get_node("%BreakthroughMaterialsValue") as Label).text, "炼体核心：1 / 1", "Debug signal refreshes formal data-driven material UI")
+	assert_false((main.get_node("%BreakthroughButton") as Button).disabled, "Debug-built eligible state enables formal Session breakthrough action")
 	var template_option := panel.get_node("%EquipmentTemplateOption") as OptionButton
 	var rarity_option := panel.get_node("%EquipmentRarityOption") as OptionButton
 	var item_level_spin := panel.get_node("%EquipmentItemLevelSpin") as SpinBox
@@ -461,6 +595,7 @@ func _new_main(debug_enabled: bool) -> Dictionary:
 	var character = _new_character()
 	var fake = FakeLiveSession.new()
 	fake.character_state = character
+	var reward_runtime := RewardRuntimeFactoryScript.create(_configs)
 	var main = _main_scene.instantiate()
 	assert_true(
 		main.configure_for_testing(
@@ -471,6 +606,8 @@ func _new_main(debug_enabled: bool) -> Dictionary:
 				"stage_repository": StageRepositoryScript.new(_configs["stages"]),
 				"core_stats": _configs["core_stats"],
 				"progression": _configs["progression"],
+				"reward_policy": _configs["reward_policy"],
+				"resources": _configs["resources"],
 				"equipment_slots": _configs["equipment_slots"],
 				"professions": _configs["professions"],
 				"stages": _configs["stages"],
@@ -478,6 +615,11 @@ func _new_main(debug_enabled: bool) -> Dictionary:
 				"session_runtime": _configs["session_runtime"],
 				"skills": _configs["skills"],
 				"log_formatter": CombatLogFormatterScript.new(_configs["skills"]),
+				"resource_wallet": reward_runtime["wallet"],
+				"character_progression_service": reward_runtime["progression_service"],
+				"battle_reward_resolver": reward_runtime["resolver"],
+				"battle_reward_settlement_service": reward_runtime["settlement_service"],
+				"breakthrough_service": reward_runtime["breakthrough_service"],
 			},
 		),
 		"gate fixture configures Main before Ready",
@@ -501,6 +643,7 @@ func _new_panel(
 	)
 	var equipment_inventory = EquipmentInventoryScript.new()
 	var equipment_loadout = EquipmentLoadoutScript.new()
+	var resource_wallet = ResourceWalletScript.new(_configs["resources"])
 	var panel = _debug_panel_scene.instantiate()
 	var dependencies := {
 		"debug_enabled": debug_enabled,
@@ -509,6 +652,7 @@ func _new_panel(
 		"stage_repository": StageRepositoryScript.new(_configs["stages"]),
 		"core_stats": _configs["core_stats"],
 		"progression": _configs["progression"],
+		"resources": _configs["resources"],
 		"equipment_slots": _configs["equipment_slots"],
 		"affixes": _configs["affixes"],
 		"professions": _configs["professions"],
@@ -520,6 +664,7 @@ func _new_panel(
 		"equipment_generator": equipment_generator,
 		"equipment_inventory": equipment_inventory,
 		"equipment_loadout": equipment_loadout,
+		"resource_wallet": resource_wallet,
 	}
 	if debug_equipment_service != null:
 		dependencies["debug_equipment_service"] = debug_equipment_service

@@ -59,6 +59,9 @@ const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd"
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
 const StatCalculatorScript = preload("res://scripts/character/stat_calculator.gd")
 const UITextCatalogScript = preload("res://scripts/ui/ui_text_catalog.gd")
+const BreakthroughUIFormatterScript = preload(
+	"res://scripts/ui/breakthrough_ui_formatter.gd"
+)
 const EquipmentPanelScene = preload("res://scenes/ui/equipment_panel.tscn")
 
 const MAX_VISIBLE_LOG_LINES := 100
@@ -93,6 +96,12 @@ const MAX_VISIBLE_LOG_LINES := 100
 @onready var _critical_value: Label = %CriticalValue
 @onready var _highest_cleared_value: Label = %HighestClearedValue
 @onready var _boss_failure_value: Label = %BossFailureValue
+@onready var _breakthrough_readiness_value: Label = %BreakthroughReadinessValue
+@onready var _breakthrough_materials_label: Label = %BreakthroughMaterialsLabel
+@onready var _breakthrough_materials_value: Label = %BreakthroughMaterialsValue
+@onready var _breakthrough_blockers_value: Label = %BreakthroughBlockersValue
+@onready var _breakthrough_feedback_value: Label = %BreakthroughFeedbackValue
+@onready var _breakthrough_button: Button = %BreakthroughButton
 
 @onready var _bottleneck_hint: Label = %BottleneckHint
 @onready var _technical_reason: Label = %TechnicalReason
@@ -131,6 +140,7 @@ var _character_progression_service
 var _battle_reward_resolver
 var _battle_reward_settlement_service
 var _breakthrough_service
+var _breakthrough_ui_formatter
 var _root_loot_seed_stream
 var _loot_repository
 var _loot_generator
@@ -157,6 +167,8 @@ var _pending_profession_hint_id: String = ""
 var _debug_panel
 var _debug_toggle_button: Button
 var _runtime_operation_error: String = ""
+var _breakthrough_event_cursor: int = 0
+var _breakthrough_feedback_text: String = ""
 
 
 func configure_for_testing(dependencies: Dictionary) -> bool:
@@ -171,6 +183,7 @@ func _ready() -> void:
 	_pause_button.pressed.connect(_on_pause_pressed)
 	_continue_challenge_button.pressed.connect(_on_continue_challenge_pressed)
 	_equipment_button.pressed.connect(_on_equipment_button_pressed)
+	_breakthrough_button.pressed.connect(_on_breakthrough_pressed)
 	_profession_option.item_selected.connect(_on_profession_selected)
 	_runtime_ready = _initialize_runtime()
 	if _runtime_ready:
@@ -246,6 +259,10 @@ func refresh_from_session() -> void:
 	var stage_number := int(session_state.get("current_stage_number", 0))
 	var stage := _dictionary_copy(_stage_repository.call("get_stage", stage_number))
 	var last_result := _dictionary_copy(session_state.get("last_combat_result"))
+	var breakthrough_evaluation := _dictionary_copy(
+		_session_controller.call("evaluate_breakthrough")
+	)
+	_consume_breakthrough_events()
 
 	_refresh_player_panel(
 		character_snapshot,
@@ -253,9 +270,11 @@ func refresh_from_session() -> void:
 		combat_state,
 		last_result,
 		session_state,
+		breakthrough_evaluation,
 	)
 	_refresh_encounter_panel(session_state, combat_state, stage, last_result)
 	_refresh_statistics_panel(session_state, combat_state, last_result)
+	_refresh_breakthrough_panel(breakthrough_evaluation, session_state)
 	_refresh_controls(session_state)
 	_refresh_equipment_panel()
 	_refresh_runtime_error()
@@ -408,6 +427,9 @@ func _initialize_runtime() -> bool:
 	)
 	_log_formatter = CombatLogFormatterScript.new(_skills_config)
 	_progression_math = ProgressionMathScript.new(_progression_config)
+	_breakthrough_ui_formatter = BreakthroughUIFormatterScript.new(
+		_progression_config, _resources_config
+	)
 	return _validate_runtime_dependencies()
 
 
@@ -474,6 +496,9 @@ func _initialize_from_overrides() -> bool:
 		"combat_math", CombatMathScript.new(_core_stats_config)
 	)
 	_progression_math = ProgressionMathScript.new(_progression_config)
+	_breakthrough_ui_formatter = BreakthroughUIFormatterScript.new(
+		_progression_config, _resources_config
+	)
 	return _validate_runtime_dependencies()
 
 
@@ -584,6 +609,7 @@ func _validate_runtime_dependencies() -> bool:
 		"continue_challenge",
 		"evaluate_breakthrough",
 		"request_breakthrough",
+		"get_session_events_since",
 		"get_state",
 		"get_current_combat_state",
 		"drain_pending_combat_events",
@@ -789,18 +815,24 @@ func _refresh_player_panel(
 	final_stats: Dictionary,
 	combat_state: Dictionary,
 	last_result: Dictionary,
-	session_state: Dictionary
+	session_state: Dictionary,
+	breakthrough_evaluation: Dictionary
 ) -> void:
 	var level := int(character.get("level", 0))
-	_level_value.text = "Lv.%d" % level
-	var realm_id := String(character.get("major_realm", ""))
-	var realm_name := _find_display_name(
-		_progression_config.get("major_realms", []), realm_id
+	var required_level := int(breakthrough_evaluation.get("required_level", 0))
+	_level_value.text = (
+		"Lv.%d / %d" % [level, required_level]
+		if required_level > 0
+		else "Lv.%d / --" % level
 	)
-	_realm_value.text = "%s · 第 %d 层" % [
-		realm_name,
-		int(character.get("minor_layer", 0)),
-	]
+	var realm_id := String(character.get("major_realm", ""))
+	_realm_value.text = String(
+		_breakthrough_ui_formatter.call(
+			"realm_layer_name",
+			realm_id,
+			int(character.get("minor_layer", 0)),
+		)
+	)
 	var profession_id := String(character.get("profession_id", ""))
 	var profession_name := _find_display_name(
 		_professions_config.get("professions", []), profession_id
@@ -811,7 +843,9 @@ func _refresh_player_panel(
 		profession_level,
 	]
 	_battle_power_value.text = str(int(_combat_math.call("battle_power", final_stats)))
-	_refresh_growth_values(character, level, profession_level, realm_id)
+	_refresh_growth_values(
+		character, level, profession_level, breakthrough_evaluation
+	)
 	_refresh_reward_feedback(session_state)
 
 	var maximum_hp := maxf(0.0, float(final_stats.get("hp", 0.0)))
@@ -829,7 +863,7 @@ func _refresh_growth_values(
 	character: Dictionary,
 	level: int,
 	profession_level: int,
-	major_realm: String
+	breakthrough_evaluation: Dictionary
 ) -> void:
 	var character_level_rules: Dictionary = _progression_config.get(
 		"character_level", {}
@@ -870,27 +904,9 @@ func _refresh_growth_values(
 			int(character.get("profession_exp", 0)), profession_requirement
 		)
 
-	var minor_layer := int(character.get("minor_layer", 0))
-	var minor_layer_count := int(
-		(_progression_config.get("cultivation", {}) as Dictionary).get(
-			"minor_layer_count", 0
-		)
-	)
-	var cultivation_requirement := 0
-	if minor_layer_count > 0 and minor_layer == minor_layer_count:
-		cultivation_requirement = int(
-			_progression_math.call(
-				"major_breakthrough_cultivation", major_realm
-			)
-		)
-	elif minor_layer > 0 and (
-		minor_layer_count <= 0 or minor_layer < minor_layer_count
-	):
-		cultivation_requirement = int(
-			_progression_math.call("cultivation_required", minor_layer)
-		)
 	_cultivation_value.text = _format_current_requirement(
-		int(character.get("cultivation", 0)), cultivation_requirement
+		int(breakthrough_evaluation.get("current_cultivation", 0)),
+		int(breakthrough_evaluation.get("required_cultivation", 0)),
 	)
 
 	_gold_value.text = "--"
@@ -1128,8 +1144,6 @@ func _refresh_technical_stop(
 	_technical_reason.text = "技术停止：%s" % (
 		UITextCatalogScript.technical_reason_name(reason_id)
 	)
-	if not reason_id.is_empty():
-		_technical_reason.text += " [%s]" % reason_id
 
 
 func _refresh_boss_hint(
@@ -1248,6 +1262,26 @@ func _on_equipment_button_pressed() -> void:
 	_equipment_button.text = "关闭装备" if _equipment_panel.visible else "装备"
 
 
+func _on_breakthrough_pressed() -> void:
+	if not _runtime_ready or _breakthrough_button.disabled:
+		return
+	var response := _dictionary_copy(
+		_session_controller.call("request_breakthrough")
+	)
+	if bool(response.get("pending", false)):
+		_breakthrough_feedback_text = String(
+			_breakthrough_ui_formatter.call("pending_feedback")
+		)
+	else:
+		var result := _dictionary_copy(response.get("result"))
+		if not result.is_empty():
+			_breakthrough_feedback_text = String(
+				_breakthrough_ui_formatter.call("result_feedback", result)
+			)
+	_consume_breakthrough_events()
+	refresh_from_session()
+
+
 func _on_equipment_panel_closed() -> void:
 	_equipment_button.text = "装备"
 
@@ -1287,8 +1321,101 @@ func _show_initialization_error() -> void:
 	_pause_button.disabled = true
 	_continue_challenge_button.disabled = true
 	_equipment_button.disabled = true
+	_breakthrough_button.disabled = true
 	_profession_option.disabled = true
 	_profession_change_hint.visible = false
+
+
+func _refresh_breakthrough_panel(
+	evaluation: Dictionary,
+	session_state: Dictionary
+) -> void:
+	if evaluation.is_empty() or _breakthrough_ui_formatter == null:
+		_breakthrough_readiness_value.text = "--%"
+		_breakthrough_materials_label.visible = false
+		_breakthrough_materials_value.visible = false
+		_breakthrough_blockers_value.text = "突破信息暂不可用"
+		_breakthrough_button.disabled = true
+		_breakthrough_button.text = "突破"
+		return
+	_breakthrough_readiness_value.text = "%d%%" % int(
+		evaluation.get("readiness_percent", 0)
+	)
+	var materials_text := String(
+		_breakthrough_ui_formatter.call("material_requirements", evaluation)
+	)
+	var has_materials := not materials_text.is_empty()
+	_breakthrough_materials_label.visible = has_materials
+	_breakthrough_materials_value.visible = has_materials
+	_breakthrough_materials_value.text = materials_text
+	var pending := not _dictionary_copy(
+		session_state.get("pending_breakthrough")
+	).is_empty()
+	var kind := String(evaluation.get("breakthrough_kind", ""))
+	if kind == "cap":
+		_breakthrough_blockers_value.text = String(
+			_breakthrough_ui_formatter.call("cap_feedback")
+		)
+		_breakthrough_button.disabled = true
+		_breakthrough_button.text = "已达上限"
+	elif pending:
+		_breakthrough_blockers_value.text = String(
+			_breakthrough_ui_formatter.call("pending_feedback")
+		)
+		_breakthrough_button.disabled = true
+		_breakthrough_button.text = "突破已登记"
+	else:
+		_breakthrough_blockers_value.text = String(
+			_breakthrough_ui_formatter.call("blockers_text", evaluation)
+		)
+		_breakthrough_button.disabled = (
+			not bool(evaluation.get("is_eligible", false))
+			or String(session_state.get("phase", "")) == "technical_stop"
+		)
+		_breakthrough_button.text = "突破"
+	if _breakthrough_feedback_text.is_empty():
+		var last_result := _dictionary_copy(
+			session_state.get("last_breakthrough_result")
+		)
+		if not last_result.is_empty():
+			_breakthrough_feedback_text = String(
+				_breakthrough_ui_formatter.call(
+					"result_feedback", last_result
+				)
+			)
+	_breakthrough_feedback_value.text = _breakthrough_feedback_text
+	_breakthrough_feedback_value.visible = not _breakthrough_feedback_text.is_empty()
+
+
+func _consume_breakthrough_events() -> void:
+	if not _object_has_method(_session_controller, "get_session_events_since"):
+		return
+	var events_value: Variant = _session_controller.call(
+		"get_session_events_since", _breakthrough_event_cursor
+	)
+	if typeof(events_value) != TYPE_ARRAY:
+		return
+	for event_value in events_value as Array:
+		if typeof(event_value) != TYPE_DICTIONARY:
+			continue
+		var event: Dictionary = event_value
+		_breakthrough_event_cursor = maxi(
+			_breakthrough_event_cursor,
+			int(event.get("sequence", _breakthrough_event_cursor)),
+		)
+		var event_type := String(event.get("type", ""))
+		var payload := _dictionary_copy(event.get("payload"))
+		if event_type == "breakthrough_requested" and bool(
+			payload.get("pending", false)
+		):
+			_breakthrough_feedback_text = String(
+				_breakthrough_ui_formatter.call("pending_feedback")
+			)
+		elif event_type in ["breakthrough_succeeded", "breakthrough_rejected"]:
+			var result := _dictionary_copy(payload.get("result"))
+			_breakthrough_feedback_text = String(
+				_breakthrough_ui_formatter.call("result_feedback", result)
+			)
 
 
 func _populate_profession_options() -> void:
@@ -1353,6 +1480,8 @@ func _initialize_debug_tools() -> void:
 				"equipment_generator": _equipment_generator,
 				"equipment_inventory": _equipment_inventory,
 				"equipment_loadout": _equipment_loadout,
+				"resource_wallet": _resource_wallet,
+				"resources": _resources_config,
 			},
 		)
 	):
@@ -1362,6 +1491,7 @@ func _initialize_debug_tools() -> void:
 	add_child(_debug_panel)
 	_debug_panel.visible = false
 	_debug_panel.close_requested.connect(_on_debug_panel_close_requested)
+	_debug_panel.live_progression_changed.connect(refresh_from_session)
 	_debug_toggle_button = Button.new()
 	_debug_toggle_button.name = "DebugPanelToggle"
 	_debug_toggle_button.text = "Debug Panel"

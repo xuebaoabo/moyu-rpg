@@ -357,6 +357,19 @@ func debug_set_stage(stage_number: int) -> bool:
 	return true
 
 
+func can_debug_mutate_progression() -> bool:
+	return (
+		not _is_advancing
+		and not has_active_battle()
+		and _current_combat_engine == null
+		and _state.phase in [
+			BattleSessionStateScript.PHASE_IDLE,
+			BattleSessionStateScript.PHASE_INTERMISSION,
+			BattleSessionStateScript.PHASE_REVIVE,
+		]
+	)
+
+
 func debug_set_session_seed(seed_value: int) -> bool:
 	if _is_advancing:
 		return false

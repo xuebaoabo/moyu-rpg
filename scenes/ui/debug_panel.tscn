@@ -155,6 +155,67 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "重建测试角色 / 刷新最终属性"
 
+[node name="M5LiveHeader" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "M5 live 突破条件（仅安全状态）"
+
+[node name="M5LiveHint" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
+layout_mode = 2
+text = "复用上方等级 / Global Layer；下列值与 Core 通过正式校验后原子应用"
+autowrap_mode = 2
+
+[node name="M5LiveGrid" type="GridContainer" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 6
+columns = 4
+
+[node name="LiveCurrentExpLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M5LiveGrid"]
+layout_mode = 2
+text = "当前 EXP"
+
+[node name="LiveCurrentExpSpin" type="SpinBox" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M5LiveGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="LiveCultivationLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M5LiveGrid"]
+layout_mode = 2
+text = "修为"
+
+[node name="LiveCultivationSpin" type="SpinBox" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M5LiveGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SetLevelMaximumButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M5LiveGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "等级设为上限"
+
+[node name="LiveM5StateValue" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M5LiveGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "live：--"
+autowrap_mode = 2
+
+[node name="M5MaterialsLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M5LiveGrid"]
+layout_mode = 2
+text = "Boss Core"
+
+[node name="M5MaterialsGrid" type="GridContainer" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M5LiveGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 4
+columns = 2
+
+[node name="ApplyLiveM5Button" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "应用到 live M5 状态"
+
 [node name="BattleHeader" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18

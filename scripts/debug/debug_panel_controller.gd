@@ -2,6 +2,7 @@ class_name DebugPanelController
 extends PanelContainer
 
 signal close_requested
+signal live_progression_changed
 
 const BatchSimulationServiceScript = preload(
 	"res://scripts/debug/batch_simulation_service.gd"
@@ -11,6 +12,9 @@ const DebugCharacterBuilderScript = preload(
 )
 const DebugEquipmentServiceScript = preload(
 	"res://scripts/debug/debug_equipment_service.gd"
+)
+const DebugProgressionServiceScript = preload(
+	"res://scripts/debug/debug_progression_service.gd"
 )
 const EquipmentRarityScript = preload(
 	"res://scripts/equipment/equipment_rarity.gd"
@@ -32,6 +36,12 @@ const DEFAULT_DEBUG_SESSION_SEED := 12345
 @onready var _cultivation_amount_spin: SpinBox = %CultivationAmountSpin
 @onready var _add_cultivation_button: Button = %AddCultivationButton
 @onready var _rebuild_button: Button = %RebuildCharacterButton
+@onready var _live_current_exp_spin: SpinBox = %LiveCurrentExpSpin
+@onready var _live_cultivation_spin: SpinBox = %LiveCultivationSpin
+@onready var _set_level_maximum_button: Button = %SetLevelMaximumButton
+@onready var _live_m5_state_value: Label = %LiveM5StateValue
+@onready var _m5_materials_grid: GridContainer = %M5MaterialsGrid
+@onready var _apply_live_m5_button: Button = %ApplyLiveM5Button
 @onready var _stage_spin: SpinBox = %DebugStageSpin
 @onready var _set_stage_button: Button = %SetStageButton
 @onready var _seed_edit: LineEdit = %SessionSeedEdit
@@ -58,12 +68,14 @@ var _stage_repository
 var _builder
 var _batch_service
 var _debug_equipment_service
+var _debug_progression_service
 var _debug_character_state
 var _equipment_repository
 var _affix_repository
 var _equipment_generator
 var _equipment_inventory
 var _equipment_loadout
+var _resource_wallet
 
 var _core_stats_config: Dictionary = {}
 var _progression_config: Dictionary = {}
@@ -73,6 +85,7 @@ var _professions_config: Dictionary = {}
 var _stages_config: Dictionary = {}
 var _combat_runtime_config: Dictionary = {}
 var _skills_config: Dictionary = {}
+var _resources_config: Dictionary = {}
 
 var _debug_stage_number: int = 1
 var _debug_session_seed: int = DEFAULT_DEBUG_SESSION_SEED
@@ -80,6 +93,8 @@ var _last_batch_result: Dictionary = {}
 var _final_stats: Dictionary = {}
 var _last_generated_equipment_snapshot: Dictionary = {}
 var _debug_equipment_ready: bool = false
+var _material_target_spins: Dictionary = {}
+var _maximum_character_level: int = 1
 
 
 func configure(dependencies: Dictionary) -> bool:
@@ -233,6 +248,35 @@ func get_last_generated_equipment_snapshot() -> Dictionary:
 	return _last_generated_equipment_snapshot.duplicate(true)
 
 
+func apply_live_m5_state(
+	request: Dictionary,
+	material_targets: Dictionary
+) -> bool:
+	if not _debug_enabled or not _runtime_ready:
+		return false
+	if not bool(
+		_debug_progression_service.call(
+			"apply_live_state", request.duplicate(true), material_targets.duplicate(true)
+		)
+	):
+		_status_label.text = "live M5 状态设置失败：%s" % String(
+			_debug_progression_service.call("get_last_error")
+		)
+		return false
+	_sync_live_m5_controls()
+	_status_label.text = "live M5 状态已更新；正式突破仍需使用主界面突破按钮"
+	live_progression_changed.emit()
+	return true
+
+
+func get_live_material_targets() -> Dictionary:
+	var result: Dictionary = {}
+	for resource_id in _material_target_spins:
+		var spin_box: SpinBox = _material_target_spins[resource_id]
+		result[String(resource_id)] = int(spin_box.value)
+	return result
+
+
 func _initialize_dependencies() -> bool:
 	_live_character_state = _dependency_overrides.get("live_character_state")
 	_live_session_controller = _dependency_overrides.get("live_session_controller")
@@ -251,6 +295,7 @@ func _initialize_dependencies() -> bool:
 		_dependency_overrides.get("combat_runtime")
 	)
 	_skills_config = _dictionary_copy(_dependency_overrides.get("skills"))
+	_resources_config = _dictionary_copy(_dependency_overrides.get("resources"))
 	_builder = _dependency_overrides.get(
 		"builder",
 		DebugCharacterBuilderScript.new(
@@ -275,6 +320,20 @@ func _initialize_dependencies() -> bool:
 	_equipment_generator = _dependency_overrides.get("equipment_generator")
 	_equipment_inventory = _dependency_overrides.get("equipment_inventory")
 	_equipment_loadout = _dependency_overrides.get("equipment_loadout")
+	_resource_wallet = _dependency_overrides.get("resource_wallet")
+	_debug_progression_service = _dependency_overrides.get(
+		"debug_progression_service"
+	)
+	if _debug_progression_service == null:
+		_debug_progression_service = DebugProgressionServiceScript.new(
+			{
+				"character_state": _live_character_state,
+				"session_controller": _live_session_controller,
+				"resource_wallet": _resource_wallet,
+				"builder": _builder,
+				"resources": _resources_config,
+			}
+		)
 	_debug_equipment_service = _dependency_overrides.get("debug_equipment_service")
 	if _debug_equipment_service == null:
 		_debug_equipment_service = DebugEquipmentServiceScript.new(
@@ -311,6 +370,14 @@ func _initialize_dependencies() -> bool:
 		and _object_has_method(_builder, "build")
 		and _object_has_method(_builder, "derive_layer")
 		and _object_has_method(_batch_service, "run")
+		and _object_has_method(_debug_progression_service, "is_valid")
+		and _object_has_method(_debug_progression_service, "apply_live_state")
+		and _object_has_method(
+			_debug_progression_service, "progression_resources"
+		)
+		and _object_has_method(_debug_progression_service, "material_snapshot")
+		and _object_has_method(_debug_progression_service, "get_last_error")
+		and bool(_debug_progression_service.call("is_valid"))
 		and not _core_stats_config.is_empty()
 		and not _progression_config.is_empty()
 		and not _professions_config.is_empty()
@@ -328,6 +395,8 @@ func _connect_controls() -> void:
 	_run_hundred_button.pressed.connect(func() -> void: run_simulations(100))
 	_run_thousand_button.pressed.connect(func() -> void: run_simulations(1000))
 	_generate_equipment_button.pressed.connect(_on_generate_equipment_pressed)
+	_set_level_maximum_button.pressed.connect(_on_set_level_maximum_pressed)
+	_apply_live_m5_button.pressed.connect(_on_apply_live_m5_pressed)
 	_global_layer_spin.value_changed.connect(_on_global_layer_changed)
 
 
@@ -335,6 +404,7 @@ func _configure_controls() -> void:
 	var level_rules: Dictionary = _progression_config.get("character_level", {})
 	_level_spin.min_value = int(level_rules.get("minimum", 1))
 	_level_spin.max_value = int(level_rules.get("maximum", 1))
+	_maximum_character_level = int(level_rules.get("maximum", 1))
 	_level_spin.step = 1.0
 	var layer_bounds: Dictionary = _builder.get_global_layer_bounds()
 	_global_layer_spin.min_value = int(layer_bounds.get("minimum", 1))
@@ -354,6 +424,12 @@ func _configure_controls() -> void:
 	_cultivation_amount_spin.min_value = 0.0
 	_cultivation_amount_spin.max_value = 1000000000.0
 	_cultivation_amount_spin.step = 1.0
+	_live_current_exp_spin.min_value = 0.0
+	_live_current_exp_spin.max_value = 1000000000.0
+	_live_current_exp_spin.step = 1.0
+	_live_cultivation_spin.min_value = 0.0
+	_live_cultivation_spin.max_value = 1000000000.0
+	_live_cultivation_spin.step = 1.0
 	_profession_option.clear()
 	for profession_value in _professions_config.get("professions", []):
 		if typeof(profession_value) != TYPE_DICTIONARY:
@@ -373,6 +449,7 @@ func _configure_controls() -> void:
 		_stage_spin.max_value = stage_numbers[-1]
 	_stage_spin.step = 1.0
 	_seed_edit.text = str(_debug_session_seed)
+	_configure_m5_material_controls()
 	_configure_equipment_controls()
 
 
@@ -422,6 +499,54 @@ func _configure_equipment_controls() -> void:
 		_equipment_result_text.text = "正式装备选项不可用"
 
 
+func _configure_m5_material_controls() -> void:
+	_material_target_spins.clear()
+	for child in _m5_materials_grid.get_children():
+		child.queue_free()
+	var resources_value: Variant = _debug_progression_service.call(
+		"progression_resources"
+	)
+	if typeof(resources_value) != TYPE_ARRAY:
+		return
+	for resource_value in resources_value as Array:
+		if typeof(resource_value) != TYPE_DICTIONARY:
+			continue
+		var resource: Dictionary = resource_value
+		var resource_id := String(resource.get("id", ""))
+		if resource_id.is_empty():
+			continue
+		var label := Label.new()
+		label.text = String(resource.get("display_name_zh", "突破材料"))
+		_m5_materials_grid.add_child(label)
+		var spin_box := SpinBox.new()
+		spin_box.min_value = 0.0
+		spin_box.max_value = 1000000000.0
+		spin_box.step = 1.0
+		spin_box.set_meta("resource_id", resource_id)
+		_m5_materials_grid.add_child(spin_box)
+		_material_target_spins[resource_id] = spin_box
+
+
+func _sync_live_m5_controls() -> void:
+	var live_snapshot: Dictionary = _live_character_state.to_dictionary()
+	_live_current_exp_spin.value = int(live_snapshot.get("current_exp", 0))
+	_live_cultivation_spin.value = int(live_snapshot.get("cultivation", 0))
+	var materials: Dictionary = _debug_progression_service.call(
+		"material_snapshot"
+	)
+	for resource_id in _material_target_spins:
+		var spin_box: SpinBox = _material_target_spins[resource_id]
+		spin_box.value = int(materials.get(resource_id, 0))
+	var mapping: Dictionary = _builder.derive_layer(
+		int(live_snapshot.get("global_layer", 0))
+	)
+	_live_m5_state_value.text = "live：%s · 第 %d 层 / Lv.%d" % [
+		String(mapping.get("major_realm_display_name_zh", "未知境界")),
+		int(mapping.get("minor_layer", 0)),
+		int(live_snapshot.get("level", 0)),
+	]
+
+
 func _initialize_debug_state_from_live() -> void:
 	var live_snapshot: Dictionary = _live_character_state.to_dictionary()
 	var session_state: Dictionary = _live_session_controller.get_state()
@@ -443,6 +568,7 @@ func _initialize_debug_state_from_live() -> void:
 			"cultivation": int(live_snapshot.get("cultivation", 0)),
 		}
 	)
+	_sync_live_m5_controls()
 
 
 func _request_from_controls(
@@ -601,6 +727,22 @@ func _on_generate_equipment_pressed() -> void:
 	)
 
 
+func _on_set_level_maximum_pressed() -> void:
+	_level_spin.value = _maximum_character_level
+
+
+func _on_apply_live_m5_pressed() -> void:
+	apply_live_m5_state(
+		{
+			"level": int(_level_spin.value),
+			"global_layer": int(_global_layer_spin.value),
+			"current_exp": int(_live_current_exp_spin.value),
+			"cultivation": int(_live_cultivation_spin.value),
+		},
+		get_live_material_targets(),
+	)
+
+
 func _on_global_layer_changed(value: float) -> void:
 	if _runtime_ready:
 		_refresh_derived_realm(int(value))
@@ -614,6 +756,8 @@ func _set_controls_disabled(disabled: bool) -> void:
 		_exp_amount_spin,
 		_cultivation_amount_spin,
 		_stage_spin,
+		_live_current_exp_spin,
+		_live_cultivation_spin,
 	]:
 		spin_box.editable = not disabled
 	_profession_option.disabled = disabled
@@ -627,8 +771,13 @@ func _set_controls_disabled(disabled: bool) -> void:
 		_run_single_button,
 		_run_hundred_button,
 		_run_thousand_button,
+		_set_level_maximum_button,
+		_apply_live_m5_button,
 	]:
 		button.disabled = disabled
+	for resource_id in _material_target_spins:
+		var material_spin: SpinBox = _material_target_spins[resource_id]
+		material_spin.editable = not disabled
 	_set_equipment_controls_disabled(disabled or not _debug_equipment_ready)
 
 

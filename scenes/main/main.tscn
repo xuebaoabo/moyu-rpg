@@ -395,6 +395,62 @@ layout_mode = 2
 text = "0"
 horizontal_alignment = 2
 
+[node name="BreakthroughHeader" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "境界突破"
+horizontal_alignment = 1
+
+[node name="BreakthroughGrid" type="GridContainer" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 6
+columns = 2
+
+[node name="BreakthroughReadinessLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/BreakthroughGrid"]
+layout_mode = 2
+text = "突破准备度"
+
+[node name="BreakthroughReadinessValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/BreakthroughGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--%"
+horizontal_alignment = 2
+
+[node name="BreakthroughMaterialsLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/BreakthroughGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "突破材料"
+
+[node name="BreakthroughMaterialsValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/BreakthroughGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+horizontal_alignment = 2
+autowrap_mode = 2
+
+[node name="BreakthroughBlockersValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "突破条件暂不可用"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="BreakthroughFeedbackValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="BreakthroughButton" type="Button" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+disabled = true
+text = "突破"
+
 [node name="BottleneckHint" type="Label" parent="MainMargin/RootVBox"]
 unique_name_in_owner = true
 visible = false

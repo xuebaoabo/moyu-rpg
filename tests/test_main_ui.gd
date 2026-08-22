@@ -28,9 +28,12 @@ class FakeSessionController:
 		"progression_complete": false,
 		"phase_time_remaining": 0.0,
 		"pending_challenge_stage": 0,
+		"pending_breakthrough": {},
 		"last_combat_result": {},
 		"last_reward_settlement": {},
+		"last_breakthrough_result": {},
 		"technical_stop_reason": "",
+		"session_event_sequence": 0,
 	}
 	var combat_state: Dictionary = {}
 	var pending_envelopes: Array[Dictionary] = []
@@ -43,6 +46,11 @@ class FakeSessionController:
 	var continue_calls: int = 0
 	var profession_change_calls: int = 0
 	var last_profession_change_id: String = ""
+	var evaluation: Dictionary = {}
+	var request_response: Dictionary = {}
+	var request_breakthrough_calls: int = 0
+	var evaluate_breakthrough_calls: int = 0
+	var session_events: Array[Dictionary] = []
 
 	func advance(delta_seconds: float) -> void:
 		advance_calls += 1
@@ -85,9 +93,22 @@ class FakeSessionController:
 		return true
 
 	func evaluate_breakthrough() -> Dictionary:
-		return {}
+		evaluate_breakthrough_calls += 1
+		return evaluation.duplicate(true)
 
 	func request_breakthrough() -> Dictionary:
+		request_breakthrough_calls += 1
+		if not request_response.is_empty():
+			if bool(request_response.get("pending", false)):
+				state["pending_breakthrough"] = {"requested": true}
+			var result_value: Variant = request_response.get("result", {})
+			if typeof(result_value) == TYPE_DICTIONARY and not (
+				result_value as Dictionary
+			).is_empty():
+				state["last_breakthrough_result"] = (
+					result_value as Dictionary
+				).duplicate(true)
+			return request_response.duplicate(true)
 		return {
 			"accepted": false,
 			"pending": false,
@@ -127,6 +148,13 @@ class FakeSessionController:
 			drained.append(envelope.duplicate(true))
 		pending_envelopes.clear()
 		return drained
+
+	func get_session_events_since(sequence_exclusive: int) -> Array[Dictionary]:
+		var result: Array[Dictionary] = []
+		for event in session_events:
+			if int(event.get("sequence", 0)) > sequence_exclusive:
+				result.append(event.duplicate(true))
+		return result
 
 	static func _sample_combat_state() -> Dictionary:
 		return {
@@ -187,6 +215,7 @@ func run() -> void:
 		"core_stats",
 		"progression",
 		"reward_policy",
+		"resources",
 		"equipment_slots",
 		"professions",
 		"stages",
@@ -200,6 +229,8 @@ func run() -> void:
 	_test_real_main_controller_initialization_smoke()
 	_test_real_main_profession_switch_integration()
 	_test_reward_growth_and_max_feedback()
+	_test_breakthrough_ui_states_are_data_driven_and_localized()
+	_test_breakthrough_actions_and_event_feedback()
 	_test_phase_hp_statistics_and_boss_hint_refresh()
 	_test_buttons_only_forward_to_session_api()
 	_test_profession_options_use_config_ids_and_forward_to_session()
@@ -294,7 +325,7 @@ func _test_real_main_controller_initialization_smoke() -> void:
 	assert_true(main.get("_battle_reward_resolver") != null, "real Main holds BattleRewardResolver")
 	assert_true(main.get("_battle_reward_settlement_service") != null, "real Main holds BattleRewardSettlementService")
 	assert_equal(_label(main, "PhaseValue").text, "待机", "initial phase is Chinese idle")
-	assert_equal(_label(main, "LevelValue").text, "Lv.1", "initial Character Level is visible")
+	assert_equal(_label(main, "LevelValue").text, "Lv.1 / 100", "initial Character Level includes maximum")
 	assert_equal(_label(main, "ExpValue").text, "0 / 100", "initial Character EXP uses formal requirement")
 	assert_equal(_label(main, "CultivationValue").text, "0 / 25000", "initial Cultivation uses minor-layer requirement")
 	assert_equal(_label(main, "ProfessionValue").text, "战士 · Lv.1", "profession name and level come from config/state")
@@ -480,6 +511,14 @@ func _test_reward_growth_and_max_feedback() -> void:
 	)
 	character.major_realm = "mortal_body"
 	character.cultivation = 9
+	fake.evaluation = _breakthrough_evaluation(
+		character,
+		"major",
+		10,
+		"body_refinement",
+		1,
+		1250000,
+	)
 	main.refresh_from_session()
 	assert_equal(
 		_label(main, "CultivationValue").text,
@@ -487,6 +526,14 @@ func _test_reward_growth_and_max_feedback() -> void:
 		"final minor layer uses formal major-breakthrough requirement",
 	)
 	character.major_realm = "foundation_establishment"
+	fake.evaluation = _breakthrough_evaluation(
+		character,
+		"cap",
+		0,
+		"",
+		0,
+		0,
+	)
 	main.refresh_from_session()
 	assert_equal(
 		_label(main, "CultivationValue").text,
@@ -494,6 +541,195 @@ func _test_reward_growth_and_max_feedback() -> void:
 		"realm without a formal major-breakthrough requirement displays --",
 	)
 	_free_main(main)
+
+
+func _test_breakthrough_ui_states_are_data_driven_and_localized() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake: FakeSessionController = fixture["fake"]
+	var character = fixture["character"]
+	character.level = 100
+	character.cultivation = 25000
+	fake.evaluation = _breakthrough_evaluation(
+		character, "minor", 2, "mortal_body", 2, 25000, [], {}, []
+	)
+	main.refresh_from_session()
+	assert_equal(_label(main, "LevelValue").text, "Lv.100 / 100", "minor UI shows current and maximum Level")
+	assert_equal(_label(main, "CultivationValue").text, "25000 / 25000", "minor UI consumes Evaluation cultivation values")
+	assert_equal(_label(main, "BreakthroughReadinessValue").text, "100%", "minor UI shows Evaluation readiness")
+	assert_false(_label(main, "BreakthroughMaterialsValue").visible, "minor UI hides empty material requirements")
+	assert_equal(_label(main, "BreakthroughBlockersValue").text, "突破条件已满足", "eligible minor UI is localized")
+	assert_false(_button(main, "BreakthroughButton").disabled, "eligible minor enables breakthrough button")
+	for blocker_case in [
+		["level_not_maximum", "角色等级尚未达到当前层上限"],
+		["cultivation_insufficient", "修为不足"],
+		["material_insufficient", "突破材料不足"],
+		["invalid_state", "角色突破状态无效"],
+		["invalid_config", "突破配置无效"],
+		["invalid_wallet", "突破材料钱包无效"],
+	]:
+		fake.evaluation = _breakthrough_evaluation(
+			character,
+			"minor",
+			2,
+			"mortal_body",
+			2,
+			25000,
+			[],
+			{},
+			[blocker_case[0]],
+		)
+		main.refresh_from_session()
+		assert_contains(_label(main, "BreakthroughBlockersValue").text, blocker_case[1], "%s has Chinese UI copy" % blocker_case[0])
+		assert_false(_label(main, "BreakthroughBlockersValue").text.contains(blocker_case[0]), "%s is hidden from formal UI" % blocker_case[0])
+	fake.evaluation["current_cultivation"] = 234
+	fake.evaluation["required_cultivation"] = 12345
+	main.refresh_from_session()
+	assert_equal(
+		_label(main, "CultivationValue").text,
+		"234 / 12345",
+		"Main renders Session Evaluation values instead of recalculating cultivation rules",
+	)
+
+	character.global_layer = 9
+	character.major_realm = "mortal_body"
+	character.minor_layer = 9
+	character.cultivation = 1250000
+	fake.evaluation = _breakthrough_evaluation(
+		character,
+		"major",
+		10,
+		"body_refinement",
+		1,
+		1250000,
+		[{"resource_id": "body_refinement_core", "amount": 1}],
+		{"body_refinement_core": 0},
+		["material_insufficient"],
+	)
+	main.refresh_from_session()
+	assert_true(_label(main, "BreakthroughMaterialsValue").visible, "major UI displays material requirements")
+	assert_equal(_label(main, "BreakthroughMaterialsValue").text, "炼体核心：0 / 1", "major material name comes from resources display_name_zh")
+	assert_contains(_label(main, "BreakthroughBlockersValue").text, "突破材料不足", "major blocker is localized")
+	assert_true(_button(main, "BreakthroughButton").disabled, "ineligible major disables breakthrough button")
+	var major_formal_text := "\n".join([
+		_label(main, "RealmValue").text,
+		_label(main, "BreakthroughMaterialsValue").text,
+		_label(main, "BreakthroughBlockersValue").text,
+	])
+	for internal_id in ["mortal_body", "body_refinement", "body_refinement_core", "material_insufficient"]:
+		assert_false(major_formal_text.contains(internal_id), "formal major UI hides %s" % internal_id)
+
+	character.global_layer = 36
+	character.major_realm = "foundation_establishment"
+	character.minor_layer = 9
+	fake.evaluation = _breakthrough_evaluation(
+		character, "cap", 0, "", 0, 0, [], {}, ["no_next_layer"]
+	)
+	main.refresh_from_session()
+	assert_equal(_label(main, "BreakthroughBlockersValue").text, "当前 Alpha 境界上限", "cap UI shows the formal Alpha message")
+	assert_true(_button(main, "BreakthroughButton").disabled, "cap has no valid breakthrough action")
+	assert_equal(_button(main, "BreakthroughButton").text, "已达上限", "cap button is visibly inert")
+	assert_false(_label(main, "RealmValue").text.contains("foundation_establishment"), "cap realm uses configured Chinese display name")
+	_free_main(main)
+
+
+func _test_breakthrough_actions_and_event_feedback() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake: FakeSessionController = fixture["fake"]
+	var character = fixture["character"]
+	character.level = 100
+	character.cultivation = 30000
+	fake.state["phase"] = "battle"
+	fake.evaluation = _breakthrough_evaluation(
+		character, "minor", 2, "mortal_body", 2, 25000, [], {}, []
+	)
+	fake.request_response = {
+		"accepted": true,
+		"pending": true,
+		"immediate": false,
+		"idempotent": false,
+		"evaluation": fake.evaluation.duplicate(true),
+		"result": {},
+	}
+	main.refresh_from_session()
+	var evaluation_calls_before := fake.evaluate_breakthrough_calls
+	_button(main, "BreakthroughButton").emit_signal("pressed")
+	assert_equal(fake.request_breakthrough_calls, 1, "breakthrough button forwards exactly one Session request")
+	assert_true(fake.evaluate_breakthrough_calls > evaluation_calls_before, "Main refresh obtains Evaluation only through Session")
+	assert_equal(_label(main, "BreakthroughFeedbackValue").text, "已准备突破，将在本场结束后的安全边界执行", "active request shows Chinese pending feedback")
+	assert_true(_button(main, "BreakthroughButton").disabled, "pending intent disables duplicate UI requests")
+	_button(main, "BreakthroughButton").emit_signal("pressed")
+	assert_equal(fake.request_breakthrough_calls, 1, "disabled pending button cannot duplicate the request")
+
+	var success := _breakthrough_result(
+		"success",
+		fake.evaluation,
+		25000,
+		5000,
+		{},
+	)
+	fake.state["pending_breakthrough"] = {}
+	fake.state["last_breakthrough_result"] = success.duplicate(true)
+	fake.session_events.append(_session_event(1, "breakthrough_succeeded", {"result": success}))
+	fake.evaluation = _breakthrough_evaluation(
+		character, "minor", 3, "mortal_body", 3, 38750
+	)
+	var events_before := fake.session_events.duplicate(true)
+	main.refresh_from_session()
+	var success_text := _label(main, "BreakthroughFeedbackValue").text
+	for expected in ["突破成功", "凡体境 · 第 1 层", "凡体境 · 第 2 层", "消耗修为：25000", "剩余修为：5000"]:
+		assert_contains(success_text, expected, "success feedback shows %s" % expected)
+	assert_equal(fake.session_events, events_before, "Main consumes isolated Session event snapshots")
+
+	var rejection := _breakthrough_result(
+		"gameplay_rejection",
+		_breakthrough_evaluation(
+			character, "minor", 3, "mortal_body", 3, 38750, [], {}, ["cultivation_insufficient"]
+		),
+		0,
+		5000,
+		{},
+	)
+	fake.session_events.append(_session_event(2, "breakthrough_rejected", {"result": rejection}))
+	main.refresh_from_session()
+	assert_contains(_label(main, "BreakthroughFeedbackValue").text, "修为不足", "gameplay rejection is localized")
+	assert_false(_label(main, "BreakthroughFeedbackValue").text.contains("cultivation_insufficient"), "gameplay feedback hides blocker ID")
+
+	var technical := _breakthrough_result(
+		"technical_failure", fake.evaluation, 0, 5000, {}, "wallet_commit_failed"
+	)
+	fake.session_events.append(_session_event(3, "breakthrough_rejected", {"result": technical}))
+	main.refresh_from_session()
+	assert_contains(_label(main, "BreakthroughFeedbackValue").text, "技术错误", "technical failure is not disguised as eligibility")
+	assert_contains(_label(main, "BreakthroughFeedbackValue").text, "突破材料提交失败", "technical error has Chinese detail")
+	assert_false(_label(main, "BreakthroughFeedbackValue").text.contains("wallet_commit_failed"), "technical feedback hides internal error ID")
+	_free_main(main)
+
+	var immediate_fixture := _new_fake_main()
+	var immediate_main = immediate_fixture["main"]
+	var immediate_fake: FakeSessionController = immediate_fixture["fake"]
+	var immediate_character = immediate_fixture["character"]
+	immediate_character.level = 100
+	immediate_character.cultivation = 25000
+	immediate_fake.evaluation = _breakthrough_evaluation(
+		immediate_character, "minor", 2, "mortal_body", 2, 25000, [], {}, []
+	)
+	var immediate_result := _breakthrough_result(
+		"success", immediate_fake.evaluation, 25000, 0, {}
+	)
+	immediate_fake.request_response = {
+		"accepted": true,
+		"pending": false,
+		"immediate": true,
+		"idempotent": false,
+		"evaluation": immediate_fake.evaluation.duplicate(true),
+		"result": immediate_result,
+	}
+	immediate_main.refresh_from_session()
+	_button(immediate_main, "BreakthroughButton").emit_signal("pressed")
+	assert_contains(_label(immediate_main, "BreakthroughFeedbackValue").text, "突破成功", "immediate Result drives success feedback")
+	_free_main(immediate_main)
 
 
 func _test_real_main_profession_switch_integration() -> void:
@@ -579,10 +815,9 @@ func _test_phase_hp_statistics_and_boss_hint_refresh() -> void:
 	fake.combat_state = {}
 	main.refresh_from_session()
 	assert_true(_label(main, "TechnicalReason").visible, "technical stop reason is visible")
-	assert_contains(
-		_label(main, "TechnicalReason").text,
-		"max_processed_events",
-		"technical stop preserves stable reason ID",
+	assert_false(
+		_label(main, "TechnicalReason").text.contains("max_processed_events"),
+		"formal technical-stop UI does not expose stable internal IDs",
 	)
 	assert_equal(_label(main, "OutcomeValue").text, "技术停止", "technical stop is not shown as defeat")
 	for technical_reason in [
@@ -596,10 +831,9 @@ func _test_phase_hp_statistics_and_boss_hint_refresh() -> void:
 			technical_reason[1],
 			"M4 technical reason has a Chinese display name",
 		)
-		assert_contains(
-			_label(main, "TechnicalReason").text,
-			technical_reason[0],
-			"M4 technical reason preserves its stable internal ID",
+		assert_false(
+			_label(main, "TechnicalReason").text.contains(technical_reason[0]),
+			"M4 technical reason keeps its internal ID out of formal UI",
 		)
 
 	var boss_combat := FakeSessionController._sample_combat_state()
@@ -881,6 +1115,14 @@ func _new_fake_main() -> Dictionary:
 		"warrior",
 	)
 	fake.character_state = character
+	fake.evaluation = _breakthrough_evaluation(
+		character,
+		"minor",
+		2,
+		"mortal_body",
+		2,
+		25000,
+	)
 	var main = _main_scene.instantiate()
 	assert_true(
 		main.configure_for_testing(
@@ -890,6 +1132,7 @@ func _new_fake_main() -> Dictionary:
 				"stage_repository": StageRepositoryScript.new(_configs["stages"]),
 				"core_stats": _configs["core_stats"],
 				"progression": _configs["progression"],
+				"resources": _configs["resources"],
 				"equipment_slots": _configs["equipment_slots"],
 				"professions": _configs["professions"],
 				"stages": _configs["stages"],
@@ -904,6 +1147,70 @@ func _new_fake_main() -> Dictionary:
 	_add_main(main)
 	assert_true(main.is_runtime_ready(), "fake Main fixture initializes")
 	return {"main": main, "fake": fake, "character": character}
+
+
+func _breakthrough_evaluation(
+	character,
+	kind: String,
+	target_global_layer: int,
+	target_realm: String,
+	target_minor_layer: int,
+	required_cultivation: int,
+	required_materials: Array = [],
+	current_materials: Dictionary = {},
+	blockers: Array = ["level_not_maximum", "cultivation_insufficient"],
+) -> Dictionary:
+	return {
+		"breakthrough_kind": kind,
+		"source_global_layer": int(character.global_layer),
+		"target_global_layer": target_global_layer,
+		"source_major_realm": String(character.major_realm),
+		"source_minor_layer": int(character.minor_layer),
+		"target_major_realm": target_realm,
+		"target_minor_layer": target_minor_layer,
+		"required_level": 100,
+		"current_level": int(character.level),
+		"required_cultivation": required_cultivation,
+		"current_cultivation": int(character.cultivation),
+		"required_materials": required_materials.duplicate(true),
+		"current_materials": current_materials.duplicate(true),
+		"readiness_percent": 100 if blockers.is_empty() else 0,
+		"is_eligible": blockers.is_empty(),
+		"blockers": blockers.duplicate(true),
+	}
+
+
+func _breakthrough_result(
+	status: String,
+	evaluation: Dictionary,
+	cultivation_spent: int,
+	cultivation_after: int,
+	materials_spent: Dictionary,
+	error: String = "",
+) -> Dictionary:
+	return {
+		"status": status,
+		"error": error if not error.is_empty() else (
+			"" if status == "success" else "eligibility_rejected"
+		),
+		"evaluation": evaluation.duplicate(true),
+		"cultivation_spent": cultivation_spent,
+		"cultivation_after": cultivation_after,
+		"materials_spent": materials_spent.duplicate(true),
+	}
+
+
+func _session_event(
+	sequence: int,
+	event_type: String,
+	payload: Dictionary
+) -> Dictionary:
+	return {
+		"sequence": sequence,
+		"session_time": float(sequence),
+		"type": event_type,
+		"payload": payload.duplicate(true),
+	}
 
 
 func _add_main(main) -> void:
