@@ -4,14 +4,15 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M5 — 境界突破与突破材料闭环
-- 状态：M5-06 Code Review Approved / merged；M5-07 next
+- 状态：M5 Completed / Approved / merged
 - 正式规格：`docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
-- GitHub Issue：#6 `M5: 境界突破与突破材料闭环` — Open
+- GitHub Issue：#6 `M5: 境界突破与突破材料闭环` — Closed / completed
 - GDD 当前结构基线：v0.1.4
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M5 架构 / 产品决策：`docs/DECISIONS.md` D-025～D-028
-- 当前实现基线：M5-06 checkpoint `bc1aa2c1fe4bb4dd5cfa88357329d7d1224cbb39`
-- 当前完整测试基线：Godot 4.7.2 / 47 suites / 7706 assertions / 0 failures
+- M5 最终实现 checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`
+- M5 最终完整测试基线：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures
+- M5 正式 acceptance：38 / 38 PASS
 
 ## 已完成里程碑
 
@@ -20,6 +21,7 @@
 - M2：Completed / Approved / Frozen
 - M3：Completed / Approved / merged
 - M4：Completed / Approved / merged
+- M5：Completed / Approved / merged
 
 ### M4 最终完成状态
 
@@ -65,7 +67,7 @@ M4 正式成长闭环：
 
 `战斗胜利 → Character EXP / Cultivation / Gold / Profession EXP → Character / Profession Growth → Foundation / Milestone → UI Feedback → 下一 encounter 使用新的成长状态`
 
-M4 已冻结，不因 M5 重写 CombatEngine、Reward timing、Profession snapshot 或 M3 Equipment Loot 边界。
+M4 已冻结，不因后续里程碑重写 CombatEngine、Reward timing、Profession snapshot 或 M3 Equipment Loot 边界。
 
 ## M5 Design Review 结论
 
@@ -144,25 +146,39 @@ M5 正式主题：**境界突破与突破材料闭环**。
   - Debug high-layer / Level / EXP / Cultivation / material controls
   - debug-only safe-state progression gateway / shared Realm resolver / atomic Wallet delta
   - 47 suites / 7706 assertions / 0 failures
-- M5-07 — Finalization：Not started / next
+- M5-07 — Finalization：Code Review Approved / merged
+  - checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`
+  - M5 acceptance：38 / 38 PASS
+  - M2 Session / M3 Equipment & Loot / M4 Reward & Growth regressions PASS
+  - 10 / 30 / 60 FPS / same-seed / large-delta PASS
+  - Breakthrough / Core grant 0 RNG，Session / Combat / Loot RNG isolation PASS
+  - Main production headless smoke PASS
+  - 47 suites / 7715 assertions / 0 failures
+
+## M5 最终完成状态
+
+M5 正式闭环已完成并冻结：
+
+`战斗 / M4 成长 → Lv.100 + Cultivation → Breakthrough Evaluation → 玩家主动突破 → 小层消费修为 / 大境界消费修为 + Boss Core → CharacterState 原子推进 global layer → Lv.1 / EXP reset → 永久成长保留 → 下一 encounter 使用新层状态`
+
+Boss Core 闭环同样完成：
+
+`关键 Boss first progression clear → deterministic Boss Core → ResourceWallet → 大境界突破消费`
+
+最终验收确认：
+
+- 38 / 38 M5 acceptance PASS。
+- Reward Settlement Gold + Core 原子性、Major Character + Wallet 回滚、pending boundary、technical-stop 语义全部通过。
+- 10 / 30 / 60 FPS、same-seed、large-delta、M3 Loot RNG isolation 全部通过。
+- 正式 UI 中文显示与 Debug 高层验证入口通过。
+- Main production smoke PASS。
 
 ## 当前下一步
 
-M5-06 已完成实现并通过 Code Review。下一阶段为 **M5-07 — Finalization**。
+M5 已 Completed / Approved / merged。当前没有已批准的下一里程碑实现任务。
 
-在 Codex 开始前必须读取最新：
-
-1. `docs/PROJECT_STATUS.md`
-2. `docs/DECISIONS.md`
-3. `docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
-4. `docs/PROJECT_GDD.md`
-5. `docs/BALANCE_V0.1.1.md`
-6. `docs/CODEX_GUIDE.md`
-7. `docs/CHANGELOG.md`
-8. GitHub Issue #6
-
-不得在 M5-07 Finalization 中擅自扩大 M5 正式范围；只允许为正式 acceptance 发现的问题做最小修复。
+进入新的开发阶段前，先由 ChatGPT 基于最新 `DECISIONS.md`、`PROJECT_GDD.md`、Balance 与 Alpha 现状完成下一里程碑 Design Review；正式规格、Issue 和实施拆分冻结后，再交给 Codex 开始实现。不得直接把未评审的后续系统当作 M6 开工。
 
 ## 验证策略
 
-M5-07 执行完整正式 acceptance、M2/M3/M4 回归、deterministic / 10-30-60 FPS / same-seed / large-delta、RNG isolation、Main production smoke 与最终收口。
+M5 已冻结。除明确批准的 bugfix / maintenance 外，不重写 M2～M5 已通过的架构边界。下一里程碑继续按风险分级验证，并在其 Finalization 执行完整跨系统回归。
