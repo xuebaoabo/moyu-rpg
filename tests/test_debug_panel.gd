@@ -207,6 +207,27 @@ func _test_debug_gate_creates_toggle_and_panel_only_when_enabled() -> void:
 	assert_false(panel.visible, "Debug panel starts closed")
 	(toggle as Button).emit_signal("pressed")
 	assert_true(panel.visible, "Debug toggle opens panel")
+	var modal_body := panel.get_node("%DebugModalBody") as PanelContainer
+	var backdrop_style := panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var body_style := modal_body.get_theme_stylebox("panel") as StyleBoxFlat
+	var scroll := panel.get_node("%Scroll") as ScrollContainer
+	assert_equal(panel.size, Vector2(1280, 720), "Debug modal backdrop covers the formal viewport")
+	assert_equal(panel.mouse_filter, Control.MOUSE_FILTER_STOP, "Debug backdrop blocks Main input")
+	assert_true(backdrop_style != null, "Debug backdrop uses an explicit flat style")
+	assert_approx(backdrop_style.bg_color.a, 0.42, "Debug backdrop remains translucent")
+	assert_equal(modal_body.custom_minimum_size, Vector2(960, 620), "Debug body uses the playtest target size")
+	assert_equal(modal_body.size, Vector2(960, 620), "Debug body stays smaller than the viewport")
+	assert_true(body_style != null, "Debug body uses an explicit flat style")
+	assert_approx(body_style.bg_color.a, 1.0, "Debug body is fully opaque")
+	assert_true(modal_body.get_parent() is CenterContainer, "Debug body is owned by a centering container")
+	assert_false(
+		(modal_body.get_parent() as CenterContainer).use_top_left,
+		"Debug body uses centered rather than top-left alignment",
+	)
+	assert_true(
+		scroll.get_v_scroll_bar().max_value > scroll.get_v_scroll_bar().page,
+		"Debug long content remains vertically scrollable",
+	)
 	var close_button = panel.get_node("%CloseButton") as Button
 	close_button.emit_signal("pressed")
 	assert_false(panel.visible, "panel close signal returns control to Main")

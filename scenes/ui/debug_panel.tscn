@@ -1,284 +1,297 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/debug/debug_panel_controller.gd" id="1_debug"]
+[ext_resource type="StyleBox" path="res://scenes/ui/modal_backdrop_style.tres" id="2_backdrop"]
+[ext_resource type="StyleBox" path="res://scenes/ui/modal_body_style.tres" id="3_body"]
 
 [node name="DebugPanel" type="PanelContainer"]
 layout_mode = 1
 anchors_preset = 15
-anchor_left = 0.08
-anchor_top = 0.06
-anchor_right = 0.92
-anchor_bottom = 0.94
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 0
+theme_override_styles/panel = ExtResource("2_backdrop")
 script = ExtResource("1_debug")
 
-[node name="Margin" type="MarginContainer" parent="."]
+[node name="ModalCenter" type="CenterContainer" parent="."]
+layout_mode = 2
+
+[node name="DebugModalBody" type="PanelContainer" parent="ModalCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(960, 620)
+layout_mode = 2
+mouse_filter = 0
+theme_override_styles/panel = ExtResource("3_body")
+
+[node name="Margin" type="MarginContainer" parent="ModalCenter/DebugModalBody"]
 layout_mode = 2
 theme_override_constants/margin_left = 16
 theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 16
 theme_override_constants/margin_bottom = 12
 
-[node name="VBox" type="VBoxContainer" parent="Margin"]
+[node name="VBox" type="VBoxContainer" parent="ModalCenter/DebugModalBody/Margin"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TitleRow" type="HBoxContainer" parent="Margin/VBox"]
+[node name="TitleRow" type="HBoxContainer" parent="ModalCenter/DebugModalBody/Margin/VBox"]
 layout_mode = 2
 
-[node name="Title" type="Label" parent="Margin/VBox/TitleRow"]
+[node name="Title" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/TitleRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 22
 text = "开发调试面板"
 
-[node name="CloseButton" type="Button" parent="Margin/VBox/TitleRow"]
+[node name="CloseButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/TitleRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "关闭"
 
-[node name="Scroll" type="ScrollContainer" parent="Margin/VBox"]
+[node name="Scroll" type="ScrollContainer" parent="ModalCenter/DebugModalBody/Margin/VBox"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="Content" type="VBoxContainer" parent="Margin/VBox/Scroll"]
+[node name="Content" type="VBoxContainer" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
-[node name="CharacterHeader" type="Label" parent="Margin/VBox/Scroll/Content"]
+[node name="CharacterHeader" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "测试角色（与 live 状态隔离）"
 
-[node name="CharacterGrid" type="GridContainer" parent="Margin/VBox/Scroll/Content"]
+[node name="CharacterGrid" type="GridContainer" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 layout_mode = 2
 theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 6
 columns = 4
 
-[node name="LevelLabel" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="LevelLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 layout_mode = 2
 text = "等级"
 
-[node name="LevelSpin" type="SpinBox" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="LevelSpin" type="SpinBox" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="GlobalLayerLabel" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="GlobalLayerLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 layout_mode = 2
 text = "Global Layer"
 
-[node name="GlobalLayerSpin" type="SpinBox" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="GlobalLayerSpin" type="SpinBox" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="DerivedRealmLabel" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="DerivedRealmLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 layout_mode = 2
 text = "派生境界"
 
-[node name="DerivedRealmValue" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="DerivedRealmValue" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
 
-[node name="ProfessionLabel" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="ProfessionLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 layout_mode = 2
 text = "职业"
 
-[node name="DebugProfessionOption" type="OptionButton" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="DebugProfessionOption" type="OptionButton" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="ProfessionLevelLabel" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="ProfessionLevelLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 layout_mode = 2
 text = "职业等级"
 
-[node name="ProfessionLevelSpin" type="SpinBox" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="ProfessionLevelSpin" type="SpinBox" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="CurrentExpLabel" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="CurrentExpLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 layout_mode = 2
 text = "当前 Exp"
 
-[node name="CurrentExpValue" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="CurrentExpValue" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 
-[node name="ExpAmountSpin" type="SpinBox" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="ExpAmountSpin" type="SpinBox" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 value = 1000.0
 
-[node name="AddExpButton" type="Button" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="AddExpButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "添加 Exp"
 
-[node name="CultivationLabel" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="CultivationLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 layout_mode = 2
 text = "修为"
 
-[node name="CultivationValue" type="Label" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="CultivationValue" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 
-[node name="CultivationAmountSpin" type="SpinBox" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="CultivationAmountSpin" type="SpinBox" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 value = 1000.0
 
-[node name="AddCultivationButton" type="Button" parent="Margin/VBox/Scroll/Content/CharacterGrid"]
+[node name="AddCultivationButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/CharacterGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "添加修为"
 
-[node name="RebuildCharacterButton" type="Button" parent="Margin/VBox/Scroll/Content"]
+[node name="RebuildCharacterButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "重建测试角色 / 刷新最终属性"
 
-[node name="BattleHeader" type="Label" parent="Margin/VBox/Scroll/Content"]
+[node name="BattleHeader" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "单场模拟参数"
 
-[node name="BattleGrid" type="GridContainer" parent="Margin/VBox/Scroll/Content"]
+[node name="BattleGrid" type="GridContainer" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 layout_mode = 2
 theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 6
 columns = 3
 
-[node name="StageLabel" type="Label" parent="Margin/VBox/Scroll/Content/BattleGrid"]
+[node name="StageLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/BattleGrid"]
 layout_mode = 2
 text = "测试 Stage"
 
-[node name="DebugStageSpin" type="SpinBox" parent="Margin/VBox/Scroll/Content/BattleGrid"]
+[node name="DebugStageSpin" type="SpinBox" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/BattleGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="SetStageButton" type="Button" parent="Margin/VBox/Scroll/Content/BattleGrid"]
+[node name="SetStageButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/BattleGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "设置测试 Stage"
 
-[node name="SeedLabel" type="Label" parent="Margin/VBox/Scroll/Content/BattleGrid"]
+[node name="SeedLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/BattleGrid"]
 layout_mode = 2
 text = "固定 Session Seed"
 
-[node name="SessionSeedEdit" type="LineEdit" parent="Margin/VBox/Scroll/Content/BattleGrid"]
+[node name="SessionSeedEdit" type="LineEdit" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/BattleGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "12345"
 
-[node name="SetSeedButton" type="Button" parent="Margin/VBox/Scroll/Content/BattleGrid"]
+[node name="SetSeedButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/BattleGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "设置独立 Seed"
 
-[node name="FinalStatsLabel" type="Label" parent="Margin/VBox/Scroll/Content"]
+[node name="FinalStatsLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 layout_mode = 2
 text = "StatCalculator 最终属性"
 
-[node name="FinalStatsText" type="RichTextLabel" parent="Margin/VBox/Scroll/Content"]
+[node name="FinalStatsText" type="RichTextLabel" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 150)
 layout_mode = 2
 fit_content = true
 
-[node name="EquipmentHeader" type="Label" parent="Margin/VBox/Scroll/Content"]
+[node name="EquipmentHeader" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "装备生成（写入 live 背包）"
 
-[node name="EquipmentGrid" type="GridContainer" parent="Margin/VBox/Scroll/Content"]
+[node name="EquipmentGrid" type="GridContainer" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 layout_mode = 2
 theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 6
 columns = 4
 
-[node name="EquipmentTemplateLabel" type="Label" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+[node name="EquipmentTemplateLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/EquipmentGrid"]
 layout_mode = 2
 text = "Template"
 
-[node name="EquipmentTemplateOption" type="OptionButton" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+[node name="EquipmentTemplateOption" type="OptionButton" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/EquipmentGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="EquipmentItemLevelLabel" type="Label" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+[node name="EquipmentItemLevelLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/EquipmentGrid"]
 layout_mode = 2
 text = "ItemLevel"
 
-[node name="EquipmentItemLevelSpin" type="SpinBox" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+[node name="EquipmentItemLevelSpin" type="SpinBox" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/EquipmentGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="EquipmentRarityLabel" type="Label" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+[node name="EquipmentRarityLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/EquipmentGrid"]
 layout_mode = 2
 text = "Rarity"
 
-[node name="EquipmentRarityOption" type="OptionButton" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+[node name="EquipmentRarityOption" type="OptionButton" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/EquipmentGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="EquipmentSeedLabel" type="Label" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+[node name="EquipmentSeedLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/EquipmentGrid"]
 layout_mode = 2
 text = "独立 Debug Seed"
 
-[node name="EquipmentSeedEdit" type="LineEdit" parent="Margin/VBox/Scroll/Content/EquipmentGrid"]
+[node name="EquipmentSeedEdit" type="LineEdit" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/EquipmentGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "24680"
 
-[node name="GenerateEquipmentButton" type="Button" parent="Margin/VBox/Scroll/Content"]
+[node name="GenerateEquipmentButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "生成到背包"
 
-[node name="EquipmentGenerationResult" type="RichTextLabel" parent="Margin/VBox/Scroll/Content"]
+[node name="EquipmentGenerationResult" type="RichTextLabel" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 130)
 layout_mode = 2
 fit_content = true
 text = "尚未生成"
 
-[node name="SimulationHeader" type="Label" parent="Margin/VBox/Scroll/Content"]
+[node name="SimulationHeader" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "正式 CombatEngine Batch Simulation"
 
-[node name="SimulationButtons" type="HBoxContainer" parent="Margin/VBox/Scroll/Content"]
+[node name="SimulationButtons" type="HBoxContainer" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 layout_mode = 2
 alignment = 1
 theme_override_constants/separation = 10
 
-[node name="RunSingleButton" type="Button" parent="Margin/VBox/Scroll/Content/SimulationButtons"]
+[node name="RunSingleButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/SimulationButtons"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Run single battle"
 
-[node name="RunHundredButton" type="Button" parent="Margin/VBox/Scroll/Content/SimulationButtons"]
+[node name="RunHundredButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/SimulationButtons"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Run 100 simulations"
 
-[node name="RunThousandButton" type="Button" parent="Margin/VBox/Scroll/Content/SimulationButtons"]
+[node name="RunThousandButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/SimulationButtons"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Run 1000 simulations"
 
-[node name="BatchResultText" type="RichTextLabel" parent="Margin/VBox/Scroll/Content"]
+[node name="BatchResultText" type="RichTextLabel" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 110)
 layout_mode = 2
 fit_content = true
 text = "尚未运行"
 
-[node name="DebugStatusLabel" type="Label" parent="Margin/VBox"]
+[node name="DebugStatusLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Debug Ready"

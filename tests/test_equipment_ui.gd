@@ -116,6 +116,27 @@ func _test_overlay_structure_and_main_entry_do_not_pause() -> void:
 	(main.get_node("%EquipmentButton") as Button).emit_signal("pressed")
 	assert_true(panel.visible, "Main equipment entry opens the overlay")
 	assert_equal(session.get_state(), state_before, "opening equipment UI does not pause or mutate Session")
+	var modal_body := panel.get_node("%EquipmentModalBody") as PanelContainer
+	var backdrop_style := panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var body_style := modal_body.get_theme_stylebox("panel") as StyleBoxFlat
+	assert_approx(panel.anchor_right, 1.0, "equipment modal backdrop reaches the viewport right edge")
+	assert_approx(panel.anchor_bottom, 1.0, "equipment modal backdrop reaches the viewport bottom edge")
+	assert_equal(panel.mouse_filter, Control.MOUSE_FILTER_STOP, "equipment backdrop blocks Main input")
+	assert_true(backdrop_style != null, "equipment backdrop uses an explicit flat style")
+	assert_approx(backdrop_style.bg_color.a, 0.42, "equipment backdrop remains translucent")
+	assert_equal(modal_body.custom_minimum_size, Vector2(1040, 600), "equipment body uses the playtest target size")
+	assert_true(
+		modal_body.custom_minimum_size.x < 1280.0
+		and modal_body.custom_minimum_size.y < 720.0,
+		"equipment body stays smaller than the formal viewport",
+	)
+	assert_true(body_style != null, "equipment body uses an explicit flat style")
+	assert_approx(body_style.bg_color.a, 1.0, "equipment body is fully opaque")
+	assert_true(modal_body.get_parent() is CenterContainer, "equipment body is owned by a centering container")
+	assert_false(
+		(modal_body.get_parent() as CenterContainer).use_top_left,
+		"equipment body uses centered rather than top-left alignment",
+	)
 	(main.get_node("%EquipmentButton") as Button).emit_signal("pressed")
 	assert_false(panel.visible, "Main equipment entry closes the overlay")
 	assert_equal(session.get_state(), state_before, "closing equipment UI does not pause or mutate Session")
