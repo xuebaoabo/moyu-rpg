@@ -56,8 +56,10 @@
 - M4 跟踪：GitHub Issue #5：`M4: 战斗奖励与角色成长闭环`
 - M4-01 Reward 数据契约：**Review Approved / merged**；checkpoint `b5c054be303675e2d453460d7907a6c52230e327`
 - M4-02 Character Growth：**Review Approved / merged**；checkpoint `204d5e27da4d04dd3fe9ef79f52cc726b96de0a7`
+- M4-03 Profession Growth + ResourceWallet：**Review Approved / merged**；checkpoint `1fc1dd9b22aef0e14e42eaef3c1bedd2f8c9460e`
+- M4-04 Reward Settlement：**Review Approved / merged**；checkpoint `15d171d7e1d330d1825d7e946d73312ca11975e8`
 - M4 实施拆分：M4-01 Reward 数据契约；M4-02 Character Growth；M4-03 Profession Growth + ResourceWallet；M4-04 Reward Settlement；M4-05 Session Integration；M4-06 Main UI；M4-07 Finalization
-- 当前实施阶段：**M4-03 Profession Growth + ResourceWallet**
+- 当前实施阶段：**M4-05 Session Integration**
 
 新 ChatGPT / Codex 接手及继续 M4 前必须依次阅读：
 
@@ -275,12 +277,14 @@ M2 DebugCharacterBuilder 按正式 level_up / breakthrough 规则重建 canonica
 - M4 Tracking：GitHub Issue #5 Open
 - M4-01：Reward 数据契约，Review Approved / merged；checkpoint `b5c054be303675e2d453460d7907a6c52230e327`
 - M4-02：Character Growth，Review Approved / merged；checkpoint `204d5e27da4d04dd3fe9ef79f52cc726b96de0a7`
+- M4-03：Profession Growth + ResourceWallet，Review Approved / merged；checkpoint `1fc1dd9b22aef0e14e42eaef3c1bedd2f8c9460e`
+- M4-04：Reward Settlement，Review Approved / merged；checkpoint `15d171d7e1d330d1825d7e946d73312ca11975e8`
 
 当前阶段：
 
-- M4-03 Profession Growth + ResourceWallet
+- M4-05 Session Integration
 
-M4-03 Review Approved 前不得提前实现 M4-04～M4-07，也不得越界实现 Save / Offline / 境界突破 / 装备强化 / Boss mechanics / Legendary Rule Affix / Profession Combat Passive。
+M4-05 Review Approved 前不得提前实现 M4-06～M4-07，也不得越界实现 Save / Offline / 境界突破 / 装备强化 / Boss mechanics / Legendary Rule Affix / Profession Combat Passive。
 
 ## 13. 每次代码改动前
 
