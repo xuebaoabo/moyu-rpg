@@ -8,6 +8,7 @@ var stage_number: int = 0
 var enemy_type_id: String = ""
 var first_progression_clear: bool = false
 var profession_id_snapshot: String = ""
+var profession_level_snapshot: int = 0
 var gold_before: int = 0
 var gold_after: int = 0
 var gold_gained: int = 0
@@ -48,7 +49,8 @@ func _init(
 	p_profession_progression: Dictionary = {},
 	p_gold_before: int = 0,
 	p_gold_after: int = 0,
-	p_gold_gained: int = 0
+	p_gold_gained: int = 0,
+	p_profession_level_snapshot: int = 0
 ) -> void:
 	error = p_error
 	error_source = p_error_source
@@ -57,6 +59,7 @@ func _init(
 	enemy_type_id = p_enemy_type_id
 	first_progression_clear = p_first_progression_clear
 	profession_id_snapshot = p_profession_id_snapshot
+	profession_level_snapshot = p_profession_level_snapshot
 	_grant = p_grant.duplicate(true)
 	_character_progression = p_character_progression.duplicate(true)
 	_profession_progression = p_profession_progression.duplicate(true)
@@ -79,6 +82,7 @@ func to_dictionary() -> Dictionary:
 		"enemy_type_id": enemy_type_id,
 		"first_progression_clear": first_progression_clear,
 		"profession_id_snapshot": profession_id_snapshot,
+		"profession_level_snapshot": profession_level_snapshot,
 		"grant": _grant.duplicate(true),
 		"character_progression": _character_progression.duplicate(true),
 		"profession_progression": _profession_progression.duplicate(true),

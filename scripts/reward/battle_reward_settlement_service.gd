@@ -172,6 +172,7 @@ func settle_victory(character_state, context) -> RewardSettlementResultScript:
 		gold_before,
 		gold_after,
 		int(grant.gold),
+		int(metadata.get("profession_level_snapshot", 0)),
 	)
 
 
@@ -208,6 +209,7 @@ static func _context_metadata(context) -> Dictionary:
 		"enemy_type_id": context.enemy_type_id,
 		"first_progression_clear": context.first_progression_clear,
 		"profession_id_snapshot": context.profession_id_snapshot,
+		"profession_level_snapshot": context.profession_level_snapshot,
 	}
 
 
@@ -268,4 +270,5 @@ static func _failure_result(
 		gold_before,
 		gold_before,
 		0,
+		int(metadata.get("profession_level_snapshot", 0)),
 	)

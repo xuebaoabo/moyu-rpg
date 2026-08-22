@@ -11,6 +11,9 @@ const CharacterStateScript = preload("res://scripts/character/character_state.gd
 const CombatEngineScript = preload("res://scripts/combat/combat_engine.gd")
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
+const RewardRuntimeFactoryScript = preload(
+	"res://tests/support/reward_runtime_factory.gd"
+)
 const ScriptedSeedRNGScript = preload("res://tests/support/scripted_seed_rng.gd")
 const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd")
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
@@ -28,6 +31,7 @@ func run() -> void:
 	for config_id in [
 		"core_stats",
 		"progression",
+		"reward_policy",
 		"equipment_slots",
 		"professions",
 		"stages",
@@ -148,6 +152,9 @@ func _test_batch_isolated_from_live_character_session_combat_and_rng() -> void:
 			"enemy_factory": EnemyFactoryScript.new(_configs["combat_runtime"]),
 			"skill_repository": SkillRepositoryScript.new(_configs["skills"]),
 			"session_rng": live_session_rng,
+			"reward_settlement_service": RewardRuntimeFactoryScript.create_settlement_service(
+				_configs
+			),
 		}
 	)
 	assert_true(live_controller.start_auto_battle(), "live isolation Session starts")

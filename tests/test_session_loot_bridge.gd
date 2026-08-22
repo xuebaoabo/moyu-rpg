@@ -7,6 +7,9 @@ const BattleSessionControllerScript = preload(
 )
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
 const CountingSeedRNGScript = preload("res://tests/support/counting_seed_rng.gd")
+const RewardRuntimeFactoryScript = preload(
+	"res://tests/support/reward_runtime_factory.gd"
+)
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
 const EquipmentGeneratorScript = preload("res://scripts/equipment/equipment_generator.gd")
 const EquipmentRepositoryScript = preload("res://scripts/equipment/equipment_repository.gd")
@@ -39,6 +42,7 @@ func run() -> void:
 	for config_id in [
 		"core_stats",
 		"progression",
+		"reward_policy",
 		"equipment_slots",
 		"equipment",
 		"affixes",
@@ -310,6 +314,9 @@ func _new_session_controller(character, session_rng):
 			"enemy_factory": EnemyFactoryScript.new(_configs["combat_runtime"]),
 			"skill_repository": SkillRepositoryScript.new(_configs["skills"]),
 			"session_rng": session_rng,
+			"reward_settlement_service": RewardRuntimeFactoryScript.create_settlement_service(
+				_configs
+			),
 		}
 	)
 

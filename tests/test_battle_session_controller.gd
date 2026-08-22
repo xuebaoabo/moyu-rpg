@@ -9,6 +9,9 @@ const CharacterStateScript = preload("res://scripts/character/character_state.gd
 const CombatEngineScript = preload("res://scripts/combat/combat_engine.gd")
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
+const RewardRuntimeFactoryScript = preload(
+	"res://tests/support/reward_runtime_factory.gd"
+)
 const ScriptedRNGScript = preload("res://tests/support/scripted_rng.gd")
 const ScriptedSeedRNGScript = preload("res://tests/support/scripted_seed_rng.gd")
 const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd")
@@ -26,6 +29,7 @@ func run() -> void:
 	for config_id in [
 		"core_stats",
 		"progression",
+		"reward_policy",
 		"equipment_slots",
 		"professions",
 		"stages",
@@ -72,6 +76,10 @@ func _test_session_state_defaults_and_copy_isolation() -> void:
 	assert_approx(snapshot["phase_time_remaining"], 0.0, "new Session has no timer")
 	assert_equal(snapshot["battle_serial"], 0, "new Session has no accepted battle")
 	assert_equal(snapshot["last_battle_seed"], 0, "new Session has no battle seed")
+	assert_true(
+		snapshot["last_reward_settlement"].is_empty(),
+		"new Session has no successful reward settlement",
+	)
 	assert_equal(snapshot["start_attempt_serial"], 0, "new Session has no start attempt")
 	assert_equal(
 		snapshot["last_start_attempt_seed"],
@@ -330,6 +338,11 @@ func _test_transition_guard_is_bounded() -> void:
 
 func _test_preflight_failures_consume_no_seed() -> void:
 	_assert_preflight_failure(
+		{"reward_settlement_service": null},
+		"invalid_reward_settlement_dependency",
+		"missing reward settlement dependency",
+	)
+	_assert_preflight_failure(
 		{"stage_repository": null},
 		"missing_dependencies",
 		"missing dependency"
@@ -535,6 +548,9 @@ func _new_controller(session_rng, overrides: Dictionary = {}):
 		"enemy_factory": EnemyFactoryScript.new(_configs["combat_runtime"]),
 		"skill_repository": SkillRepositoryScript.new(_configs["skills"]),
 		"session_rng": session_rng,
+		"reward_settlement_service": RewardRuntimeFactoryScript.create_settlement_service(
+			_configs
+		),
 	}
 	for dependency_id in overrides:
 		dependencies[dependency_id] = overrides[dependency_id]

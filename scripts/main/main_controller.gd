@@ -33,6 +33,16 @@ const EquipmentStatAggregatorScript = preload(
 	"res://scripts/equipment/equipment_stat_aggregator.gd"
 )
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
+const BattleRewardResolverScript = preload(
+	"res://scripts/reward/battle_reward_resolver.gd"
+)
+const BattleRewardSettlementServiceScript = preload(
+	"res://scripts/reward/battle_reward_settlement_service.gd"
+)
+const CharacterProgressionServiceScript = preload(
+	"res://scripts/reward/character_progression_service.gd"
+)
+const ResourceWalletScript = preload("res://scripts/reward/resource_wallet.gd")
 const LootGeneratorScript = preload("res://scripts/loot/loot_generator.gd")
 const LootInventoryCollectorScript = preload(
 	"res://scripts/loot/loot_inventory_collector.gd"
@@ -107,6 +117,10 @@ var _equipment_inventory
 var _equipment_manager
 var _equipment_comparison_service
 var _session_rng
+var _resource_wallet
+var _character_progression_service
+var _battle_reward_resolver
+var _battle_reward_settlement_service
 var _root_loot_seed_stream
 var _loot_repository
 var _loot_generator
@@ -120,6 +134,7 @@ var _equipment_config: Dictionary = {}
 var _equipment_slots_config: Dictionary = {}
 var _affixes_config: Dictionary = {}
 var _loot_config: Dictionary = {}
+var _reward_policy_config: Dictionary = {}
 var _professions_config: Dictionary = {}
 var _stages_config: Dictionary = {}
 var _combat_runtime_config: Dictionary = {}
@@ -245,6 +260,7 @@ func _initialize_runtime() -> bool:
 	_equipment_slots_config = balance_repository.get_config("equipment_slots")
 	_affixes_config = balance_repository.get_config("affixes")
 	_loot_config = balance_repository.get_config("loot")
+	_reward_policy_config = balance_repository.get_config("reward_policy")
 	_professions_config = balance_repository.get_config("professions")
 	_stages_config = balance_repository.get_config("stages")
 	_combat_runtime_config = balance_repository.get_config("combat_runtime")
@@ -292,6 +308,20 @@ func _initialize_runtime() -> bool:
 	_stage_repository = StageRepositoryScript.new(_stages_config)
 	_combat_math = CombatMathScript.new(_core_stats_config)
 	_session_rng = GameRNGScript.new(_create_session_seed())
+	_resource_wallet = ResourceWalletScript.new()
+	_character_progression_service = CharacterProgressionServiceScript.new(
+		_core_stats_config,
+		_progression_config,
+		_professions_config,
+	)
+	_battle_reward_resolver = BattleRewardResolverScript.new(
+		_reward_policy_config
+	)
+	_battle_reward_settlement_service = BattleRewardSettlementServiceScript.new(
+		_battle_reward_resolver,
+		_character_progression_service,
+		_resource_wallet,
+	)
 	_session_controller = BattleSessionControllerScript.new(
 		{
 			"character_state": _character_state,
@@ -305,6 +335,7 @@ func _initialize_runtime() -> bool:
 			"session_rng": _session_rng,
 			"equipment_loadout": _equipment_loadout,
 			"equipment_stat_aggregator": _equipment_stat_aggregator,
+			"reward_settlement_service": _battle_reward_settlement_service,
 		}
 	)
 	_loot_repository = LootRepositoryScript.new(_loot_config)
@@ -372,6 +403,9 @@ func _initialize_from_overrides() -> bool:
 	)
 	_affixes_config = _dictionary_copy(_dependency_overrides.get("affixes"))
 	_loot_config = _dictionary_copy(_dependency_overrides.get("loot"))
+	_reward_policy_config = _dictionary_copy(
+		_dependency_overrides.get("reward_policy")
+	)
 	_professions_config = _dictionary_copy(_dependency_overrides.get("professions"))
 	_stages_config = _dictionary_copy(_dependency_overrides.get("stages"))
 	_combat_runtime_config = _dictionary_copy(
@@ -394,6 +428,16 @@ func _initialize_from_overrides() -> bool:
 		"equipment_comparison_service"
 	)
 	_session_rng = _dependency_overrides.get("session_rng")
+	_resource_wallet = _dependency_overrides.get("resource_wallet")
+	_character_progression_service = _dependency_overrides.get(
+		"character_progression_service"
+	)
+	_battle_reward_resolver = _dependency_overrides.get(
+		"battle_reward_resolver"
+	)
+	_battle_reward_settlement_service = _dependency_overrides.get(
+		"battle_reward_settlement_service"
+	)
 	_root_loot_seed_stream = _dependency_overrides.get("root_loot_seed_stream")
 	_loot_repository = _dependency_overrides.get("loot_repository")
 	_loot_generator = _dependency_overrides.get("loot_generator")
@@ -425,6 +469,29 @@ func _validate_runtime_dependencies() -> bool:
 	):
 		_initialization_error = "MainController 运行依赖不完整"
 		return false
+	var m4_dependencies := [
+		_resource_wallet,
+		_character_progression_service,
+		_battle_reward_resolver,
+		_battle_reward_settlement_service,
+	]
+	var provided_m4_dependency_count := 0
+	for dependency in m4_dependencies:
+		if dependency != null:
+			provided_m4_dependency_count += 1
+	var requires_m4_runtime := _dependency_overrides.is_empty()
+	if (
+		(requires_m4_runtime and provided_m4_dependency_count != m4_dependencies.size())
+		or (
+			provided_m4_dependency_count > 0
+			and provided_m4_dependency_count != m4_dependencies.size()
+		)
+	):
+		_initialization_error = "MainController M4 Reward 运行依赖必须完整提供"
+		return false
+	if provided_m4_dependency_count == m4_dependencies.size():
+		if not _validate_m4_runtime_dependencies():
+			return false
 	var has_equipment_loadout := _equipment_loadout != null
 	var has_equipment_aggregator := _equipment_stat_aggregator != null
 	if has_equipment_loadout != has_equipment_aggregator:
@@ -479,6 +546,30 @@ func _validate_runtime_dependencies() -> bool:
 		if not _object_has_method(_session_controller, method_name):
 			_initialization_error = "SessionController 缺少接口：%s" % method_name
 			return false
+	return true
+
+
+func _validate_m4_runtime_dependencies() -> bool:
+	if _reward_policy_config.is_empty():
+		_initialization_error = "MainController Reward Policy 配置无效"
+		return false
+	if (
+		not _object_has_method(_resource_wallet, "get_gold")
+		or not _object_has_method(_resource_wallet, "can_add_gold")
+		or not _object_has_method(_resource_wallet, "add_gold")
+		or not _object_has_method(
+			_character_progression_service, "apply_character_growth"
+		)
+		or not _object_has_method(
+			_character_progression_service, "apply_profession_growth"
+		)
+		or not _object_has_method(_battle_reward_resolver, "resolve")
+		or not _object_has_method(
+			_battle_reward_settlement_service, "settle_victory"
+		)
+	):
+		_initialization_error = "MainController M4 Reward 运行依赖无效"
+		return false
 	return true
 
 

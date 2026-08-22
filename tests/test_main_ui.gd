@@ -172,6 +172,7 @@ func run() -> void:
 	for config_id in [
 		"core_stats",
 		"progression",
+		"reward_policy",
 		"equipment_slots",
 		"professions",
 		"stages",
@@ -232,6 +233,10 @@ func _test_real_main_controller_initialization_smoke() -> void:
 	_add_main(main)
 	assert_true(main.is_runtime_ready(), "real MainController initializes formal dependencies")
 	assert_equal(main.get_initialization_error(), "", "real initialization has no error")
+	assert_true(main.get("_resource_wallet") != null, "real Main holds ResourceWallet")
+	assert_true(main.get("_character_progression_service") != null, "real Main holds CharacterProgressionService")
+	assert_true(main.get("_battle_reward_resolver") != null, "real Main holds BattleRewardResolver")
+	assert_true(main.get("_battle_reward_settlement_service") != null, "real Main holds BattleRewardSettlementService")
 	assert_equal(_label(main, "PhaseValue").text, "待机", "initial phase is Chinese idle")
 	assert_equal(_label(main, "ProfessionValue").text, "战士", "profession display comes from config")
 	assert_equal(_label(main, "RealmValue").text, "凡体境 · 第 1 层", "realm display comes from config")
@@ -247,6 +252,14 @@ func _test_real_main_controller_initialization_smoke() -> void:
 	assert_true(
 		int(_label(main, "HighestClearedValue").text) >= 1,
 		"real Session advances after the first victory",
+	)
+	assert_true(
+		int(main.get("_resource_wallet").get_gold()) > 0,
+		"real Main victory settles Gold through the production wallet",
+	)
+	assert_false(
+		main.get("_session_controller").get_state()["last_reward_settlement"].is_empty(),
+		"real Main Session records a successful production settlement",
 	)
 	assert_true(main.get_visible_log_lines().size() > 0, "real battle emits visible Chinese logs")
 	_button(main, "PauseButton").emit_signal("pressed")

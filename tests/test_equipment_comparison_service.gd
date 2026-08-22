@@ -2,6 +2,9 @@ extends "res://tests/support/test_suite.gd"
 
 const AffixRepositoryScript = preload("res://scripts/equipment/affix_repository.gd")
 const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.gd")
+const RewardRuntimeFactoryScript = preload(
+	"res://tests/support/reward_runtime_factory.gd"
+)
 const BattleSessionControllerScript = preload(
 	"res://scripts/session/battle_session_controller.gd"
 )
@@ -41,6 +44,7 @@ func run() -> void:
 	for config_id in [
 		"core_stats",
 		"progression",
+		"reward_policy",
 		"equipment",
 		"equipment_slots",
 		"affixes",
@@ -208,6 +212,9 @@ func _test_preview_is_pure_and_consumes_no_rng() -> void:
 			"enemy_factory": EnemyFactoryScript.new(_configs["combat_runtime"]),
 			"skill_repository": SkillRepositoryScript.new(_configs["skills"]),
 			"session_rng": session_rng,
+			"reward_settlement_service": RewardRuntimeFactoryScript.create_settlement_service(
+				_configs
+			),
 			"combat_rng_factory": Callable(self, "_create_comparison_combat_rng"),
 			"equipment_loadout": loadout,
 			"equipment_stat_aggregator": _aggregator,

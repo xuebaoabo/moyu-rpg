@@ -6,6 +6,12 @@ const CombatEngineScript = preload("res://scripts/combat/combat_engine.gd")
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
 const StatCalculatorScript = preload("res://scripts/character/stat_calculator.gd")
 const BattleSessionStateScript = preload("res://scripts/session/battle_session_state.gd")
+const BattleRewardSettlementServiceScript = preload(
+	"res://scripts/reward/battle_reward_settlement_service.gd"
+)
+const VictoryRewardContextScript = preload(
+	"res://scripts/reward/victory_reward_context.gd"
+)
 
 const REASON_MISSING_DEPENDENCIES := "missing_dependencies"
 const REASON_INVALID_RUNTIME_CONFIG := "invalid_runtime_config"
@@ -22,6 +28,10 @@ const REASON_COMBAT_START_REJECTED := "combat_start_rejected"
 const REASON_COMBAT_RESULT_MISSING := "combat_result_missing"
 const REASON_UNSUPPORTED_COMBAT_OUTCOME := "unsupported_combat_outcome"
 const REASON_MAX_SESSION_TRANSITIONS := "max_session_transitions_per_advance"
+const REASON_INVALID_REWARD_SETTLEMENT_DEPENDENCY := (
+	"invalid_reward_settlement_dependency"
+)
+const REASON_REWARD_SETTLEMENT_FAILED := "reward_settlement_failed"
 
 const ENEMY_TYPE_NORMAL := "normal"
 const ENEMY_TYPE_ELITE := "elite"
@@ -35,6 +45,7 @@ var _skill_repository
 var _session_rng
 var _equipment_loadout
 var _equipment_stat_aggregator
+var _reward_settlement_service
 var _core_stats_config: Dictionary = {}
 var _professions_config: Dictionary = {}
 var _combat_runtime_config: Dictionary = {}
@@ -64,6 +75,7 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_session_rng = dependencies.get("session_rng")
 	_equipment_loadout = dependencies.get("equipment_loadout")
 	_equipment_stat_aggregator = dependencies.get("equipment_stat_aggregator")
+	_reward_settlement_service = dependencies.get("reward_settlement_service")
 	_core_stats_config = _dictionary_copy(dependencies.get("core_stats"))
 	_professions_config = _dictionary_copy(dependencies.get("professions"))
 	_combat_runtime_config = _dictionary_copy(dependencies.get("combat_runtime"))
@@ -378,6 +390,9 @@ func _start_encounter(count_transition: bool) -> bool:
 		"enemy_type_id": String(
 			(preflight["stage"] as Dictionary)["enemy_type_id"]
 		),
+		"profession_id_snapshot": String(preflight["profession_id"]),
+		"profession_level_snapshot": int(preflight["profession_level"]),
+		"stage_snapshot": (preflight["stage"] as Dictionary).duplicate(true),
 	}
 	_set_phase_raw(BattleSessionStateScript.PHASE_BATTLE, 0.0)
 	_state.append_event(
@@ -386,6 +401,13 @@ func _start_encounter(count_transition: bool) -> bool:
 			"stage_number": _active_encounter_metadata["stage_number"],
 			"battle_serial": _active_encounter_metadata["battle_serial"],
 			"battle_seed": battle_seed,
+			"enemy_type_id": _active_encounter_metadata["enemy_type_id"],
+			"profession_id_snapshot": _active_encounter_metadata[
+				"profession_id_snapshot"
+			],
+			"profession_level_snapshot": _active_encounter_metadata[
+				"profession_level_snapshot"
+			],
 		}
 	)
 	_drain_current_combat_events()
@@ -393,6 +415,8 @@ func _start_encounter(count_transition: bool) -> bool:
 
 
 func _build_preflight() -> Dictionary:
+	if not _valid_reward_settlement_dependency():
+		return {"error": REASON_INVALID_REWARD_SETTLEMENT_DEPENDENCY}
 	if (
 		_character_state == null
 		or _stage_repository == null
@@ -540,22 +564,70 @@ func _finish_current_battle() -> void:
 func _handle_victory(encounter_metadata: Dictionary) -> void:
 	var stage_number := int(encounter_metadata.get("stage_number", 0))
 	var enemy_type_id := String(encounter_metadata.get("enemy_type_id", ""))
-	if not _is_supported_enemy_type(enemy_type_id):
+	var profession_id_snapshot := String(
+		encounter_metadata.get("profession_id_snapshot", "")
+	)
+	var profession_level_snapshot := int(
+		encounter_metadata.get("profession_level_snapshot", 0)
+	)
+	var stage_snapshot := _dictionary_copy(
+		encounter_metadata.get("stage_snapshot")
+	)
+	if (
+		not _is_supported_enemy_type(enemy_type_id)
+		or profession_id_snapshot.is_empty()
+		or profession_level_snapshot <= 0
+		or not _valid_stage(stage_snapshot, stage_number)
+		or String(stage_snapshot.get("enemy_type_id", "")) != enemy_type_id
+	):
 		_enter_technical_stop(REASON_INVALID_STAGE)
 		return
 
-	if enemy_type_id == ENEMY_TYPE_BOSS:
-		_state.boss_failure_stage = 0
-		_state.consecutive_boss_failures = 0
-
-	var first_continuous_clear: bool = (
+	var first_progression_clear: bool = (
 		stage_number == int(_state.highest_cleared_stage) + 1
 	)
 	var final_stage_number := _get_final_stage_number()
 	if final_stage_number <= 0:
 		_enter_technical_stop(REASON_INVALID_STAGE)
 		return
-	if first_continuous_clear:
+
+	var reward_context = VictoryRewardContextScript.new(
+		int(encounter_metadata.get("battle_serial", 0)),
+		stage_number,
+		enemy_type_id,
+		first_progression_clear,
+		profession_id_snapshot,
+		profession_level_snapshot,
+		stage_snapshot,
+	)
+	var settlement_result = _reward_settlement_service.call(
+		"settle_victory", _character_state, reward_context
+	)
+	if (
+		not _object_has_method(settlement_result, "is_success")
+		or not _object_has_method(settlement_result, "to_dictionary")
+		or not bool(settlement_result.call("is_success"))
+	):
+		_enter_technical_stop(REASON_REWARD_SETTLEMENT_FAILED)
+		return
+	var settlement_snapshot := _dictionary_copy(
+		settlement_result.call("to_dictionary")
+	)
+	if not _valid_settlement_snapshot(
+		settlement_snapshot,
+		encounter_metadata,
+		first_progression_clear,
+	):
+		_enter_technical_stop(REASON_REWARD_SETTLEMENT_FAILED)
+		return
+	_state.last_reward_settlement = settlement_snapshot.duplicate(true)
+	_append_reward_events(settlement_snapshot)
+
+	if enemy_type_id == ENEMY_TYPE_BOSS:
+		_state.boss_failure_stage = 0
+		_state.consecutive_boss_failures = 0
+
+	if first_progression_clear:
 		_state.highest_cleared_stage = stage_number
 		if enemy_type_id == ENEMY_TYPE_NORMAL:
 			_state.highest_stable_normal_stage = stage_number
@@ -582,6 +654,103 @@ func _handle_victory(encounter_metadata: Dictionary) -> void:
 		float(
 			_session_runtime_config.get("encounter_transition_seconds", 0.0)
 		),
+	)
+
+
+func _append_reward_events(settlement_snapshot: Dictionary) -> void:
+	_state.append_event("reward_settled", settlement_snapshot)
+	var battle_serial := int(settlement_snapshot.get("battle_serial", 0))
+	var stage_number := int(settlement_snapshot.get("stage_number", 0))
+	var character_progression := _dictionary_copy(
+		settlement_snapshot.get("character_progression")
+	)
+	var character_levels_gained := int(
+		character_progression.get("character_levels_gained", 0)
+	)
+	if character_levels_gained > 0:
+		_state.append_event(
+			"character_level_changed",
+			{
+				"battle_serial": battle_serial,
+				"stage_number": stage_number,
+				"level_before": int(
+					character_progression.get("character_level_before", 0)
+				),
+				"level_after": int(
+					character_progression.get("character_level_after", 0)
+				),
+				"levels_gained": character_levels_gained,
+			},
+		)
+
+	var profession_progression := _dictionary_copy(
+		settlement_snapshot.get("profession_progression")
+	)
+	var profession_levels_gained := int(
+		profession_progression.get("profession_levels_gained", 0)
+	)
+	var profession_id := String(
+		profession_progression.get(
+			"profession_id",
+			settlement_snapshot.get("profession_id_snapshot", ""),
+		)
+	)
+	if profession_levels_gained > 0:
+		_state.append_event(
+			"profession_level_changed",
+			{
+				"battle_serial": battle_serial,
+				"stage_number": stage_number,
+				"profession_id": profession_id,
+				"level_before": int(
+					profession_progression.get("profession_level_before", 0)
+				),
+				"level_after": int(
+					profession_progression.get("profession_level_after", 0)
+				),
+				"levels_gained": profession_levels_gained,
+			},
+		)
+	for milestone_level_value in profession_progression.get(
+		"milestones_reached", []
+	):
+		_state.append_event(
+			"profession_milestone_reached",
+			{
+				"battle_serial": battle_serial,
+				"stage_number": stage_number,
+				"profession_id": profession_id,
+				"milestone_level": int(milestone_level_value),
+			},
+		)
+
+
+func _valid_settlement_snapshot(
+	settlement_snapshot: Dictionary,
+	encounter_metadata: Dictionary,
+	first_progression_clear: bool
+) -> bool:
+	return (
+		not settlement_snapshot.is_empty()
+		and bool(settlement_snapshot.get("success", false))
+		and String(settlement_snapshot.get("error", "")).is_empty()
+		and int(settlement_snapshot.get("battle_serial", 0))
+		== int(encounter_metadata.get("battle_serial", 0))
+		and int(settlement_snapshot.get("stage_number", 0))
+		== int(encounter_metadata.get("stage_number", 0))
+		and String(settlement_snapshot.get("enemy_type_id", ""))
+		== String(encounter_metadata.get("enemy_type_id", ""))
+		and bool(settlement_snapshot.get("first_progression_clear", false))
+		== first_progression_clear
+		and String(settlement_snapshot.get("profession_id_snapshot", ""))
+		== String(encounter_metadata.get("profession_id_snapshot", ""))
+		and int(settlement_snapshot.get("profession_level_snapshot", 0))
+		== int(encounter_metadata.get("profession_level_snapshot", 0))
+		and typeof(settlement_snapshot.get("grant")) == TYPE_DICTIONARY
+		and typeof(settlement_snapshot.get("character_progression"))
+		== TYPE_DICTIONARY
+		and typeof(settlement_snapshot.get("profession_progression"))
+		== TYPE_DICTIONARY
 	)
 
 
@@ -936,6 +1105,16 @@ func _valid_equipment_dependencies() -> bool:
 		and _object_has_method(_equipment_stat_aggregator, "aggregate")
 		and _object_has_method(_equipment_stat_aggregator, "get_last_error")
 		and bool(_equipment_stat_aggregator.call("is_valid"))
+	)
+
+
+func _valid_reward_settlement_dependency() -> bool:
+	return (
+		typeof(_reward_settlement_service) == TYPE_OBJECT
+		and _reward_settlement_service != null
+		and _reward_settlement_service.get_script()
+		== BattleRewardSettlementServiceScript
+		and _reward_settlement_service.has_method("settle_victory")
 	)
 
 

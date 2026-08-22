@@ -6,6 +6,9 @@ const BattleSessionControllerScript = preload(
 )
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
 const CountingSeedRNGScript = preload("res://tests/support/counting_seed_rng.gd")
+const RewardRuntimeFactoryScript = preload(
+	"res://tests/support/reward_runtime_factory.gd"
+)
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
 const ScriptedRNGScript = preload("res://tests/support/scripted_rng.gd")
 const ScriptedSeedRNGScript = preload("res://tests/support/scripted_seed_rng.gd")
@@ -34,6 +37,7 @@ func run() -> void:
 	for config_id in [
 		"core_stats",
 		"progression",
+		"reward_policy",
 		"equipment_slots",
 		"professions",
 		"stages",
@@ -672,6 +676,9 @@ func _new_controller(character, session_rng, overrides: Dictionary = {}):
 		"enemy_factory": EnemyFactoryScript.new(_configs["combat_runtime"]),
 		"skill_repository": SkillRepositoryScript.new(_configs["skills"]),
 		"session_rng": session_rng,
+		"reward_settlement_service": RewardRuntimeFactoryScript.create_settlement_service(
+			_configs
+		),
 	}
 	for dependency_id in overrides:
 		dependencies[dependency_id] = overrides[dependency_id]
