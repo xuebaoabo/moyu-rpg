@@ -77,6 +77,16 @@ func _test_material_helpers_and_snapshots() -> void:
 	var config_copy := _resources.duplicate(true)
 	var wallet = ResourceWalletScript.new(config_copy)
 	assert_true(wallet.is_valid(), "formal resources config creates a valid Wallet")
+	assert_equal(wallet.get_material("equipment_essence"), 0, "Equipment Essence starts at zero")
+	assert_true(
+		wallet.can_add_material("equipment_essence", 12),
+		"Equipment Essence uses the formal material preflight",
+	)
+	assert_true(
+		wallet.add_material("equipment_essence", 12),
+		"Equipment Essence uses the formal material mutation",
+	)
+	assert_equal(wallet.get_material("equipment_essence"), 12, "Equipment Essence accumulates")
 	assert_equal(wallet.get_material("body_refinement_core"), 0, "known material starts at zero")
 	assert_equal(wallet.get_material("missing_core"), 0, "unknown material query never creates ownership")
 	assert_true(wallet.can_add_material("body_refinement_core", 2), "known material add passes preflight")
@@ -125,6 +135,7 @@ func _test_signed_atomic_delta() -> void:
 	assert_equal(wallet.get_gold(), 60, "signed delta deducts Gold")
 	assert_equal(wallet.get_material("body_refinement_core"), 1, "signed delta spends first material")
 	assert_equal(wallet.get_material("qi_gathering_core"), 5, "signed delta grants second material")
+	assert_equal(wallet.get_material("equipment_essence"), 0, "unmentioned Equipment Essence is preserved")
 	assert_equal(wallet.get_material("foundation_establishment_core"), 0, "unmentioned material is preserved")
 
 

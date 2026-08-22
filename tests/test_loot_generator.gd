@@ -393,16 +393,13 @@ func _test_deferred_advanced_rules_are_ignored() -> void:
 		"elite": {"minimum": 999, "maximum": 999},
 		"boss": {"minimum": 999, "maximum": 999},
 	}
-	advanced_config["salvage_essence"] = {
-		"common": 999, "rare": 999, "epic": 999, "legendary": 999
-	}
 	for stage_number in [9, 10]:
 		var baseline := _generate_with_config_and_seed(common_config, stage_number, 5500)
 		var advanced := _generate_with_config_and_seed(advanced_config, stage_number, 5500)
 		assert_equal(
 			advanced,
 			baseline,
-			"Stage %d ignores upward reroll, first-kill, pity, offsets, and salvage fields"
+			"Stage %d ignores upward reroll, first-kill, pity, and offset fields"
 			% stage_number
 		)
 

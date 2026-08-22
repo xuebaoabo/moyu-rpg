@@ -33,6 +33,7 @@ func run() -> void:
 		return
 
 	_test_formal_templates()
+	_test_equipment_progression_metadata()
 	_test_item_level_main_stats()
 	_test_quality_multipliers()
 	_test_tier_boundaries()
@@ -114,6 +115,76 @@ func _test_formal_templates() -> void:
 	assert_false(
 		_affix_repository.get_affix_ids_for_pool("default").has("burn_can_crit"),
 		"legendary rule affixes are excluded from the ordinary pool"
+	)
+
+
+func _test_equipment_progression_metadata() -> void:
+	var expected_quality_metadata := {
+		EquipmentRarityScript.COMMON: {"salvage_essence": 1, "display_color": "#C8C8C8"},
+		EquipmentRarityScript.RARE: {"salvage_essence": 3, "display_color": "#4DA3FF"},
+		EquipmentRarityScript.EPIC: {"salvage_essence": 12, "display_color": "#B56CFF"},
+		EquipmentRarityScript.LEGENDARY: {"salvage_essence": 50, "display_color": "#FFB347"},
+	}
+	for rarity in expected_quality_metadata:
+		var quality: Dictionary = _equipment_repository.get_quality(rarity)
+		var expected: Dictionary = expected_quality_metadata[rarity]
+		assert_equal(
+			quality.get("salvage_essence"),
+			expected["salvage_essence"],
+			"EquipmentRepository exposes the configured rarity salvage yield",
+		)
+		assert_equal(
+			quality.get("display_color"),
+			expected["display_color"],
+			"EquipmentRepository exposes the configured rarity display color",
+		)
+
+	var copied_quality: Dictionary = _equipment_repository.get_quality(
+		EquipmentRarityScript.COMMON
+	)
+	copied_quality["display_color"] = "#000000"
+	assert_equal(
+		_equipment_repository.get_quality(EquipmentRarityScript.COMMON).get(
+			"display_color"
+		),
+		"#C8C8C8",
+		"rarity metadata queries are isolated",
+	)
+
+	var enhancement: Dictionary = _equipment_repository.get_enhancement_config()
+	assert_equal(
+		{
+			"minimum": int(enhancement.get("minimum_level", -1)),
+			"maximum": int(enhancement.get("maximum_level", -1)),
+		},
+		{"minimum": 0, "maximum": 50},
+		"EquipmentRepository exposes the formal enhancement level range",
+	)
+	assert_approx(
+		float(enhancement.get("main_stat_per_level", 0.0)),
+		0.02,
+		"EquipmentRepository exposes the per-level main-stat parameter",
+	)
+	assert_equal(
+		(enhancement.get("gold_cost", {}) as Dictionary).get("rounding"),
+		"floor",
+		"EquipmentRepository exposes Gold cost rounding",
+	)
+	assert_equal(
+		(enhancement.get("essence_cost", {}) as Dictionary).get("rounding"),
+		"ceil",
+		"EquipmentRepository exposes Equipment Essence cost rounding",
+	)
+	(enhancement["gold_cost"] as Dictionary)["base"] = 999.0
+	assert_approx(
+		float(
+			(
+				_equipment_repository.get_enhancement_config().get("gold_cost", {})
+				as Dictionary
+			).get("base", 0.0)
+		),
+		100.0,
+		"enhancement configuration queries are deeply isolated",
 	)
 
 
@@ -466,6 +537,57 @@ func _test_invalid_config_failures() -> void:
 		invalid_equipment.get_error_report(),
 		"main_stat_growth",
 		"missing growth config reports its field"
+	)
+
+	var invalid_rarity_metadata := _equipment_config.duplicate(true)
+	var invalid_common: Dictionary = (invalid_rarity_metadata["qualities"] as Array)[0]
+	invalid_common["display_color"] = "gray"
+	invalid_common["salvage_essence"] = 1.5
+	var invalid_rarity_repository = EquipmentRepositoryScript.new(
+		invalid_rarity_metadata, _slots_config
+	)
+	assert_false(
+		invalid_rarity_repository.is_valid(),
+		"equipment repository rejects invalid rarity progression metadata",
+	)
+	assert_contains(
+		invalid_rarity_repository.get_error_report(),
+		"display_color",
+		"invalid rarity display color reports its field",
+	)
+	var invalid_salvage_metadata := _equipment_config.duplicate(true)
+	((invalid_salvage_metadata["qualities"] as Array)[0] as Dictionary)[
+		"salvage_essence"
+	] = 1.5
+	var invalid_salvage_repository = EquipmentRepositoryScript.new(
+		invalid_salvage_metadata, _slots_config
+	)
+	assert_false(
+		invalid_salvage_repository.is_valid(),
+		"equipment repository rejects fractional salvage yield",
+	)
+	assert_contains(
+		invalid_salvage_repository.get_error_report(),
+		"salvage_essence",
+		"invalid salvage yield reports its field",
+	)
+
+	var invalid_enhancement := _slots_config.duplicate(true)
+	var invalid_gold_cost: Dictionary = (invalid_enhancement["enhancement"] as Dictionary)[
+		"gold_cost"
+	]
+	invalid_gold_cost["rounding"] = "truncate"
+	var invalid_enhancement_repository = EquipmentRepositoryScript.new(
+		_equipment_config, invalid_enhancement
+	)
+	assert_false(
+		invalid_enhancement_repository.is_valid(),
+		"equipment repository rejects invalid enhancement rounding",
+	)
+	assert_contains(
+		invalid_enhancement_repository.get_error_report(),
+		"gold_cost.rounding",
+		"invalid enhancement rounding reports its field",
 	)
 
 	var missing_range := _affixes_config.duplicate(true)

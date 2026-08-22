@@ -84,5 +84,15 @@
       "id": "foundation_establishment",
       "display_name_zh": "筑基境"
     }
+  ],
+  "feature_unlocks": [
+    {
+      "id": "slot_enhancement",
+      "minimum_global_layer": 10
+    },
+    {
+      "id": "auto_salvage",
+      "minimum_global_layer": 10
+    }
   ]
 }

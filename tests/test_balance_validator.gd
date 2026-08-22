@@ -17,10 +17,12 @@ func run() -> void:
 	_test_versions()
 	_test_resource_contract()
 	_test_realm_and_breakthrough_contract()
+	_test_feature_unlock_contract()
 	_test_stage_material_reward_contract()
 	_test_content_counts_are_not_schema_constraints()
 	_test_stage_references_and_ranges()
 	_test_reward_policy()
+	_test_equipment_progression_contract()
 	_test_loot_quality_and_enemy_type_correspondence()
 	_test_affix_tiers_and_ranges()
 	_test_profession_modifiers_and_milestones()
@@ -69,10 +71,10 @@ func _test_versions() -> void:
 
 func _test_resource_contract() -> void:
 	var duplicate_id := _copy_configs()
-	_resource(duplicate_id, 1)["id"] = "body_refinement_core"
+	_resource(duplicate_id, 1)["id"] = "equipment_essence"
 	_assert_invalid(
 		duplicate_id,
-		"resources.resources[1].id: duplicate id 'body_refinement_core'",
+		"resources.resources[1].id: duplicate id 'equipment_essence'",
 		"resource IDs must be unique",
 	)
 
@@ -89,7 +91,7 @@ func _test_resource_contract() -> void:
 	_assert_invalid(
 		unsupported_kind,
 		"resources.resources[0].kind: unsupported resource kind 'currency'",
-		"M5 only accepts progression materials",
+		"Wallet materials use supported data-driven kinds",
 	)
 
 
@@ -205,6 +207,52 @@ func _test_realm_and_breakthrough_contract() -> void:
 		non_positive_cultivation,
 		"cultivation_required: expected a value of at least 1",
 		"major breakthrough cultivation must be a positive integer",
+	)
+
+
+func _test_feature_unlock_contract() -> void:
+	var missing_unlocks := _copy_configs()
+	(missing_unlocks["progression"] as Dictionary).erase("feature_unlocks")
+	_assert_invalid(
+		missing_unlocks,
+		"progression.feature_unlocks: expected an array",
+		"feature unlock definitions are required",
+	)
+
+	var duplicate_id := _copy_configs()
+	_feature_unlock(duplicate_id, 1)["id"] = "slot_enhancement"
+	_assert_invalid(
+		duplicate_id,
+		"progression.feature_unlocks[1].id: duplicate id 'slot_enhancement'",
+		"feature unlock IDs must be unique",
+	)
+
+	var below_bounds := _copy_configs()
+	_feature_unlock(below_bounds, 0)["minimum_global_layer"] = 0
+	_assert_invalid(
+		below_bounds,
+		"progression.feature_unlocks[0].minimum_global_layer: expected a value of at least 1",
+		"feature unlocks cannot precede the configured realm range",
+	)
+
+	var above_bounds := _copy_configs()
+	_feature_unlock(above_bounds, 0)["minimum_global_layer"] = 37
+	_assert_invalid(
+		above_bounds,
+		"progression.feature_unlocks[0].minimum_global_layer: expected a value of at most 36",
+		"feature unlocks must reference a configured global layer",
+	)
+
+	var future_feature := _copy_configs()
+	var future_unlocks: Array = (future_feature["progression"] as Dictionary)[
+		"feature_unlocks"
+	]
+	future_unlocks.append(
+		{"id": "future_progression_feature", "minimum_global_layer": 19}
+	)
+	assert_true(
+		BalanceValidatorScript.validate_all(future_feature).is_empty(),
+		"feature unlock schema accepts future data-driven feature IDs",
 	)
 
 
@@ -424,6 +472,132 @@ func _test_reward_policy() -> void:
 		"character_exp_multiplier: must be at least 1",
 		"Boss first progression clear multiplier cannot reduce Character EXP"
 	)
+
+
+func _test_equipment_progression_contract() -> void:
+	var missing_salvage_yield := _copy_configs()
+	_quality(missing_salvage_yield, 0).erase("salvage_essence")
+	_assert_invalid(
+		missing_salvage_yield,
+		"equipment.qualities[0].salvage_essence: expected an integer",
+		"every rarity requires a salvage yield",
+	)
+
+	var fractional_salvage_yield := _copy_configs()
+	_quality(fractional_salvage_yield, 1)["salvage_essence"] = 1.5
+	_assert_invalid(
+		fractional_salvage_yield,
+		"equipment.qualities[1].salvage_essence: expected an integer",
+		"salvage yields must be integral",
+	)
+
+	var negative_salvage_yield := _copy_configs()
+	_quality(negative_salvage_yield, 2)["salvage_essence"] = -1
+	_assert_invalid(
+		negative_salvage_yield,
+		"equipment.qualities[2].salvage_essence: expected a value of at least 0",
+		"salvage yields cannot be negative",
+	)
+
+	var missing_display_color := _copy_configs()
+	_quality(missing_display_color, 0).erase("display_color")
+	_assert_invalid(
+		missing_display_color,
+		"equipment.qualities[0].display_color: expected a string",
+		"every rarity requires a display color",
+	)
+
+	var empty_display_color := _copy_configs()
+	_quality(empty_display_color, 0)["display_color"] = ""
+	_assert_invalid(
+		empty_display_color,
+		"equipment.qualities[0].display_color: must not be empty",
+		"rarity display color cannot be empty",
+	)
+
+	for invalid_color in ["C8C8C8", "#FFF", "#C8C8C8FF", "#GGGGGG"]:
+		var invalid_display_color := _copy_configs()
+		_quality(invalid_display_color, 0)["display_color"] = invalid_color
+		_assert_invalid(
+			invalid_display_color,
+			"equipment.qualities[0].display_color: expected a #RRGGBB hex string",
+			"rarity display color '%s' is rejected" % invalid_color,
+		)
+
+	var lowercase_display_color := _copy_configs()
+	_quality(lowercase_display_color, 0)["display_color"] = "#c8c8c8"
+	assert_true(
+		BalanceValidatorScript.validate_all(lowercase_display_color).is_empty(),
+		"hex display color validation is case-insensitive",
+	)
+
+	var reversed_level_range := _copy_configs()
+	_enhancement(reversed_level_range)["minimum_level"] = 51
+	_assert_invalid(
+		reversed_level_range,
+		"equipment_slots.enhancement: minimum_level must not exceed maximum_level",
+		"enhancement minimum cannot exceed maximum",
+	)
+	for level_key in ["minimum_level", "maximum_level"]:
+		for invalid_level in [-1, 1.5]:
+			var invalid_level_config := _copy_configs()
+			_enhancement(invalid_level_config)[level_key] = invalid_level
+			_assert_invalid(
+				invalid_level_config,
+				"equipment_slots.enhancement.%s:" % level_key,
+				"enhancement %s rejects invalid level %s" % [level_key, invalid_level],
+			)
+
+	var zero_bonus_interval := _copy_configs()
+	_enhancement(zero_bonus_interval)["bonus_interval"] = 0
+	_assert_invalid(
+		zero_bonus_interval,
+		"equipment_slots.enhancement.bonus_interval: expected a value of at least 1",
+		"enhancement bonus interval must permit deterministic division",
+	)
+
+	for parameter_id in ["main_stat_per_level", "bonus_per_interval"]:
+		var negative_parameter := _copy_configs()
+		_enhancement(negative_parameter)[parameter_id] = -0.01
+		_assert_invalid(
+			negative_parameter,
+			"equipment_slots.enhancement.%s: must not be negative" % parameter_id,
+			"enhancement %s cannot be negative" % parameter_id,
+		)
+
+	for cost_id in ["gold_cost", "essence_cost"]:
+		var invalid_base := _copy_configs()
+		(_enhancement(invalid_base)[cost_id] as Dictionary)["base"] = -1
+		_assert_invalid(
+			invalid_base,
+			"equipment_slots.enhancement.%s.base: must not be negative" % cost_id,
+			"%s base cannot be negative" % cost_id,
+		)
+
+		var missing_rounding := _copy_configs()
+		(_enhancement(missing_rounding)[cost_id] as Dictionary).erase("rounding")
+		_assert_invalid(
+			missing_rounding,
+			"equipment_slots.enhancement.%s.rounding: expected a string" % cost_id,
+			"%s requires a rounding contract" % cost_id,
+		)
+
+		var unsupported_rounding := _copy_configs()
+		(_enhancement(unsupported_rounding)[cost_id] as Dictionary)["rounding"] = "truncate"
+		_assert_invalid(
+			unsupported_rounding,
+			"equipment_slots.enhancement.%s.rounding: unsupported rounding mode 'truncate'"
+			% cost_id,
+			"%s rejects unknown rounding modes" % cost_id,
+		)
+
+		var invalid_growth := _copy_configs()
+		(_enhancement(invalid_growth)[cost_id] as Dictionary)["growth"] = 0
+		_assert_invalid(
+			invalid_growth,
+			"equipment_slots.enhancement.%s.growth: must be greater than zero" % cost_id,
+			"%s growth must be positive" % cost_id,
+		)
 
 
 func _test_loot_quality_and_enemy_type_correspondence() -> void:
@@ -817,6 +991,10 @@ func _resource(configs: Dictionary, index: int) -> Dictionary:
 	return (((configs["resources"] as Dictionary)["resources"] as Array)[index] as Dictionary)
 
 
+func _feature_unlock(configs: Dictionary, index: int) -> Dictionary:
+	return (((configs["progression"] as Dictionary)["feature_unlocks"] as Array)[index] as Dictionary)
+
+
 func _major_realm(configs: Dictionary, index: int) -> Dictionary:
 	return (((configs["progression"] as Dictionary)["major_realms"] as Array)[index] as Dictionary)
 
@@ -851,6 +1029,14 @@ func _stage_material(configs: Dictionary, stage_number: int, index: int) -> Dict
 
 func _tier(configs: Dictionary, index: int) -> Dictionary:
 	return (((configs["affixes"] as Dictionary)["tiers"] as Array)[index] as Dictionary)
+
+
+func _quality(configs: Dictionary, index: int) -> Dictionary:
+	return (((configs["equipment"] as Dictionary)["qualities"] as Array)[index] as Dictionary)
+
+
+func _enhancement(configs: Dictionary) -> Dictionary:
+	return ((configs["equipment_slots"] as Dictionary)["enhancement"] as Dictionary)
 
 
 func _base_modifier(configs: Dictionary) -> Dictionary:

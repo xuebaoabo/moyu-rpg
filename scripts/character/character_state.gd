@@ -18,6 +18,8 @@ var profession_exp: int = 0
 var profession_progress: Dictionary = {}
 
 var equipped_items: Dictionary = {}
+# M6 keeps this serialized shape only as a legacy placeholder. Production slot
+# enhancement reads and mutates the independent SlotEnhancementState instead.
 var slot_enhancement_levels: Dictionary = {}
 
 var _minimum_character_level: int = 0

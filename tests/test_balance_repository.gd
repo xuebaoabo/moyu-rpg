@@ -9,6 +9,7 @@ func run() -> void:
 	if not repository.errors.is_empty():
 		return
 	var stages_config: Dictionary = repository.get_config("stages")
+	var progression_config: Dictionary = repository.get_config("progression")
 	var resources_config: Dictionary = repository.get_config("resources")
 	var slots_config: Dictionary = repository.get_config("equipment_slots")
 	var equipment_config: Dictionary = repository.get_config("equipment")
@@ -27,10 +28,12 @@ func run() -> void:
 	)
 	assert_equal(
 		(resources_config.get("resources", []) as Array).size(),
-		3,
-		"loads the three Alpha progression materials",
+		4,
+		"loads Equipment Essence and the three Alpha progression materials",
 	)
+	_assert_equipment_essence_resource_baseline(resources_config)
 	_assert_progression_resource_baseline(resources_config)
+	_assert_feature_unlock_baseline(progression_config)
 	for definition in BalanceRepositoryScript.CONFIG_FILES:
 		var config_id := String(definition["id"])
 		assert_equal(
@@ -134,7 +137,7 @@ func run() -> void:
 		(((repository.get_config("resources")["resources"] as Array)[0] as Dictionary)).get(
 			"display_name_zh"
 		),
-		"炼体核心",
+		"装备精华",
 		"repository returns an isolated resources deep copy",
 	)
 	var copied_session_runtime := repository.get_config("session_runtime")
@@ -203,6 +206,34 @@ func _assert_progression_material_baseline(repository) -> void:
 	)
 
 
+func _assert_equipment_essence_resource_baseline(resources_config: Dictionary) -> void:
+	var equipment_essence := _find_by_id(
+		resources_config.get("resources", []), "equipment_essence"
+	)
+	assert_equal(
+		equipment_essence.get("display_name_zh"),
+		"装备精华",
+		"Equipment Essence uses the formal display name",
+	)
+	assert_equal(
+		equipment_essence.get("kind"),
+		"equipment_material",
+		"Equipment Essence is a stackable equipment material",
+	)
+
+
+func _assert_feature_unlock_baseline(progression_config: Dictionary) -> void:
+	var feature_unlocks: Array = progression_config.get("feature_unlocks", [])
+	assert_equal(feature_unlocks.size(), 2, "M6 defines exactly two initial feature unlocks")
+	for feature_id in ["slot_enhancement", "auto_salvage"]:
+		var feature := _find_by_id(feature_unlocks, feature_id)
+		assert_equal(
+			feature.get("minimum_global_layer"),
+			10,
+			"%s unlocks at Body Refinement layer one" % feature_id,
+		)
+
+
 func _assert_progression_resource_baseline(resources_config: Dictionary) -> void:
 	for expected_resource in [
 		{"id": "body_refinement_core", "display_name_zh": "炼体核心"},
@@ -234,6 +265,25 @@ func _assert_equipment_baseline(
 	assert_approx((weapon.get("base_stats", {}) as Dictionary).get("atk", 0.0), 6.0, "weapon ATK base")
 	var legendary := _find_by_id(equipment_config.get("qualities", []), "legendary")
 	assert_approx(legendary.get("main_stat_multiplier", 0.0), 1.3, "legendary main stat multiplier")
+	var expected_quality_metadata := {
+		"common": {"salvage_essence": 1, "display_color": "#C8C8C8"},
+		"rare": {"salvage_essence": 3, "display_color": "#4DA3FF"},
+		"epic": {"salvage_essence": 12, "display_color": "#B56CFF"},
+		"legendary": {"salvage_essence": 50, "display_color": "#FFB347"},
+	}
+	for quality_id in expected_quality_metadata:
+		var quality := _find_by_id(equipment_config.get("qualities", []), quality_id)
+		var expected: Dictionary = expected_quality_metadata[quality_id]
+		assert_equal(
+			quality.get("salvage_essence"),
+			expected["salvage_essence"],
+			"%s salvage yield matches the M6 contract" % quality_id,
+		)
+		assert_equal(
+			quality.get("display_color"),
+			expected["display_color"],
+			"%s display color matches the M6 visual contract" % quality_id,
+		)
 	var crit_heal := _find_by_id(affixes_config.get("affixes", []), "crit_heal")
 	assert_approx(crit_heal.get("internal_cooldown_seconds", 0.0), 0.5, "crit-heal internal cooldown")
 	assert_equal(loot_config.get("legendary_pity_drop_count"), 200, "legendary pity count")
@@ -241,6 +291,25 @@ func _assert_equipment_baseline(
 	var maximum_level := int(enhancement["maximum_level"])
 	var gold_rules: Dictionary = enhancement["gold_cost"]
 	var essence_rules: Dictionary = enhancement["essence_cost"]
+	assert_equal(int(enhancement.get("minimum_level", -1)), 0, "enhancement minimum is +0")
+	assert_equal(maximum_level, 50, "enhancement maximum is +50")
+	assert_approx(
+		float(enhancement.get("main_stat_per_level", 0.0)),
+		0.02,
+		"each enhancement level adds two percent main stat",
+	)
+	assert_equal(int(enhancement.get("bonus_interval", 0)), 10, "enhancement bonus interval")
+	assert_approx(
+		float(enhancement.get("bonus_per_interval", 0.0)),
+		0.05,
+		"each enhancement interval adds five percent main stat",
+	)
+	assert_approx(float(gold_rules.get("base", 0.0)), 100.0, "Gold cost base")
+	assert_approx(float(gold_rules.get("growth", 0.0)), 1.18, "Gold cost growth")
+	assert_equal(gold_rules.get("rounding"), "floor", "Gold enhancement cost rounds down")
+	assert_approx(float(essence_rules.get("base", 0.0)), 2.0, "Essence cost base")
+	assert_approx(float(essence_rules.get("growth", 0.0)), 1.12, "Essence cost growth")
+	assert_equal(essence_rules.get("rounding"), "ceil", "Essence enhancement cost rounds up")
 	var total_gold := 0
 	var total_essence := 0
 	for level in range(int(enhancement["minimum_level"]), maximum_level):

@@ -16,7 +16,11 @@ const SUPPORTED_STAT_IDS := {
 }
 const SUPPORTED_MODIFIER_OPERATIONS := {"add": true, "multiply": true}
 const SUPPORTED_AFFIX_VALUE_KINDS := {"flat": true, "ratio": true, "max_hp_ratio": true}
-const SUPPORTED_RESOURCE_KINDS := {"progression_material": true}
+const SUPPORTED_RESOURCE_KINDS := {
+	"equipment_material": true,
+	"progression_material": true,
+}
+const SUPPORTED_ROUNDING_MODES := {"ceil": true, "floor": true, "round": true}
 const REQUIRED_COMBAT_PRIORITY_IDS := {
 	"status_tick": true,
 	"player_skill": true,
@@ -256,6 +260,39 @@ static func _validate_progression(
 		var realm_id := String(realm.get("id", ""))
 		if not realm_id.is_empty() and not realm_index_by_id.has(realm_id):
 			realm_index_by_id[realm_id] = index
+	_validate_id_array(config.get("feature_unlocks"), "progression.feature_unlocks", errors)
+	var feature_unlocks_value: Variant = config.get("feature_unlocks")
+	if typeof(feature_unlocks_value) == TYPE_ARRAY:
+		var minimum_global_layer := int(state_defaults.get("global_layer", 0))
+		var initial_minor_layer := int(state_defaults.get("minor_layer", 0))
+		var maximum_global_layer := (
+			minimum_global_layer
+			+ realms.size() * minor_layer_count
+			- initial_minor_layer
+		)
+		var feature_unlocks: Array = feature_unlocks_value
+		for index in range(feature_unlocks.size()):
+			var feature_value: Variant = feature_unlocks[index]
+			if typeof(feature_value) != TYPE_DICTIONARY:
+				continue
+			var feature: Dictionary = feature_value
+			var path := "progression.feature_unlocks[%d]" % index
+			_require_integer_at_least(
+				feature,
+				"minimum_global_layer",
+				path,
+				minimum_global_layer,
+				errors
+			)
+			if (
+				_is_integer_value(feature.get("minimum_global_layer"))
+				and maximum_global_layer >= minimum_global_layer
+				and int(feature["minimum_global_layer"]) > maximum_global_layer
+			):
+				errors.append(
+					"%s.minimum_global_layer: expected a value of at most %d"
+					% [path, maximum_global_layer]
+				)
 	var major_breakthrough := _as_dictionary(cultivation.get("major_breakthrough", {}))
 	for source_realm_value in major_breakthrough:
 		var source_realm_id := String(source_realm_value)
@@ -464,8 +501,11 @@ static func _validate_equipment_slots(config: Dictionary, errors: Array[String])
 				_require_non_negative_number(base_stats, stat_id, path + ".base_stats", errors)
 	_require_dictionary(config, "enhancement", "equipment_slots", errors)
 	var enhancement := _as_dictionary(config.get("enhancement", {}))
-	for key in ["minimum_level", "maximum_level", "bonus_interval"]:
+	for key in ["minimum_level", "maximum_level"]:
 		_require_integer_at_least(enhancement, key, "equipment_slots.enhancement", 0, errors)
+	_require_integer_at_least(
+		enhancement, "bonus_interval", "equipment_slots.enhancement", 1, errors
+	)
 	_validate_minimum_not_above_maximum(
 		enhancement, "minimum_level", "maximum_level", "equipment_slots.enhancement", errors
 	)
@@ -476,6 +516,15 @@ static func _validate_equipment_slots(config: Dictionary, errors: Array[String])
 		var cost := _as_dictionary(enhancement.get(cost_id, {}))
 		_require_non_negative_number(cost, "base", "equipment_slots.enhancement.%s" % cost_id, errors)
 		_require_positive_number(cost, "growth", "equipment_slots.enhancement.%s" % cost_id, errors)
+		_require_non_empty_string(
+			cost, "rounding", "equipment_slots.enhancement.%s" % cost_id, errors
+		)
+		var rounding := String(cost.get("rounding", ""))
+		if not rounding.is_empty() and not SUPPORTED_ROUNDING_MODES.has(rounding):
+			errors.append(
+				"equipment_slots.enhancement.%s.rounding: unsupported rounding mode '%s'"
+				% [cost_id, rounding]
+			)
 
 
 static func _validate_equipment(config: Dictionary, errors: Array[String]) -> void:
@@ -495,7 +544,15 @@ static func _validate_equipment(config: Dictionary, errors: Array[String]) -> vo
 			continue
 		var quality: Dictionary = qualities[index]
 		var path := "equipment.qualities[%d]" % index
+		_require_non_empty_string(quality, "display_color", path, errors)
+		if (
+			typeof(quality.get("display_color")) == TYPE_STRING
+			and not String(quality.get("display_color", "")).is_empty()
+			and not _is_rgb_hex_color(String(quality["display_color"]))
+		):
+			errors.append("%s.display_color: expected a #RRGGBB hex string" % path)
 		_require_non_negative_number(quality, "main_stat_multiplier", path, errors)
+		_require_integer_at_least(quality, "salvage_essence", path, 0, errors)
 		for key in ["affix_minimum", "affix_maximum"]:
 			_require_integer_at_least(quality, key, path, 0, errors)
 		_validate_minimum_not_above_maximum(
@@ -922,11 +979,6 @@ static func _validate_cross_config(
 		"equipment quality",
 		errors
 	)
-	var salvage_essence := _as_dictionary(loot_config.get("salvage_essence", {}))
-	if not salvage_essence.is_empty():
-		_validate_dictionary_key_correspondence(
-			salvage_essence, quality_ids, "loot.salvage_essence", "equipment quality", errors
-		)
 	var minimum_quality := String(
 		_as_dictionary(loot_config.get("boss_first_kill", {})).get("minimum_quality", "")
 	)
@@ -1252,3 +1304,16 @@ static func _is_number(value: Variant) -> bool:
 
 static func _is_integer_value(value: Variant) -> bool:
 	return _is_number(value) and is_equal_approx(float(value), roundf(float(value)))
+
+
+static func _is_rgb_hex_color(color: String) -> bool:
+	if color.length() != 7 or color[0] != "#":
+		return false
+	for index in range(1, color.length()):
+		var code := color.unicode_at(index)
+		var is_digit := code >= 48 and code <= 57
+		var is_upper_hex := code >= 65 and code <= 70
+		var is_lower_hex := code >= 97 and code <= 102
+		if not is_digit and not is_upper_hex and not is_lower_hex:
+			return false
+	return true

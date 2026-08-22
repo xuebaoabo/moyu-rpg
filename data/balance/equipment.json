@@ -7,9 +7,9 @@
     "round_only_after_final_aggregation": true
   },
   "qualities": [
-    { "id": "common", "display_name_zh": "普通", "main_stat_multiplier": 1.0, "affix_minimum": 0, "affix_maximum": 0 },
-    { "id": "rare", "display_name_zh": "稀有", "main_stat_multiplier": 1.08, "affix_minimum": 1, "affix_maximum": 2 },
-    { "id": "epic", "display_name_zh": "史诗", "main_stat_multiplier": 1.18, "affix_minimum": 3, "affix_maximum": 3 },
-    { "id": "legendary", "display_name_zh": "传奇", "main_stat_multiplier": 1.3, "affix_minimum": 4, "affix_maximum": 4, "legendary_rule_count": 1 }
+    { "id": "common", "display_name_zh": "普通", "display_color": "#C8C8C8", "main_stat_multiplier": 1.0, "affix_minimum": 0, "affix_maximum": 0, "salvage_essence": 1 },
+    { "id": "rare", "display_name_zh": "稀有", "display_color": "#4DA3FF", "main_stat_multiplier": 1.08, "affix_minimum": 1, "affix_maximum": 2, "salvage_essence": 3 },
+    { "id": "epic", "display_name_zh": "史诗", "display_color": "#B56CFF", "main_stat_multiplier": 1.18, "affix_minimum": 3, "affix_maximum": 3, "salvage_essence": 12 },
+    { "id": "legendary", "display_name_zh": "传奇", "display_color": "#FFB347", "main_stat_multiplier": 1.3, "affix_minimum": 4, "affix_maximum": 4, "salvage_essence": 50, "legendary_rule_count": 1 }
   ]
 }

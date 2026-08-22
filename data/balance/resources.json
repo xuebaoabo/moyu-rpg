@@ -3,6 +3,11 @@
   "balance_version": "0.1.1",
   "resources": [
     {
+      "id": "equipment_essence",
+      "display_name_zh": "装备精华",
+      "kind": "equipment_material"
+    },
+    {
       "id": "body_refinement_core",
       "display_name_zh": "炼体核心",
       "kind": "progression_material"

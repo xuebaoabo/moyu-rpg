@@ -22,11 +22,5 @@
     "normal": { "minimum": -2, "maximum": 2 },
     "elite": { "minimum": -1, "maximum": 3 },
     "boss": { "minimum": 0, "maximum": 4 }
-  },
-  "salvage_essence": {
-    "common": 1,
-    "rare": 3,
-    "epic": 12,
-    "legendary": 50
   }
 }
