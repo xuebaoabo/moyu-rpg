@@ -4,14 +4,14 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M5 — 境界突破与突破材料闭环
-- 状态：M5-04 Code Review Approved / merged；M5-05 next
+- 状态：M5-05 Code Review Approved / merged；M5-06 next
 - 正式规格：`docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
 - GitHub Issue：#6 `M5: 境界突破与突破材料闭环` — Open
 - GDD 当前结构基线：v0.1.4
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M5 架构 / 产品决策：`docs/DECISIONS.md` D-025～D-028
-- 当前实现基线：M5-04 checkpoint `ba2e411c657ebd1b69e3e4d1c07bdac0d35e8056`
-- 当前完整测试基线：Godot 4.7.2 / 46 suites / 7445 assertions / 0 failures
+- 当前实现基线：M5-05 checkpoint `ce42b6646f92a5893fae9e276863e03eca9ee1b2`
+- 当前完整测试基线：Godot 4.7.2 / 47 suites / 7615 assertions / 0 failures
 
 ## 已完成里程碑
 
@@ -127,13 +127,21 @@ M5 正式主题：**境界突破与突破材料闭环**。
   - CharacterState + ResourceWallet cross-system atomic transaction
   - final validation / rollback / rollback-failure diagnostics
   - 46 suites / 7445 assertions / 0 failures
-- M5-05 — Session Boundary Integration：Not started / next
-- M5-06 — Main UI + Debug：Not started
+- M5-05 — Session Boundary Integration：Code Review Approved / merged
+  - checkpoint：`ce42b6646f92a5893fae9e276863e03eca9ee1b2`
+  - Session breakthrough query / request gateway
+  - active battle idempotent pending intent / safe-state immediate commit
+  - pending re-evaluation before scheduled / fallback / continue-challenge boundary
+  - stable requested / succeeded / rejected events and state snapshots
+  - breakthrough technical failure blocks Stage boundary / preflight / new seed
+  - 10 / 30 / 60 FPS / same-seed / large-delta / RNG isolation regression
+  - 47 suites / 7615 assertions / 0 failures
+- M5-06 — Main UI + Debug：Not started / next
 - M5-07 — Finalization：Not started
 
 ## 当前下一步
 
-M5-04 已完成实现并通过 Code Review。下一阶段为 **M5-05 — Session Boundary Integration**。
+M5-05 已完成实现并通过 Code Review。下一阶段为 **M5-06 — Main UI + Debug**。
 
 在 Codex 开始前必须读取最新：
 
@@ -146,7 +154,7 @@ M5-04 已完成实现并通过 Code Review。下一阶段为 **M5-05 — Session
 7. `docs/CHANGELOG.md`
 8. GitHub Issue #6
 
-不得越过 M5-05 直接实现 M5-06+。
+不得越过 M5-06 直接实现 M5-07+。
 
 ## 验证策略
 
