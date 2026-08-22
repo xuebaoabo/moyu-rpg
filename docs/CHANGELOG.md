@@ -2,6 +2,30 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M4 v0.1.0 — 2026-08-22
+
+### M4 Design Review Approved / Final
+
+- Alpha playtest 已确认：当前战斗胜利不增加角色经验、修为、金币或职业经验；该现象不是 bug，而是奖励 / 成长系统尚未实现。
+- 新增 `M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`，正式定义 M4“战斗奖励与角色成长闭环”。
+- M4 正式闭环为：Victory → Character EXP / Cultivation / Gold / Profession EXP → Character / Profession Growth → Foundation / Milestone → UI Feedback → 下一 encounter 使用新成长状态。
+- CombatEngine 继续只负责单场战斗，不读取或修改长期奖励 / 成长状态。
+- Reward / Progression 必须在当前 encounter 结束、下一 encounter preflight 前同步 settlement；不得在 `Session.advance()` 返回后由 MainController 事后补发，否则 large-delta 下可能让下一场继续使用旧状态。
+- Stage materialized reward 继续作为 runtime 基础奖励真相源；M4 增加每关 `profession_exp_reward`，运行时不得重复套用 Normal / Elite / Boss EXP / Gold / Cultivation multiplier。
+- Boss first progression clear 在 M4 只落地 Character EXP +100%；暂不实现 Boss Core、First Kill Epic+ Loot 或其他 Boss 首杀特殊奖励。
+- Character EXP 支持单笔连续多级升级；每级继续永久沉淀 HP +6、ATK +1.5、DEF +0.45。
+- 当前境界层达到 Lv.100 后，剩余 Character EXP 按正式 70% 且 `floor` 转 Cultivation；M4 只累积 Cultivation，不实现境界突破。
+- 新增独立 `ResourceWallet` 设计边界，M4 第一版只正式接入 Gold；经济资源不并入 CharacterState。
+- Profession EXP 必须归属 encounter 开始时的 profession snapshot；Alpha 只实现 Profession Lv.1～30，Lv.30 后经验不 bank。
+- M4 只让当前 StatCalculator 已支持的属性型 Profession milestone 正常从下一 encounter 生效；不借 M4 实现尚未存在的 Fighting Spirit / Hunting Rhythm / Mana Surge Combat runtime。
+- Reward / Progression 完全 deterministic，不新增 Reward RNG，不改变 Session / Combat / Loot RNG 序列。
+- M3 Equipment Loot 链继续保持独立；Growth Settlement 不合并 LootGenerator / LootInventoryCollector。
+- M4 不实现 Save / Load、Offline、境界突破、装备强化、Boss mechanics、Legendary Rule Affix、Profession Combat Passive、自动分解或 Office Mode。
+- M4 实施拆分冻结为 M4-01 Reward 数据契约、M4-02 Character Growth、M4-03 Profession Growth + ResourceWallet、M4-04 Reward Settlement、M4-05 Session Integration、M4-06 Main UI、M4-07 Finalization。
+- `DECISIONS.md` 新增 D-020～D-024，记录 Reward / Progression 分层、encounter-boundary 同步结算、ResourceWallet、Profession snapshot 归属，以及风险分级验证策略。
+- 开发验证改为按风险分级：低风险展示改动只做针对性验证 / 必要 smoke；中风险逻辑执行相关 unit / integration；Session / snapshot / RNG / settlement timing 等高风险边界执行跨系统回归；里程碑 Finalization 再执行完整正式回归。
+- 当前状态：M4 Design Review Approved / Final；M4 GitHub Issue 尚未创建；M4 runtime 尚未开始实现。
+
 ## M3 v0.1.1 — 2026-08-22
 
 ### M3-05 / M3-06 checkpoint 与 M3-07 设计基线
