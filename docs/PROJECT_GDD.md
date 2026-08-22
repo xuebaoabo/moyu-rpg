@@ -1,10 +1,10 @@
 # 《摸鱼修炼录》项目设计文档（GDD）
 
-**文档版本：v0.1.3**
+**文档版本：v0.1.4**
 
-**基线日期：2026-08-20**
+**基线日期：2026-08-22**
 
-**状态：M2 首个可玩竖切规则基线**
+**状态：M5 境界突破规则基线**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -329,6 +329,8 @@ Alpha v0.1 实装 4 个大境界，每个大境界 9 层：
 3. 聚气境
 4. 筑基境
 
+`global_layer` 是正式境界层映射权威；`major_realm / minor_layer` 必须由同一份 Progression 数据派生，不允许业务逻辑分别维护三套可能漂移的状态。
+
 数据结构必须支持未来继续增加：金丹、元婴、化神、返虚、合道、天人、圣境、神境……
 
 ## 8.1 修为获得
@@ -358,22 +360,54 @@ Alpha v0.1 实装 4 个大境界，每个大境界 9 层：
 例如：`炼体三层 → 炼体四层`
 
 条件：
-- 当前层 Lv.100
-- 修为达到要求
+- 当前层达到角色等级上限（Alpha 为 Lv.100）
+- 当前修为达到该层正式需求
 
-小层突破确定成功，不使用随机失败。
+小层突破由玩家主动触发，确定成功，不使用随机失败。
+
+成功时：
+- 消耗本次正式修为需求；
+- 超出需求的修为继续保留；
+- `global_layer` 精确推进到下一层，并由统一 resolver 派生 realm / minor layer；
+- 当前等级回到 Lv.1，当前层经验清零；
+- 已获得的永久 foundation、Profession progression、Equipment、Stage progression 不回退。
 
 ## 8.3 大境界突破
 
 例如：`炼体九层 → 聚气一层`
 
-需要：
-- Lv.100
-- 修为满
-- 对应 Boss 核心 ×1
-- 突破准备度 100%
+正式显式条件：
+- 当前层达到角色等级上限（Alpha 为 Lv.100）
+- 修为达到该大境界正式需求
+- 对应 Boss Core / required materials 数量足够
 
 Alpha v0.1 采用确定性突破，不做纯 RNG 卡进度。
+
+成功时原子消费：
+- 本次大境界所需修为；
+- 对应 Boss Core ×1（或数据定义的 required amount）。
+
+超额修为保留；其它长期成长不重置。
+
+### 8.4 突破准备度
+
+Alpha v0.1 的突破准备度不是第四种持久化资源，而是当前显式条件的派生摘要。
+
+组成：等级完成度、修为完成度，以及大境界所需材料完成度；各 required component 按 0～1 归一化后等权平均，向下取整为 0～100%。
+
+只有所有显式条件都满足时准备度才为 100%，并且：
+
+`is_eligible == true  <=>  readiness == 100%`
+
+UI 必须同时展示具体缺失条件，不能只展示百分比。
+
+### 8.5 突破与进行中的战斗
+
+active battle 中发起 eligible 突破只登记 pending intent，不改变当前 CombatState。当前 encounter 先按旧快照完成，既有 Reward Settlement 与 Stage progression 正常完成；pending breakthrough 在下一 encounter preflight 前重新校验并提交，下一场才使用新 global layer。
+
+无 active CombatState 且处于安全状态时，可以直接执行 eligible 突破。
+
+筑基九层是 Alpha 当前境界内容上限，不伪造下一境界、不消费修为或材料。
 
 ---
 
@@ -385,6 +419,8 @@ Alpha v0.1 采用确定性突破，不做纯 RNG 卡进度。
 | 炼体境 | 槽位强化、自动分解 |
 | 聚气境 | 职业专精预览、第二技能槽 |
 | 筑基境 | 传奇规则词条、套装预览 |
+
+M5 只负责角色正式到达新境界；上表尚未实现的系统由后续里程碑独立接入，不因突破完成而自动视为已实现。
 
 ---
 
@@ -613,10 +649,20 @@ Boss：
 只使用 5 种核心资源：
 
 1. 金币 —— 常规成长
-2. 修为 —— 境界突破
+2. 修为 —— 境界突破；突破成功时消费需求值，超额保留
 3. 装备精华 —— 槽位强化
 4. 职业经验 —— 职业成长
-5. Boss 核心 —— 大境界/关键系统
+5. Boss 核心 —— 大境界/关键系统；属于确定性 stackable progression material，不属于装备 Loot
+
+M5 Alpha 首轮 Boss Core progression mapping：
+
+- Stage 10 Boss first progression clear → `body_refinement_core` ×1
+- Stage 20 Boss first progression clear → `qi_gathering_core` ×1
+- Stage 30 Boss first progression clear → `foundation_establishment_core` ×1
+
+重复击杀已正式通关 Boss 不重复获得对应 Core。Boss Core grant 0 RNG，不进入 LootGenerator；具体 Stage / resource 映射必须数据驱动。
+
+Gold 与 Boss Core 等玩家资源由独立 ResourceWallet 持有。跨多个 Wallet 资源的正式结算必须 all-or-nothing，不能依靠顺序执行多个 add/spend 调用制造部分提交风险。
 
 ---
 
@@ -733,16 +779,13 @@ M1 运行时由 StageRepository 直接读取 `stages.json`，再由 EnemyFactory
 
 # 31. 下一批待定设计
 
-1. 属性成长的精确职业曲线
-2. 50 关掉落/经验/金币曲线
-3. 修为与境界需求曲线
-4. 30 级职业经验曲线
-5. 8 个槽位的基础装备数值
-6. 20～30 个普通词条的具体范围
-7. 自动装备推荐评分算法
-8. Boss 评分算法
-9. 存档 JSON Schema
-10. Godot 目录结构与模块接口
+1. 自动装备推荐评分算法
+2. Boss 评分算法
+3. 存档 JSON Schema
+4. 离线快速结算正式契约
+5. 闭关系统正式契约
+6. 装备强化 / 自动分解里程碑范围
+7. 高境界功能解锁的实际接入顺序
 
 ---
 
