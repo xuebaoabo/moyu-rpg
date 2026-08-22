@@ -41,7 +41,7 @@
 - M1 单场战斗历史基线：`docs/M1_COMBAT_SPEC_V0.1.2.md`
 - 数值基线：v0.1.1
 - 当前数值文件：`docs/BALANCE_V0.1.1.md`
-- M3 装备闭环：Design Approved / Implementation In Progress
+- M3 装备闭环：Completed / Approved / merged into main
 - M3 正式规格：`docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
 - M3 跟踪：GitHub Issue #4
 - M3-01：Approved / merged
@@ -62,11 +62,11 @@
 - M3-06 边界：Inventory 领域获得顺序不变；preview 不修改真实状态且不消费 RNG；active battle 换装只影响下一场；BattlePower 复用既有公式；不实现自动推荐、评分或 Legendary Rule Affix
 - M3-06 正式测试基线：35 suites / 5873 assertions / 0 failures
 - M3-07 正式补充规格：`docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
-- M3-07：Code Review Approved / checkpoint pending；design baseline `2b4e7095187da0cdbbe337f09208e707bf4e3226`
+- M3-07：Code Review Approved / merged；design baseline `2b4e7095187da0cdbbe337f09208e707bf4e3226`；checkpoint `724bd6880c66353ff9e9c3c6315e450ce80ecbad`
 - M3-07 内容：独立 DebugEquipmentService 与 live Inventory 写入、正式 Debug Panel 装备生成入口、八项核心属性 current → preview（delta）、基于 battle_serial 的 next-encounter hint、1000-event Loot / Inventory soak 与 M3 最终回归
 - M3-07 边界：Debug 每次请求使用独立 GameRNG；Debug instance_id 检查 Inventory + Loadout 且消耗 0 RNG；Debug 不自动装备；不修改正式装备公式、CombatMath.battle_power() 或当前战斗 snapshot
-- M3-07 Code Review Approved 测试基线：37 suites / 6024 assertions / 0 failures；Main Scene、Debug Panel / Debug Equipment smoke、10 / 30 / 60 FPS、same-seed replay、large-delta、1000-event Loot / Inventory soak 与 `git diff --check` 通过
-- M3 尚未 Completed；Issue #4 保持打开，等待 M3-07 checkpoint commit、push 与远端确认
+- M3 最终测试基线：Godot 4.7.2 / 37 suites / 6024 assertions / 0 failures；Main Scene、Debug Panel / Debug Equipment smoke、10 / 30 / 60 FPS、same-seed replay、large-delta、1000-event Loot / Inventory soak 与 `git diff --check` 通过
+- M3-01～M3-07 已全部 Approved / merged；装备闭环已完成。当前下一阶段为人工 Alpha playtest，未开始新的里程碑实现
 
 新 ChatGPT / Codex 接手及继续 M3 前必须依次阅读：
 
@@ -78,7 +78,7 @@
 6. `docs/CODEX_GUIDE.md`
 7. `docs/CHANGELOG.md`
 
-M2 已冻结。除非存在明确批准的 bugfix / maintenance 范围，不要继续修改 M2；M3 runtime 必须按已 Approved 的正式规格和分阶段 Review 范围实施。
+M2 已冻结，M3 已完成。除非存在明确批准的 bugfix / maintenance 范围，不要继续修改已完成里程碑；M3 maintenance 必须遵守已 Approved 的正式规格与领域边界。
 
 ## 4. 目录约定
 
@@ -245,22 +245,13 @@ M2 必须新增 DebugCharacterBuilder，按正式 level_up / breakthrough 规则
 - M0：Balance 配置、角色根基、职业即时属性、ProgressionMath、CombatMath、测试基础
 - M1：Stage/Enemy、GameRNG、Primary Skills、CombatState/Event/Result、确定性单场 CombatEngine、CLI Demo
 - M2：首个可玩竖切、SessionController、最小中文 UI、连续推进、失败/复活/Boss fallback、开发调试面板
+- M3：装备闭环；M3-01～M3-07 全部 Approved / merged，checkpoint `724bd6880c66353ff9e9c3c6315e450ce80ecbad`
 
-当前实施阶段：
+当前下一阶段：
 
-- M3：装备闭环 — Implementation In Progress
-- M3-01：装备基础数据模型 — Approved / merged
-- M3-02：装备生成与 Affix 系统 — Approved / merged
-- M3-03：最小 Loot 流程 — Approved / merged
-- M3-04：Inventory / EquipmentLoadout / EquipmentManager — Approved / merged
-- M3-05：属性计算与战斗接入 — Approved / merged
-- M3-06：基础装备 UI + 正式 Main Loot / Inventory runtime 接线 — Approved / merged
-- M3-07：Debug、测试与回归 — Code Review Approved / checkpoint pending
+- 人工 Alpha playtest
 
-后续（未开始）：
-
-- M4：首个完整 Alpha 核心循环
-- 存档 / 离线 / 自动整理 / 正式 Boss 机制 / 办公模式
+后续里程碑尚未开始，其正式实现范围等待人工 Alpha playtest 后另行评审。
 
 ## 12. 每次代码改动前
 

@@ -10,8 +10,9 @@
 - `M3_EQUIPMENT_SPEC_V0.1.1.md` 取代 v0.1.0，成为 M3 当前正式规格。
 - M3-06 基础装备 UI + 正式 Main Loot / Inventory runtime 接线已 Review Approved / merged；实现 checkpoint 为 `06a49a51b34b6b7cacd62862611d97c18141fbc8`。
 - M3-07 正式补充规格为 `M3_M307_FINALIZATION_SPEC_V0.1.0.md`，Design Review Approved 基线为 `2b4e7095187da0cdbbe337f09208e707bf4e3226`。
+- M3-07 Code Review Approved / merged；实现 checkpoint 为 `724bd6880c66353ff9e9c3c6315e450ce80ecbad`。
 
-### M3-07 Code Review Approved / checkpoint pending
+### M3 Completed — M3-07 Code Review Approved / merged
 
 - 新增独立 DebugEquipmentService：每次请求使用新的独立 GameRNG(seed)，复用正式 EquipmentGenerator 生成 EquipmentInstance，并仅通过 EquipmentInventory public API 写入 live 背包；Debug 不自动装备。
 - Debug instance_id 使用可读 monotonic suffix，同时检查 Inventory 与 Loadout，service 重建后仍可避开冲突，整个 ID 路径不消耗 RNG。
@@ -20,8 +21,10 @@
 - active battle 中 equip / swap / unequip 的下一场生效提示绑定当前 battle_serial，只在后续 encounter 已实际开始时清除；一般战斗 snapshot 提示保持独立。
 - 新增 1000 个 victory event 的 Loot / Inventory 应用层 soak，覆盖 normal / elite / boss 保证掉落、bridge 单次消费、cursor、重复 process 幂等、非空唯一 instance_id 与 Inventory 精确所有权。
 - M3-06 no-op render、selection / scroll、active-battle snapshot、Battle B 更新回归继续通过；未重新引入每帧 ItemList clear / rebuild。
-- Code Review Approved 基线为 Godot 4.7.2、37 suites、6024 assertions、0 failures；Main Scene headless、Debug Panel / Debug Equipment smoke、10 / 30 / 60 FPS、same-seed replay、large-delta、1000-event Loot / Inventory soak 与 git diff --check 通过。
-- M3 仍为 Implementation In Progress；Issue #4 保持打开，等待 M3-07 checkpoint commit、push 与远端确认。
+- M3-01～M3-07 已全部 Approved / merged，M3 装备闭环状态更新为 Completed。
+- 完整闭环为：自动战斗 → Loot → Inventory → 查看装备 → 完整属性比较 → 手动 equip / swap / unequip → 下一 encounter 应用新装备 → Debug 装备生成 → 最终回归。
+- M3 最终基线为 Godot 4.7.2、37 suites、6024 assertions、0 failures；Main Scene headless、Debug Panel / Debug Equipment smoke、10 / 30 / 60 FPS、same-seed replay、large-delta、1000-event Loot / Inventory soak 与 git diff --check 通过。
+- 当前下一阶段为人工 Alpha playtest；未开始新的里程碑实现，其正式范围等待 playtest 后另行评审。
 
 ### M3-06 Review Approved 实现
 

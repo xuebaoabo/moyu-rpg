@@ -21,7 +21,7 @@
 
 ## 2. 新会话接手顺序
 
-M2 已完成并冻结。M3 已通过 Design Review 并进入实现阶段。
+M2 已完成并冻结。M3 装备闭环已完成并进入人工 Alpha playtest 准备阶段。
 
 新会话依次读取：
 
@@ -44,11 +44,12 @@ M3 当前跟踪：
 - M3 spec：`docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
 - M3-07 补充规格：`docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - GitHub Issue #4：`M3: 装备闭环设计与实现`
-- Design Review：Approved
-- M3-01～M3-06：Review Approved / merged into main
+- M3：Completed / Approved / merged into main
+- M3-01～M3-07：Review Approved / merged into main
 - M3-06 checkpoint：`06a49a51b34b6b7cacd62862611d97c18141fbc8`
-- M3-07：Code Review Approved / checkpoint pending
+- M3-07 checkpoint：`724bd6880c66353ff9e9c3c6315e450ce80ecbad`
 - M3-07 设计基线：`2b4e7095187da0cdbbe337f09208e707bf4e3226`
+- 当前下一阶段：人工 Alpha playtest
 
 若本文件与正式设计文档冲突，以正式设计文档为准；本文件只负责状态导航。
 
@@ -148,7 +149,7 @@ M2 没有实现奖励、经验、金币、修为收益、Loot、装备、Save、
 
 ## 6. M3：装备闭环
 
-状态：**Design Approved / Implementation In Progress**
+状态：**Completed / Approved / merged into main**
 
 正式设计：
 
@@ -184,7 +185,7 @@ M3-01～M3-03 正式测试基线：
 - M3-04：Inventory / EquipmentLoadout / EquipmentManager — **Review Approved / merged into main**
 - M3-05：属性计算与战斗接入 — **Review Approved / merged into main**
 - M3-06：基础装备 UI + 正式 Main Loot / Inventory runtime 接线 — **Review Approved / merged into main**
-- M3-07：Debug、测试与最终回归 — **Code Review Approved / checkpoint pending**
+- M3-07：Debug、测试与最终回归 — **Code Review Approved / merged into main**
 
 M3-04 Review Approved 内容：
 
@@ -289,7 +290,13 @@ M3-07 已批准设计基线：
 
 提交信息：`Define M3-07 finalization scope`
 
-M3-07 当前状态：**Code Review Approved / checkpoint pending**
+M3-07 已批准实现 checkpoint：
+
+`724bd6880c66353ff9e9c3c6315e450ce80ecbad`
+
+提交信息：`Finalize M3 equipment debug and regression`
+
+M3-07 当前状态：**Code Review Approved / merged into main**
 
 M3-07 Code Review Approved 内容：
 
@@ -301,7 +308,7 @@ M3-07 Code Review Approved 内容：
 - 新增 1000 个合法 victory event 的 Loot / Inventory 应用层 soak，覆盖 normal / elite / boss、bridge cursor、幂等处理与 Inventory 唯一所有权。
 - M3-06 no-op render、selection / scroll、战斗 snapshot、10 / 30 / 60 FPS、same-seed replay 与 large-delta 回归继续锁定。
 
-M3-07 Code Review Approved 测试基线：
+M3 最终测试基线：
 
 - Godot 4.7.2
 - 37 suites
@@ -314,7 +321,11 @@ M3-07 Code Review Approved 测试基线：
 - 1000-event Loot / Inventory soak 通过
 - `git diff --check` 通过
 
-M3 尚未 Completed；GitHub Issue #4 继续保持打开，等待 M3-07 checkpoint commit、push 与远端确认。
+M3 装备闭环已经完成：
+
+**自动战斗 → Loot → Inventory → 查看装备 → 完整属性比较 → 手动 equip / swap / unequip → 下一 encounter 应用新装备 → Debug 装备生成 → 最终回归**
+
+M3-01～M3-07 已全部 Approved / merged。当前下一阶段为：**人工 Alpha playtest**。未开始新的里程碑实现。
 
 明确不包含：
 
@@ -343,8 +354,9 @@ M3 尚未 Completed；GitHub Issue #4 继续保持打开，等待 M3-07 checkpoi
 - M3-05 装备属性聚合、战斗属性接入、encounter snapshot 与测试 checkpoint `b1aef92...`
 - M3-06 正式规格 v0.1.1、基础装备 UI、正式 Main Loot / Inventory / EquipmentManager runtime 接线与测试 checkpoint `06a49a5...`
 - M3-07 正式补充规格与设计基线 `2b4e709...`
+- M3-07 Debug、UX 收尾、soak 与最终回归 checkpoint `724bd68...`
 
-当前本地 M3-07 实现与最终回归已 **Code Review Approved / checkpoint pending**，尚未进入 `main`；M3 与 Issue #4 均未完成。
+M3-01～M3-07 已全部进入 `main`，M3 状态为 **Completed**。当前下一阶段为人工 Alpha playtest。
 
 Review patch 只作为本地审查产物，不属于正式提交。
 
@@ -355,14 +367,15 @@ Review patch 只作为本地审查产物，不属于正式提交。
 - M0：**Completed**
 - M1：**Completed**
 - M2：**Completed / Approved / Frozen**
-- M3：**Implementation In Progress**
+- M3：**Completed / Approved / merged**
 - M3-01：**Approved / merged**
 - M3-02：**Approved / merged**
 - M3-03：**Approved / merged**
 - M3-04：**Approved / merged**
 - M3-05：**Approved / merged**
 - M3-06：**Approved / merged**
-- M3-07：**Code Review Approved / checkpoint pending**
+- M3-07：**Approved / merged**
+- 当前下一阶段：**人工 Alpha playtest**
 
 M3 必须继续遵守：
 
