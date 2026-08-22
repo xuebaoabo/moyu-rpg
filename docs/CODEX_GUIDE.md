@@ -34,7 +34,7 @@
 
 ## 3. 当前正式设计版本与交接状态
 
-- GDD 结构基线：v0.1.3
+- GDD 结构基线：v0.1.4
 - 数值基线：v0.1.1
 - 当前数值文件：`docs/BALANCE_V0.1.1.md`
 - M2 竖切：Completed / Approved / Frozen
@@ -44,37 +44,37 @@
 - M3 正式规格：`docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
 - M3-07 补充规格：`docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M3 跟踪：GitHub Issue #4，Closed / completed
-- M3-01～M3-07：全部 Approved / merged
 - M3 最终实现 checkpoint：`724bd6880c66353ff9e9c3c6315e450ce80ecbad`
 - M3 最终测试基线：Godot 4.7.2 / 37 suites / 6024 assertions / 0 failures
 - M3 之后独立 Alpha modal UI polish：`fc54af45599086eb6eb97ef8ac4e77a81209f64e`
-- M4：战斗奖励与角色成长闭环，**Completed / Approved / merged**
+- M4 战斗奖励与角色成长闭环：Completed / Approved / merged
 - M4 正式规格：`docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
-- M4 架构决策：`docs/DECISIONS.md` D-020～D-024
+- M4 架构决策：D-020～D-024
 - M4 跟踪：GitHub Issue #5，Closed / completed
-- M4-01 Reward 数据契约：**Review Approved / merged**；checkpoint `b5c054be303675e2d453460d7907a6c52230e327`
-- M4-02 Character Growth：**Review Approved / merged**；checkpoint `204d5e27da4d04dd3fe9ef79f52cc726b96de0a7`
-- M4-03 Profession Growth + ResourceWallet：**Review Approved / merged**；checkpoint `1fc1dd9b22aef0e14e42eaef3c1bedd2f8c9460e`
-- M4-04 Reward Settlement：**Review Approved / merged**；checkpoint `15d171d7e1d330d1825d7e946d73312ca11975e8`
-- M4-05 Session Integration：**Review Approved / merged**；checkpoint `394751ac65146b94782736bcad4b4b7d425ec6b6`
-- M4-06 Main UI：**Review Approved / merged**；checkpoint `6ec1705af4359bd6dbe5bbd7ff054d9e918c7c65`
-- M4-07 Finalization：**Review Approved / merged**；checkpoint `77956446e39bebb40473f48261e6c8a5f506d2ce`
+- M4-01～M4-07：全部 Review Approved / merged
+- M4 最终 checkpoint：`77956446e39bebb40473f48261e6c8a5f506d2ce`
 - M4 最终测试基线：Godot 4.7.2 / 44 suites / 6878 assertions / 0 failures
 - M4 30 / 30 acceptance：PASS
-- 当前实施阶段：**M4 已完成；下一里程碑尚未启动**
+- M5 境界突破与突破材料闭环：**Design Review Approved / Final；runtime not started**
+- M5 正式规格：`docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
+- M5 架构 / 产品决策：D-025～D-028
+- M5 跟踪：GitHub Issue #6，Open
+- M5-01～M5-07：全部 Not started
+- 当前实现基线仍为 M4 Finalization checkpoint `77956446e39bebb40473f48261e6c8a5f506d2ce`
+- 当前实施阶段：**M5-01 — Realm / Breakthrough Data Contract，尚未开始代码实现**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
 1. `docs/PROJECT_STATUS.md`
 2. `docs/DECISIONS.md`
-3. 当前里程碑正式规格（若尚未建立，则先完成设计与范围确认）
+3. `docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
 4. `docs/PROJECT_GDD.md`
 5. `docs/BALANCE_V0.1.1.md`
 6. `docs/CODEX_GUIDE.md`
 7. `docs/CHANGELOG.md`
-8. 当前 GitHub tracking issue（若已建立）
+8. GitHub Issue #6
 
-需要核对已完成 M4 的历史实现边界时再读取：
+需要核对历史实现边界时再读取：
 
 - `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
 - GitHub Issue #5
@@ -82,7 +82,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3、M4 已完成。除非存在明确批准的 bugfix / maintenance 范围，不要继续扩大或重写已完成里程碑。
+M2 已冻结，M3、M4 已完成。除明确批准的 bugfix / maintenance 外，不要重写已批准里程碑。M5 必须按 M5-01～M5-07 顺序逐阶段实现、Review、再进入下一阶段；不得一次性实现整个 M5。
 
 ## 4. 目录约定
 
@@ -105,6 +105,7 @@ scripts/
   profession/
   cultivation/
   loot/
+  reward/
   offline/
   save/
 
@@ -126,323 +127,283 @@ docs/
 ## 5. 架构硬规则
 
 - 战斗逻辑不得依赖动画帧。
-- 战斗结果由独立 CombatEngine / combat domain 计算。
+- CombatEngine 只负责单场战斗，不负责奖励、推关、复活、掉落、境界突破或 UI。
 - M1 CombatEngine 使用事件驱动模拟时间轴，不绑定固定 Tick / FPS。
-- CombatEngine 只负责单场战斗，不负责奖励、推关、复活、掉落或 UI。
-- M2/M4 跨战斗逻辑属于 BattleSessionController / application layer，不得塞回 CombatEngine。
+- M2/M4/M5 跨战斗编排属于 BattleSessionController / application layer，不得塞回 CombatEngine。
 - BattleSessionController 与 BattleSessionState 必须可脱离 SceneTree / UI 做单元测试。
 - Session `advance(delta)` 必须跨 battle / intermission / revive 边界消费 leftover delta，结果不得依赖 FPS。
-- 胜利后的正 encounter transition 来自配置，M2 首轮为 0.5 秒，防止 t=0 连续战斗零时间循环。
-- 战斗开始时使用独立 CombatState 快照；运行中的战斗不得直接引用可变 CharacterState 作为实时真相源。
-- UI 只消费 SessionState / Session events / CombatEvent / CombatResult / reward snapshots，不通过动画信号决定实际伤害、胜负、复活、推关或成长结算。
-- CombatEngine 提供单场 `get_events_since()`；BattleSessionController 必须在每次推进后及替换 Engine 前 drain，并通过 Session 级 envelope queue 桥接跨场 CombatEvent。
-- MainController 只消费 Session / application 层稳定出口，不得维护 per-engine cursor，也不得每帧复制完整 Engine / Session history。
-- 存档数据必须独立于场景节点。
-- 内容定义优先放在数据文件，而不是硬编码进脚本。
-- 所有随机系统必须可注入随机种子，方便测试与复现。
-- Combat RNG、Session RNG 与 Loot/Affix RNG 必须使用独立随机流。
-- Session RNG 与每场 combat RNG 必须使用不同实例；pre-flight 不消耗 seed，pre-flight 通过后的每个 start attempt 恰好分配一个不回滚、不复用的 battle seed。
-- root Loot seed stream 必须与 Session RNG / Combat RNG 使用不同对象；每次 victory 再派生独立 per-victory Loot RNG。
-- M4 Reward / Progression 完全 deterministic，不新增 Reward RNG，不得为了经验、金币、修为或职业经验消耗任意 RNG。
-- production 装备 `instance_id` 使用 Session event sequence / battle serial / stage / drop index 稳定构造，不得为 ID 新增随机 roll。
-- `EquipmentComparisonService` 必须通过 detached Loadout + 正式聚合/属性公式计算 preview，不得调用真实 EquipmentManager、修改运行状态或消耗 RNG。
-- EquipmentPanel 只能通过 `EquipmentManager` 执行 equip / swap / unequip；UI 排序只能操作 Inventory 副本。
-- CombatResult timeout 在 Session 中一律进入 technical stop，不得解释成 gameplay defeat。
-- M4 合法 victory 的成长必须在当前 encounter 结束、下一 encounter preflight 之前同步 settlement；不得等 `Session.advance()` 返回后由 MainController 事后修改成长状态。
-- M4 当前 CombatState 不受 settlement 反向修改；之后创建的第一个 encounter 必须读取 settlement 后的 CharacterState / Profession progression。
-- M4 Reward Settlement 必须原子化：全部成功或完全不修改长期状态；settlement failure 进入 Session technical stop 且不推进 Stage。
-- M4 Profession EXP 必须归属 encounter 开始时的 profession snapshot，不得按战斗结束时 active profession 决定。
-- M4 Gold 使用独立 `ResourceWallet`；不得为了方便把经济资源继续塞入 CharacterState。
-- M3 Equipment Loot 链保持独立；Growth Settlement 不合并 LootGenerator / LootInventoryCollector，也不得改变 Loot RNG 序列。
-- 所有长期成长数值应避免只支持固定上限写死；Alpha Profession Lv.30 cap 是当前内容边界，不代表长期框架只有 30 级。
-- 离线收益未来使用快速结算，不逐帧模拟离线时长。
-- 角色等级永久根基与职业战斗修正必须分开存储、分开计算。
-- 境界层突破不得删除已获得的永久根基属性。
-- Boss 特殊机制未来使用 mechanic/component/strategy/registry 扩展，禁止在 CombatEngine 里用大量 `if stage == N`。
+- 胜利后的正 encounter transition 来自配置，M2 首轮为 0.5 秒。
+- 战斗开始使用独立 CombatState 快照；运行中的战斗不得直接引用可变 CharacterState 作为实时真相源。
+- UI 只消费 SessionState / Session events / CombatEvent / CombatResult / reward / breakthrough snapshots，不反向决定伤害、胜负、推关、成长或突破。
+- CombatEngine 提供 `get_events_since()`；SessionController 在每次推进后及替换 Engine 前 drain 并桥接跨场事件。
+- MainController 不维护 per-engine cursor，不每帧复制完整 Engine / Session history。
+- 存档数据独立于场景节点。
+- 内容定义优先数据化，不在脚本散落单装备、单 Boss、单 Stage 特判。
+- 所有随机系统必须可注入种子；Combat RNG、Session RNG、Loot/Affix RNG 使用独立随机流。
+- Session pre-flight 不消耗 seed；通过 pre-flight 后的 start attempt 恰好分配一个不回滚、不复用 battle seed。
+- root Loot seed stream 与 Session / Combat RNG 不同对象；每次 victory 派生独立 per-victory Loot RNG。
+- M4 Reward / Progression deterministic / 0 RNG，不得为经验、金币、修为、职业经验消耗 RNG。
+- production Equipment `instance_id` 不新增随机 roll。
+- `EquipmentComparisonService` 通过 detached Loadout + 正式聚合 / 属性公式 preview，不修改真实 EquipmentManager 或消耗 RNG。
+- EquipmentPanel equip / swap / unequip 只能走 EquipmentManager；UI 排序只操作 Inventory 副本。
+- CombatResult timeout 在 Session 中一律 technical stop，不解释成 gameplay defeat。
+- 合法 victory 的 M4 成长必须在当前 encounter 结束、下一 encounter preflight 前同步 settlement；不得等 `Session.advance()` 返回后由 MainController 补发。
+- 当前 CombatState 不被 settlement 反向修改；下一 encounter 读取 settlement 后状态。
+- M4 Reward Settlement 全部成功或完全不修改本场长期奖励；失败 technical stop 且不推进 Stage。
+- Profession EXP 归 encounter-start profession snapshot。
+- Gold 与 stackable player resources 使用独立 ResourceWallet，不塞进 CharacterState。
+- M3 Equipment Loot 链独立；Reward / Growth / Boss Core 不得改变 Loot RNG 序列。
+- 角色永久 foundation 与职业战斗修正分开；境界突破不得删除永久 foundation。
+- Boss 特殊机制使用 mechanic/component/strategy/registry，禁止 CombatEngine `if stage == N`。
+
+### 5.1 M5 境界突破硬规则
+
+- `global_layer` 是正式境界层映射权威；major realm / minor layer 通过同一 Realm resolver 从 Progression 数据派生。
+- Production 与 Debug 必须复用同一 Realm resolver，不保留两套 derive logic。
+- 小层与大境界突破都通过正式 BreakthroughService / transaction gateway；UI / Main 不直接扣修为、扣 Core、改 global layer、reset level/exp。
+- 突破只能精确推进到 next global layer，不允许跳层。
+- 突破所需 Cultivation 是实际消费；超额保留。
+- 突破后 level reset 到配置 minimum、current_exp = 0；foundation / profession / equipment / stage progression 保留。
+- Breakthrough Readiness 是 derived view，不在 CharacterState / ResourceWallet 持久化。
+- `is_eligible == true` 必须与 `readiness_percent == 100` 等价；显式 Level / Cultivation / Materials 条件是资格真相源。
+- Boss Core 是 stackable progression material，不是 EquipmentInstance，不进入 LootGenerator，0 RNG。
+- Stage 10 / 20 / 30 first progression clear 的 Core mapping 必须数据驱动。
+- ResourceWallet 必须提供 all-or-nothing resource delta；正式跨资源事务不得顺序调用多个 add/spend 伪造原子性。
+- M5-03 后 Reward Settlement 使用一次 Wallet delta 同时提交 Gold + Boss Core；Core grant failure 不留下本场部分 Character / Profession / Gold / Core reward。
+- 大境界 Breakthrough transaction 必须原子覆盖 CharacterState mutation + Wallet material spend，并具备 rollback / commit validation。
+- active battle 中 eligible 突破只登记幂等 pending intent，当前 CombatState 不变。
+- pending intent 真正提交前必须重新 Evaluate。
+- timer 结束后的固定顺序：pending breakthrough → 既有 scheduled/fallback/continue-challenge boundary → next encounter preflight。
+- normal eligibility rejection 不 technical stop；内部 commit / rollback 一致性错误才阻止下一 encounter 并进入 M5 technical stop。
+- 可选突破失败不得反向撤销此前合法 battle reward / stage progression。
+- 筑基九层为 Alpha 当前 realm cap；不得伪造下一境界或消费资源。
 
 ## 6. 数值实现规则
 
-以下内容必须配置化/数据化：
+以下必须配置化 / 数据化：
 
 - 角色经验公式与境界层倍率
 - 职业经验公式与里程碑
-- 修为需求
+- 小层 / 大境界修为需求
+- major realm 顺序、minor layer count
+- required Boss Core resource id / amount
+- progression resource id / 中文名
+- Stage first progression clear material reward
 - 怪物 HP / ATK / DEF / 奖励
 - Stage materialized `exp_reward / gold_reward / cultivation_reward / profession_exp_reward`
 - Boss first progression clear Character EXP bonus policy
-- 敌人默认 APS 等 M1 runtime 参数
-- 技能 CD、倍率、段数、是否可暴击、DOT 参数
-- encounter transition、revive delay、Boss fallback threshold、Boss hint 与 Session transition guard
-- 装备槽位 Base
-- 品质倍率
-- 词条 Tier 范围
-- 装备掉率与传奇保底
-- 槽位强化金币/精华成本
+- 敌人默认 APS 等 runtime 参数
+- 技能 CD、倍率、段数、暴击、DOT 参数
+- encounter transition、revive、Boss fallback threshold、Boss hint、Session transition guard
+- 装备槽位 Base、品质倍率、词条 Tier、装备掉率 / 传奇保底
+- 槽位强化金币 / 精华成本
 - 战斗力公式
 
-不得把当前具体平衡数字散落在多个 UI、Session 或战斗脚本中。
+不得把当前具体数值散落在 UI、Session 或 Combat 脚本。
 
-StageRepository 返回的 materialized Stage 数据是 runtime 关卡奖励真相源。M4 不得在运行时再次套用 Normal / Elite / Boss EXP / Gold / Cultivation multiplier，避免重复乘算。
+StageRepository 的 materialized Stage 数据是 runtime 关卡奖励真相源；不得再次套 Normal / Elite / Boss EXP / Gold / Cultivation multiplier。
 
 ## 7. M1 战斗运行时硬约束
 
 - 普攻第一发在 `1 / APS`，不是 t=0。
-- M1 第一主动技能在 t=0 Ready 并自动释放。
-- 技能和普通攻击是独立计时器。
-- 同时间戳顺序按 M1 spec：DOT Tick → 玩家技能 → 玩家普攻 → 敌人普攻 → 状态过期。
-- 每个伤害 packet 后立即死亡检查；死亡后取消尚未处理的同时间戳后续攻击。
-- HP 和伤害内部使用浮点；DPS 使用 effective damage，不计 overkill。
-- 每个允许暴击的实际伤害 packet 恰好消耗一次 combat RNG roll。
-- CombatEngine 必须同时支持实时 `advance(delta)` 与快速 `run_to_completion()`。
-- 10/30/60 FPS 与快速模拟必须在同 seed 下得到一致结果。
-- M1 600 秒只是一场战斗的技术 timeout，不等于 GDD 的 180 秒 Boss UI 提示规则。
+- 第一主动技能 t=0 Ready 并自动释放。
+- 技能和普攻独立计时器。
+- 同时间戳：DOT Tick → 玩家技能 → 玩家普攻 → 敌人普攻 → 状态过期。
+- 每个 damage packet 后立即死亡检查；死亡后取消同时间戳未执行后续攻击。
+- HP / damage 内部浮点；DPS 用 effective damage，不计 overkill。
+- 每个允许暴击的实际 damage packet 恰好消耗一次 combat RNG roll。
+- CombatEngine 同时支持 `advance(delta)` 与 `run_to_completion()`。
+- 10 / 30 / 60 FPS 与快速模拟同 seed 一致。
+- M1 600 秒是技术 timeout，不等于 180 秒 Boss UI hint。
 
 ## 8. M2 Session 与 M4 Reward/Progression 硬约束
 
-- Session phase 至少包含 idle / battle / intermission / revive / technical_stop，Pause 作为正交状态冻结模拟。
-- 每场重新读取 CharacterState、EquipmentLoadout、当前 Profession progression，计算属性、读取 Stage/Skill、创建 EnemyState、combat RNG 与 CombatEngine。
-- 玩家每场满 HP 开始，不继承上一场残血，不复用 mutable CombatState。
-- 首次连续通关才提高 highest cleared；已通关 Stage victory 只重复当前 Stage。
-- normal 首次通关才更新 highest stable normal；Elite 不得成为 Boss fallback 目标。
-- Boss 第三次 defeat 先完成 5 秒 revive，再退回 highest stable normal。
-- fallback 后不得自动爬回卡点；只能由明确 continue challenge 重启 Boss cycle。
-- active battle 期间 current stage 必须始终等于该 CombatState 的 Stage；任何输入不得中途改写 encounter identity。
-- continue challenge 只登记 pending next-encounter target；当前 fallback battle 与随后的 0.5 秒 intermission / 5 秒 revive 正常完成后才应用，重复点击幂等。
-- Stage 50 完成后禁止 Stage 51，后续可以重复 Stage 50。
-- timeout 不增加 Boss 连败、不改进度、不 revive、不 fallback、不结算 Reward。
-- profession 在进行中的 Boss battle 禁止切换；normal / elite 可切，但只从下一场 snapshot 生效。
-- M4 encounter metadata 必须保留 profession snapshot，当前场 Profession EXP 发给 snapshot profession。
-- M4 victory 顺序必须是：battle finished fact → synchronous reward settlement → reward/growth events → stage progression → intermission → next encounter。
-- BattleSessionController 可以编排注入的 Reward Settlement service，但不得自己复制奖励公式、成长公式、ResourceWallet 逻辑或 UI 逻辑。
-- MainController `_process(delta)` 仍先调用 SessionController.advance(delta)，M3 Loot bridge / collector 在其后处理；M4 Growth 不得搬到 MainController 事后结算。
-- Combat log formatter、Debug UI 与普通 UI 都不得修改 live battle state、长期成长或消耗 RNG。
-- Session event history 在当前版本可完整保留供测试，但 UI 必须增量消费；长期 soak 前需要 bounded / streamed history 策略。
+- Session phase 至少 idle / battle / intermission / revive / technical_stop；Pause 正交冻结模拟。
+- 每场重新读取 CharacterState、EquipmentLoadout、Profession progression，计算属性并创建新 EnemyState / CombatState / combat RNG / Engine。
+- 每场满 HP 开始，不继承上一场残血。
+- 首次连续通关才提高 highest cleared；已通关 victory 重复当前 Stage。
+- normal 首通更新 highest stable normal；Elite 不能成为 fallback target。
+- Boss 第三次 defeat 先完成 revive，再 fallback 到 highest stable normal。
+- fallback 后不自动爬回卡点；continue challenge 明确重启。
+- active battle current stage 必须等于 encounter Stage；输入不得中途改 encounter identity。
+- continue challenge 只登记 pending next-encounter target，重复点击幂等。
+- Stage 50 后禁止 Stage 51。
+- timeout 不结算 Reward、不增加 Boss 连败、不改进度、不 revive/fallback。
+- Boss battle 禁止切 profession；normal / elite 切换只从下一场生效。
+- M4 encounter metadata 保留 profession snapshot；Profession EXP 发给 snapshot profession。
+- M4 victory 顺序：battle finished fact → synchronous reward settlement → reward/growth events → stage progression → intermission → next encounter。
+- SessionController 可编排注入 Reward Settlement，不复制 Reward / Progression 公式或 Wallet 逻辑。
+- Main `_process` 先 Session.advance，M3 Loot bridge / collector 后处理；M4 Growth 不搬到 Main 事后结算。
+- UI / Debug / formatter 不修改 live battle / 长期成长或消耗 RNG。
 
-## 9. M4 Reward / Progression 专项规则
+## 9. M4 Reward / Progression 与 M5 Breakthrough 专项规则
 
-- `BattleRewardResolver` 只负责根据正式 Stage / policy 解析奖励，不修改长期状态。
-- `CharacterProgressionService` 复用 `ProgressionMath`，支持单笔 Character EXP / Profession EXP 连续多级升级。
-- 角色每级永久 foundation growth 继续使用当前 Balance：HP +6 / ATK +1.5 / DEF +0.45。
-- 当前境界层 Lv.100 后，剩余 Character EXP 按配置的 70% 且 `floor` 转 Cultivation；Lv.100 `current_exp = 0`。
-- Cultivation 在 M4 只累积，不自动执行小层 / 大境界突破。
-- `ResourceWallet` M4 第一版只正式接入 Gold；不提前实现 Equipment Essence / Boss Core。
-- Profession Alpha 只实现 Lv.1～30；达到 Lv.30 后 `profession_exp = 0`，后续经验不 bank。
-- M4 只让当前 StatCalculator 已支持的属性型 milestone 自然生效；不得借 Lv.30 milestone 顺手实现尚未存在的 Fighting Spirit / Hunting Rhythm / Mana Surge Combat runtime。
-- Boss first progression clear 在 M4 只实现 Character EXP +100%；不实现 Boss Core 或 First Kill Epic+ Loot。
-- Reward / Growth UI 只消费 settlement result / snapshot，不参与成长计算。
-- Save / Load、Offline 只保留数据边界，不在 M4 实现。
+### 9.1 M4
+
+- BattleRewardResolver 只解析正式 Stage / policy，不修改长期状态。
+- CharacterProgressionService 复用 ProgressionMath，支持 Character / Profession multi-level。
+- 每级 permanent foundation：HP +6 / ATK +1.5 / DEF +0.45。
+- 当前层 Lv.100 后剩余 Character EXP 按 70% floor 转 Cultivation；Lv.100 current_exp = 0。
+- Profession Alpha Lv.1～30；Lv.30 后 exp = 0，不 bank。
+- M4 只落地当前 StatCalculator 已支持的属性型 milestone，不顺带实现职业战斗被动。
+- Reward / Growth UI 只消费 settlement snapshot。
+
+### 9.2 M5
+
+- 小层：等级上限 + Cultivation requirement → 玩家主动 deterministic breakthrough。
+- 大境界：等级上限 + major Cultivation + required Core/materials → deterministic breakthrough。
+- Readiness 只摘要显式条件，不成为额外成长资源。
+- Boss Core first progression clear grant 是 M4 Reward Settlement 的 M5 扩展；Breakthrough 本身不是 Victory Reward Settlement 的一部分。
+- Boss Core repeat Boss 不重复发放。
+- Breakthrough 成功消费 requirement，保留 excess Cultivation。
+- 当前 active CombatState 永不因突破反向变化；新 layer 从下一 encounter 生效。
+- M5 不实现对应 realm 的强化 / 自动分解 / 第二技能 / Legendary / 套装等后续解锁系统。
 
 ## 10. 开发调试入口
 
-正式成长节奏故意较长，开发构建必须逐步支持：
+正式成长节奏较长，开发构建逐步支持：
 
-- 设置角色等级/经验
-- 设置境界与小层
+- 设置角色等级 / 经验
+- 设置 global layer（realm / minor layer 派生）
 - 添加修为
+- 设置 Boss Core / stackable materials
 - 设置关卡
-- 添加金币与装备精华
+- 添加金币 / 装备精华
 - 指定 ItemLevel / 品质 / 词条生成装备
 - 模拟离线 1h / 8h / 24h / 7d
 - 一键设置职业 Lv.30
 - 固定 RNG 种子
 - 输出 DPS、承伤、暴击率、技能占比、击杀时间
 
-M1 已提供无 UI 的战斗 Demo。
-
-M2 DebugCharacterBuilder 按正式 level_up / breakthrough 规则重建 canonical foundation；Set Level 不得只改 level。Global layer 是唯一权威境界输入，major realm / minor_layer 从 Progression 配置派生。Debug Set Stage 仅无 active battle 时允许。Batch simulation 必须调用正式 CombatEngine，并使用独立 state 与 seed stream，不污染 live Session。
-
-调试入口不得出现在正式发布构建中。
+DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthrough 验证必须走正式 BreakthroughService。调试入口不得出现在正式发布构建。
 
 ## 11. 代码质量要求
 
-- 单个脚本职责清晰，避免巨型 God Object。
-- 核心公式写成可单测的纯函数。
-- 重要常量不要散落魔法数字，放入配置或数据定义。
-- CombatEvent sequence 必须严格递增，sim_time 必须非递减。
-- StageRepository 返回独立数据，不允许运行时用 baseline formula 覆盖 `stages.json`。
-- CombatEngine 不直接发奖励。
-- BattleSessionController 只编排跨场流程与注入的 M4 settlement，不自行复制 Reward / Progression domain 逻辑。
-- Session event sequence 必须严格递增，session_time 必须非递减。
-- 跨场 CombatEvent envelope stream sequence 必须严格递增；stage / seed / profession metadata 必须在 encounter 开始时固定，不能回读 later SessionState 作为当前场身份。
-- 对存档 Schema 做版本字段和迁移入口。
-- 新增系统时优先考虑向后兼容已有存档。
-- 中文 UI 文案与内部 key 分离，为未来国际化预留空间。
-- 浮点主属性在最终汇总/显示阶段再取整，避免中间步骤累计误差。
+- 单脚本职责清晰，避免 God Object。
+- 核心公式 / Evaluation 写成可单测纯逻辑。
+- 重要常量进入配置 / 数据定义。
+- CombatEvent sequence 严格递增，sim_time 非递减。
+- StageRepository 返回独立数据，不用 baseline formula 覆盖 `stages.json`。
+- CombatEngine 不发奖励、不突破。
+- SessionController 只编排跨场流程及注入 service，不复制 domain 规则。
+- Session event sequence 严格递增，session_time 非递减。
+- 跨场 CombatEvent envelope metadata 在 encounter start 固定。
+- 存档 Schema 预留版本与迁移入口。
+- 中文显示名与内部 key 分离。
+- 浮点主属性最终汇总 / 显示阶段再取整。
 
 ## 12. 当前开发顺序
 
 已完成：
 
-- M0：Balance 配置、角色根基、职业即时属性、ProgressionMath、CombatMath、测试基础
-- M1：Stage/Enemy、GameRNG、Primary Skills、CombatState/Event/Result、确定性单场 CombatEngine、CLI Demo
-- M2：首个可玩竖切、SessionController、最小中文 UI、连续推进、失败/复活/Boss fallback、开发调试面板
-- M3：装备闭环；M3-01～M3-07 全部 Approved / merged
-- M4 Design：`M4_REWARD_PROGRESSION_SPEC_V0.1.0.md` Design Review Approved / Final
-- M4 Tracking：GitHub Issue #5 Closed / completed
-- M4-01：Reward 数据契约，Review Approved / merged；checkpoint `b5c054be303675e2d453460d7907a6c52230e327`
-- M4-02：Character Growth，Review Approved / merged；checkpoint `204d5e27da4d04dd3fe9ef79f52cc726b96de0a7`
-- M4-03：Profession Growth + ResourceWallet，Review Approved / merged；checkpoint `1fc1dd9b22aef0e14e42eaef3c1bedd2f8c9460e`
-- M4-04：Reward Settlement，Review Approved / merged；checkpoint `15d171d7e1d330d1825d7e946d73312ca11975e8`
-- M4-05：Session Integration，Review Approved / merged；checkpoint `394751ac65146b94782736bcad4b4b7d425ec6b6`
-- M4-06：Main UI，Review Approved / merged；checkpoint `6ec1705af4359bd6dbe5bbd7ff054d9e918c7c65`
-- M4-07：Finalization，Review Approved / merged；checkpoint `77956446e39bebb40473f48261e6c8a5f506d2ce`
-- M4 最终基线：Godot 4.7.2 / 44 suites / 6878 assertions / 0 failures；30 / 30 acceptance PASS
+- M0：Balance / Character / Profession / ProgressionMath / CombatMath / 测试基础
+- M1：Stage / Enemy / GameRNG / Primary Skills / 确定性单场 CombatEngine / CLI Demo
+- M2：SessionController / Main UI / 连续推进 / revive / Boss fallback / Debug
+- M3：Equipment Loot → Inventory → Comparison → Equip / Swap / Unequip → next encounter，Completed
+- M4：Reward / Character & Profession Growth / ResourceWallet / atomic settlement / Session integration / UI，Completed
 
-当前阶段：
+当前：
 
-- M4 Completed / Approved
-- 下一里程碑尚未启动
+- M5 Design Review：Approved / Final
+- M5 Tracking：GitHub Issue #6 Open
+- M5-01 Realm / Breakthrough Data Contract：**next implementation stage / Not started**
+- M5-02～M5-07：Not started
 
-在新的正式规格与 tracking issue 建立前，不得自行开始 M5 或其他未来系统；也不得借下一阶段重写 M2～M4 已批准边界。
+不得越过 M5-01 一次性实现 M5 全部内容。每个阶段完成后先提交实现结果给 ChatGPT Review，Review Approved 后再进入下一阶段。
 
 ## 13. 每次代码改动前
 
 Codex 应先：
 
 1. 阅读相关 Decision。
-2. 阅读当前正式规格、GitHub tracking issue 及当前子阶段范围。
+2. 阅读当前正式 Spec、Issue #6 和当前子阶段范围。
 3. 阅读 GDD 对应章节。
-4. 阅读最新 Balance 文件对应章节。
-5. 检查现有数据结构和相关测试。
+4. 阅读最新 Balance 对应章节。
+5. 检查现有数据结构与测试。
 6. 明确此次改动是否改变正式设计。
-7. 判断改动风险级别并确定匹配的验证范围。
+7. 判断风险级别与验证范围。
 
-若改变正式设计，先更新文档和 CHANGELOG；不得自行替设计侧拍板。
+若需要改变正式设计，停止实现并明确报告，由设计侧先更新文档；Codex 不自行替设计侧拍板。
 
-## 14. 每次代码改动后的验证分级
-
-不得机械要求所有改动都执行完整审计和全量回归。验证范围按风险决定。
+## 14. 验证分级
 
 ### 低风险
 
-例如 UI 文案、Label / Margin / 尺寸、非规则 Tooltip、普通 Debug 展示：
-
-- 运行直接相关验证
-- 必要时做最小 smoke
-- 不要求完整 M0～当前里程碑回归
+UI 文案、Label / Margin / 尺寸、非规则 Tooltip、普通 Debug 展示：直接相关验证 + 必要最小 smoke。
 
 ### 中风险
 
-例如数据字段、Validator、Reward Result、Progression Service 局部算法、ResourceWallet：
-
-- 运行相关 unit tests
-- 运行必要 integration tests
-- 检查受影响的数据契约 / fixture
+数据字段、Validator、Repository、Result、局部 Progression / Realm resolver、ResourceWallet：相关 unit tests + 必要 integration + fixture / contract 检查。
 
 ### 高风险
 
-例如 BattleSessionController、encounter transition、reward settlement timing、CombatState snapshot、profession snapshot、RNG boundary、atomic settlement、large delta：
+BattleSessionController、encounter boundary、Reward settlement timing、CombatState snapshot、RNG isolation、Wallet / Breakthrough atomicity、large delta：
 
-- 运行直接相关 unit / integration tests
-- 运行确定性 / snapshot / RNG 隔离回归
-- 涉及 Session 时检查 10 / 30 / 60 FPS 与 large-delta
-- 涉及 M3 共存边界时检查 Loot isolation
+- 直接相关 unit / integration
+- deterministic / snapshot / RNG isolation regression
+- 涉及 Session 时检查 10 / 30 / 60 FPS + large-delta
+- 涉及 M3 共存时检查 Loot isolation
 
 ### Milestone Finalization
 
-每个新里程碑 Finalization 执行完整正式回归、Main smoke 与最终 Review；M4-07 已按此策略完成。
+M5-07 执行完整正式回归、Main production smoke 与最终 Review。
 
-所有代码改动仍应检查：
-
-- `git diff --check`
-- 是否破坏正式配置 Schema
-- 中文显示名与内部 ID 是否分离
-- 数值是否符合最新正式文档
-- 如实现正式新规则，是否需要同步 CHANGELOG
+所有改动仍应检查 `git diff --check`、Schema、中文 ID 分离、数值与正式文档一致性；正式新规则需要同步 CHANGELOG / 状态文档。
 
 ## 15. 禁止事项
 
-- M2 已冻结；未经明确批准的 bugfix / maintenance 范围，不得继续扩大或重写 M2。
-- M3、M4 已完成；不得借后续阶段重写其已批准 Equipment / Loot / Reward / Progression 边界。
-- M4 maintenance 必须继续遵守 `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`、D-020～D-024 与最终验收边界。
-- 不得为了快速实现把单件装备、单个 Boss 或某一 Stage 的逻辑散落硬编码在 UI / Session 脚本中。
-- 不得以动画信号决定实际伤害时机或成长结算时机。
-- 不得让 CombatEngine 负责关卡奖励、掉落、最高关、复活、Character EXP、Profession EXP、Cultivation 或 Gold。
-- 不得让 MainController 在 `Session.advance()` 返回后补发本应在 encounter boundary 同步生效的成长奖励。
-- 不得让 UI 自己计算下一关、5 秒复活、Boss 连败、fallback 或成长结果。
-- 不得把 SessionController 变成场景节点状态的附属品或把 UI 当作 Session / Growth 真相源。
-- 不得在 active battle 中直接改 current stage、Set Stage 或立即应用 continue challenge。
-- 不得在 pre-flight 通过前消耗 battle seed，也不得对已分配 seed 做 rollback / reuse。
-- 不得把 `max_processed_events` / `max_battle_duration` 当作玩家 defeat。
-- 不得直接在 CombatEngine 中调用全局不可控 RNG。
-- 不得为 M4 Reward 新增随机流或复用 Combat / Session / Loot RNG。
-- 不得未经文档修改就擅自重写核心公式。
-- 不得添加体力、签到、充值战力等与项目红线冲突的设计。
-- 不得用新的高阶系统直接让旧成长系统整体失效。
-- 不得为了方便测试而压缩正式玩家的长期成长曲线。
-- 不得把“完整审计 + 全量回归”当作所有小改动的固定仪式；按实际风险验证，在里程碑 Finalization 再完整收口。
+- 不扩大 / 重写已冻结 M2 或已完成 M3 / M4，除明确 maintenance。
+- 不借 M5 重写 Equipment / Loot / Reward / Progression 已批准边界。
+- 不把单装备、单 Boss、单 Stage 逻辑散落硬编码在 UI / Session。
+- 不以动画信号决定伤害、结算或突破时机。
+- 不让 CombatEngine 负责奖励、掉落、最高关、复活、Character / Profession EXP、Cultivation、Gold、Boss Core 或 Breakthrough。
+- 不让 Main 在 Session.advance 返回后补发必须在 encounter boundary 生效的成长 / 突破。
+- 不让 UI 自己计算关卡、revive、Boss fallback、成长、Readiness 或 breakthrough result。
+- 不在 active battle 直接改 current Stage 或 Character realm。
+- 不在 pre-flight 前消耗 battle seed，不 rollback/reuse 已分配 seed。
+- 不把 timeout 当玩家 defeat。
+- 不为 M4 Reward / M5 Boss Core / Breakthrough 新增 RNG 或复用 Combat / Session / Loot RNG。
+- 不把 Boss Core 塞进 Equipment Loot。
+- 不把 Breakthrough Readiness 做成未批准的持久化 grind resource。
+- 不让修为只检查门槛却不在成功突破时消费。
+- 不顺序 add Gold、再 add Core 来假装 Reward atomicity；正式跨资源提交必须走 Wallet atomic delta。
+- 不在 pending breakthrough 提交前创建下一 encounter。
+- 不把 realm 功能解锁（强化、自动分解、第二技能、Legendary、套装）顺手塞入 M5。
+- 不未经文档批准重写核心公式。
+- 不添加体力、签到、充值战力等项目红线设计。
+- 不为了测试压缩正式长期成长曲线。
+- 不对每个小改机械执行全量回归；按风险验证，Finalization 完整收口。
 
 ## 16. ChatGPT → Codex 工作流、提示词与推理档位
 
-项目默认采用：**ChatGPT 负责设计 / 拆解 / 风险判断 / Review，Codex 负责实现与验证。**
+项目默认：**ChatGPT 负责设计 / 拆解 / 风险判断 / Review，Codex 负责实现与验证。**
 
-### 16.1 Codex 提示词原则
+### 16.1 提示词原则
 
-ChatGPT 在给 Codex 任务前应先把正式需求、边界、关键实现约束、风险点和验收标准分析清楚，再给出可直接执行的提示词。
+ChatGPT 先把正式需求、边界、关键约束、风险和验收分析清楚，再给 Codex 可直接执行提示词。
 
-提示词以 **精准、够用、不重复** 为默认原则：
+提示词以精准、够用、不重复为原则：保留会影响正确性的目标、范围、硬边界、关键数据契约、禁止事项、测试与最终汇报；已存在于 Spec / Decision / Issue 且 Codex 会读取的背景不重复大段抄写。
 
-- 保留会影响实现正确性的目标、范围、硬边界、关键算法 / 数据契约、禁止事项、测试要求与最终汇报项。
-- 已经存在于正式 Spec / Decision / Issue 且 Codex 会先读取的长篇背景，不重复大段抄写；只引用必要章节或强调本阶段容易误解的规则。
-- 不为“显得完整”机械重复同一边界多次，不加入与当前阶段无关的未来设计。
-- 能用清晰短规则表达的，不扩写成长篇解释。
-- 精简不能牺牲准确性；遇到高风险边界、历史兼容或容易误实现的规则，可以保留必要细节。
+### 16.2 默认 high
 
-目标是让 Codex 更快抓住真正约束，而不是单纯追求提示词越短越好。
+设计与任务拆解已明确、Codex 主要负责落地时默认 **high**。
 
-### 16.2 默认使用 high
+典型：数据模型、Repository、Validator、Service、局部 UI、常规测试、方案明确的跨文件实现。
 
-当 ChatGPT 已经完成设计与任务拆解、Codex 主要负责按明确方案落地时，默认使用 **high**。
+M5-01、M5-02、M5-03、M5-04、M5-06 默认从 **high** 开始；如实现中出现明显跨系统疑点，再由 ChatGPT Review 决定是否升级。
 
-典型 high 任务：
+### 16.3 xhigh
 
-- 明确 Spec 下的数据模型、Repository、Validator、Service、UI 局部实现。
-- 有清楚输入 / 输出 / 边界的领域逻辑。
-- 常规测试补充、局部 bugfix、已确定方案的跨文件实现。
-- 当前阶段类似 M4-01、M4-02 这类“设计已定，按约束实现”的工作。
+任务需要明显更多跨系统生命周期 / 原子性 / Session 推理时使用 **xhigh**。
 
-M4-06 Main UI 使用 **high**。
+典型：Session / snapshot / deterministic / RNG isolation / atomicity 交织，复杂跨系统 bug，大型迁移，复杂 Code Review。
 
-如果没有特别提示，默认即为 high，不需要用户每次询问。
+M5-05 Session Boundary Integration 与 M5-07 Finalization 建议 **xhigh**。
 
-### 16.3 何时升级到 xhigh
+### 16.4 max
 
-当任务需要 Codex 自己承担明显更多的跨系统推理、架构判断或根因分析时，使用 **xhigh**。
-
-典型情况：
-
-- 同时牵涉多个核心系统，正确性依赖复杂生命周期或调用顺序。
-- Session / snapshot / deterministic / RNG isolation / atomicity 等高风险边界交织。
-- 复杂跨系统 bug，根因不明确，需要阅读较多旧代码自行定位。
-- 大型重构或迁移，需要在多个可行方案间做工程取舍。
-- 复杂 Code Review / 根因分析，不能只按既定实现清单执行。
-- high 连续实现偏离正式设计，且问题不是提示词遗漏造成的。
-
-M4-05 Session Integration 与 M4-07 Finalization 使用 **xhigh**。
-
-### 16.4 何时使用 max
-
-**max 不是常驻档位，只用于少数确实值得最高推理成本的任务。**
-
-典型情况：
-
-- xhigh 已尝试仍无法稳定定位或解决的复杂问题。
-- 仓库级、大范围架构重构，且存在多个互相制约的核心边界。
-- 极复杂跨系统故障，现象与根因距离很远，需要大量代码路径联合推断。
-- 关键里程碑最终审查中发现高风险疑点，需要做非常重的全局根因分析。
-
-不要仅因为“任务重要”就使用 max；如果方案已由 ChatGPT 定清，执行工作即使文件较多通常仍可使用 high / xhigh。
+max 只用于 xhigh 仍无法稳定解决的复杂跨系统根因、仓库级重大架构重构或关键 Final Review 高风险疑点，不因“任务重要”常驻使用。
 
 ### 16.5 档位选择责任
 
-用户不需要每次询问该用哪个档位。
-
-ChatGPT 在给出 Codex 实现提示词前自行判断：
-
-- 默认 high。
-- 需要 xhigh 时，明确告诉用户本阶段建议切到 xhigh，并说明核心原因。
-- 需要 max 时，明确说明为什么 high / xhigh 不够，以及 max 的具体收益点。
-
-推理档位必须通过 Codex / 产品本身的模型设置选择；**不要把“high / xhigh / max”写进提示词正文并假装它能配置 reasoning effort**。ChatGPT 应在可复制提示词之外告诉用户建议档位。
-
-档位选择的目标是 **在保证实现正确性的前提下控制额度与执行成本**，而不是默认追求最高档位。
+用户无需每次询问。ChatGPT 给实现提示词时自行判断：默认 high；需要 xhigh / max 时在可复制提示词外说明原因。不要把 reasoning effort 写进提示词正文并假装能配置模型。
