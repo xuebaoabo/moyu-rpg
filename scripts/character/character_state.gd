@@ -116,6 +116,46 @@ func set_active_profession_progress(new_level: int, new_exp: int) -> void:
 	_store_active_profession_progress()
 
 
+func get_profession_progress(target_profession_id: String) -> Dictionary:
+	if target_profession_id.is_empty():
+		return {}
+	if target_profession_id == profession_id:
+		return {
+			"level": profession_level,
+			"exp": profession_exp,
+		}
+	var progress_value: Variant = profession_progress.get(target_profession_id)
+	if typeof(progress_value) != TYPE_DICTIONARY:
+		return {
+			"level": _minimum_profession_level,
+			"exp": 0,
+		}
+	var progress: Dictionary = progress_value
+	return {
+		"level": int(progress.get("level", _minimum_profession_level)),
+		"exp": int(progress.get("exp", 0)),
+	}
+
+
+func set_profession_progress(
+	target_profession_id: String, new_level: int, new_exp: int
+) -> bool:
+	if (
+		target_profession_id.is_empty()
+		or new_level < _minimum_profession_level
+		or new_exp < 0
+	):
+		return false
+	profession_progress[target_profession_id] = {
+		"level": new_level,
+		"exp": new_exp,
+	}
+	if target_profession_id == profession_id:
+		profession_level = new_level
+		profession_exp = new_exp
+	return true
+
+
 func foundation_snapshot() -> Dictionary:
 	return {
 		"hp": foundation_hp,

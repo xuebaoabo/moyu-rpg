@@ -59,6 +59,102 @@ func run() -> void:
 	assert_equal(
 		profession_state.foundation_snapshot(), before_switch, "profession switching preserves foundation"
 	)
+
+	var active_progress: Dictionary = profession_state.get_profession_progress("warrior")
+	assert_equal(active_progress, {"level": 12, "exp": 345}, "active profession query uses active fields")
+	active_progress["level"] = 99
+	assert_equal(
+		profession_state.get_profession_progress("warrior"),
+		{"level": 12, "exp": 345},
+		"profession progress query returns an independent dictionary"
+	)
+	assert_true(
+		profession_state.set_profession_progress("warrior", 13, 456),
+		"setting active profession succeeds"
+	)
+	assert_equal(profession_state.profession_level, 13, "active set synchronizes level")
+	assert_equal(profession_state.profession_exp, 456, "active set synchronizes EXP")
+	assert_equal(
+		profession_state.profession_progress["warrior"],
+		{"level": 13, "exp": 456},
+		"active set synchronizes profession_progress"
+	)
+
+	var active_identity := {
+		"id": profession_state.profession_id,
+		"level": profession_state.profession_level,
+		"exp": profession_state.profession_exp,
+	}
+	assert_true(
+		profession_state.set_profession_progress("mage", 8, 90),
+		"setting non-active profession succeeds"
+	)
+	assert_equal(
+		profession_state.get_profession_progress("mage"),
+		{"level": 8, "exp": 90},
+		"non-active profession stores independent progress"
+	)
+	assert_equal(
+		{
+			"id": profession_state.profession_id,
+			"level": profession_state.profession_level,
+			"exp": profession_state.profession_exp,
+		},
+		active_identity,
+		"non-active set does not switch or alter active profession"
+	)
+	assert_true(
+		profession_state.set_profession_progress("future_profession", 31, 12),
+		"CharacterState does not validate profession existence or the Alpha cap"
+	)
+	assert_equal(
+		profession_state.get_profession_progress("future_profession"),
+		{"level": 31, "exp": 12},
+		"future profession progress remains a state concern, not a config concern"
+	)
+	assert_equal(
+		{
+			"id": profession_state.profession_id,
+			"level": profession_state.profession_level,
+			"exp": profession_state.profession_exp,
+		},
+		active_identity,
+		"future non-active progress still preserves active profession"
+	)
+
+	var progress_before_missing_query: Dictionary = profession_state.profession_progress.duplicate(true)
+	assert_equal(
+		profession_state.get_profession_progress("ranger"),
+		{"level": 1, "exp": 0},
+		"missing non-empty profession defaults to minimum level and zero EXP"
+	)
+	assert_equal(
+		profession_state.profession_progress,
+		progress_before_missing_query,
+		"missing profession query does not mutate progress storage"
+	)
+	assert_true(
+		profession_state.get_profession_progress("").is_empty(),
+		"empty profession query returns no progress"
+	)
+	var before_invalid_set: Dictionary = profession_state.to_dictionary()
+	assert_false(
+		profession_state.set_profession_progress("", 1, 0),
+		"empty profession id is rejected"
+	)
+	assert_false(
+		profession_state.set_profession_progress("ranger", 0, 0),
+		"profession level below the configured minimum is rejected"
+	)
+	assert_false(
+		profession_state.set_profession_progress("ranger", 1, -1),
+		"negative profession EXP is rejected"
+	)
+	assert_equal(
+		profession_state.to_dictionary(),
+		before_invalid_set,
+		"invalid profession writes do not mutate CharacterState"
+	)
 	assert_equal(profession_state.equipped_items.size(), 8, "state reserves all equipment slots")
 	assert_equal(
 		profession_state.slot_enhancement_levels.size(), 8, "state reserves all enhancement slots"
