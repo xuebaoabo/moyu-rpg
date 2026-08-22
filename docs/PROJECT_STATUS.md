@@ -4,14 +4,14 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M5 — 境界突破与突破材料闭环
-- 状态：M5-03 Code Review Approved / merged；M5-04 next
+- 状态：M5-04 Code Review Approved / merged；M5-05 next
 - 正式规格：`docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
 - GitHub Issue：#6 `M5: 境界突破与突破材料闭环` — Open
 - GDD 当前结构基线：v0.1.4
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M5 架构 / 产品决策：`docs/DECISIONS.md` D-025～D-028
-- 当前实现基线：M5-03 checkpoint `011049254870660a65053ab941ff9c7145ecbdc0`
-- 当前完整测试基线：Godot 4.7.2 / 46 suites / 7218 assertions / 0 failures
+- 当前实现基线：M5-04 checkpoint `ba2e411c657ebd1b69e3e4d1c07bdac0d35e8056`
+- 当前完整测试基线：Godot 4.7.2 / 46 suites / 7445 assertions / 0 failures
 
 ## 已完成里程碑
 
@@ -118,14 +118,22 @@ M5 正式主题：**境界突破与突破材料闭环**。
   - Gold + Core settlement atomicity / Character + Profession rollback
   - Session first-clear integration / Reward 0 RNG / M3 Loot isolation preserved
   - 46 suites / 7218 assertions / 0 failures
-- M5-04 — Major Realm Breakthrough：Not started / next
-- M5-05 — Session Boundary Integration：Not started
+- M5-04 — Major Realm Breakthrough：Code Review Approved / merged
+  - checkpoint：`ba2e411c657ebd1b69e3e4d1c07bdac0d35e8056`
+  - generic minor / major / cap BreakthroughService entry
+  - resolver + structured requirement driven major transition
+  - dynamic Level + Cultivation + N materials Readiness
+  - exact Cultivation / Boss Core spend and unrelated resource preservation
+  - CharacterState + ResourceWallet cross-system atomic transaction
+  - final validation / rollback / rollback-failure diagnostics
+  - 46 suites / 7445 assertions / 0 failures
+- M5-05 — Session Boundary Integration：Not started / next
 - M5-06 — Main UI + Debug：Not started
 - M5-07 — Finalization：Not started
 
 ## 当前下一步
 
-M5-03 已完成实现并通过 Code Review。下一阶段为 **M5-04 — Major Realm Breakthrough**。
+M5-04 已完成实现并通过 Code Review。下一阶段为 **M5-05 — Session Boundary Integration**。
 
 在 Codex 开始前必须读取最新：
 
@@ -138,7 +146,7 @@ M5-03 已完成实现并通过 Code Review。下一阶段为 **M5-04 — Major R
 7. `docs/CHANGELOG.md`
 8. GitHub Issue #6
 
-不得越过 M5-04 直接实现 M5-05+。
+不得越过 M5-05 直接实现 M5-06+。
 
 ## 验证策略
 
