@@ -34,7 +34,7 @@
 
 ## 3. 当前正式设计版本与交接状态
 
-- GDD 结构基线：v0.1.4
+- GDD 结构基线：v0.1.5
 - 数值基线：v0.1.1
 - 当前数值文件：`docs/BALANCE_V0.1.1.md`
 - M2 竖切：Completed / Approved / Frozen
@@ -68,7 +68,13 @@
 - M5-07：Review Approved / merged，checkpoint `2e18b4101145c7f6d2007324c02b3bfedf201c54`
 - M5 最终测试基线：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures
 - M5 38 / 38 acceptance：PASS
-- 当前实施阶段：**无已批准的新里程碑 implementation stage；下一阶段必须先完成 Design Review**
+- M6 装备精华、分解与槽位强化闭环：Design Review Approved / Final；implementation not started
+- M6 正式规格：`docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
+- M6 架构 / 产品决策：D-029～D-032
+- M6 跟踪：GitHub Issue #7，Open
+- M6 实施拆分：M6-01～M6-07 已冻结
+- M6 正式最低 acceptance：50 项
+- 当前实施阶段：**M6-01 — Equipment Progression Data Contract，已批准设计但尚未开始代码实现**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -78,18 +84,18 @@
 4. `docs/BALANCE_V0.1.1.md`
 5. `docs/CODEX_GUIDE.md`
 6. `docs/CHANGELOG.md`
+7. `docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
+8. GitHub Issue #7
 
-若任务涉及 M5 或需要核对 M5 已冻结边界，再读取：
+若当前任务需要核对已冻结前置边界，再按需读取：
 
-- `docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md`
-- GitHub Issue #6
-- `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md`
-- GitHub Issue #5
+- `docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md` / GitHub Issue #6
+- `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md` / GitHub Issue #5
 - `docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3、M4、M5 已完成。除明确批准的 bugfix / maintenance 外，不要重写已批准里程碑。当前没有已批准的下一里程碑实现任务；必须先由设计侧冻结正式 Spec / Decisions / Issue / 实施拆分，再允许 Codex 开始新里程碑代码。
+M2 已冻结，M3、M4、M5 已完成。M6 设计已冻结，Codex 只能按当前已批准的 M6 子阶段逐步实现；不得提前实现后续 M6 子阶段，也不得借 M6 重写已批准里程碑边界。
 
 ## 4. 目录约定
 
@@ -185,6 +191,20 @@ docs/
 - 可选突破失败不得反向撤销此前合法 battle reward / stage progression。
 - 筑基九层为 Alpha 当前 realm cap；不得伪造下一境界或消费资源。
 
+### 5.2 M6 装备成长硬规则
+
+- Equipment Essence 使用既有 ResourceWallet；不新增 EssenceWallet，不并入 CharacterState。
+- `SlotEnhancementState` 是八槽强化等级唯一 production truth；`CharacterState.slot_enhancement_levels` 仅 legacy placeholder，不参与正式读取，也不双向同步。
+- 槽位强化绑定 slot，不绑定 EquipmentInstance；允许空槽强化。
+- SlotEnhanceMultiplier 只乘 Equipment main_stats，不乘 ordinary affix、foundation 或职业修正。
+- 强化 100% 成功、0 RNG；Gold + Equipment Essence + slot level increment 必须原子提交。
+- active battle 中强化不反向修改当前 CombatState，下一 encounter 才使用新属性。
+- 装备分解是 0 RNG 的 Inventory ownership → ResourceWallet Essence 原子事务；batch 不允许部分提交。
+- Auto Salvage V1 只处理本次新掉落、确定被当前同槽装备支配的 Common；Rare / Epic / Legendary 一律保留。
+- Auto Salvage 在完整 Loot / Equipment 生成并进入 Inventory 后执行，不能改变 Loot RNG consumption 或 EquipmentInstance 生成序列。
+- Auto Salvage 失败时装备保留、Essence 不增加，不回滚已合法 battle reward / Loot / Stage progression。
+- realm-gated feature 统一使用数据驱动 Feature Unlock Resolver，`global_layer` 是权威；M6 首批为 `slot_enhancement` 与 `auto_salvage`，均炼体境一层解锁。
+
 ## 6. 数值实现规则
 
 以下必须配置化 / 数据化：
@@ -195,6 +215,7 @@ docs/
 - major realm 顺序、minor layer count
 - required Boss Core resource id / amount
 - progression resource id / 中文名
+- feature unlock key / minimum global layer
 - Stage first progression clear material reward
 - 怪物 HP / ATK / DEF / 奖励
 - Stage materialized `exp_reward / gold_reward / cultivation_reward / profession_exp_reward`
@@ -203,7 +224,8 @@ docs/
 - 技能 CD、倍率、段数、暴击、DOT 参数
 - encounter transition、revive、Boss fallback threshold、Boss hint、Session transition guard
 - 装备槽位 Base、品质倍率、词条 Tier、装备掉率 / 传奇保底
-- 槽位强化金币 / 精华成本
+- 装备 rarity salvage yield
+- 槽位强化等级范围、倍率、金币 / 精华成本
 - 战斗力公式
 
 不得把当前具体数值散落在 UI、Session 或 Combat 脚本。
@@ -243,7 +265,7 @@ StageRepository 的 materialized Stage 数据是 runtime 关卡奖励真相源�
 - Main `_process` 先 Session.advance，M3 Loot bridge / collector 后处理；M4 Growth 不搬到 Main 事后结算。
 - UI / Debug / formatter 不修改 live battle / 长期成长或消耗 RNG。
 
-## 9. M4 Reward / Progression 与 M5 Breakthrough 专项规则
+## 9. M4 Reward / Progression、M5 Breakthrough 与 M6 Equipment Progression 专项规则
 
 ### 9.1 M4
 
@@ -265,6 +287,17 @@ StageRepository 的 materialized Stage 数据是 runtime 关卡奖励真相源�
 - Breakthrough 成功消费 requirement，保留 excess Cultivation。
 - 当前 active CombatState 永不因突破反向变化；新 layer 从下一 encounter 生效。
 - M5 不实现对应 realm 的强化 / 自动分解 / 第二技能 / Legendary / 套装等后续解锁系统。
+
+### 9.3 M6
+
+- M6-01 只建立 data contract / state / resolver 基础，不实现分解事务、强化消费、属性接入、Auto Salvage pipeline 或 UI。
+- M6-02 才实现正式 Manual Salvage + Equipment Essence ownership transaction。
+- M6-03 才实现 Slot Enhancement transaction。
+- M6-04 才接入 EquipmentStatAggregator / Comparison / next encounter。
+- M6-05 才接入 Safe Auto Salvage V1。
+- M6-06 才实现 Main UI + Debug。
+- M6-07 执行 50 项最低 acceptance 与完整跨系统回归。
+- 不得因为 M6 总规格已冻结就在 M6-01 提前实现后续阶段。
 
 ## 10. 开发调试入口
 
@@ -312,15 +345,13 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 
 当前：
 
-- M5 Design Review：Approved / Final
-- M5 Tracking：GitHub Issue #6 Closed / completed
-- M5-01～M5-07：全部 Review Approved / merged
-- M5 最终 checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`
-- M5 最终测试：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures
-- M5 acceptance：38 / 38 PASS
-- 下一里程碑：尚未 Design Review / 尚未批准实现
+- M6 Design Review：Approved / Final
+- M6 Tracking：GitHub Issue #7 Open
+- M6-01～M6-07：正式拆分已冻结
+- M6 runtime：尚未开始
+- 当前下一阶段：**M6-01 — Equipment Progression Data Contract**
 
-在下一里程碑的正式 Spec、Decision、tracking Issue 与实施拆分冻结前，Codex 不得开始新的功能实现，也不得自行把 GDD 中后续功能编号为 M6 并开工。
+M6-01 完成并 Review Approved 前，不进入 M6-02，也不提前实现分解 transaction、强化 transaction、属性聚合、Auto Salvage pipeline 或 Main UI。
 
 ## 13. 每次代码改动前
 
@@ -344,11 +375,11 @@ UI 文案、Label / Margin / 尺寸、非规则 Tooltip、普通 Debug 展示：
 
 ### 中风险
 
-数据字段、Validator、Repository、Result、局部 Progression / Realm resolver、ResourceWallet：相关 unit tests + 必要 integration + fixture / contract 检查。
+数据字段、Validator、Repository、Result、局部 Progression / Realm / Feature Unlock resolver、ResourceWallet、SlotEnhancementState：相关 unit tests + 必要 integration + fixture / contract 检查。
 
 ### 高风险
 
-BattleSessionController、encounter boundary、Reward settlement timing、CombatState snapshot、RNG isolation、Wallet / Breakthrough atomicity、large delta：
+BattleSessionController、encounter boundary、Reward settlement timing、CombatState snapshot、RNG isolation、Wallet / Breakthrough / Salvage / Enhancement atomicity、large delta：
 
 - 直接相关 unit / integration
 - deterministic / snapshot / RNG isolation regression
@@ -357,29 +388,34 @@ BattleSessionController、encounter boundary、Reward settlement timing、Combat
 
 ### Milestone Finalization
 
-每个里程碑 Finalization 执行该里程碑正式 acceptance、跨系统回归、Main production smoke 与最终 Review。M5-07 已按此流程完成并通过 38 / 38 acceptance。
+每个里程碑 Finalization 执行该里程碑正式 acceptance、跨系统回归、Main production smoke 与最终 Review。M5-07 已按此流程完成并通过 38 / 38 acceptance；M6-07 将按冻结的 50 项最低 acceptance 收口。
 
 所有改动仍应检查 `git diff --check`、Schema、中文 ID 分离、数值与正式文档一致性；正式新规则需要同步 CHANGELOG / 状态文档。
 
 ## 15. 禁止事项
 
 - 不扩大 / 重写已冻结 M2 或已完成 M3 / M4 / M5，除明确 maintenance。
-- 不借后续里程碑重写 Equipment / Loot / Reward / Progression / Breakthrough 已批准边界。
+- 不借 M6 重写 Equipment / Loot / Reward / Progression / Breakthrough 已批准边界。
 - 不把单装备、单 Boss、单 Stage 逻辑散落硬编码在 UI / Session。
 - 不以动画信号决定伤害、结算或突破时机。
-- 不让 CombatEngine 负责奖励、掉落、最高关、复活、Character / Profession EXP、Cultivation、Gold、Boss Core 或 Breakthrough。
+- 不让 CombatEngine 负责奖励、掉落、最高关、复活、Character / Profession EXP、Cultivation、Gold、Boss Core、Breakthrough、Salvage 或 Enhancement。
 - 不让 Main 在 Session.advance 返回后补发必须在 encounter boundary 生效的成长 / 突破。
-- 不让 UI 自己计算关卡、revive、Boss fallback、成长、Readiness 或 breakthrough result。
+- 不让 UI 自己计算关卡、revive、Boss fallback、成长、Readiness、breakthrough、salvage yield 或 enhancement result。
 - 不在 active battle 直接改 current Stage 或 Character realm。
 - 不在 pre-flight 前消耗 battle seed，不 rollback/reuse 已分配 seed。
 - 不把 timeout 当玩家 defeat。
-- 不为 M4 Reward / M5 Boss Core / Breakthrough 新增 RNG 或复用 Combat / Session / Loot RNG。
+- 不为 M4 Reward / M5 Boss Core / Breakthrough / M6 Salvage / Enhancement 新增 RNG 或复用 Combat / Session / Loot RNG。
 - 不把 Boss Core 塞进 Equipment Loot。
 - 不把 Breakthrough Readiness 做成未批准的持久化 grind resource。
 - 不让修为只检查门槛却不在成功突破时消费。
 - 不顺序 add Gold、再 add Core 来假装 Reward atomicity；正式跨资源提交必须走 Wallet atomic delta。
 - 不在 pending breakthrough 提交前创建下一 encounter。
-- 不把 realm 功能解锁（强化、自动分解、第二技能、Legendary、套装）顺手塞入 M5 maintenance。
+- 不把 `CharacterState.slot_enhancement_levels` 恢复为 M6 production truth，也不与 `SlotEnhancementState` 做双写同步。
+- 不用 BattlePower 作为 M6 Auto Salvage V1 的垃圾装备真理。
+- 不自动分解 Rare / Epic / Legendary。
+- 不在 Loot 完整生成之前跳过装备生成来实现 Auto Salvage。
+- 不把 realm feature unlock 写成散落在 UI / Service 的 realm-name if/else。
+- 不在 M6-01 提前实现 M6-02～M6-06。
 - 不未经文档批准重写核心公式。
 - 不添加体力、签到、充值战力等项目红线设计。
 - 不为了测试压缩正式长期成长曲线。
@@ -401,7 +437,7 @@ ChatGPT 先把正式需求、边界、关键约束、风险和验收分析清楚
 
 典型：数据模型、Repository、Validator、Service、局部 UI、常规测试、方案明确的跨文件实现。
 
-M5-01、M5-02、M5-03、M5-04、M5-06 曾默认从 **high** 开始；未来里程碑同样按任务风险选择，而不是固定套用 M5 编号。
+M6-01 默认使用 **high**；后续 M6 子阶段继续根据实际跨系统风险选择，不固定套用一个档位。
 
 ### 16.3 xhigh
 
@@ -409,7 +445,7 @@ M5-01、M5-02、M5-03、M5-04、M5-06 曾默认从 **high** 开始；未来里�
 
 典型：Session / snapshot / deterministic / RNG isolation / atomicity 交织，复杂跨系统 bug，大型迁移，复杂 Code Review。
 
-M5-05 Session Boundary Integration 与 M5-07 Finalization 使用 **xhigh**；未来同类高风险阶段按同样原则处理。
+M6-04、M6-05、M6-07 很可能需要 xhigh，但应在实际提示词下发时根据实现范围再次判断。
 
 ### 16.4 max
 
