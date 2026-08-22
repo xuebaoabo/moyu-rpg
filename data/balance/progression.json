@@ -30,9 +30,36 @@
       "rounding": "round"
     },
     "major_breakthrough": {
-      "mortal_body": 1250000,
-      "body_refinement": 2875000,
-      "qi_gathering": 6612500
+      "mortal_body": {
+        "target_major_realm_id": "body_refinement",
+        "cultivation_required": 1250000,
+        "required_materials": [
+          {
+            "resource_id": "body_refinement_core",
+            "amount": 1
+          }
+        ]
+      },
+      "body_refinement": {
+        "target_major_realm_id": "qi_gathering",
+        "cultivation_required": 2875000,
+        "required_materials": [
+          {
+            "resource_id": "qi_gathering_core",
+            "amount": 1
+          }
+        ]
+      },
+      "qi_gathering": {
+        "target_major_realm_id": "foundation_establishment",
+        "cultivation_required": 6612500,
+        "required_materials": [
+          {
+            "resource_id": "foundation_establishment_core",
+            "amount": 1
+          }
+        ]
+      }
     },
     "per_kill": {
       "base": 1,

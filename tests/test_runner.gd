@@ -12,6 +12,7 @@ const SUITE_SCRIPTS := [
 	preload("res://tests/test_character_state.gd"),
 	preload("res://tests/test_stat_calculator.gd"),
 	preload("res://tests/test_progression_math.gd"),
+	preload("res://tests/test_realm_layer_resolver.gd"),
 	preload("res://tests/test_combat_math.gd"),
 	preload("res://tests/test_game_rng.gd"),
 	preload("res://tests/test_stage_repository.gd"),

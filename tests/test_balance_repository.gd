@@ -9,6 +9,7 @@ func run() -> void:
 	if not repository.errors.is_empty():
 		return
 	var stages_config: Dictionary = repository.get_config("stages")
+	var resources_config: Dictionary = repository.get_config("resources")
 	var slots_config: Dictionary = repository.get_config("equipment_slots")
 	var equipment_config: Dictionary = repository.get_config("equipment")
 	var professions_config: Dictionary = repository.get_config("professions")
@@ -19,6 +20,24 @@ func run() -> void:
 	var skills_config: Dictionary = repository.get_config("skills")
 	var session_runtime_config: Dictionary = repository.get_config("session_runtime")
 	assert_equal(stages_config.get("runtime_source"), "stages", "stages array is runtime source")
+	assert_equal(
+		resources_config.get("balance_version"),
+		"0.1.1",
+		"resources keep the shared balance bundle version",
+	)
+	assert_equal(
+		(resources_config.get("resources", []) as Array).size(),
+		3,
+		"loads the three Alpha progression materials",
+	)
+	_assert_progression_resource_baseline(resources_config)
+	for definition in BalanceRepositoryScript.CONFIG_FILES:
+		var config_id := String(definition["id"])
+		assert_equal(
+			repository.get_config(config_id).get("balance_version"),
+			"0.1.1",
+			"%s keeps the shared balance bundle version" % config_id,
+		)
 	assert_equal((stages_config.get("stages", []) as Array).size(), 50, "loads 50 stages")
 	assert_equal((slots_config.get("slots", []) as Array).size(), 8, "loads 8 equipment slots")
 	assert_equal(
@@ -42,6 +61,7 @@ func run() -> void:
 	assert_equal(repository.get_stage(9).get("profession_exp_reward"), 4, "elite profession EXP has no type multiplier")
 	assert_equal(repository.get_stage(10).get("profession_exp_reward"), 5, "Boss profession EXP has no type multiplier")
 	assert_equal(repository.get_stage(50).get("profession_exp_reward"), 52, "stage 50 profession EXP")
+	_assert_progression_material_baseline(repository)
 	assert_equal(
 		reward_policy_config.get("balance_version"),
 		"0.1.1",
@@ -108,6 +128,15 @@ func run() -> void:
 		"0.1.1",
 		"repository returns isolated config copies"
 	)
+	var copied_resources: Dictionary = repository.get_config("resources")
+	((copied_resources["resources"] as Array)[0] as Dictionary)["display_name_zh"] = "changed"
+	assert_equal(
+		(((repository.get_config("resources")["resources"] as Array)[0] as Dictionary)).get(
+			"display_name_zh"
+		),
+		"炼体核心",
+		"repository returns an isolated resources deep copy",
+	)
 	var copied_session_runtime := repository.get_config("session_runtime")
 	copied_session_runtime["encounter_transition_seconds"] = 99.0
 	assert_approx(
@@ -144,6 +173,55 @@ func run() -> void:
 		"core_stats.json:1: JSON parse error",
 		"malformed JSON reports file and line"
 	)
+
+
+func _assert_progression_material_baseline(repository) -> void:
+	assert_equal(
+		repository.get_stage(10).get("first_progression_clear_material_rewards", []),
+		[{"resource_id": "body_refinement_core", "amount": 1.0}],
+		"Stage 10 first progression clear material baseline",
+	)
+	assert_equal(
+		repository.get_stage(20).get("first_progression_clear_material_rewards", []),
+		[{"resource_id": "qi_gathering_core", "amount": 1.0}],
+		"Stage 20 first progression clear material baseline",
+	)
+	assert_equal(
+		repository.get_stage(30).get("first_progression_clear_material_rewards", []),
+		[{"resource_id": "foundation_establishment_core", "amount": 1.0}],
+		"Stage 30 first progression clear material baseline",
+	)
+	assert_equal(
+		repository.get_stage(40).get("first_progression_clear_material_rewards", []),
+		[],
+		"Stage 40 has no M5 Core reward",
+	)
+	assert_equal(
+		repository.get_stage(50).get("first_progression_clear_material_rewards", []),
+		[],
+		"Stage 50 has no M5 Core reward",
+	)
+
+
+func _assert_progression_resource_baseline(resources_config: Dictionary) -> void:
+	for expected_resource in [
+		{"id": "body_refinement_core", "display_name_zh": "炼体核心"},
+		{"id": "qi_gathering_core", "display_name_zh": "聚气核心"},
+		{"id": "foundation_establishment_core", "display_name_zh": "筑基核心"},
+	]:
+		var resource := _find_by_id(
+			resources_config.get("resources", []), String(expected_resource["id"])
+		)
+		assert_equal(
+			resource.get("display_name_zh"),
+			expected_resource["display_name_zh"],
+			"progression material uses the formal display name",
+		)
+		assert_equal(
+			resource.get("kind"),
+			"progression_material",
+			"Boss Core is a progression material",
+		)
 
 
 func _assert_equipment_baseline(

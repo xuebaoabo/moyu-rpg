@@ -40,6 +40,32 @@ func run() -> void:
 		6612500,
 		"qi gathering major breakthrough cultivation"
 	)
+	var requirement: Dictionary = progression_math.major_breakthrough_requirement(
+		"mortal_body"
+	)
+	assert_equal(
+		requirement.get("target_major_realm_id"),
+		"body_refinement",
+		"structured requirement exposes the target realm",
+	)
+	assert_equal(
+		requirement.get("cultivation_required"),
+		1250000,
+		"structured requirement exposes cultivation",
+	)
+	assert_equal(
+		requirement.get("required_materials"),
+		[{"resource_id": "body_refinement_core", "amount": 1.0}],
+		"structured requirement exposes required materials",
+	)
+	(requirement["required_materials"] as Array).clear()
+	assert_equal(
+		progression_math.major_breakthrough_requirement("mortal_body").get(
+			"required_materials"
+		),
+		[{"resource_id": "body_refinement_core", "amount": 1.0}],
+		"structured requirements are returned as deep copies",
+	)
 	assert_equal(progression_math.exp_to_next_level(100, 1), 0, "maximum level has no next requirement")
 	assert_equal(progression_math.profession_exp_to_next(30), 0, "Alpha profession cap has no next requirement")
 	assert_equal(progression_math.cultivation_required(9), 0, "minor layer 9 is not a minor breakthrough")
@@ -47,4 +73,10 @@ func run() -> void:
 		progression_math.major_breakthrough_cultivation("foundation_establishment"),
 		-1,
 		"undefined next major realm requirement is explicit"
+	)
+	assert_true(
+		progression_math.major_breakthrough_requirement(
+			"foundation_establishment"
+		).is_empty(),
+		"Alpha cap has no structured major breakthrough requirement",
 	)

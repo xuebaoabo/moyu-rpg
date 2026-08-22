@@ -20,6 +20,16 @@ func run() -> void:
 		assert_true(float(stage.get("def", 0.0)) >= 0.0, "stage %d DEF comes from data" % stage_number)
 	assert_true(stages.get_stage(0).is_empty(), "unknown lower stage returns empty")
 	assert_true(stages.get_stage(51).is_empty(), "unknown upper stage returns empty")
+	assert_equal(
+		stages.get_stage(10).get("first_progression_clear_material_rewards", []),
+		[{"resource_id": "body_refinement_core", "amount": 1.0}],
+		"Stage repository exposes first progression material data",
+	)
+	assert_equal(
+		stages.get_stage(40).get("first_progression_clear_material_rewards", []),
+		[],
+		"missing first progression material data is an empty array to callers",
+	)
 	var copied_stage := stages.get_stage(1)
 	copied_stage["hp"] = -1
 	assert_equal(stages.get_stage(1).get("hp"), 100, "stage queries return isolated deep copies")

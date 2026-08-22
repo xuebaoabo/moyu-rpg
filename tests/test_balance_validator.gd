@@ -15,6 +15,9 @@ func run() -> void:
 		"checked-in balance bundle is valid"
 	)
 	_test_versions()
+	_test_resource_contract()
+	_test_realm_and_breakthrough_contract()
+	_test_stage_material_reward_contract()
 	_test_content_counts_are_not_schema_constraints()
 	_test_stage_references_and_ranges()
 	_test_reward_policy()
@@ -64,8 +67,203 @@ func _test_versions() -> void:
 	)
 
 
+func _test_resource_contract() -> void:
+	var duplicate_id := _copy_configs()
+	_resource(duplicate_id, 1)["id"] = "body_refinement_core"
+	_assert_invalid(
+		duplicate_id,
+		"resources.resources[1].id: duplicate id 'body_refinement_core'",
+		"resource IDs must be unique",
+	)
+
+	var empty_display_name := _copy_configs()
+	_resource(empty_display_name, 0)["display_name_zh"] = ""
+	_assert_invalid(
+		empty_display_name,
+		"resources.resources[0].display_name_zh: must not be empty",
+		"resource display names are required",
+	)
+
+	var unsupported_kind := _copy_configs()
+	_resource(unsupported_kind, 0)["kind"] = "currency"
+	_assert_invalid(
+		unsupported_kind,
+		"resources.resources[0].kind: unsupported resource kind 'currency'",
+		"M5 only accepts progression materials",
+	)
+
+
+func _test_realm_and_breakthrough_contract() -> void:
+	var duplicate_realm := _copy_configs()
+	_major_realm(duplicate_realm, 1)["id"] = "mortal_body"
+	_assert_invalid(
+		duplicate_realm,
+		"progression.major_realms[1].id: duplicate id 'mortal_body'",
+		"major realm IDs must be unique",
+	)
+
+	var empty_realm_display := _copy_configs()
+	_major_realm(empty_realm_display, 0)["display_name_zh"] = ""
+	_assert_invalid(
+		empty_realm_display,
+		"progression.major_realms[0].display_name_zh: must not be empty",
+		"major realm display names are required",
+	)
+
+	var invalid_default_layer := _copy_configs()
+	var invalid_default_progression: Dictionary = invalid_default_layer["progression"]
+	(invalid_default_progression["state_defaults"] as Dictionary)["minor_layer"] = 10
+	_assert_invalid(
+		invalid_default_layer,
+		"progression.state_defaults.minor_layer: expected a value from 1 to 9",
+		"default minor layer must be inside the configured realm",
+	)
+
+	var invalid_minor_source := _copy_configs()
+	var invalid_minor_cultivation: Dictionary = (
+		(invalid_minor_source["progression"] as Dictionary)["cultivation"]
+	)
+	(invalid_minor_cultivation["minor_breakthrough"] as Dictionary)[
+		"maximum_source_layer"
+	] = 9
+	_assert_invalid(
+		invalid_minor_source,
+		"maximum_source_layer: source layer must be less than minor_layer_count 9",
+		"minor breakthrough cannot point beyond the configured minor layers",
+	)
+
+	var unknown_resource := _copy_configs()
+	(_required_material(unknown_resource, "mortal_body", 0))["resource_id"] = "missing_core"
+	_assert_invalid(
+		unknown_resource,
+		"resource_id: unknown resource 'missing_core'",
+		"major breakthrough materials must reference resources",
+	)
+
+	var non_positive_amount := _copy_configs()
+	(_required_material(non_positive_amount, "mortal_body", 0))["amount"] = 0
+	_assert_invalid(
+		non_positive_amount,
+		"amount: expected a value of at least 1",
+		"major breakthrough material amounts must be positive integers",
+	)
+
+	var unknown_source := _copy_configs()
+	_major_breakthroughs(unknown_source)["missing_realm"] = {
+		"target_major_realm_id": "body_refinement",
+		"cultivation_required": 1,
+		"required_materials": [],
+	}
+	_assert_invalid(
+		unknown_source,
+		"major_breakthrough.missing_realm: unknown source major realm",
+		"major breakthrough sources must be configured realms",
+	)
+
+	var unknown_target := _copy_configs()
+	_major_requirement(unknown_target, "mortal_body")["target_major_realm_id"] = "missing_realm"
+	_assert_invalid(
+		unknown_target,
+		"target_major_realm_id: unknown major realm 'missing_realm'",
+		"major breakthrough targets must exist",
+	)
+
+	var skipped_target := _copy_configs()
+	_major_requirement(skipped_target, "mortal_body")["target_major_realm_id"] = "qi_gathering"
+	_assert_invalid(
+		skipped_target,
+		"target_major_realm_id: expected adjacent next major realm 'body_refinement'",
+		"major breakthrough targets cannot skip realms",
+	)
+
+	var final_realm_requirement := _copy_configs()
+	_major_breakthroughs(final_realm_requirement)["foundation_establishment"] = {
+		"target_major_realm_id": "mortal_body",
+		"cultivation_required": 1,
+		"required_materials": [],
+	}
+	_assert_invalid(
+		final_realm_requirement,
+		"major_breakthrough.foundation_establishment: final major realm must not define a breakthrough",
+		"the final configured realm cannot define a next breakthrough",
+	)
+
+	var duplicate_required_resource := _copy_configs()
+	var required_materials: Array = _major_requirement(
+		duplicate_required_resource, "mortal_body"
+	)["required_materials"]
+	required_materials.append(required_materials[0].duplicate(true))
+	_assert_invalid(
+		duplicate_required_resource,
+		"resource_id: duplicate resource 'body_refinement_core'",
+		"one requirement cannot repeat a resource",
+	)
+
+	var non_positive_cultivation := _copy_configs()
+	_major_requirement(non_positive_cultivation, "mortal_body")["cultivation_required"] = 0
+	_assert_invalid(
+		non_positive_cultivation,
+		"cultivation_required: expected a value of at least 1",
+		"major breakthrough cultivation must be a positive integer",
+	)
+
+
+func _test_stage_material_reward_contract() -> void:
+	var non_boss_reward := _copy_configs()
+	_stage(non_boss_reward, 1)["first_progression_clear_material_rewards"] = [
+		{"resource_id": "body_refinement_core", "amount": 1}
+	]
+	_assert_invalid(
+		non_boss_reward,
+		"first_progression_clear_material_rewards: only Boss stages may define progression material rewards",
+		"only Boss stages can define first progression materials",
+	)
+
+	var unknown_resource := _copy_configs()
+	_stage_material(unknown_resource, 10, 0)["resource_id"] = "missing_core"
+	_assert_invalid(
+		unknown_resource,
+		"resource_id: unknown resource 'missing_core'",
+		"Stage material rewards must reference resources",
+	)
+
+	var non_positive_amount := _copy_configs()
+	_stage_material(non_positive_amount, 10, 0)["amount"] = 0
+	_assert_invalid(
+		non_positive_amount,
+		"amount: expected a value of at least 1",
+		"Stage material amounts must be positive integers",
+	)
+
+	var duplicate_resource := _copy_configs()
+	var stage_rewards: Array = _stage(
+		duplicate_resource, 10
+	)["first_progression_clear_material_rewards"]
+	stage_rewards.append(stage_rewards[0].duplicate(true))
+	_assert_invalid(
+		duplicate_resource,
+		"resource_id: duplicate resource 'body_refinement_core'",
+		"one Stage cannot repeat a progression material",
+	)
+
+	var missing_valid_source := _copy_configs()
+	_stage(missing_valid_source, 10).erase("first_progression_clear_material_rewards")
+	_assert_invalid(
+		missing_valid_source,
+		"resource 'body_refinement_core' has no valid Boss first progression clear source",
+		"every required major material needs a valid Boss first-clear source",
+	)
+
 func _test_content_counts_are_not_schema_constraints() -> void:
 	var configs := _copy_configs()
+	var resources: Array = (configs["resources"] as Dictionary)["resources"]
+	resources.append(
+		{
+			"id": "review_probe_material",
+			"display_name_zh": "审查探针材料",
+			"kind": "progression_material",
+		}
+	)
 	var stages: Array = (configs["stages"] as Dictionary)["stages"]
 	stages.append(
 		{
@@ -613,6 +811,42 @@ func _copy_configs() -> Dictionary:
 
 func _first_stage(configs: Dictionary) -> Dictionary:
 	return (((configs["stages"] as Dictionary)["stages"] as Array)[0] as Dictionary)
+
+
+func _resource(configs: Dictionary, index: int) -> Dictionary:
+	return (((configs["resources"] as Dictionary)["resources"] as Array)[index] as Dictionary)
+
+
+func _major_realm(configs: Dictionary, index: int) -> Dictionary:
+	return (((configs["progression"] as Dictionary)["major_realms"] as Array)[index] as Dictionary)
+
+
+func _major_breakthroughs(configs: Dictionary) -> Dictionary:
+	var cultivation: Dictionary = (configs["progression"] as Dictionary)["cultivation"]
+	return cultivation["major_breakthrough"]
+
+
+func _major_requirement(configs: Dictionary, source_realm_id: String) -> Dictionary:
+	return _major_breakthroughs(configs)[source_realm_id]
+
+
+func _required_material(
+	configs: Dictionary, source_realm_id: String, index: int
+) -> Dictionary:
+	var materials: Array = _major_requirement(configs, source_realm_id)["required_materials"]
+	return materials[index]
+
+
+func _stage(configs: Dictionary, stage_number: int) -> Dictionary:
+	var stages: Array = (configs["stages"] as Dictionary)["stages"]
+	return stages[stage_number - 1]
+
+
+func _stage_material(configs: Dictionary, stage_number: int, index: int) -> Dictionary:
+	var materials: Array = _stage(
+		configs, stage_number
+	)["first_progression_clear_material_rewards"]
+	return materials[index]
 
 
 func _tier(configs: Dictionary, index: int) -> Dictionary:

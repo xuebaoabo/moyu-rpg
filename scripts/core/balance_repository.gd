@@ -7,6 +7,7 @@ const DEFAULT_DIRECTORY := "res://data/balance"
 const CONFIG_FILES := [
 	{ "id": "core_stats", "file_name": "core_stats.json" },
 	{ "id": "progression", "file_name": "progression.json" },
+	{ "id": "resources", "file_name": "resources.json" },
 	{ "id": "stages", "file_name": "stages.json" },
 	{ "id": "equipment_slots", "file_name": "equipment_slots.json" },
 	{ "id": "equipment", "file_name": "equipment.json" },

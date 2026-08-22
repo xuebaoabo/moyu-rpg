@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "resources": [
+    {
+      "id": "body_refinement_core",
+      "display_name_zh": "炼体核心",
+      "kind": "progression_material"
+    },
+    {
+      "id": "qi_gathering_core",
+      "display_name_zh": "聚气核心",
+      "kind": "progression_material"
+    },
+    {
+      "id": "foundation_establishment_core",
+      "display_name_zh": "筑基核心",
+      "kind": "progression_material"
+    }
+  ]
+}

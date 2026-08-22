@@ -16,6 +16,7 @@ const SUPPORTED_STAT_IDS := {
 }
 const SUPPORTED_MODIFIER_OPERATIONS := {"add": true, "multiply": true}
 const SUPPORTED_AFFIX_VALUE_KINDS := {"flat": true, "ratio": true, "max_hp_ratio": true}
+const SUPPORTED_RESOURCE_KINDS := {"progression_material": true}
 const REQUIRED_COMBAT_PRIORITY_IDS := {
 	"status_tick": true,
 	"player_skill": true,
@@ -30,6 +31,7 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	_validate_versions(configs, errors)
 	var core_stats := _as_dictionary(configs.get("core_stats", {}))
 	var progression := _as_dictionary(configs.get("progression", {}))
+	var resources := _as_dictionary(configs.get("resources", {}))
 	var stages := _as_dictionary(configs.get("stages", {}))
 	var equipment_slots := _as_dictionary(configs.get("equipment_slots", {}))
 	var equipment := _as_dictionary(configs.get("equipment", {}))
@@ -40,9 +42,10 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	var combat_runtime := _as_dictionary(configs.get("combat_runtime", {}))
 	var skills := _as_dictionary(configs.get("skills", {}))
 	var session_runtime := _as_dictionary(configs.get("session_runtime", {}))
+	var resource_ids := _validate_resources(resources, errors)
 	_validate_core_stats(core_stats, errors)
-	_validate_progression(progression, errors)
-	_validate_stages(stages, errors)
+	_validate_progression(progression, resource_ids, errors)
+	_validate_stages(stages, resource_ids, errors)
 	_validate_equipment_slots(equipment_slots, errors)
 	_validate_equipment(equipment, errors)
 	_validate_affixes(affixes, errors)
@@ -52,7 +55,9 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	_validate_combat_runtime(combat_runtime, errors)
 	_validate_skills(skills, professions, errors)
 	_validate_session_runtime(session_runtime, errors)
-	_validate_cross_config(stages, equipment, affixes, loot, errors)
+	_validate_cross_config(
+		stages, equipment, affixes, loot, progression, resource_ids, errors
+	)
 	return errors
 
 
@@ -137,7 +142,33 @@ static func _validate_core_stats(config: Dictionary, errors: Array[String]) -> v
 		_require_non_negative_number(battle_power, key, "core_stats.combat.battle_power", errors)
 
 
-static func _validate_progression(config: Dictionary, errors: Array[String]) -> void:
+static func _validate_resources(
+	config: Dictionary, errors: Array[String]
+) -> Dictionary:
+	var resource_ids := _validate_id_array(
+		config.get("resources"), "resources.resources", errors
+	)
+	var resources_value: Variant = config.get("resources")
+	if typeof(resources_value) != TYPE_ARRAY:
+		return resource_ids
+	var resources: Array = resources_value
+	for index in range(resources.size()):
+		var resource_value: Variant = resources[index]
+		if typeof(resource_value) != TYPE_DICTIONARY:
+			continue
+		var resource: Dictionary = resource_value
+		var path := "resources.resources[%d]" % index
+		_require_non_empty_string(resource, "display_name_zh", path, errors)
+		_require_non_empty_string(resource, "kind", path, errors)
+		var kind := String(resource.get("kind", ""))
+		if not kind.is_empty() and not SUPPORTED_RESOURCE_KINDS.has(kind):
+			errors.append("%s.kind: unsupported resource kind '%s'" % [path, kind])
+	return resource_ids
+
+
+static func _validate_progression(
+	config: Dictionary, resource_ids: Dictionary, errors: Array[String]
+) -> void:
 	_require_dictionary(config, "state_defaults", "progression", errors)
 	_require_dictionary(config, "character_level", "progression", errors)
 	_require_dictionary(config, "profession_level", "progression", errors)
@@ -171,6 +202,16 @@ static func _validate_progression(config: Dictionary, errors: Array[String]) -> 
 		_require_positive_number(profession_level, key, "progression.profession_level", errors)
 	var cultivation := _as_dictionary(config.get("cultivation", {}))
 	_require_integer_at_least(cultivation, "minor_layer_count", "progression.cultivation", 1, errors)
+	var minor_layer_count := int(cultivation.get("minor_layer_count", 0))
+	if (
+		_is_integer_value(state_defaults.get("minor_layer"))
+		and minor_layer_count > 0
+		and int(state_defaults["minor_layer"]) > minor_layer_count
+	):
+		errors.append(
+			"progression.state_defaults.minor_layer: expected a value from 1 to %d"
+			% minor_layer_count
+		)
 	_require_dictionary(cultivation, "minor_breakthrough", "progression.cultivation", errors)
 	_require_dictionary(cultivation, "major_breakthrough", "progression.cultivation", errors)
 	var minor_breakthrough := _as_dictionary(cultivation.get("minor_breakthrough", {}))
@@ -185,21 +226,82 @@ static func _validate_progression(config: Dictionary, errors: Array[String]) -> 
 		"progression.cultivation.minor_breakthrough",
 		errors
 	)
+	for key in ["minimum_source_layer", "maximum_source_layer"]:
+		if (
+			_is_integer_value(minor_breakthrough.get(key))
+			and minor_layer_count > 0
+			and int(minor_breakthrough[key]) >= minor_layer_count
+		):
+			errors.append(
+				"progression.cultivation.minor_breakthrough.%s: source layer must be less than minor_layer_count %d"
+				% [key, minor_layer_count]
+			)
 	for key in ["base_required", "growth"]:
 		_require_positive_number(
 			minor_breakthrough, key, "progression.cultivation.minor_breakthrough", errors
 		)
+	var realm_ids := _validate_id_array(
+		config.get("major_realms"), "progression.major_realms", errors
+	)
+	var realms_value: Variant = config.get("major_realms")
+	var realms: Array = realms_value if typeof(realms_value) == TYPE_ARRAY else []
+	var realm_index_by_id: Dictionary = {}
+	for index in range(realms.size()):
+		var realm_value: Variant = realms[index]
+		if typeof(realm_value) != TYPE_DICTIONARY:
+			continue
+		var realm: Dictionary = realm_value
+		var path := "progression.major_realms[%d]" % index
+		_require_non_empty_string(realm, "display_name_zh", path, errors)
+		var realm_id := String(realm.get("id", ""))
+		if not realm_id.is_empty() and not realm_index_by_id.has(realm_id):
+			realm_index_by_id[realm_id] = index
 	var major_breakthrough := _as_dictionary(cultivation.get("major_breakthrough", {}))
-	for realm_id in major_breakthrough:
-		_require_positive_number(
-			major_breakthrough,
-			String(realm_id),
-			"progression.cultivation.major_breakthrough",
+	for source_realm_value in major_breakthrough:
+		var source_realm_id := String(source_realm_value)
+		var path := "progression.cultivation.major_breakthrough.%s" % source_realm_id
+		var requirement_value: Variant = major_breakthrough[source_realm_value]
+		if not realm_ids.has(source_realm_id):
+			errors.append("%s: unknown source major realm" % path)
+		if typeof(requirement_value) != TYPE_DICTIONARY:
+			errors.append("%s: expected an object" % path)
+			continue
+		var requirement: Dictionary = requirement_value
+		_require_non_empty_string(requirement, "target_major_realm_id", path, errors)
+		_require_integer_at_least(requirement, "cultivation_required", path, 1, errors)
+		_validate_material_array(
+			requirement.get("required_materials"),
+			path + ".required_materials",
+			resource_ids,
 			errors
 		)
+		if not realm_index_by_id.has(source_realm_id):
+			continue
+		var source_realm_index := int(realm_index_by_id[source_realm_id])
+		if source_realm_index == realms.size() - 1:
+			errors.append("%s: final major realm must not define a breakthrough" % path)
+			continue
+		var target_realm_id := String(requirement.get("target_major_realm_id", ""))
+		if target_realm_id.is_empty():
+			continue
+		if not realm_ids.has(target_realm_id):
+			errors.append("%s.target_major_realm_id: unknown major realm '%s'" % [path, target_realm_id])
+			continue
+		var expected_target_value: Variant = realms[source_realm_index + 1]
+		if typeof(expected_target_value) != TYPE_DICTIONARY:
+			continue
+		var expected_target: Dictionary = expected_target_value
+		var expected_target_id := String(expected_target.get("id", ""))
+		if target_realm_id != expected_target_id:
+			errors.append(
+				"%s.target_major_realm_id: expected adjacent next major realm '%s'"
+				% [path, expected_target_id]
+			)
 
 
-static func _validate_stages(config: Dictionary, errors: Array[String]) -> void:
+static func _validate_stages(
+	config: Dictionary, resource_ids: Dictionary, errors: Array[String]
+) -> void:
 	if String(config.get("runtime_source", "")) != "stages":
 		errors.append("stages.runtime_source: expected 'stages'")
 	var region_ids := _validate_id_array(config.get("regions"), "stages.regions", errors)
@@ -254,6 +356,18 @@ static func _validate_stages(config: Dictionary, errors: Array[String]) -> void:
 		_validate_minimum_not_above_maximum(
 			entry, "item_level_min", "item_level_max", path, errors
 		)
+		if entry.has("first_progression_clear_material_rewards"):
+			_validate_material_array(
+				entry.get("first_progression_clear_material_rewards"),
+				path + ".first_progression_clear_material_rewards",
+				resource_ids,
+				errors
+			)
+			if enemy_type_id != "boss":
+				errors.append(
+					"%s.first_progression_clear_material_rewards: only Boss stages may define progression material rewards"
+					% path
+				)
 	for expected_number in range(1, stages.size() + 1):
 		if not seen_numbers.has(expected_number):
 			errors.append("stages.stages: missing stage %d" % expected_number)
@@ -796,6 +910,8 @@ static func _validate_cross_config(
 	equipment_config: Dictionary,
 	affixes_config: Dictionary,
 	loot_config: Dictionary,
+	progression_config: Dictionary,
+	resource_ids: Dictionary,
 	errors: Array[String]
 ) -> void:
 	var quality_ids := _id_set(equipment_config.get("qualities"))
@@ -856,6 +972,94 @@ static func _validate_cross_config(
 	_validate_generated_item_level_coverage(
 		generated_item_levels, affixes_config.get("tiers"), errors
 	)
+	_validate_major_material_sources(
+		progression_config, stages_config, resource_ids, errors
+	)
+
+
+static func _validate_major_material_sources(
+	progression_config: Dictionary,
+	stages_config: Dictionary,
+	resource_ids: Dictionary,
+	errors: Array[String]
+) -> void:
+	var available_material_ids: Dictionary = {}
+	var stages_value: Variant = stages_config.get("stages")
+	if typeof(stages_value) == TYPE_ARRAY:
+		for stage_value in stages_value:
+			if typeof(stage_value) != TYPE_DICTIONARY:
+				continue
+			var stage: Dictionary = stage_value
+			if String(stage.get("enemy_type_id", "")) != "boss":
+				continue
+			var rewards_value: Variant = stage.get(
+				"first_progression_clear_material_rewards", []
+			)
+			if typeof(rewards_value) != TYPE_ARRAY:
+				continue
+			for reward_value in rewards_value:
+				if typeof(reward_value) != TYPE_DICTIONARY:
+					continue
+				var reward: Dictionary = reward_value
+				var resource_id := String(reward.get("resource_id", ""))
+				if (
+					resource_ids.has(resource_id)
+					and _is_integer_value(reward.get("amount"))
+					and int(reward["amount"]) > 0
+				):
+					available_material_ids[resource_id] = true
+	var cultivation := _as_dictionary(progression_config.get("cultivation", {}))
+	var requirements := _as_dictionary(cultivation.get("major_breakthrough", {}))
+	for source_realm_value in requirements:
+		var source_realm_id := String(source_realm_value)
+		var requirement_value: Variant = requirements[source_realm_value]
+		if typeof(requirement_value) != TYPE_DICTIONARY:
+			continue
+		var requirement: Dictionary = requirement_value
+		var materials_value: Variant = requirement.get("required_materials")
+		if typeof(materials_value) != TYPE_ARRAY:
+			continue
+		for material_value in materials_value:
+			if typeof(material_value) != TYPE_DICTIONARY:
+				continue
+			var resource_id := String((material_value as Dictionary).get("resource_id", ""))
+			if resource_ids.has(resource_id) and not available_material_ids.has(resource_id):
+				errors.append(
+					"progression.cultivation.major_breakthrough.%s.required_materials: resource '%s' has no valid Boss first progression clear source"
+					% [source_realm_id, resource_id]
+				)
+
+
+static func _validate_material_array(
+	value: Variant,
+	path: String,
+	resource_ids: Dictionary,
+	errors: Array[String]
+) -> Dictionary:
+	var material_ids: Dictionary = {}
+	if typeof(value) != TYPE_ARRAY:
+		errors.append("%s: expected an array" % path)
+		return material_ids
+	var materials: Array = value
+	for index in range(materials.size()):
+		var material_value: Variant = materials[index]
+		if typeof(material_value) != TYPE_DICTIONARY:
+			errors.append("%s[%d]: expected an object" % [path, index])
+			continue
+		var material: Dictionary = material_value
+		var material_path := "%s[%d]" % [path, index]
+		_require_non_empty_string(material, "resource_id", material_path, errors)
+		_require_integer_at_least(material, "amount", material_path, 1, errors)
+		var resource_id := String(material.get("resource_id", ""))
+		if resource_id.is_empty():
+			continue
+		if not resource_ids.has(resource_id):
+			errors.append("%s.resource_id: unknown resource '%s'" % [material_path, resource_id])
+		if material_ids.has(resource_id):
+			errors.append("%s.resource_id: duplicate resource '%s'" % [material_path, resource_id])
+		else:
+			material_ids[resource_id] = true
+	return material_ids
 
 
 static func _validate_generated_item_level_coverage(

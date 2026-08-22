@@ -54,11 +54,19 @@ func cultivation_required(minor_layer: int) -> int:
 
 
 func major_breakthrough_cultivation(major_realm: String) -> int:
+	var requirement := major_breakthrough_requirement(major_realm)
+	if requirement.is_empty():
+		return -1
+	return int(requirement.get("cultivation_required", -1))
+
+
+func major_breakthrough_requirement(source_major_realm_id: String) -> Dictionary:
 	var cultivation_rules: Dictionary = _rules.get("cultivation", {})
 	var requirements: Dictionary = cultivation_rules.get("major_breakthrough", {})
-	if not requirements.has(major_realm):
-		return -1
-	return int(requirements[major_realm])
+	var requirement_value: Variant = requirements.get(source_major_realm_id, {})
+	if typeof(requirement_value) != TYPE_DICTIONARY:
+		return {}
+	return (requirement_value as Dictionary).duplicate(true)
 
 
 func cumulative_character_exp(global_layer: int) -> int:
