@@ -7,9 +7,9 @@
 - 状态：M6 Design Review Approved / Final；runtime 尚未开始实现
 - 正式规格：`docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
 - GitHub Issue：#7 `M6: 装备精华、分解与槽位强化闭环` — Open
-- GDD 当前结构基线：v0.1.4（M6 规则以当前正式 M6 spec 为里程碑优先真相源，GDD 同步更新待本轮完成）
+- GDD 当前结构基线：v0.1.5
 - 数值基线：`docs/BALANCE_V0.1.1.md`
-- M6 架构 / 产品决策：D-029～D-032（本轮同步进入 `docs/DECISIONS.md`）
+- M6 架构 / 产品决策：`docs/DECISIONS.md` D-029～D-032
 - M5 最终实现 checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`
 - 当前完整测试基线：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures（M5 final；M6 尚未实现）
 - M6 正式最低 acceptance：50 项
@@ -144,9 +144,9 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
 
 ## 当前下一步
 
-M6 Design Review 已 Approved / Final，Issue #7 已建立，但 **M6 runtime 尚未开始实现**。
+M6 Design Review 已 Approved / Final，Issue #7 已建立，`PROJECT_GDD.md` v0.1.5、`DECISIONS.md` D-029～D-032 与 `CHANGELOG.md` 已完成同步；**M6 runtime 尚未开始实现**。
 
-下一步是在正式文档同步完成后，为 Codex 准备 **M6-01 — Equipment Progression Data Contract** 的 implementation prompt。未经用户明确继续，不自动让 Codex 开始代码实现。
+下一步为 **M6-01 — Equipment Progression Data Contract**。应先向 Codex 下发只覆盖 M6-01 的 implementation prompt，完成实现、测试与 Review 后再进入 M6-02，不提前实现后续子阶段。
 
 ## 验证策略
 
