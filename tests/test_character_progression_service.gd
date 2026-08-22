@@ -46,6 +46,7 @@ func run() -> void:
 	_test_validation_failures()
 	_test_atomic_rollback()
 	_test_result_contract_and_isolation()
+	_test_preview_contract()
 	_test_config_snapshots_and_rng_boundary()
 
 
@@ -436,6 +437,35 @@ func _test_result_contract_and_isolation() -> void:
 		"to_dictionary does not expose mutable foundation state"
 	)
 	assert_true(bool(serialized.get("success")), "serialized result includes success state")
+
+
+func _test_preview_contract() -> void:
+	var service = _new_service()
+	var state = _new_state()
+	state.current_exp = 7
+	state.cultivation = 3
+	var before := _state_snapshot(state)
+	var grant := _requirements_for_levels(_minimum_level, 3, 1) - 7
+	var preview = service.preview_character_growth(state, grant, 5)
+	assert_true(preview.is_success(), "Character Growth preview succeeds")
+	assert_equal(_state_snapshot(state), before, "Character Growth preview never mutates state")
+	var applied = service.apply_character_growth(state, grant, 5)
+	assert_true(applied.is_success(), "Character Growth apply after preview succeeds")
+	assert_equal(
+		applied.to_dictionary(),
+		preview.to_dictionary(),
+		"Character Growth preview exactly matches the successful apply result"
+	)
+
+	var invalid_state = _new_state()
+	var invalid_before := _state_snapshot(invalid_state)
+	var invalid_preview = service.preview_character_growth(invalid_state, -1, 0)
+	assert_false(invalid_preview.is_success(), "invalid Character Growth preview is rejected")
+	assert_equal(
+		_state_snapshot(invalid_state),
+		invalid_before,
+		"failed Character Growth preview also leaves state unchanged"
+	)
 
 
 func _test_config_snapshots_and_rng_boundary() -> void:

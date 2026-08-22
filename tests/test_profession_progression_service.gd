@@ -44,6 +44,7 @@ func run() -> void:
 	_test_validation_and_compatibility()
 	_test_atomic_rollback()
 	_test_result_isolation_and_rng_boundary()
+	_test_preview_contract()
 
 
 func _test_exp_paths_and_normalization() -> void:
@@ -370,6 +371,36 @@ func _test_result_isolation_and_rng_boundary() -> void:
 		assert_false(source.contains("randf("), "Profession Growth does not call random float APIs")
 		assert_false(source.contains("randi("), "Profession Growth does not call random integer APIs")
 		assert_false(source.contains("switch_profession"), "Profession Growth never switches active profession")
+
+
+func _test_preview_contract() -> void:
+	var service = _new_service()
+	var state = _new_state()
+	state.set_profession_progress("mage", 9, 5)
+	var before := _full_state_snapshot(state)
+	var grant := _requirements_for_levels(9, 12) - 5
+	var preview = service.preview_profession_growth(state, "mage", grant)
+	assert_true(preview.is_success(), "Profession Growth preview succeeds")
+	assert_equal(_full_state_snapshot(state), before, "Profession Growth preview never mutates state")
+	var applied = service.apply_profession_growth(state, "mage", grant)
+	assert_true(applied.is_success(), "Profession Growth apply after preview succeeds")
+	assert_equal(
+		applied.to_dictionary(),
+		preview.to_dictionary(),
+		"Profession Growth preview exactly matches the successful apply result"
+	)
+
+	var invalid_state = _new_state()
+	var invalid_before := _full_state_snapshot(invalid_state)
+	var invalid_preview = service.preview_profession_growth(
+		invalid_state, "unknown", 1
+	)
+	assert_false(invalid_preview.is_success(), "invalid Profession Growth preview is rejected")
+	assert_equal(
+		_full_state_snapshot(invalid_state),
+		invalid_before,
+		"failed Profession Growth preview also leaves state unchanged"
+	)
 
 
 func _new_service():

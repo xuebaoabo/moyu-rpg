@@ -7,6 +7,10 @@ func run() -> void:
 	var wallet = ResourceWalletScript.new()
 	assert_equal(wallet.get_gold(), 0, "ResourceWallet starts with zero Gold")
 	assert_equal(wallet.to_dictionary(), {"gold": 0}, "initial snapshot exposes zero Gold")
+	assert_true(wallet.can_add_gold(25), "positive Gold passes preflight")
+	assert_true(wallet.can_add_gold(0), "zero Gold passes preflight")
+	assert_false(wallet.can_add_gold(-1), "negative Gold fails preflight")
+	assert_equal(wallet.get_gold(), 0, "Gold preflight never mutates balance")
 
 	assert_true(wallet.add_gold(25), "positive Gold addition succeeds")
 	assert_equal(wallet.get_gold(), 25, "positive Gold addition accumulates")
@@ -31,6 +35,12 @@ func run() -> void:
 		maximum_wallet.get_gold(),
 		9223372036854775807,
 		"overflow failure preserves the previous Gold balance"
+	)
+	assert_false(maximum_wallet.can_add_gold(1), "overflow fails Gold preflight")
+	assert_equal(
+		maximum_wallet.get_gold(),
+		9223372036854775807,
+		"overflow preflight leaves Gold unchanged"
 	)
 
 	var snapshot: Dictionary = wallet.to_dictionary()

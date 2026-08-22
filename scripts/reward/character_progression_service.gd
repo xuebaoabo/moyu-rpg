@@ -47,26 +47,74 @@ func _init(
 func apply_character_growth(
 	character_state, character_exp: int, base_cultivation: int
 ) -> CharacterProgressionResultScript:
+	var preparation: Dictionary = _prepare_character_growth(
+		character_state, character_exp, base_cultivation
+	)
+	if preparation.has("failure_result"):
+		return preparation["failure_result"]
+	return _commit_plan(
+		character_state,
+		character_exp,
+		base_cultivation,
+		int(preparation["maximum_level"]),
+		preparation["state_before"],
+		preparation["plan"],
+	)
+
+
+func preview_character_growth(
+	character_state, character_exp: int, base_cultivation: int
+) -> CharacterProgressionResultScript:
+	var preparation: Dictionary = _prepare_character_growth(
+		character_state, character_exp, base_cultivation
+	)
+	if preparation.has("failure_result"):
+		return preparation["failure_result"]
+	return _character_result_from_plan(
+		character_exp,
+		base_cultivation,
+		preparation["state_before"],
+		preparation["plan"],
+	)
+
+
+func _prepare_character_growth(
+	character_state, character_exp: int, base_cultivation: int
+) -> Dictionary:
 	if not _is_character_state_compatible(character_state):
-		return _failure_result(ERROR_INVALID_CHARACTER_STATE)
+		return {"failure_result": _failure_result(ERROR_INVALID_CHARACTER_STATE)}
 	var state_before: Dictionary = _snapshot_state(character_state)
 	if character_exp < 0:
-		return _failure_result(ERROR_INVALID_CHARACTER_EXP, state_before)
+		return {
+			"failure_result": _failure_result(ERROR_INVALID_CHARACTER_EXP, state_before)
+		}
 	if base_cultivation < 0:
-		return _failure_result(ERROR_INVALID_BASE_CULTIVATION, state_before)
+		return {
+			"failure_result": _failure_result(
+				ERROR_INVALID_BASE_CULTIVATION, state_before
+			)
+		}
 	var config_error: String = _get_config_error()
 	if not config_error.is_empty():
-		return _failure_result(config_error, state_before)
+		return {"failure_result": _failure_result(config_error, state_before)}
 
 	var level_rules: Dictionary = _progression_config["character_level"]
 	var minimum_level: int = int(level_rules["minimum"])
 	var maximum_level: int = int(level_rules["maximum"])
 	if character_state.level < minimum_level or character_state.level > maximum_level:
-		return _failure_result(ERROR_INVALID_CHARACTER_LEVEL, state_before)
+		return {
+			"failure_result": _failure_result(
+				ERROR_INVALID_CHARACTER_LEVEL, state_before
+			)
+		}
 	if character_state.current_exp < 0:
-		return _failure_result(ERROR_INVALID_CURRENT_EXP, state_before)
+		return {
+			"failure_result": _failure_result(ERROR_INVALID_CURRENT_EXP, state_before)
+		}
 	if character_state.cultivation < 0:
-		return _failure_result(ERROR_INVALID_CULTIVATION, state_before)
+		return {
+			"failure_result": _failure_result(ERROR_INVALID_CULTIVATION, state_before)
+		}
 
 	var plan: Dictionary = _build_plan(
 		character_state,
@@ -78,68 +126,121 @@ func apply_character_growth(
 	)
 	var plan_error: String = String(plan.get("error", ""))
 	if not plan_error.is_empty():
-		return _failure_result(plan_error, state_before)
-	return _commit_plan(
-		character_state,
-		character_exp,
-		base_cultivation,
-		maximum_level,
-		state_before,
-		plan,
-	)
+		return {"failure_result": _failure_result(plan_error, state_before)}
+	return {
+		"state_before": state_before,
+		"maximum_level": maximum_level,
+		"plan": plan,
+	}
 
 
 func apply_profession_growth(
 	character_state, target_profession_id: String, profession_exp: int
 ) -> ProfessionProgressionResultScript:
+	var preparation: Dictionary = _prepare_profession_growth(
+		character_state, target_profession_id, profession_exp
+	)
+	if preparation.has("failure_result"):
+		return preparation["failure_result"]
+	return _commit_profession_plan(
+		character_state,
+		target_profession_id,
+		profession_exp,
+		preparation["progress_before"],
+		preparation["state_before"],
+		preparation["plan"],
+	)
+
+
+func preview_profession_growth(
+	character_state, target_profession_id: String, profession_exp: int
+) -> ProfessionProgressionResultScript:
+	var preparation: Dictionary = _prepare_profession_growth(
+		character_state, target_profession_id, profession_exp
+	)
+	if preparation.has("failure_result"):
+		return preparation["failure_result"]
+	return _profession_result_from_plan(
+		target_profession_id,
+		profession_exp,
+		preparation["progress_before"],
+		preparation["plan"],
+	)
+
+
+func _prepare_profession_growth(
+	character_state, target_profession_id: String, profession_exp: int
+) -> Dictionary:
 	if not _is_profession_state_compatible(character_state):
-		return _profession_failure_result(ERROR_INVALID_CHARACTER_STATE)
+		return {
+			"failure_result": _profession_failure_result(ERROR_INVALID_CHARACTER_STATE)
+		}
 	if target_profession_id.is_empty():
-		return _profession_failure_result(ERROR_INVALID_PROFESSION_ID)
+		return {
+			"failure_result": _profession_failure_result(ERROR_INVALID_PROFESSION_ID)
+		}
 	var state_before: Dictionary = _snapshot_profession_state(character_state)
 	if profession_exp < 0:
-		return _profession_failure_result(
-			ERROR_INVALID_PROFESSION_EXP, target_profession_id
-		)
+		return {
+			"failure_result": _profession_failure_result(
+				ERROR_INVALID_PROFESSION_EXP, target_profession_id
+			)
+		}
 	var config_error: String = _get_profession_config_error()
 	if not config_error.is_empty():
-		return _profession_failure_result(config_error, target_profession_id)
+		return {
+			"failure_result": _profession_failure_result(
+				config_error, target_profession_id
+			)
+		}
 	var profession: Dictionary = _find_profession(target_profession_id)
 	if profession.is_empty():
-		return _profession_failure_result(ERROR_UNKNOWN_PROFESSION, target_profession_id)
+		return {
+			"failure_result": _profession_failure_result(
+				ERROR_UNKNOWN_PROFESSION, target_profession_id
+			)
+		}
 
 	var progress_value: Variant = character_state.get_profession_progress(
 		target_profession_id
 	)
 	if typeof(progress_value) != TYPE_DICTIONARY:
-		return _profession_failure_result(
-			ERROR_INVALID_PROFESSION_LEVEL, target_profession_id
-		)
+		return {
+			"failure_result": _profession_failure_result(
+				ERROR_INVALID_PROFESSION_LEVEL, target_profession_id
+			)
+		}
 	var progress_before: Dictionary = progress_value
 	if (
 		not _is_integer_value(progress_before.get("level"))
 		or not _is_integer_value(progress_before.get("exp"))
 	):
-		return _profession_failure_result(
-			ERROR_INVALID_PROFESSION_LEVEL, target_profession_id
-		)
+		return {
+			"failure_result": _profession_failure_result(
+				ERROR_INVALID_PROFESSION_LEVEL, target_profession_id
+			)
+		}
 	var level_rules: Dictionary = _progression_config["profession_level"]
 	var minimum_level: int = int(level_rules["minimum"])
 	var maximum_level: int = int(level_rules["alpha_maximum"])
 	var level_before: int = int(progress_before["level"])
 	var exp_before: int = int(progress_before["exp"])
 	if level_before < minimum_level or level_before > maximum_level:
-		return _profession_failure_result(
-			ERROR_INVALID_PROFESSION_LEVEL,
-			target_profession_id,
-			progress_before,
-		)
+		return {
+			"failure_result": _profession_failure_result(
+				ERROR_INVALID_PROFESSION_LEVEL,
+				target_profession_id,
+				progress_before,
+			)
+		}
 	if exp_before < 0:
-		return _profession_failure_result(
-			ERROR_INVALID_PROFESSION_CURRENT_EXP,
-			target_profession_id,
-			progress_before,
-		)
+		return {
+			"failure_result": _profession_failure_result(
+				ERROR_INVALID_PROFESSION_CURRENT_EXP,
+				target_profession_id,
+				progress_before,
+			)
+		}
 
 	var plan: Dictionary = _build_profession_plan(
 		level_before,
@@ -150,17 +251,16 @@ func apply_profession_growth(
 	)
 	var plan_error: String = String(plan.get("error", ""))
 	if not plan_error.is_empty():
-		return _profession_failure_result(
-			plan_error, target_profession_id, progress_before
-		)
-	return _commit_profession_plan(
-		character_state,
-		target_profession_id,
-		profession_exp,
-		progress_before,
-		state_before,
-		plan,
-	)
+		return {
+			"failure_result": _profession_failure_result(
+				plan_error, target_profession_id, progress_before
+			)
+		}
+	return {
+		"state_before": state_before,
+		"progress_before": progress_before,
+		"plan": plan,
+	}
 
 
 func _build_profession_plan(
@@ -234,6 +334,17 @@ func _commit_profession_plan(
 		return _profession_failure_result(
 			ERROR_COMMIT_STATE_MISMATCH, target_profession_id, progress_before
 		)
+	return _profession_result_from_plan(
+		target_profession_id, profession_exp, progress_before, plan
+	)
+
+
+static func _profession_result_from_plan(
+	target_profession_id: String,
+	profession_exp: int,
+	progress_before: Dictionary,
+	plan: Dictionary
+) -> ProfessionProgressionResultScript:
 	return ProfessionProgressionResultScript.new(
 		"",
 		target_profession_id,
@@ -329,22 +440,33 @@ func _commit_plan(
 	if not _committed_state_matches_plan(character_state, plan):
 		_restore_state(character_state, state_before)
 		return _failure_result(ERROR_COMMIT_STATE_MISMATCH, state_before)
+	return _character_result_from_plan(
+		character_exp, base_cultivation, state_before, plan
+	)
+
+
+static func _character_result_from_plan(
+	character_exp: int,
+	base_cultivation: int,
+	state_before: Dictionary,
+	plan: Dictionary
+) -> CharacterProgressionResultScript:
 	return CharacterProgressionResultScript.new(
 		"",
 		character_exp,
 		int(state_before["level"]),
-		character_state.level,
+		int(plan["level_after"]),
 		int(plan["levels_gained"]),
 		int(state_before["current_exp"]),
-		character_state.current_exp,
+		int(plan["character_exp_after"]),
 		state_before["foundation"],
-		character_state.foundation_snapshot(),
+		plan["foundation_after"],
 		base_cultivation,
 		int(plan["overflow_exp"]),
 		int(plan["overflow_cultivation"]),
 		int(plan["total_cultivation_gained"]),
 		int(state_before["cultivation"]),
-		character_state.cultivation,
+		int(plan["cultivation_after"]),
 	)
 
 
