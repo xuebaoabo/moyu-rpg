@@ -2,6 +2,34 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M6 v0.1.0 — 2026-08-22
+
+### M6 Design Review Approved / Final
+
+- 新增 `M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`，正式定义 M6“装备精华、分解与槽位强化闭环”。
+- M6 正式闭环为：战斗掉落 → Inventory → 手动分解 / 安全自动分解 → Equipment Essence → Gold + Equipment Essence → 槽位永久强化 → 装备主属性提高 → 下一 encounter 使用强化后属性 → 更高效战斗与后续掉落。
+- Equipment Essence 正式作为 `equipment_essence` stackable material 使用既有 ResourceWallet，不新增 EssenceWallet，也不并入 CharacterState。
+- Common / Rare / Epic / Legendary 的正式分解收益冻结为 1 / 3 / 12 / 50 Equipment Essence，并要求数据驱动。
+- 手动分解作为基础 Inventory 管理能力可在炼体境前使用；已装备物品必须先卸下回 Inventory；Epic / Legendary 正式 UI 需要二次确认。
+- 单件 / 批量分解定义为 0 RNG 的 `EquipmentInventory ownership → ResourceWallet Equipment Essence` 原子事务；batch 任一 ownership、duplicate、配置、Wallet overflow 或 commit 条件失败时必须整批保持 / 恢复调用前状态。
+- M6 正式新增独立 `SlotEnhancementState` 作为八槽强化等级唯一 production truth；历史 `CharacterState.slot_enhancement_levels` 从 M6 起仅为 legacy placeholder，不参与 production 读取，也不与新状态双向同步。
+- 槽位强化继续绑定 slot 而非 EquipmentInstance，允许空槽强化，范围 +0～+50。
+- 强化倍率冻结为 `1 + 0.02 × EnhanceLevel + 0.05 × floor(EnhanceLevel / 10)`，只作用于 EquipmentInstance 已生成的 main_stats，不放大 ordinary affix。
+- 从当前等级 N 升到 N+1 的成本冻结为 `GoldCost = floor(100 × 1.18^N)` 与 `EssenceCost = ceil(2 × 1.12^N)`。
+- 强化 100% 成功、0 RNG、无失败 / 掉级 / 碎装；Gold + Equipment Essence + SlotEnhancementState level increment 必须作为一个逻辑原子事务提交。
+- active battle 中可以完成槽位强化，但当前 CombatState snapshot 不变；强化后的属性从下一 encounter preflight 开始生效。
+- 从 M6 起正式建立统一数据驱动 Feature Unlock Resolver，`global_layer` 继续作为境界权威；`slot_enhancement` 与 `auto_salvage` 均在炼体境一层解锁。
+- Auto Salvage V1 采用保守安全策略：只处理本次新掉落、完整进入 Inventory、当前同槽已有装备、且全部 raw main stat 均不高于当前装备的 Common；slot 为空、任一主属性更高、状态无法确定或 rarity 为 Rare / Epic / Legendary 时一律保留。
+- Auto Salvage 必须发生在完整 Loot / Equipment 生成并写入 Inventory 之后，不改变 LootGenerator / EquipmentGenerator RNG consumption；开关 Auto Salvage 时同 seed 必须生成相同 EquipmentInstance 序列。
+- 自动分解失败时优先保留装备，Equipment Essence 不增加，不回滚已合法完成的 battle reward、Loot 或 Stage progression，也不因此自动停止整个 BattleSession。
+- `DECISIONS.md` 新增 D-029～D-032：独立 Slot Enhancement state、Salvage 原子所有权转换、Safe Auto Salvage V1、统一 Feature Unlock Resolver。
+- `PROJECT_GDD.md` 升级为 v0.1.5，正式同步 M6 的炼体境功能解锁、Auto Salvage V1、Equipment Essence / Salvage 与 Slot Enhancement 规则。
+- GitHub tracking Issue #7 `M6: 装备精华、分解与槽位强化闭环` 已创建并保持 Open。
+- M6 实施拆分冻结为 M6-01 Equipment Progression Data Contract、M6-02 Manual Salvage + Equipment Essence、M6-03 Slot Enhancement Transaction、M6-04 Stats / Comparison / Encounter Integration、M6-05 Safe Auto Salvage V1、M6-06 Main UI + Debug、M6-07 Finalization。
+- M6 正式最低 acceptance 冻结为 50 项；实现阶段可以增加细化测试，不得删除规格中的产品 / 架构语义。
+- M6 明确不实现 Save / Load、Offline、完整智能装备评分 / 推荐、Rare+ 自动分解、收藏 / 锁定、Boss mechanics、第二技能、职业专精、Legendary Rule Affix、套装、洗练 / 宝石 / 制作、强化失败机制等后续系统。
+- 当前状态：M6 Design Review Approved / Final；runtime 尚未开始实现；下一步为 M6-01。
+
 ## M5 v0.1.0 — 2026-08-22
 
 ### M5 Completed / Closeout
