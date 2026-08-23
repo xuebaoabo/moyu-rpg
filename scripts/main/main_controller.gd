@@ -64,6 +64,7 @@ const CharacterProgressionServiceScript = preload(
 	"res://scripts/reward/character_progression_service.gd"
 )
 const ResourceWalletScript = preload("res://scripts/reward/resource_wallet.gd")
+const SaveServiceScript = preload("res://scripts/save/save_service.gd")
 const BreakthroughServiceScript = preload(
 	"res://scripts/cultivation/breakthrough_service.gd"
 )
@@ -89,6 +90,11 @@ const BreakthroughUIFormatterScript = preload(
 const EquipmentPanelScene = preload("res://scenes/ui/equipment_panel.tscn")
 
 const MAX_VISIBLE_LOG_LINES := 100
+const DEFAULT_PERIODIC_SAVE_INTERVAL_SECONDS := 60.0
+
+@export_range(10.0, 3600.0, 1.0) var periodic_save_interval_seconds: float = (
+	DEFAULT_PERIODIC_SAVE_INTERVAL_SECONDS
+)
 
 @onready var _level_value: Label = %LevelValue
 @onready var _realm_value: Label = %RealmValue
@@ -181,6 +187,7 @@ var _loot_generator
 var _session_loot_bridge
 var _loot_inventory_collector
 var _equipment_panel
+var _save_service
 
 var _core_stats_config: Dictionary = {}
 var _progression_config: Dictionary = {}
@@ -204,6 +211,20 @@ var _runtime_operation_error: String = ""
 var _breakthrough_event_cursor: int = 0
 var _breakthrough_feedback_text: String = ""
 var _last_auto_salvage_feedback: Dictionary = {}
+var _save_runtime: Dictionary = {}
+var _persistence_enabled: bool = false
+var _save_dirty: bool = false
+var _save_flush_scheduled: bool = false
+var _save_in_progress: bool = false
+var _periodic_save_elapsed: float = 0.0
+var _save_event_cursor: int = 0
+var _startup_save_status: String = ""
+var _startup_recovered_from_backup: bool = false
+var _startup_saved_at_unix: int = 0
+var _last_save_result: Dictionary = {}
+var _persistence_error: String = ""
+var _exit_save_attempted: bool = false
+var _unix_time_provider: Callable
 
 
 func configure_for_testing(dependencies: Dictionary) -> bool:
@@ -238,8 +259,19 @@ func _process(delta: float) -> void:
 		return
 	_session_controller.call("advance", delta)
 	_process_loot_runtime()
+	_observe_session_save_events()
+	_process_periodic_save(delta)
 	_drain_and_display_combat_events()
 	refresh_from_session()
+
+
+func _exit_tree() -> void:
+	if _exit_save_attempted:
+		return
+	_exit_save_attempted = true
+	if _runtime_ready and _persistence_enabled:
+		_save_flush_scheduled = false
+		_save_runtime_now("normal_exit")
 
 
 func is_runtime_ready() -> bool:
@@ -251,7 +283,31 @@ func get_initialization_error() -> String:
 
 
 func get_runtime_error() -> String:
-	return _runtime_operation_error
+	return _combined_runtime_error()
+
+
+func get_persistence_error() -> String:
+	return _persistence_error
+
+
+func get_startup_save_status() -> String:
+	return _startup_save_status
+
+
+func was_startup_recovered_from_backup() -> bool:
+	return _startup_recovered_from_backup
+
+
+func get_startup_saved_at_unix() -> int:
+	return _startup_saved_at_unix
+
+
+func get_last_save_result() -> Dictionary:
+	return _last_save_result.duplicate(true)
+
+
+func is_save_dirty() -> bool:
+	return _save_dirty
 
 
 func get_visible_log_lines() -> Array[String]:
@@ -320,8 +376,13 @@ func refresh_from_session() -> void:
 
 
 func _initialize_runtime() -> bool:
-	if not _dependency_overrides.is_empty():
-		return _initialize_from_overrides()
+	_configure_persistence_options()
+	if _uses_runtime_dependency_overrides():
+		if not _initialize_from_overrides():
+			return false
+		if _save_service != null:
+			return _initialize_persistence()
+		return true
 
 	var balance_repository = BalanceRepositoryScript.new()
 	if not balance_repository.load_from_directory():
@@ -511,7 +572,12 @@ func _initialize_runtime() -> bool:
 	_breakthrough_ui_formatter = BreakthroughUIFormatterScript.new(
 		_progression_config, _resources_config
 	)
-	return _validate_runtime_dependencies()
+	if not _validate_runtime_dependencies():
+		return false
+	_save_service = _dependency_overrides.get("save_service")
+	if _save_service == null:
+		_save_service = SaveServiceScript.new(_save_service_dependencies())
+	return _initialize_persistence()
 
 
 func _initialize_from_overrides() -> bool:
@@ -553,6 +619,9 @@ func _initialize_from_overrides() -> bool:
 	)
 	_equipment_generator = _dependency_overrides.get("equipment_generator")
 	_equipment_inventory = _dependency_overrides.get("equipment_inventory")
+	_equipment_instance_serial = _dependency_overrides.get(
+		"equipment_instance_serial"
+	)
 	_equipment_manager = _dependency_overrides.get("equipment_manager")
 	_equipment_comparison_service = _dependency_overrides.get(
 		"equipment_comparison_service"
@@ -576,6 +645,7 @@ func _initialize_from_overrides() -> bool:
 	_loot_inventory_collector = _dependency_overrides.get(
 		"loot_inventory_collector"
 	)
+	_save_service = _dependency_overrides.get("save_service")
 	_auto_salvage_settings = _dependency_overrides.get("auto_salvage_settings")
 	_feature_unlock_resolver = _dependency_overrides.get("feature_unlock_resolver")
 	_equipment_salvage_service = _dependency_overrides.get(
@@ -613,6 +683,148 @@ func _initialize_from_overrides() -> bool:
 		_progression_config, _resources_config
 	)
 	return _validate_runtime_dependencies()
+
+
+func _configure_persistence_options() -> void:
+	if _dependency_overrides.has("periodic_save_interval_seconds"):
+		periodic_save_interval_seconds = float(
+			_dependency_overrides["periodic_save_interval_seconds"]
+		)
+	var time_provider_value: Variant = _dependency_overrides.get(
+		"unix_time_provider"
+	)
+	if typeof(time_provider_value) == TYPE_CALLABLE:
+		_unix_time_provider = time_provider_value
+
+
+func _uses_runtime_dependency_overrides() -> bool:
+	return (
+		_dependency_overrides.has("character_state")
+		or _dependency_overrides.has("session_controller")
+	)
+
+
+func _save_service_dependencies() -> Dictionary:
+	var dependencies := {
+		"progression_config": _progression_config,
+		"professions_config": _professions_config,
+		"resources_config": _resources_config,
+		"equipment_slots_config": _equipment_slots_config,
+		"stage_repository": _stage_repository,
+		"equipment_repository": _equipment_repository,
+		"affix_repository": _affix_repository,
+	}
+	for path_id in [
+		"save_path",
+		"backup_path",
+		"temporary_path",
+		"backup_temporary_path",
+	]:
+		if _dependency_overrides.has(path_id):
+			dependencies[path_id] = String(_dependency_overrides[path_id])
+	return dependencies
+
+
+func _initialize_persistence() -> bool:
+	if not _object_has_methods(
+		_save_service, ["load_data", "restore_data", "save_runtime"]
+	):
+		_initialization_error = "MainController SaveService 运行依赖无效"
+		return false
+	var runtime_dependency_error := _save_runtime_dependency_error()
+	if not runtime_dependency_error.is_empty():
+		_initialization_error = runtime_dependency_error
+		return false
+	_save_runtime = {
+		"character_state": _character_state,
+		"session_state": _session_controller,
+		"wallet": _resource_wallet,
+		"inventory": _equipment_inventory,
+		"loadout": _equipment_loadout,
+		"slot_enhancement_state": _slot_enhancement_state,
+		"auto_salvage_settings": _auto_salvage_settings,
+		"equipment_instance_serial": _equipment_instance_serial,
+	}
+	var load_result_value: Variant = _save_service.call("load_data")
+	if typeof(load_result_value) != TYPE_DICTIONARY:
+		_initialization_error = "存档加载失败：SaveService 返回无效结果"
+		return false
+	var load_result: Dictionary = load_result_value
+	if not bool(load_result.get("success", false)):
+		_initialization_error = _startup_load_error(load_result)
+		return false
+	_startup_save_status = String(load_result.get("status", ""))
+	_startup_recovered_from_backup = bool(
+		load_result.get("recovered_from_backup", false)
+	)
+	if _startup_save_status == SaveServiceScript.STATUS_NEW_GAME:
+		_persistence_enabled = true
+		_save_event_cursor = _current_session_event_sequence()
+		return true
+	var document_value: Variant = load_result.get("data")
+	if typeof(document_value) != TYPE_DICTIONARY:
+		_initialization_error = "存档加载失败：已验证存档缺少恢复数据"
+		return false
+	var document: Dictionary = document_value
+	var restore_result_value: Variant = _save_service.call(
+		"restore_data", document, _save_runtime
+	)
+	if typeof(restore_result_value) != TYPE_DICTIONARY:
+		_initialization_error = "存档恢复失败：SaveService 返回无效结果"
+		return false
+	var restore_result: Dictionary = restore_result_value
+	if not bool(restore_result.get("success", false)):
+		_initialization_error = "存档恢复失败：%s%s" % [
+			String(restore_result.get("error", "restore_failed")),
+			_error_message_suffix(restore_result),
+		]
+		return false
+	_startup_saved_at_unix = int(document.get("saved_at_unix", 0))
+	_persistence_enabled = true
+	_save_event_cursor = _current_session_event_sequence()
+	return true
+
+
+func _save_runtime_dependency_error() -> String:
+	var required_methods := {
+		"character_state": [_character_state, ["save_snapshot", "restore_save_snapshot"]],
+		"session_controller": [
+			_session_controller,
+			["progression_snapshot", "restore_progression_snapshot"],
+		],
+		"wallet": [_resource_wallet, ["to_dictionary", "restore_snapshot"]],
+		"inventory": [_equipment_inventory, ["get_items", "restore_snapshot"]],
+		"loadout": [_equipment_loadout, ["get_items_by_slot", "restore_snapshot"]],
+		"slot_enhancement_state": [
+			_slot_enhancement_state,
+			["levels_snapshot", "restore_snapshot"],
+		],
+		"auto_salvage_settings": [
+			_auto_salvage_settings,
+			["to_dictionary", "restore_snapshot"],
+		],
+		"equipment_instance_serial": [
+			_equipment_instance_serial,
+			["next_serial_snapshot", "restore_snapshot"],
+		],
+	}
+	for dependency_id in required_methods:
+		var requirement: Array = required_methods[dependency_id]
+		if not _object_has_methods(requirement[0], requirement[1]):
+			return "MainController Save runtime 依赖无效：%s" % dependency_id
+	return ""
+
+
+func _startup_load_error(result: Dictionary) -> String:
+	return "存档加载失败，已保留原文件：%s%s" % [
+		String(result.get("error", "load_failed")),
+		_error_message_suffix(result),
+	]
+
+
+func _error_message_suffix(result: Dictionary) -> String:
+	var message := String(result.get("message", ""))
+	return " — " + message if not message.is_empty() else ""
 
 
 func _validate_runtime_dependencies() -> bool:
@@ -941,6 +1153,9 @@ func _initialize_equipment_panel() -> bool:
 		_equipment_panel = null
 		return false
 	_equipment_panel.equipment_changed.connect(_on_equipment_changed)
+	_equipment_panel.gameplay_settings_changed.connect(
+		_on_gameplay_settings_changed
+	)
 	_equipment_panel.operation_failed.connect(_record_runtime_error)
 	_equipment_panel.close_requested.connect(_on_equipment_panel_closed)
 	add_child(_equipment_panel)
@@ -1001,6 +1216,10 @@ func _process_auto_salvage_runtime() -> void:
 		_last_auto_salvage_feedback["stage_number"] = int(
 			collection.get("stage_number", 0)
 		)
+		if _auto_salvage_changed_long_term_state(
+			_last_auto_salvage_feedback
+		):
+			_mark_save_dirty()
 		if (
 			bool(_last_auto_salvage_feedback.get("technical_failure", false))
 			or bool(_last_auto_salvage_feedback.get("gameplay_rejection", false))
@@ -1015,6 +1234,133 @@ func _process_auto_salvage_runtime() -> void:
 				"自动分解异常：%s%s"
 				% [error, " — " + diagnostic if not diagnostic.is_empty() else ""]
 			)
+
+
+func _observe_session_save_events() -> void:
+	if not _persistence_enabled:
+		return
+	var events_value: Variant = _session_controller.call(
+		"get_session_events_since", _save_event_cursor
+	)
+	if typeof(events_value) != TYPE_ARRAY:
+		_record_persistence_error(
+			{"error": "invalid_session_event_stream", "message": "无法观察长期状态提交事件"}
+		)
+		return
+	var long_term_state_changed := false
+	for event_value in events_value as Array:
+		if typeof(event_value) != TYPE_DICTIONARY:
+			continue
+		var event: Dictionary = event_value
+		_save_event_cursor = maxi(
+			_save_event_cursor,
+			int(event.get("sequence", _save_event_cursor)),
+		)
+		if String(event.get("type", "")) in [
+			"reward_settled",
+			"profession_changed",
+			"breakthrough_succeeded",
+		]:
+			long_term_state_changed = true
+	if long_term_state_changed:
+		_mark_save_dirty()
+
+
+func _mark_save_dirty() -> void:
+	if not _persistence_enabled:
+		return
+	_save_dirty = true
+	if _save_flush_scheduled:
+		return
+	_save_flush_scheduled = true
+	call_deferred("_flush_deferred_save")
+
+
+func _flush_deferred_save() -> void:
+	_save_flush_scheduled = false
+	if not _save_dirty or not _persistence_enabled:
+		return
+	_save_runtime_now("deferred")
+
+
+func _process_periodic_save(delta: float) -> void:
+	if not _persistence_enabled or periodic_save_interval_seconds <= 0.0:
+		return
+	_periodic_save_elapsed += maxf(0.0, delta)
+	if _periodic_save_elapsed < periodic_save_interval_seconds:
+		return
+	_periodic_save_elapsed = fmod(
+		_periodic_save_elapsed, periodic_save_interval_seconds
+	)
+	_save_runtime_now("periodic")
+
+
+func _save_runtime_now(trigger: String) -> bool:
+	if not _persistence_enabled or _save_in_progress:
+		return false
+	_save_in_progress = true
+	var result_value: Variant = _save_service.call(
+		"save_runtime", _save_runtime, _current_unix_time()
+	)
+	_save_in_progress = false
+	var result: Dictionary = (
+		(result_value as Dictionary).duplicate(true)
+		if typeof(result_value) == TYPE_DICTIONARY
+		else {
+			"success": false,
+			"error": "invalid_save_result",
+			"message": "SaveService 返回无效结果",
+		}
+	)
+	result["trigger"] = trigger
+	_last_save_result = result.duplicate(true)
+	if not bool(result.get("success", false)):
+		_save_dirty = true
+		_record_persistence_error(result)
+		return false
+	_save_dirty = false
+	_persistence_error = ""
+	_refresh_runtime_error()
+	return true
+
+
+func _current_unix_time() -> int:
+	if _unix_time_provider.is_valid():
+		var provided_value: Variant = _unix_time_provider.call()
+		if typeof(provided_value) in [TYPE_INT, TYPE_FLOAT]:
+			return maxi(0, floori(float(provided_value)))
+	return maxi(0, floori(Time.get_unix_time_from_system()))
+
+
+func _current_session_event_sequence() -> int:
+	if not _object_has_method(_session_controller, "get_state"):
+		return 0
+	var state_value: Variant = _session_controller.call("get_state")
+	if typeof(state_value) != TYPE_DICTIONARY:
+		return 0
+	return int((state_value as Dictionary).get("session_event_sequence", 0))
+
+
+func _record_persistence_error(result: Dictionary) -> void:
+	_persistence_error = "存档失败：%s%s" % [
+		String(result.get("error", "save_failed")),
+		_error_message_suffix(result),
+	]
+	_refresh_runtime_error()
+
+
+func _auto_salvage_changed_long_term_state(feedback: Dictionary) -> bool:
+	var entries_value: Variant = feedback.get("entries", [])
+	if typeof(entries_value) != TYPE_ARRAY:
+		return false
+	for entry_value in entries_value as Array:
+		if (
+			typeof(entry_value) == TYPE_DICTIONARY
+			and String((entry_value as Dictionary).get("decision", ""))
+			== "salvaged"
+		):
+			return true
+	return false
 
 
 func _append_runtime_errors(
@@ -1040,12 +1386,22 @@ func _record_runtime_error(message: String) -> void:
 		_equipment_panel.call("set_runtime_error", message)
 
 
+func _combined_runtime_error() -> String:
+	var messages: Array[String] = []
+	if not _runtime_operation_error.is_empty():
+		messages.append(_runtime_operation_error)
+	if not _persistence_error.is_empty():
+		messages.append(_persistence_error)
+	return "\n".join(messages)
+
+
 func _refresh_runtime_error() -> void:
 	if not is_instance_valid(_runtime_error):
 		return
-	_runtime_error.visible = not _runtime_operation_error.is_empty()
+	var combined_error := _combined_runtime_error()
+	_runtime_error.visible = not combined_error.is_empty()
 	_runtime_error.text = (
-		"装备运行时错误：%s" % _runtime_operation_error
+		"运行时错误：%s" % combined_error
 		if _runtime_error.visible
 		else ""
 	)
@@ -1582,6 +1938,7 @@ func _on_breakthrough_pressed() -> void:
 			_breakthrough_feedback_text = String(
 				_breakthrough_ui_formatter.call("result_feedback", result)
 			)
+	_observe_session_save_events()
 	_consume_breakthrough_events()
 	refresh_from_session()
 
@@ -1591,6 +1948,12 @@ func _on_equipment_panel_closed() -> void:
 
 
 func _on_equipment_changed() -> void:
+	_mark_save_dirty()
+	refresh_from_session()
+
+
+func _on_gameplay_settings_changed() -> void:
+	_mark_save_dirty()
 	refresh_from_session()
 
 
@@ -1603,6 +1966,7 @@ func _on_profession_selected(item_index: int) -> void:
 		refresh_from_session()
 		return
 	if bool(_session_controller.call("request_profession_change", profession_id)):
+		_observe_session_save_events()
 		_pending_profession_hint_id = profession_id
 		_profession_change_hint.text = "已切换为%s，下场战斗生效" % (
 			_find_display_name(
@@ -1865,3 +2229,12 @@ static func _dictionary_copy(value: Variant) -> Dictionary:
 
 static func _object_has_method(value: Variant, method_name: String) -> bool:
 	return typeof(value) == TYPE_OBJECT and value != null and value.has_method(method_name)
+
+
+static func _object_has_methods(value: Variant, method_names: Array) -> bool:
+	if typeof(value) != TYPE_OBJECT or value == null:
+		return false
+	for method_name in method_names:
+		if not value.has_method(String(method_name)):
+			return false
+	return true

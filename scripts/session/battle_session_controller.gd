@@ -190,6 +190,14 @@ func get_state() -> Dictionary:
 	return _state.to_dictionary()
 
 
+func progression_snapshot() -> Dictionary:
+	return _state.progression_snapshot()
+
+
+func restore_progression_snapshot(snapshot: Dictionary) -> bool:
+	return _state.restore_progression_snapshot(snapshot)
+
+
 func get_session_events() -> Array[Dictionary]:
 	return _state.get_events()
 

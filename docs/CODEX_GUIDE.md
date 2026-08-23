@@ -88,8 +88,10 @@
 - M7 正式规格：`docs/M7_SAVE_OFFLINE_SPEC_V0.1.0.md`
 - M7 跟踪：GitHub Issue #8，Open
 - M7 设计基线 checkpoint：`705e43893b1e0978324dec94e517e2ba205aa7ce`
-- 当前实施阶段：**M7-01 — Save Data Contract + Local Persistence Core（implementation complete / awaiting Code Review）**
-- M7-01 风险匹配验证：Godot 4.7.2 / 12 suites / 1156 assertions / 0 failures
+- M7-01：Code Review Approved / merged；主实现 checkpoint `dff2cc842d38ad296f8219181b9feb49a76d6390`，Review 修复 / 最终 checkpoint `5b5eb76e191d0fe1a6669c5310c5f6d6d7c061db`
+- M7-01 最终风险匹配验证：Godot 4.7.2 / 12 suites / 1162 assertions / 0 failures
+- 当前实施阶段：**M7-02 — Runtime Save / Load Integration（implementation complete / awaiting Code Review）**
+- M7-02 定向验证：Godot 4.7.2 / 3 suites / 311 assertions / 0 failures
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -110,7 +112,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M6 已完成 / Approved / merged。当前正式里程碑为 M7；Codex 只能按当前已批准的 M7 子阶段逐步实现，不得提前实现 M7-02 / M7-03 / M7-04，也不得借 M7 重写已批准里程碑边界。
+M2 已冻结，M3～M6 已完成 / Approved / merged。当前正式里程碑为 M7；Codex 只能按当前已批准的 M7 子阶段逐步实现，不得提前实现 M7-03 / M7-04，也不得借 M7 重写已批准里程碑边界。
 
 ## 4. 目录约定
 
@@ -229,7 +231,10 @@ docs/
 - production Equipment identity 使用独立长期单调 serial，不使用 gameplay RNG，也不再依赖 Session event / battle counter。
 - Load 必须先完整 decode / validate，再应用 live domain；失败不得留下半恢复状态。
 - 本地文件使用 `user://save.json`、verified temp replacement 与上一份有效 `save.bak`；主档 parse / validation failure 才 fallback backup。
-- M7-01 不接 Main startup / autosave / exit / periodic save，不实现 Offline；分别留给 M7-02 / M7-03。
+- M7-01 的 SaveService 是唯一 persistence framework；M7-02 只在正式 domain runtime 就绪后接入 startup Load、deferred autosave、periodic 与 exit save。
+- Load 不恢复 Session / Combat 现场，也不因启动成功立即改写 `saved_at_unix`；坏主档且无合法 fallback 时必须保持 persistence disabled，不能静默覆盖旧文件。
+- autosave 只响应成功提交的长期变化；victory 必须完成 Reward → Loot → Inventory → Auto Salvage 后再保存，Save failure 不回滚 gameplay transaction。
+- M7-02 不实现 Offline elapsed / settlement / Loot / UI；这些内容留给 M7-03 / M7-04。
 
 ## 6. 数值实现规则
 
@@ -374,9 +379,10 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M6：Completed / Approved / merged
 - M7 Design Review：Approved / Final
 - M7 Tracking：GitHub Issue #8 Open
-- M7-01：implementation complete / awaiting Code Review
-- 当前阶段：**M7-01 — Save Data Contract + Local Persistence Core**
-- M7-02 Main runtime integration、M7-03 Offline 与 M7-04 UI / Finalization 均未开始。
+- M7-01：Code Review Approved / merged
+- M7-02：implementation complete / awaiting Code Review
+- 当前阶段：**M7-02 — Runtime Save / Load Integration**
+- M7-03 Offline 与 M7-04 UI / Finalization 均未开始。
 
 ## 13. 每次代码改动前
 

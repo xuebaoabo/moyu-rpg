@@ -4,6 +4,22 @@
 
 ## M7 v0.1.0 — 2026-08-23
 
+### M7-02 implementation complete / awaiting Code Review
+
+- production Main 在 balance、repositories 与全部正式领域 runtime 就绪后复用 M7-01 SaveService：无主档进入 new game，合法主档恢复长期状态，主档损坏时沿用 backup fallback；Load 不立即重写文件，也不推进已加载的 `saved_at_unix`。
+- Main 通过 BattleSessionController 的明确 progression snapshot / restore delegation 接入 Save runtime，不访问私有 Session state。启动只恢复长期 progression；Session 保持新的 idle / paused 状态，无 active CombatEngine、CombatState、HP / cooldown、Boss streak、pending intent、last result 或旧 timer / event / RNG cursor。
+- 主档与 backup 都不可用，或 unsupported version 无合法 fallback 时，Main 进入初始化安全失败并禁用 persistence，保留原文件，避免 exit / periodic save 把旧档静默覆盖成新游戏。
+- 新增简单 dirty / deferred autosave：成功的 Reward settlement、Equip / Unequip、Manual Salvage、实际 Auto Salvage、Slot Enhancement、AutoSalvageSettings change、Profession change 与 Breakthrough commit 触发；rejection / no-op 不触发。同一批变化合并，victory 严格在 Reward → Loot → Inventory → Auto Salvage 完成后保存。
+- 正常退出执行最终保存；默认 60 秒、可配置的低频周期保存提供兜底。Save 失败只记录 persistence error 并保留 dirty 状态供后续重试，不回滚已经正式提交的 gameplay transaction。
+- 新增 M7-02 production Main 定向集成测试；Godot 4.7.2 风险匹配 runner 结果为 3 suites / 311 assertions / 0 failures，覆盖 startup / backup / safe failure、全领域恢复、round-trip、active-battle safe restart、autosave triggers / no-op / coalescing、完整 victory pipeline、Save failure retry、periodic 与 normal exit。
+- 未实现 Offline elapsed / settlement、Offline Loot、Offline UI、combat checkpoint 或 RNG persistence；未修改 Combat / Session timing 与 gameplay RNG consumption。
+
+### M7-01 Code Review Approved / merged
+
+- M7-01 主实现 checkpoint 为 `dff2cc842d38ad296f8219181b9feb49a76d6390`，Review 修复 / 最终 checkpoint 为 `5b5eb76e191d0fe1a6669c5310c5f6d6d7c061db`。
+- Review 修复后 Save validator 不再用当前 affix generation value range 否定历史已生成 roll；仍保留正式 affix / tier 引用、value_kind 与 finite numeric 等结构 / 运行安全校验，Load 保持原值且不重新 roll。
+- M7-01 最终风险匹配验证：Godot 4.7.2 / 12 suites / 1162 assertions / 0 failures。
+
 ### M7-01 implementation complete / awaiting Code Review
 
 - 建立明确的 Save v1 Dictionary / JSON 契约：`save_version = 1`、`saved_at_unix`、Character 长期事实、Stage progression、ResourceWallet、Equipment、八槽强化与 Safe Common setting；不保存 Combat / Session 运行现场或任何 RNG state。

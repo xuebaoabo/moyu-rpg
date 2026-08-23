@@ -3,6 +3,7 @@ extends PanelContainer
 
 signal close_requested
 signal equipment_changed
+signal gameplay_settings_changed
 signal operation_failed(message: String)
 
 const EquipmentRarityScript = preload(
@@ -908,6 +909,10 @@ func _perform_auto_salvage_setting_request(enabled: bool) -> bool:
 		)
 		_clear_error()
 		_refresh_auto_salvage()
+		if bool(data.get("enabled_before", false)) != bool(
+			data.get("enabled_after", false)
+		):
+			gameplay_settings_changed.emit()
 		return true
 	if bool(result.call("is_gameplay_rejection")):
 		_operation_hint.text = "自动分解设置未执行：%s" % (

@@ -4,7 +4,7 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M7 — 本地存档与离线收益闭环
-- 状态：M7 Design Review Approved / Final；M7-01 implementation complete / awaiting Code Review；M7-02～M7-04 not started
+- 状态：M7 Design Review Approved / Final；M7-01 Code Review Approved / merged；M7-02 implementation complete / awaiting Code Review；M7-03～M7-04 not started
 - 正式规格：`docs/M7_SAVE_OFFLINE_SPEC_V0.1.0.md`
 - GitHub Issue：#8 `M7: 本地存档与离线收益闭环` — Open
 - GDD 当前结构基线：v0.1.5
@@ -28,7 +28,10 @@
 - M6-07 Finalization 当前验证：Godot 4.7.2 / 57 suites / 9240 assertions / 0 failures；50 / 50 formal acceptance、rarity visual addendum、10 / 30 / 60 FPS、same-seed、large-delta、RNG isolation、1000-victory Loot soak + 200-batch / 600-item M6 Salvage ownership soak 与 Main production smoke 均 PASS
 - M6 正式最低 acceptance：基础规格 50 项 + rarity visual addendum 验证要求
 - M7 设计基线 checkpoint：`705e43893b1e0978324dec94e517e2ba205aa7ce`
-- M7-01 风险匹配验证：Godot 4.7.2 / 12 suites / 1156 assertions / 0 failures
+- M7-01 主实现 checkpoint：`dff2cc842d38ad296f8219181b9feb49a76d6390`
+- M7-01 Review 修复 / 最终 checkpoint：`5b5eb76e191d0fe1a6669c5310c5f6d6d7c061db`
+- M7-01 最终风险匹配验证：Godot 4.7.2 / 12 suites / 1162 assertions / 0 failures
+- M7-02 当前定向验证：Godot 4.7.2 / 3 suites / 311 assertions / 0 failures
 
 ## 已完成里程碑
 
@@ -39,7 +42,7 @@
 - M4：Completed / Approved / merged
 - M5：Completed / Approved / merged
 - M6：Completed / Approved / merged
-- M7：Design Review Approved / Final；M7-01 implementation complete / awaiting Code Review
+- M7：Design Review Approved / Final；M7-01 Code Review Approved / merged；M7-02 implementation complete / awaiting Code Review
 
 ### M4 最终完成状态
 
@@ -214,22 +217,30 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
 
 ## M7 当前实施状态
 
-- M7-01 — Save Data Contract + Local Persistence Core：**implementation complete / awaiting Code Review**
+- M7-01 — Save Data Contract + Local Persistence Core：**Code Review Approved / merged**
+  - 主实现 checkpoint：`dff2cc842d38ad296f8219181b9feb49a76d6390`
+  - Review 修复 / 最终 checkpoint：`5b5eb76e191d0fe1a6669c5310c5f6d6d7c061db`
   - Save v1 codec / validator、明确长期事实契约与 JSON-safe integer 边界已建立。
   - Character / progression / ResourceWallet / Inventory / Loadout / SlotEnhancement / AutoSalvage snapshot + restore 已建立。
   - Equipment 完整实例事实只存一次，Inventory / Loadout 使用互斥 ownership refs；重复 ID、悬空 / 错槽 / 无 owner 引用均拒绝。
   - production Equipment ID 已使用独立长期单调 serial，与 Session event / battle counter 解耦且 0 RNG。
   - `user://save.json`、verified temp replacement、上一份有效 `save.bak`、primary invalid backup fallback 与中断 replacement 恢复已建立。
   - restore 在完整 validation 后才应用，并对中途失败执行 Save 专用跨领域 rollback；未建设通用 transaction framework。
-  - 定向验证：12 suites / 1156 assertions / 0 failures。
-- M7-02 — Runtime Save / Load Integration：**not started**
+  - 最终定向验证：12 suites / 1162 assertions / 0 failures。
+- M7-02 — Runtime Save / Load Integration：**implementation complete / awaiting Code Review**
+  - production Main 在正式 balance / repository / domain runtime 就绪后调用既有 SaveService；无主档进入 new game，合法主档或有效 backup 恢复全部长期事实，Load 本身不重写文件或推进 `saved_at_unix`。
+  - 主档与 backup 均不可用或版本不支持且无 fallback 时进入初始化安全失败，保持 persistence disabled；退出与周期路径不会把旧文件静默覆盖成新游戏。
+  - BattleSessionController 仅公开 progression snapshot / restore delegation；启动 Session 始终为全新 idle / paused，无 active CombatEngine、CombatState、HP / CD、Boss streak、pending intent、last result 或旧 timer / event / RNG cursor。
+  - 成功的 Reward settlement、Equip / Unequip、Manual / actual Auto Salvage、Slot Enhancement、Settings change、Profession change 与 Breakthrough commit 进入同一简单 dirty / deferred save；victory 一帧先完成 Reward → Loot → Inventory → Auto Salvage 再保存。
+  - 正常退出执行最后保存；60 秒默认、可配置的低频周期保存提供兜底。磁盘失败不回滚 gameplay transaction，保留明确 persistence error 与 dirty 状态供后续操作 / 周期保存重试。
+  - 定向验证：3 suites / 311 assertions / 0 failures，覆盖 new game、startup restore / backup / unsafe-save failure、跨领域 round-trip、active-battle safe restart、各 autosave trigger、no-op / rejection、coalescing、victory pipeline、failure retry、periodic 与 normal exit。
 - M7-03 — Offline Base Reward Settlement：**not started**
 - M7-04 — UI + Finalization：**not started**
 
 ## 当前下一步
 
-对 M7-01 checkpoint 做真实 GitHub diff Code Review；Review Approved 后再开始 M7-02。当前实现没有 Main startup Load、autosave、exit / periodic save 或 Offline。
+对 M7-02 checkpoint 做真实 GitHub diff Code Review；Review Approved 后再开始 M7-03。当前实现没有 Offline elapsed / settlement、Offline Loot 或 Offline UI。
 
 ## 验证策略
 
-M2～M6 已冻结。M7 继续遵守 D-024 风险分级；M7-01 只执行 Save codec / validator / round-trip / file fallback、ownership 与实际改动所需领域回归，不机械重跑 FPS、same-seed 全套、large-delta、Loot soak 或 M0～M6 全历史回归。
+M2～M6 已冻结。M7 继续遵守 D-024 风险分级；M7-02 只执行 Main Save / Load 定向集成、既有 Save codec / file fallback 与实际改动所需路径，不机械重跑 FPS、same-seed 全套、large-delta、Loot soak、RNG audit 或 M0～M6 全历史回归。Combat / Session timing 与 gameplay RNG consumption 本阶段未修改。
