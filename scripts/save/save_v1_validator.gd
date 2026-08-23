@@ -676,16 +676,9 @@ func _normalize_affixes(
 			return _failure(ERROR_INVALID_VALUE, entry_path + ".tier_id", "Affix tier conflicts with ItemLevel")
 		if String(entry["value_kind"]) != String(definition.get("value_kind", "")):
 			return _failure(ERROR_INVALID_VALUE, entry_path + ".value_kind", "Affix value_kind conflicts with definition")
-		var value_range: Dictionary = _affix_repository.call(
-			"get_value_range", affix_id, expected_tier_id
-		)
-		var affix_value: Variant = _number_value(
-			entry.get("value"),
-			float(value_range.get("minimum", 1.0)),
-			float(value_range.get("maximum", -1.0))
-		)
+		var affix_value: Variant = _finite_number_value(entry.get("value"))
 		if affix_value == null:
-			return _failure(ERROR_INVALID_VALUE, entry_path + ".value", "Affix roll is outside its generated range")
+			return _failure(ERROR_INVALID_VALUE, entry_path + ".value", "Affix value must be finite")
 		seen_affix_ids[affix_id] = true
 		normalized.append(
 			{
@@ -849,7 +842,7 @@ func _configuration_error() -> String:
 		or not bool(_equipment_repository.call("is_valid"))
 		or not _object_has_methods(
 			_affix_repository,
-			["is_valid", "get_tier", "get_affix", "get_value_range"]
+			["is_valid", "get_tier", "get_affix"]
 		)
 		or not bool(_affix_repository.call("is_valid"))
 	):
@@ -979,6 +972,13 @@ func _number_value(value: Variant, minimum: float, maximum: float) -> Variant:
 	if not is_finite(numeric) or numeric < minimum or numeric > maximum:
 		return null
 	return numeric
+
+
+func _finite_number_value(value: Variant) -> Variant:
+	if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT:
+		return null
+	var numeric := float(value)
+	return numeric if is_finite(numeric) else null
 
 
 func _success(data: Variant) -> Dictionary:

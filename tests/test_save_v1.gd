@@ -32,6 +32,7 @@ func run() -> void:
 	_test_explicit_contract()
 	_test_codec_round_trip()
 	_test_restore_round_trip_without_reroll()
+	_test_historical_affix_roll_outside_current_range()
 	_test_validation_failures()
 	_test_restore_rejects_before_mutation()
 	_test_mid_restore_failure_rolls_back()
@@ -177,6 +178,57 @@ func _test_restore_round_trip_without_reroll() -> void:
 	)
 
 
+func _test_historical_affix_roll_outside_current_range() -> void:
+	var historical_document := _copy_document()
+	var saved_helmet := _find_instance(historical_document, "equipment-2")
+	var saved_affix: Dictionary = (saved_helmet["affixes"] as Array)[0]
+	var current_range: Dictionary = _source["affix_repository"].get_value_range(
+		String(saved_affix["affix_id"]), String(saved_affix["tier_id"])
+	)
+	var historical_value := float(current_range["maximum"]) + 1000.0
+	saved_affix["value"] = historical_value
+	_replace_instance(historical_document, saved_helmet)
+	assert_true(
+		historical_value > float(current_range["maximum"]),
+		"fixture affix roll is outside the current generation range",
+	)
+
+	var encoded: Dictionary = _source["service"].encode_data(historical_document)
+	assert_true(
+		encoded.get("success", false),
+		encoded.get("message", "historical affix Save encode failed"),
+	)
+	var decoded: Dictionary = _source["service"].decode_and_validate(
+		String(encoded.get("json_text", ""))
+	)
+	assert_true(
+		decoded.get("success", false),
+		decoded.get("message", "historical affix Save decode failed"),
+	)
+	if not bool(decoded.get("success", false)):
+		return
+
+	var target: Dictionary = _factory.create(false)
+	var restored: Dictionary = target["service"].restore_data(
+		decoded["data"], target["runtime"]
+	)
+	assert_true(
+		restored.get("success", false),
+		restored.get("message", "historical affix Save restore failed"),
+	)
+	if not bool(restored.get("success", false)):
+		return
+	var restored_helmet = target["runtime"]["inventory"].get_item("equipment-2")
+	assert_true(restored_helmet != null, "historical Equipment ownership restores")
+	if restored_helmet == null:
+		return
+	assert_equal(
+		float(restored_helmet.affixes[0]["value"]),
+		historical_value,
+		"Load preserves the historical affix roll without rerolling",
+	)
+
+
 func _test_validation_failures() -> void:
 	_assert_invalid(_without_top_field("wallet"), SaveV1ValidatorScript.ERROR_MISSING_FIELD, "incomplete top-level Save")
 	var unsupported := _copy_document()
@@ -281,3 +333,13 @@ func _find_instance(document: Dictionary, instance_id: String) -> Dictionary:
 		if String(instance.get("instance_id", "")) == instance_id:
 			return instance.duplicate(true)
 	return {}
+
+
+func _replace_instance(document: Dictionary, replacement: Dictionary) -> void:
+	var instances: Array = document["equipment"]["instances"]
+	for index in range(instances.size()):
+		if String((instances[index] as Dictionary).get("instance_id", "")) == String(
+			replacement.get("instance_id", "")
+		):
+			instances[index] = replacement.duplicate(true)
+			return

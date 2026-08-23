@@ -71,7 +71,7 @@
 - M6 装备精华、分解与槽位强化闭环：Completed / Approved / merged
 - M6 正式规格：`docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
 - M6 架构 / 产品决策：D-029～D-032
-- M6 跟踪：GitHub Issue #7，Open
+- M6 跟踪：GitHub Issue #7，Closed / completed
 - M6 实施拆分：M6-01～M6-07 已冻结
 - M6 正式最低 acceptance：50 项
 - M6-01：Code Review Approved / merged，checkpoint `8475f378292adb48e4ab6094a9b9b924a9b4e8a2`
@@ -80,7 +80,8 @@
 - M6-04：Code Review Approved / merged，checkpoint `32c75bb3ca3de965e3d051f7054285aafb6f8ebd`
 - M6-05：Code Review Approved / merged，checkpoint `37379ae9eb76da8fa0d1942ca2b3a62f70f10129`
 - M6-06：Code Review Approved / merged，主 checkpoint `5eae941b959a219f65d3301de45a544d89baee2e`，Review fix checkpoint `e5f7496ce2307ca151566c20a5be9287b090dceb`
-- M6 最终实现 checkpoint：`f1d604870d8f3b3e54a93bafab4d2bf2c32fc3f5`
+- M6 最终实现 checkpoint：`791e0ab0e142c50a6aab25758530db953d596b86`
+- M6 完成后独立 UI polish checkpoint：`f1d604870d8f3b3e54a93bafab4d2bf2c32fc3f5`
 - M6 50 / 50 formal acceptance：PASS；rarity visual addendum：PASS
 - M6-07 当前完整基线：Godot 4.7.2 / 57 suites / 9240 assertions / 0 failures；10 / 30 / 60 FPS、same-seed、large-delta、RNG isolation、soak 与 Main production smoke PASS
 - M7 本地存档与离线收益闭环：Design Review Approved / Final；implementation in progress
@@ -109,7 +110,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3、M4、M5 已完成。M6 设计已冻结，Codex 只能按当前已批准的 M6 子阶段逐步实现；不得提前实现后续 M6 子阶段，也不得借 M6 重写已批准里程碑边界。
+M2 已冻结，M3～M6 已完成 / Approved / merged。当前正式里程碑为 M7；Codex 只能按当前已批准的 M7 子阶段逐步实现，不得提前实现 M7-02 / M7-03 / M7-04，也不得借 M7 重写已批准里程碑边界。
 
 ## 4. 目录约定
 
@@ -322,7 +323,7 @@ StageRepository 的 materialized Stage 数据是 runtime 关卡奖励真相源�
 - M6-05 已完成 Safe Common policy、settings / feature gateway 与 Loot post-Inventory pipeline，并 Code Review Approved / merged。
 - M6-06 已完成 Main Equipment Essence / Manual Salvage / Slot Enhancement / Safe Auto Salvage / rarity name color UI 与 Debug fixtures，并已 Code Review Approved / merged。
 - M6-07 已完成 50 项最低 acceptance、rarity visual addendum、完整 M2～M6、deterministic / FPS / large-delta、RNG isolation、soak 与 Main production smoke，并已 Code Review Approved / merged。
-- 不得因为 M6 总规格已冻结就在 M6-01 提前实现后续阶段。
+- M6 已完成并冻结；后续里程碑不得重写其正式 Equipment Progression 边界。
 
 ## 10. 开发调试入口
 
@@ -439,7 +440,7 @@ BattleSessionController、encounter boundary、Reward settlement timing、Combat
 - 不自动分解 Rare / Epic / Legendary。
 - 不在 Loot 完整生成之前跳过装备生成来实现 Auto Salvage。
 - 不把 realm feature unlock 写成散落在 UI / Service 的 realm-name if/else。
-- 不在当前 M6 子阶段提前实现后续 M6 子阶段。
+- 不在当前 M7 子阶段提前实现后续 M7 子阶段。
 - 不未经文档批准重写核心公式。
 - 不添加体力、签到、充值战力等项目红线设计。
 - 不为了测试压缩正式长期成长曲线。
@@ -461,7 +462,7 @@ ChatGPT 先把正式需求、边界、关键约束、风险和验收分析清楚
 
 典型：数据模型、Repository、Validator、Service、局部 UI、常规测试、方案明确的跨文件实现。
 
-M6-01 默认使用 **high**；后续 M6 子阶段继续根据实际跨系统风险选择，不固定套用一个档位。
+当前 M7 子阶段继续根据实际跨系统风险选择，不固定套用一个档位。
 
 ### 16.3 xhigh
 
