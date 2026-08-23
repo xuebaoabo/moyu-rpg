@@ -2,6 +2,23 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M6 v0.1.0 — 2026-08-23
+
+### M6-05 implementation complete / awaiting Code Review
+
+- 新增纯 deterministic `SafeCommonAutoSalvagePolicy`：只对本次新入库、Inventory ownership 确定的 Common 比较同槽已装备物品的 raw `main_stats`；所有正式主属性均不高于已装备物品才允许自动分解，空槽、任一更高属性、Rare+ 或任何不确定状态一律保留。
+- 新增 `AutoSalvageService`、settings / processing Result：启用请求与每次 runtime 执行均复用 `FeatureUnlockResolver`，以 `CharacterState.global_layer` 和 `auto_salvage` feature id 为权威；production 默认仍为关闭。
+- `LootInventoryCollector` 仅在完整 LootResult 成功写入 Inventory 后产生按原掉落顺序的 newly-collected ids handoff；Auto Salvage 不扫描历史 Inventory，也不在 Generator 内跳过装备生成。
+- 符合 policy 的目标逐件调用正式 `EquipmentSalvageService.salvage_one()`；单件失败保留装备、不给 Essence、不中断其它新掉落，不回滚既有 battle / reward / Loot / Stage progression；`rollback_failed` diagnostic 原样保留。
+- Main production runtime 持有一份 AutoSalvageSettings、正式 FeatureUnlockResolver、Safe Common policy、EquipmentSalvageService 与 AutoSalvageService，并在 Loot → Inventory 后置阶段消费 handoff；feedback 与原 Loot collection error 分离，不触发 Session technical stop。
+- D-024 风险匹配验证通过：14 suites / 1502 assertions / 0 failures；same-seed EquipmentInstance 序列、Loot / Session / Combat RNG isolation、Loot soak、Inventory / EquipmentManager ownership、ResourceWallet / Salvage transaction 与 Main production smoke 均 PASS。
+- 未修改 CombatEngine、LootGenerator / EquipmentGenerator RNG 算法；未实现 M6-06 UI / Debug。
+
+### M6-04 Code Review Approved / merged
+
+- M6-04 Stats / Comparison / Encounter Integration 已完成并通过 Code Review，checkpoint 为 `32c75bb3ca3de965e3d051f7054285aafb6f8ebd`。
+- M6 当前进入 M6-05 Safe Auto Salvage V1；M6-05 Review Approved 前不进入 M6-06。
+
 ## M6 v0.1.0 — 2026-08-22
 
 ### M6-04 implementation complete / awaiting Code Review

@@ -138,6 +138,7 @@ func run() -> void:
 		"equipment_slots",
 		"affixes",
 		"loot",
+		"resources",
 		"professions",
 		"stages",
 		"combat_runtime",
@@ -172,6 +173,11 @@ func _test_formal_main_owns_m3_06_runtime() -> void:
 		"_session_loot_bridge",
 		"_loot_inventory_collector",
 		"_root_loot_seed_stream",
+		"_auto_salvage_settings",
+		"_feature_unlock_resolver",
+		"_equipment_salvage_service",
+		"_safe_common_auto_salvage_policy",
+		"_auto_salvage_service",
 	]:
 		assert_true(main.get(field_id) != null, "formal Main owns %s" % field_id)
 	assert_true(
@@ -181,6 +187,25 @@ func _test_formal_main_owns_m3_06_runtime() -> void:
 	assert_true(
 		bool(main.get("_equipment_comparison_service").is_valid()),
 		"formal comparison service is valid"
+	)
+	assert_false(
+		bool(main.get("_auto_salvage_settings").safe_common_enabled),
+		"formal production Safe Common Auto Salvage defaults to disabled",
+	)
+	assert_true(
+		bool(
+			main.get("_auto_salvage_service").uses_runtime_dependencies(
+				main.get("_auto_salvage_settings"),
+				main.get("_feature_unlock_resolver"),
+				main.get("_character_state"),
+				main.get("_equipment_inventory"),
+				main.get("_equipment_loadout"),
+				main.get("_equipment_repository"),
+				main.get("_safe_common_auto_salvage_policy"),
+				main.get("_equipment_salvage_service"),
+			)
+		),
+		"formal Main wires one coherent Auto Salvage runtime",
 	)
 	assert_true(
 		bool(

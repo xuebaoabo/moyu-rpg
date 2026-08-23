@@ -13,6 +13,7 @@ var _inventory
 var _loadout
 var _equipment_repository
 var _pending_errors: Array[Dictionary] = []
+var _pending_newly_collected: Array[Dictionary] = []
 
 
 func _init(dependencies: Dictionary = {}) -> void:
@@ -44,6 +45,14 @@ func drain_pending_errors() -> Array[Dictionary]:
 	for error_entry in _pending_errors:
 		drained.append(error_entry.duplicate(true))
 	_pending_errors.clear()
+	return drained
+
+
+func drain_pending_newly_collected() -> Array[Dictionary]:
+	var drained: Array[Dictionary] = []
+	for collection in _pending_newly_collected:
+		drained.append(collection.duplicate(true))
+	_pending_newly_collected.clear()
 	return drained
 
 
@@ -118,6 +127,17 @@ func _apply_result(result, result_index: int) -> bool:
 		if inventory_error.is_empty():
 			inventory_error = "Inventory rejected the LootResult batch"
 		return _append_error(result, result_index, inventory_error)
+	var instance_ids: Array[String] = []
+	for drop in drops:
+		instance_ids.append(String(drop.instance_id))
+	_pending_newly_collected.append(
+		{
+			"source_session_event_sequence": int(result.source_session_event_sequence),
+			"battle_serial": int(result.battle_serial),
+			"stage_number": int(result.stage_number),
+			"instance_ids": instance_ids,
+		}
+	)
 	return true
 
 

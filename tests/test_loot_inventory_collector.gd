@@ -37,6 +37,7 @@ func run() -> void:
 	_test_loadout_duplicate_is_atomic()
 	_test_invalid_drop_and_template_are_atomic()
 	_test_multiple_results_are_independent_and_stable()
+	_test_newly_collected_handoff_is_success_only_and_one_shot()
 	_test_dependency_failure_does_not_drain_source()
 	_test_collector_consumes_no_rng()
 
@@ -223,6 +224,41 @@ func _test_dependency_failure_does_not_drain_source() -> void:
 		1,
 		"dependency failure preserves pending LootResult for a later valid collector"
 	)
+
+
+func _test_newly_collected_handoff_is_success_only_and_one_shot() -> void:
+	var inventory = EquipmentInventoryScript.new()
+	var loadout = EquipmentLoadoutScript.new()
+	var collector = _new_collector(inventory, loadout)
+	assert_false(
+		collector.apply_results(
+			[
+				_result([_item("handoff-a", "weapon")], "", 80),
+				_result(
+					[_item("handoff-invalid", "helmet"), _item("handoff-invalid", "chest")],
+					"",
+					81,
+				),
+				_result(
+					[_item("handoff-b", "boots"), _item("handoff-c", "ring")],
+					"",
+					82,
+				),
+			]
+		),
+		"invalid middle LootResult does not block later independent collection",
+	)
+	var handoffs: Array[Dictionary] = collector.drain_pending_newly_collected()
+	assert_equal(handoffs.size(), 2, "only successful Inventory writes produce handoffs")
+	if handoffs.size() == 2:
+		assert_equal(handoffs[0]["instance_ids"], ["handoff-a"], "first handoff has only first result ids")
+		assert_equal(handoffs[1]["instance_ids"], ["handoff-b", "handoff-c"], "second handoff preserves drop order")
+		assert_equal(handoffs[0]["source_session_event_sequence"], 80, "handoff keeps Loot source sequence")
+		assert_equal(handoffs[1]["battle_serial"], 82, "handoff keeps Loot battle serial")
+	for instance_id in ["handoff-a", "handoff-b", "handoff-c"]:
+		assert_true(inventory.has_item(instance_id), "handoff id '%s' is already Inventory-owned" % instance_id)
+	assert_false(inventory.has_item("handoff-invalid"), "failed collection creates no handoff ownership")
+	assert_true(collector.drain_pending_newly_collected().is_empty(), "newly-collected handoff drains once")
 
 
 func _test_collector_consumes_no_rng() -> void:

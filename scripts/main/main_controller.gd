@@ -16,6 +16,12 @@ const AffixRepositoryScript = preload("res://scripts/equipment/affix_repository.
 const EquipmentComparisonServiceScript = preload(
 	"res://scripts/equipment/equipment_comparison_service.gd"
 )
+const AutoSalvageServiceScript = preload(
+	"res://scripts/equipment/auto_salvage_service.gd"
+)
+const AutoSalvageSettingsScript = preload(
+	"res://scripts/equipment/auto_salvage_settings.gd"
+)
 const EquipmentGeneratorScript = preload(
 	"res://scripts/equipment/equipment_generator.gd"
 )
@@ -29,11 +35,17 @@ const EquipmentManagerScript = preload(
 const EquipmentRepositoryScript = preload(
 	"res://scripts/equipment/equipment_repository.gd"
 )
+const EquipmentSalvageServiceScript = preload(
+	"res://scripts/equipment/equipment_salvage_service.gd"
+)
 const EquipmentStatAggregatorScript = preload(
 	"res://scripts/equipment/equipment_stat_aggregator.gd"
 )
 const SlotEnhancementStateScript = preload(
 	"res://scripts/equipment/slot_enhancement_state.gd"
+)
+const SafeCommonAutoSalvagePolicyScript = preload(
+	"res://scripts/equipment/safe_common_auto_salvage_policy.gd"
 )
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
 const BattleRewardResolverScript = preload(
@@ -48,6 +60,9 @@ const CharacterProgressionServiceScript = preload(
 const ResourceWalletScript = preload("res://scripts/reward/resource_wallet.gd")
 const BreakthroughServiceScript = preload(
 	"res://scripts/cultivation/breakthrough_service.gd"
+)
+const FeatureUnlockResolverScript = preload(
+	"res://scripts/cultivation/feature_unlock_resolver.gd"
 )
 const ProgressionMathScript = preload("res://scripts/core/progression_math.gd")
 const LootGeneratorScript = preload("res://scripts/loot/loot_generator.gd")
@@ -137,6 +152,11 @@ var _equipment_generator
 var _equipment_inventory
 var _equipment_manager
 var _equipment_comparison_service
+var _auto_salvage_settings
+var _feature_unlock_resolver
+var _equipment_salvage_service
+var _safe_common_auto_salvage_policy
+var _auto_salvage_service
 var _session_rng
 var _resource_wallet
 var _progression_math
@@ -173,6 +193,7 @@ var _debug_toggle_button: Button
 var _runtime_operation_error: String = ""
 var _breakthrough_event_cursor: int = 0
 var _breakthrough_feedback_text: String = ""
+var _last_auto_salvage_feedback: Dictionary = {}
 
 
 func configure_for_testing(dependencies: Dictionary) -> bool:
@@ -423,6 +444,33 @@ func _initialize_runtime() -> bool:
 			"equipment_repository": _equipment_repository,
 		}
 	)
+	_auto_salvage_settings = AutoSalvageSettingsScript.new()
+	_feature_unlock_resolver = FeatureUnlockResolverScript.new(
+		_progression_config
+	)
+	_equipment_salvage_service = EquipmentSalvageServiceScript.new(
+		{
+			"inventory": _equipment_inventory,
+			"loadout": _equipment_loadout,
+			"wallet": _resource_wallet,
+			"equipment_repository": _equipment_repository,
+		}
+	)
+	_safe_common_auto_salvage_policy = SafeCommonAutoSalvagePolicyScript.new(
+		_equipment_repository
+	)
+	_auto_salvage_service = AutoSalvageServiceScript.new(
+		{
+			"settings": _auto_salvage_settings,
+			"feature_unlock_resolver": _feature_unlock_resolver,
+			"character_state": _character_state,
+			"inventory": _equipment_inventory,
+			"loadout": _equipment_loadout,
+			"equipment_repository": _equipment_repository,
+			"policy": _safe_common_auto_salvage_policy,
+			"salvage_service": _equipment_salvage_service,
+		}
+	)
 	_equipment_comparison_service = EquipmentComparisonServiceScript.new(
 		{
 			"character_state": _character_state,
@@ -503,6 +551,15 @@ func _initialize_from_overrides() -> bool:
 	_loot_inventory_collector = _dependency_overrides.get(
 		"loot_inventory_collector"
 	)
+	_auto_salvage_settings = _dependency_overrides.get("auto_salvage_settings")
+	_feature_unlock_resolver = _dependency_overrides.get("feature_unlock_resolver")
+	_equipment_salvage_service = _dependency_overrides.get(
+		"equipment_salvage_service"
+	)
+	_safe_common_auto_salvage_policy = _dependency_overrides.get(
+		"safe_common_auto_salvage_policy"
+	)
+	_auto_salvage_service = _dependency_overrides.get("auto_salvage_service")
 	_log_formatter = _dependency_overrides.get(
 		"log_formatter", CombatLogFormatterScript.new(_skills_config)
 	)
@@ -627,6 +684,30 @@ func _validate_runtime_dependencies() -> bool:
 	if provided_m3_06_dependency_count == m3_06_dependencies.size():
 		if not _validate_m3_06_runtime_dependencies():
 			return false
+	var m6_05_dependencies := [
+		_auto_salvage_settings,
+		_feature_unlock_resolver,
+		_equipment_salvage_service,
+		_safe_common_auto_salvage_policy,
+		_auto_salvage_service,
+	]
+	var provided_m6_05_dependency_count := 0
+	for dependency in m6_05_dependencies:
+		if dependency != null:
+			provided_m6_05_dependency_count += 1
+	var requires_m6_05_runtime := _dependency_overrides.is_empty()
+	if (
+		(requires_m6_05_runtime and provided_m6_05_dependency_count != m6_05_dependencies.size())
+		or (
+			provided_m6_05_dependency_count > 0
+			and provided_m6_05_dependency_count != m6_05_dependencies.size()
+		)
+	):
+		_initialization_error = "MainController M6-05 自动分解依赖必须完整提供"
+		return false
+	if provided_m6_05_dependency_count == m6_05_dependencies.size():
+		if not _validate_m6_05_runtime_dependencies():
+			return false
 	for method_name in [
 		"advance",
 		"start_auto_battle",
@@ -719,6 +800,49 @@ func _validate_m3_06_runtime_dependencies() -> bool:
 	return true
 
 
+func _validate_m6_05_runtime_dependencies() -> bool:
+	if not _has_m3_06_runtime() or _resource_wallet == null:
+		_initialization_error = "MainController M6-05 需要完整 Loot 与 ResourceWallet runtime"
+		return false
+	if (
+		not _object_has_method(_auto_salvage_settings, "is_valid")
+		or not bool(_auto_salvage_settings.call("is_valid"))
+		or not _object_has_method(_feature_unlock_resolver, "is_valid")
+		or not bool(_feature_unlock_resolver.call("is_valid"))
+		or not _object_has_method(_equipment_salvage_service, "salvage_one")
+		or not _object_has_method(_safe_common_auto_salvage_policy, "is_valid")
+		or not bool(_safe_common_auto_salvage_policy.call("is_valid"))
+		or not _object_has_method(
+			_loot_inventory_collector, "drain_pending_newly_collected"
+		)
+		or not _object_has_method(
+			_auto_salvage_service, "request_safe_common_enabled"
+		)
+		or not _object_has_method(
+			_auto_salvage_service, "process_newly_collected"
+		)
+		or not _object_has_method(
+			_auto_salvage_service, "uses_runtime_dependencies"
+		)
+		or not bool(
+			_auto_salvage_service.call(
+				"uses_runtime_dependencies",
+				_auto_salvage_settings,
+				_feature_unlock_resolver,
+				_character_state,
+				_equipment_inventory,
+				_equipment_loadout,
+				_equipment_repository,
+				_safe_common_auto_salvage_policy,
+				_equipment_salvage_service,
+			)
+		)
+	):
+		_initialization_error = "MainController M6-05 自动分解 runtime 无效"
+		return false
+	return true
+
+
 func _initialize_equipment_panel() -> bool:
 	if not _has_m3_06_runtime():
 		_equipment_button.disabled = true
@@ -767,9 +891,56 @@ func _process_loot_runtime() -> bool:
 		_loot_inventory_collector.call("drain_pending_errors"),
 		"Inventory collector error",
 	)
+	_process_auto_salvage_runtime()
 	if not error_messages.is_empty():
 		_record_runtime_error("\n".join(error_messages))
 	return succeeded and error_messages.is_empty()
+
+
+func _process_auto_salvage_runtime() -> void:
+	if not _has_m6_05_runtime():
+		return
+	var collections_value: Variant = _loot_inventory_collector.call(
+		"drain_pending_newly_collected"
+	)
+	if typeof(collections_value) != TYPE_ARRAY:
+		_record_runtime_error("自动分解 newly-collected handoff 无效")
+		return
+	for collection_value in collections_value as Array:
+		if typeof(collection_value) != TYPE_DICTIONARY:
+			_record_runtime_error("自动分解 newly-collected batch 无效")
+			continue
+		var collection: Dictionary = collection_value
+		var result = _auto_salvage_service.call(
+			"process_newly_collected", collection.get("instance_ids", [])
+		)
+		if not _object_has_method(result, "to_dictionary"):
+			_record_runtime_error("自动分解服务返回无效结果")
+			continue
+		_last_auto_salvage_feedback = result.call("to_dictionary")
+		_last_auto_salvage_feedback["source_session_event_sequence"] = int(
+			collection.get("source_session_event_sequence", 0)
+		)
+		_last_auto_salvage_feedback["battle_serial"] = int(
+			collection.get("battle_serial", 0)
+		)
+		_last_auto_salvage_feedback["stage_number"] = int(
+			collection.get("stage_number", 0)
+		)
+		if (
+			bool(_last_auto_salvage_feedback.get("technical_failure", false))
+			or bool(_last_auto_salvage_feedback.get("gameplay_rejection", false))
+		):
+			var error := String(
+				_last_auto_salvage_feedback.get("error", "auto_salvage_failed")
+			)
+			var diagnostic := String(
+				_last_auto_salvage_feedback.get("diagnostic", "")
+			)
+			_record_runtime_error(
+				"自动分解异常：%s%s"
+				% [error, " — " + diagnostic if not diagnostic.is_empty() else ""]
+			)
 
 
 func _append_runtime_errors(
@@ -823,6 +994,18 @@ func _has_m3_06_runtime() -> bool:
 		and _loot_generator != null
 		and _session_loot_bridge != null
 		and _loot_inventory_collector != null
+	)
+
+
+func _has_m6_05_runtime() -> bool:
+	return (
+		_has_m3_06_runtime()
+		and _resource_wallet != null
+		and _auto_salvage_settings != null
+		and _feature_unlock_resolver != null
+		and _equipment_salvage_service != null
+		and _safe_common_auto_salvage_policy != null
+		and _auto_salvage_service != null
 	)
 
 
