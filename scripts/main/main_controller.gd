@@ -1374,6 +1374,8 @@ func _observe_session_save_events() -> void:
 			"reward_settled",
 			"profession_changed",
 			"breakthrough_succeeded",
+			"farming_selection_changed",
+			"online_activity_mode_changed",
 		]:
 			long_term_state_changed = true
 	if long_term_state_changed:

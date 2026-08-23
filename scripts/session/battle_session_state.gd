@@ -29,6 +29,7 @@ var last_battle_seed: int = 0
 var start_attempt_serial: int = 0
 var last_start_attempt_seed: int = 0
 var pending_challenge_stage: int = 0
+var pending_route: Dictionary = {}
 var pending_breakthrough: Dictionary = {}
 var last_combat_result: Dictionary = {}
 var last_reward_settlement: Dictionary = {}
@@ -151,6 +152,7 @@ func restore_save_rollback_snapshot(snapshot: Dictionary) -> bool:
 		"start_attempt_serial",
 		"last_start_attempt_seed",
 		"pending_challenge_stage",
+		"pending_route",
 		"pending_breakthrough",
 		"last_combat_result",
 		"last_reward_settlement",
@@ -179,6 +181,7 @@ func restore_save_rollback_snapshot(snapshot: Dictionary) -> bool:
 	start_attempt_serial = int(state["start_attempt_serial"])
 	last_start_attempt_seed = int(state["last_start_attempt_seed"])
 	pending_challenge_stage = int(state["pending_challenge_stage"])
+	pending_route = (state["pending_route"] as Dictionary).duplicate(true)
 	pending_breakthrough = (state["pending_breakthrough"] as Dictionary).duplicate(true)
 	last_combat_result = (state["last_combat_result"] as Dictionary).duplicate(true)
 	last_reward_settlement = (
@@ -218,6 +221,7 @@ func to_dictionary() -> Dictionary:
 		"start_attempt_serial": start_attempt_serial,
 		"last_start_attempt_seed": last_start_attempt_seed,
 		"pending_challenge_stage": pending_challenge_stage,
+		"pending_route": pending_route.duplicate(true),
 		"pending_breakthrough": pending_breakthrough.duplicate(true),
 		"last_combat_result": last_combat_result.duplicate(true),
 		"last_reward_settlement": last_reward_settlement.duplicate(true),
@@ -241,6 +245,7 @@ func _reset_runtime_for_save_restore() -> void:
 	start_attempt_serial = 0
 	last_start_attempt_seed = 0
 	pending_challenge_stage = 0
+	pending_route.clear()
 	pending_breakthrough.clear()
 	last_combat_result.clear()
 	last_reward_settlement.clear()

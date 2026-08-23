@@ -12,7 +12,7 @@
 
 **跟踪：GitHub Issue #9 `M8: 挂机控制与办公模式闭环`**
 
-**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02 Not Started**
+**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Implementation Complete / Review Pending；M8-02B Not Started**
 
 ---
 
@@ -768,6 +768,9 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ### M8-02 — Session Farming Routing + Boss Fallback Compatibility
 
+- **M8-02A Implementation Complete / Review Pending；M8-02B Not Started**；
+- M8-02A 已完成 0-RNG selection / go farming / continue progression 请求入口、runtime-only pending route、最后合法 intent 覆盖、continue challenge return context 捕获与长期 change events；
+- M8-02A 未应用 next-encounter route，未实现 challenge failure restore、Boss fallback / retry precedence 或 large-delta 完整处理；
 - Normal-only farming validation；
 - next-encounter pending routing；
 - progression ↔ farming；
@@ -851,4 +854,4 @@ M8-01 的文档门槛已由 M8-00 完成：
 4. pending breakthrough / farming / progression routing boundary 顺序冻结；
 5. 架构 Review 通过。
 
-当前执行状态为：**M8-01 Completed / Approved**。M8-01 Code Review 已 Approved，Issue #9 的 M8-01 checkbox 已勾选且 Issue 保持 Open；本次工作在状态收口后停止，**M8-02 Not Started**。
+当前执行状态为：**M8-02A Implementation Complete / Review Pending**。Issue #9 保持 Open，M8-02 checkbox 不勾选；本次工作在 M8-02A 停止，**M8-02B Not Started**。

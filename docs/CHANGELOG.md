@@ -4,6 +4,17 @@
 
 ## M8 v0.1.0 — 2026-08-23
 
+### M8-02A Farming Routing Request Contract — Implementation Complete / Review Pending
+
+- `BattleSessionController` 新增 `request_farming_selection()`、`request_go_farming()` 与 `request_continue_progression()`；selection 0 表示自动，正数严格复用已通关 Normal validation，Elite / Boss / 未通关 / 不存在 Stage 均为 gameplay rejection。
+- `BattleSessionState` 新增 runtime-only `pending_route`。只保留最后一次合法显式 route；selection change 仅在当前已为 farming mode 时登记新的 farming target，单独改 selection 不会把 progression mode 切成 farming。
+- pending route 精确保存 route kind、target Stage 与 continue progression 请求前捕获的 resolved farming return Stage；M8-02A 只捕获上下文，不应用 next-encounter route，也未实现 challenge failure restore 或 Boss fallback precedence。
+- 合法 selection / activity mode 改变分别产生 `farming_selection_changed` / `online_activity_mode_changed` 长期事件，Main 既有 deferred Save observer 可识别；rejection、no-op 与纯 runtime route 不产生长期 dirty change。
+- 所有请求均不调用 pre-flight、不分配 Session seed、不创建 CombatEngine、不改变 battle serial、active CombatState 或 encounter metadata；pending route 不进入 progression snapshot / Save v2，Load 后清空。
+- 未修改 Save v2 schema、OfflineService、UI scene、Office / FPS / static presentation；M8-02B Not Started，M8-02 整体未标记 Completed，Issue #9 保持 Open 且 M8-02 checkbox 不勾选。
+- D-024 验证：M8-02A targeted 1 suite / 137 assertions / 0 failures；Session routing / Boss fallback / determinism 4 suites / 2142 assertions / 0 failures；M8-01 Save targeted 4 suites / 149 assertions / 0 failures；合计 9 suites / 2428 assertions / 0 failures。未运行全量 regression。
+- 当前状态：**M8-02A Implementation Complete / Review Pending**；**M8-02B Not Started**。
+
 ### M8-01 Farming / Progression State Contract + Save v2 — Completed / Approved
 
 - `BattleSessionState` 新增长期 `selected_farming_stage_number` / `online_activity_mode`；正式 progression snapshot 移除 `current_stage_number`，Load 通过长期事实重建全新安全 runtime Stage。

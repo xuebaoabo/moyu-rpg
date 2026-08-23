@@ -101,8 +101,9 @@
 - M8 正式规格基线 checkpoint：`1cbf9237a237cb785f1ead83ecd4b232c041c82c`
 - M8-00 Truth Source Sync + Architecture Review：Completed / Approved
 - M8-01：Completed / Approved
-- M8-02～M8-07：Not Started
-- 当前项目状态：**M0～M7 Completed / Approved / merged；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02 Not Started**
+- M8-02A：Implementation Complete / Review Pending
+- M8-02B、M8-03～M8-07：Not Started
+- 当前项目状态：**M0～M7 Completed / Approved / merged；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Implementation Complete / Review Pending；M8-02B Not Started**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -125,7 +126,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M7 已完成 / Approved / merged。M8 Design Review、M8-00 Architecture Review 与 M8-01 Code Review 均已 Approved；M8-01 Completed / Approved，M8-02 Not Started；M7 Offline settlement 规则继续冻结。
+M2 已冻结，M3～M7 已完成 / Approved / merged。M8 Design Review、M8-00 Architecture Review 与 M8-01 Code Review 均已 Approved；M8-02A Implementation Complete / Review Pending，M8-02B Not Started；M7 Offline settlement 规则继续冻结。
 
 ## 4. 目录约定
 
@@ -424,8 +425,9 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M8 Tracking：GitHub Issue #9 Open
 - M8-00 Truth Source Sync + Architecture Review：**Completed / Approved**
 - M8-01：**Completed / Approved**
-- M8-02～M8-07：**Not Started**
-- 当前停在 M8-01 状态收口；Issue #9 的 M8-01 已勾选，Issue 保持 Open；M8-02 Not Started。
+- M8-02A：**Implementation Complete / Review Pending**
+- M8-02B、M8-03～M8-07：**Not Started**
+- 当前停在 M8-02A Code Review 前；Issue #9 保持 Open，M8-02 checkbox 不勾选；M8-02B Not Started。
 
 ## 13. 每次代码改动前
 
@@ -496,7 +498,7 @@ BattleSessionController、encounter boundary、Reward settlement timing、Combat
 - 不让 M8 routing 绕过 pending breakthrough、target pre-flight 或 seed allocation 边界。
 - 不建设超出 M8 需要的通用 Save migration framework，也不在 migration / restore 完成前写盘。
 - 不把 Office / FPS / static presentation 写入 gameplay Save 或用于改变 simulation timestep / RNG。
-- M8-02 正式任务开始前不得提前实现 M8-02～M8-07 范围。
+- M8-02A Review Approved 前不得开始 M8-02B，也不得提前实现 M8-03～M8-07 范围。
 - 不未经文档批准重写核心公式。
 - 不添加体力、签到、充值战力等项目红线设计。
 - 不为了测试压缩正式长期成长曲线。

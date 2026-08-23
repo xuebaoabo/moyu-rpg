@@ -6,6 +6,9 @@ const CombatEngineScript = preload("res://scripts/combat/combat_engine.gd")
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
 const StatCalculatorScript = preload("res://scripts/character/stat_calculator.gd")
 const BattleSessionStateScript = preload("res://scripts/session/battle_session_state.gd")
+const FarmingStageResolverScript = preload(
+	"res://scripts/session/farming_stage_resolver.gd"
+)
 const BattleRewardSettlementServiceScript = preload(
 	"res://scripts/reward/battle_reward_settlement_service.gd"
 )
@@ -36,6 +39,22 @@ const REASON_INVALID_BREAKTHROUGH_DEPENDENCY := (
 	"invalid_breakthrough_dependency"
 )
 const REASON_BREAKTHROUGH_FAILED := "breakthrough_transaction_failed"
+
+const ROUTE_KIND_FARMING := "farming"
+const ROUTE_KIND_PROGRESSION := "progression"
+
+const REQUEST_STATUS_ACCEPTED := "accepted"
+const REQUEST_STATUS_NO_OP := "no_op"
+const REQUEST_STATUS_GAMEPLAY_REJECTION := "gameplay_rejection"
+const REQUEST_STATUS_TECHNICAL_FAILURE := "technical_failure"
+
+const REQUEST_ERROR_INVALID_FARMING_SELECTION := "invalid_farming_selection"
+const REQUEST_ERROR_NO_FARMING_STAGE := "no_farming_stage"
+const REQUEST_ERROR_PROGRESSION_COMPLETE := "progression_complete"
+const REQUEST_ERROR_PROGRESSION_TARGET_UNAVAILABLE := (
+	"progression_target_unavailable"
+)
+const REQUEST_ERROR_INVALID_PROGRESSION_STATE := "invalid_progression_state"
 
 const ENEMY_TYPE_NORMAL := "normal"
 const ENEMY_TYPE_ELITE := "elite"
@@ -501,6 +520,275 @@ func request_profession_change(profession_id: String) -> bool:
 		},
 	)
 	return true
+
+
+func request_farming_selection(stage_number: int) -> Dictionary:
+	if _state.phase == BattleSessionStateScript.PHASE_TECHNICAL_STOP:
+		return _routing_request_response(
+			REQUEST_STATUS_TECHNICAL_FAILURE,
+			_state.technical_stop_reason,
+		)
+	if stage_number < 0:
+		return _routing_request_response(
+			REQUEST_STATUS_GAMEPLAY_REJECTION,
+			REQUEST_ERROR_INVALID_FARMING_SELECTION,
+		)
+
+	var candidate_progression := _state.progression_snapshot()
+	candidate_progression["selected_farming_stage_number"] = stage_number
+	var resolver = FarmingStageResolverScript.new()
+	var resolved: Dictionary = resolver.resolve(
+		candidate_progression, _stage_repository
+	)
+	if not bool(resolved.get("success", false)):
+		var status := REQUEST_STATUS_TECHNICAL_FAILURE
+		if String(resolved.get("error", "")) == FarmingStageResolverScript.ERROR_INVALID_STAGE:
+			status = REQUEST_STATUS_GAMEPLAY_REJECTION
+		return _routing_request_response(
+			status,
+			REQUEST_ERROR_INVALID_FARMING_SELECTION,
+		)
+	if int(_state.selected_farming_stage_number) == stage_number:
+		return _routing_request_response(REQUEST_STATUS_NO_OP)
+	if (
+		_state.online_activity_mode == FarmingStageResolverScript.MODE_FARMING
+		and not bool(resolved.get("has_stage", false))
+	):
+		return _routing_request_response(
+			REQUEST_STATUS_TECHNICAL_FAILURE,
+			REQUEST_ERROR_INVALID_PROGRESSION_STATE,
+		)
+
+	var previous_stage_number := int(_state.selected_farming_stage_number)
+	_state.selected_farming_stage_number = stage_number
+	_state.append_event(
+		"farming_selection_changed",
+		{
+			"previous_stage_number": previous_stage_number,
+			"selected_stage_number": stage_number,
+			"resolved_stage_number": int(resolved.get("stage_number", 0)),
+			"source": String(resolved.get("source", "")),
+			"applies_next_encounter": true,
+			"current_battle_unchanged": has_active_battle(),
+		},
+	)
+	var pending_route_changed := false
+	if _state.online_activity_mode == FarmingStageResolverScript.MODE_FARMING:
+		pending_route_changed = _replace_pending_route(
+			ROUTE_KIND_FARMING,
+			int(resolved["stage_number"]),
+			"farming_selection",
+		)
+	return _routing_request_response(
+		REQUEST_STATUS_ACCEPTED,
+		"",
+		true,
+		pending_route_changed,
+	)
+
+
+func request_go_farming() -> Dictionary:
+	if _state.phase == BattleSessionStateScript.PHASE_TECHNICAL_STOP:
+		return _routing_request_response(
+			REQUEST_STATUS_TECHNICAL_FAILURE,
+			_state.technical_stop_reason,
+		)
+	var resolver = FarmingStageResolverScript.new()
+	var resolved: Dictionary = resolver.resolve(
+		_state.progression_snapshot(), _stage_repository
+	)
+	if not bool(resolved.get("success", false)):
+		return _routing_request_response(
+			REQUEST_STATUS_TECHNICAL_FAILURE,
+			REQUEST_ERROR_INVALID_PROGRESSION_STATE,
+		)
+	if not bool(resolved.get("has_stage", false)):
+		return _routing_request_response(
+			REQUEST_STATUS_GAMEPLAY_REJECTION,
+			REQUEST_ERROR_NO_FARMING_STAGE,
+		)
+
+	var target_stage_number := int(resolved["stage_number"])
+	var desired_route := _pending_route_value(
+		ROUTE_KIND_FARMING, target_stage_number
+	)
+	var mode_changed: bool = (
+		_state.online_activity_mode != FarmingStageResolverScript.MODE_FARMING
+	)
+	if not mode_changed and _state.pending_route == desired_route:
+		return _routing_request_response(REQUEST_STATUS_NO_OP)
+	if mode_changed:
+		_change_online_activity_mode(
+			FarmingStageResolverScript.MODE_FARMING,
+			"go_farming",
+		)
+	var pending_route_changed := _replace_pending_route(
+		ROUTE_KIND_FARMING,
+		target_stage_number,
+		"go_farming",
+	)
+	return _routing_request_response(
+		REQUEST_STATUS_ACCEPTED,
+		"",
+		mode_changed,
+		pending_route_changed,
+	)
+
+
+func request_continue_progression() -> Dictionary:
+	if _state.phase == BattleSessionStateScript.PHASE_TECHNICAL_STOP:
+		return _routing_request_response(
+			REQUEST_STATUS_TECHNICAL_FAILURE,
+			_state.technical_stop_reason,
+		)
+	if _state.progression_complete:
+		return _routing_request_response(
+			REQUEST_STATUS_GAMEPLAY_REJECTION,
+			REQUEST_ERROR_PROGRESSION_COMPLETE,
+		)
+	var target_stage_number := int(_state.highest_cleared_stage) + 1
+	var target_stage := _get_stage(target_stage_number)
+	if not _valid_stage(target_stage, target_stage_number):
+		return _routing_request_response(
+			REQUEST_STATUS_GAMEPLAY_REJECTION,
+			REQUEST_ERROR_PROGRESSION_TARGET_UNAVAILABLE,
+		)
+	if (
+		_state.online_activity_mode == FarmingStageResolverScript.MODE_PROGRESSION
+		and String(_state.pending_route.get("kind", ""))
+		== ROUTE_KIND_PROGRESSION
+		and int(_state.pending_route.get("target_stage_number", 0))
+		== target_stage_number
+	):
+		return _routing_request_response(REQUEST_STATUS_NO_OP)
+
+	var return_farming_stage_number := 0
+	if _state.online_activity_mode == FarmingStageResolverScript.MODE_FARMING:
+		var resolver = FarmingStageResolverScript.new()
+		var resolved_farming: Dictionary = resolver.resolve(
+			_state.progression_snapshot(), _stage_repository
+		)
+		if (
+			not bool(resolved_farming.get("success", false))
+			or not bool(resolved_farming.get("has_stage", false))
+		):
+			return _routing_request_response(
+				REQUEST_STATUS_TECHNICAL_FAILURE,
+				REQUEST_ERROR_INVALID_PROGRESSION_STATE,
+			)
+		return_farming_stage_number = int(resolved_farming["stage_number"])
+
+	var desired_route := _pending_route_value(
+		ROUTE_KIND_PROGRESSION,
+		target_stage_number,
+		return_farming_stage_number,
+	)
+	var mode_changed: bool = (
+		_state.online_activity_mode != FarmingStageResolverScript.MODE_PROGRESSION
+	)
+	if not mode_changed and _state.pending_route == desired_route:
+		return _routing_request_response(REQUEST_STATUS_NO_OP)
+	if mode_changed:
+		_change_online_activity_mode(
+			FarmingStageResolverScript.MODE_PROGRESSION,
+			"continue_progression",
+		)
+	var pending_route_changed := _replace_pending_route(
+		ROUTE_KIND_PROGRESSION,
+		target_stage_number,
+		"continue_progression",
+		return_farming_stage_number,
+	)
+	return _routing_request_response(
+		REQUEST_STATUS_ACCEPTED,
+		"",
+		mode_changed,
+		pending_route_changed,
+	)
+
+
+func _change_online_activity_mode(next_mode: String, source: String) -> void:
+	var previous_mode := String(_state.online_activity_mode)
+	if previous_mode == next_mode:
+		return
+	_state.online_activity_mode = next_mode
+	_state.append_event(
+		"online_activity_mode_changed",
+		{
+			"previous_mode": previous_mode,
+			"online_activity_mode": next_mode,
+			"source": source,
+			"applies_next_encounter": true,
+			"current_battle_unchanged": has_active_battle(),
+		},
+	)
+
+
+func _replace_pending_route(
+	route_kind: String,
+	target_stage_number: int,
+	source: String,
+	return_farming_stage_number: int = 0
+) -> bool:
+	var next_route := _pending_route_value(
+		route_kind,
+		target_stage_number,
+		return_farming_stage_number,
+	)
+	if _state.pending_route == next_route:
+		return false
+	var previous_route: Dictionary = _state.pending_route.duplicate(true)
+	_state.pending_route = next_route
+	_state.append_event(
+		"route_requested",
+		{
+			"route_kind": route_kind,
+			"target_stage_number": target_stage_number,
+			"return_farming_stage_number": int(
+				next_route["return_farming_stage_number"]
+			),
+			"source": source,
+			"previous_route": previous_route,
+			"applies_next_encounter": true,
+			"current_battle_unchanged": has_active_battle(),
+		},
+	)
+	return true
+
+
+static func _pending_route_value(
+	route_kind: String,
+	target_stage_number: int,
+	return_farming_stage_number: int = 0
+) -> Dictionary:
+	return {
+		"kind": route_kind,
+		"target_stage_number": target_stage_number,
+		"return_farming_stage_number": return_farming_stage_number,
+	}
+
+
+func _routing_request_response(
+	status: String,
+	error: String = "",
+	long_term_changed: bool = false,
+	pending_route_changed: bool = false
+) -> Dictionary:
+	return {
+		"status": status,
+		"accepted": status in [REQUEST_STATUS_ACCEPTED, REQUEST_STATUS_NO_OP],
+		"gameplay_rejection": status == REQUEST_STATUS_GAMEPLAY_REJECTION,
+		"technical_failure": status == REQUEST_STATUS_TECHNICAL_FAILURE,
+		"idempotent": status == REQUEST_STATUS_NO_OP,
+		"error": error,
+		"long_term_changed": long_term_changed,
+		"pending_route_changed": pending_route_changed,
+		"selected_farming_stage_number": int(
+			_state.selected_farming_stage_number
+		),
+		"online_activity_mode": String(_state.online_activity_mode),
+		"pending_route": _state.pending_route.duplicate(true),
+	}
 
 
 func continue_challenge() -> bool:
