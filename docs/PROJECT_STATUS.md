@@ -4,7 +4,7 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M6 — 装备精华、分解与槽位强化闭环
-- 状态：M6 implementation in progress；M6-01、M6-02 Code Review Approved / merged
+- 状态：M6 implementation in progress；M6-01、M6-02、M6-03 Code Review Approved / merged
 - 正式规格：`docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
 - 品质视觉补充规格：`docs/M6_RARITY_VISUAL_ADDENDUM_V0.1.0.md`
 - GitHub Issue：#7 `M6: 装备精华、分解与槽位强化闭环` — Open
@@ -18,6 +18,8 @@
 - M6-02 主实现 checkpoint：`da99820a80e13e49b5bcebffca21c0f81e474c6a`
 - M6-02 Review 修复 checkpoint：`3e624dc758eb2040a33c1074fa2138338b1a3449`
 - M6-02 风险匹配验证：10 suites / 2043 assertions / 0 failures；Review 修复复跑 4 suites / 410 assertions / 0 failures
+- M6-03 checkpoint：`8f8fe69f1f42d3980d408018074f651991b04716`
+- M6-03 风险匹配验证：5 suites / 364 assertions / 0 failures
 - M6 正式最低 acceptance：基础规格 50 项 + rarity visual addendum 验证要求
 
 ## 已完成里程碑
@@ -28,7 +30,7 @@
 - M3：Completed / Approved / merged
 - M4：Completed / Approved / merged
 - M5：Completed / Approved / merged
-- M6：implementation in progress；M6-01、M6-02 Code Review Approved / merged；当前进入 M6-03
+- M6：implementation in progress；M6-01、M6-02、M6-03 Code Review Approved / merged；当前进入 M6-04
 
 ### M4 最终完成状态
 
@@ -156,8 +158,15 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
   - Review 补强 ordered Inventory 与 id lookup 双结构一致性，避免 stale lookup 部分提交被误判为 success。
   - 主实现风险匹配回归：10 suites / 2043 assertions / 0 failures；Review 修复：4 suites / 410 assertions / 0 failures。
   - 未提前实现 M6-03～M6-06。
-- M6-03 — Slot Enhancement Transaction：**当前下一阶段**
-- M6-04 — Stats / Comparison / Encounter Integration：未开始
+- M6-03 — Slot Enhancement Transaction：**Code Review Approved / merged**
+  - checkpoint：`8f8fe69f1f42d3980d408018074f651991b04716`
+  - `SlotEnhancementMath`、`SlotEnhancementEvaluation`、`SlotEnhancementResult`、`SlotEnhancementService` 已建立。
+  - Feature gate 复用 `FeatureUnlockResolver` + `CharacterState.global_layer`；不读取 legacy enhancement placeholder。
+  - Gold + Equipment Essence 使用一次 Wallet atomic delta，并与 `SlotEnhancementState` 进行完整 preflight / commit / final validation / rollback。
+  - 允许空槽强化；+0～+50、成本 / multiplier、资源不足、cap、failure injection、0 RNG 均有定向验证。
+  - 风险匹配回归：5 suites / 364 assertions / 0 failures；`git diff --check` PASS。
+  - 未提前实现 M6-04～M6-06。
+- M6-04 — Stats / Comparison / Encounter Integration：**当前下一阶段**
 - M6-05 — Safe Auto Salvage V1：未开始
 - M6-06 — Main UI + Debug：未开始
 - M6-07 — Finalization：未开始
@@ -166,9 +175,9 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
 
 ## 当前下一步
 
-M6-01、M6-02 已 Code Review Approved / merged。当前进入 **M6-03 — Slot Enhancement Transaction**。
+M6-01、M6-02、M6-03 已 Code Review Approved / merged。当前进入 **M6-04 — Stats / Comparison / Encounter Integration**。
 
-M6-03 只实现槽位强化 evaluation / cost / blockers、Feature Unlock gate，以及 `ResourceWallet Gold + Equipment Essence + SlotEnhancementState` 的原子 transaction / rollback；允许空槽强化，+50 cap，100% 成功，0 RNG。完成实现、风险匹配测试与 Code Review 后再进入 M6-04，不提前接入属性聚合、Comparison、next encounter、Auto Salvage pipeline 或 UI。
+M6-04 只接入 `SlotEnhancementState` 到正式 EquipmentStatAggregator、EquipmentComparisonService 与 encounter preflight：强化倍率仅作用于 Equipment main_stats，ordinary affix 保持原语义；active battle 的 CombatState 快照不被强化反向修改，下一 encounter 重新读取最新强化状态。完成风险匹配的属性、Comparison、Session snapshot、FPS / large-delta 回归与 Code Review 后再进入 M6-05，不提前实现 Auto Salvage pipeline 或 M6 Main UI。
 
 ## 验证策略
 
