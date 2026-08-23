@@ -4,7 +4,7 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M6 — 装备精华、分解与槽位强化闭环
-- 状态：M6 implementation in progress；M6-01、M6-02、M6-03 Code Review Approved / merged；M6-04 implementation complete / awaiting Code Review
+- 状态：M6 implementation in progress；M6-01、M6-02、M6-03、M6-04 Code Review Approved / merged
 - 正式规格：`docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
 - 品质视觉补充规格：`docs/M6_RARITY_VISUAL_ADDENDUM_V0.1.0.md`
 - GitHub Issue：#7 `M6: 装备精华、分解与槽位强化闭环` — Open
@@ -20,6 +20,8 @@
 - M6-02 风险匹配验证：10 suites / 2043 assertions / 0 failures；Review 修复复跑 4 suites / 410 assertions / 0 failures
 - M6-03 checkpoint：`8f8fe69f1f42d3980d408018074f651991b04716`
 - M6-03 风险匹配验证：5 suites / 364 assertions / 0 failures
+- M6-04 checkpoint：`32c75bb3ca3de965e3d051f7054285aafb6f8ebd`
+- M6-04 风险匹配验证：16 suites / 3511 assertions / 0 failures；10 / 30 / 60 FPS、same-seed、large-delta、M4 Reward / M5 Breakthrough Session 与 Main initialization PASS
 - M6 正式最低 acceptance：基础规格 50 项 + rarity visual addendum 验证要求
 
 ## 已完成里程碑
@@ -30,7 +32,7 @@
 - M3：Completed / Approved / merged
 - M4：Completed / Approved / merged
 - M5：Completed / Approved / merged
-- M6：implementation in progress；M6-01、M6-02、M6-03 Code Review Approved / merged；M6-04 implementation complete / awaiting Code Review
+- M6：implementation in progress；M6-01、M6-02、M6-03、M6-04 Code Review Approved / merged；当前进入 M6-05
 
 ### M4 最终完成状态
 
@@ -166,14 +168,16 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
   - 允许空槽强化；+0～+50、成本 / multiplier、资源不足、cap、failure injection、0 RNG 均有定向验证。
   - 风险匹配回归：5 suites / 364 assertions / 0 failures；`git diff --check` PASS。
   - 未提前实现 M6-04～M6-06。
-- M6-04 — Stats / Comparison / Encounter Integration：**implementation complete / awaiting Code Review**
+- M6-04 — Stats / Comparison / Encounter Integration：**Code Review Approved / merged**
+  - checkpoint：`32c75bb3ca3de965e3d051f7054285aafb6f8ebd`
   - `EquipmentStatAggregator` 已通过正式 `SlotEnhancementMath` 对各 slot 的 Equipment main_stats 应用倍率；ordinary Affix 保持 M3 语义。
   - EquipmentComparisonService current / detached preview 与 BattleSessionController encounter preflight 共用同一 production `SlotEnhancementState`。
+  - MainController 持有唯一 production `SlotEnhancementState` 并共享给 Aggregator / Comparison / Session。
   - active battle 强化不修改当前 CombatState / CombatEngine / result / events；下一 encounter 重新读取最新长期强化状态。
   - enhancement state 缺失、缺槽、越界或共享状态不一致时在 seed 分配前按 invalid equipment preflight 失败。
   - 风险匹配回归：16 suites / 3511 assertions / 0 failures；10 / 30 / 60 FPS、same-seed、large-delta、M4 Reward / M5 Breakthrough Session 与 Main initialization PASS。
-  - 未提前实现 M6-05～M6-06。
-- M6-05 — Safe Auto Salvage V1：未开始
+  - Code Review 未发现阻塞问题；未提前实现 M6-05～M6-06。
+- M6-05 — Safe Auto Salvage V1：**当前下一阶段**
 - M6-06 — Main UI + Debug：未开始
 - M6-07 — Finalization：未开始
 
@@ -181,9 +185,9 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
 
 ## 当前下一步
 
-M6-01、M6-02、M6-03 已 Code Review Approved / merged。**M6-04 — Stats / Comparison / Encounter Integration** 已完成实现与风险匹配验证，当前等待 Code Review。
+M6-01、M6-02、M6-03、M6-04 已 Code Review Approved / merged。当前进入 **M6-05 — Safe Auto Salvage V1**。
 
-M6-04 Code Review Approved 后才进入 M6-05 Safe Auto Salvage V1；当前不提前实现 Auto Salvage pipeline 或 M6 Main UI。
+M6-05 只实现 safe Common dominance policy、只处理本次新掉落、Feature Unlock + AutoSalvageSettings gate、正式 EquipmentSalvageService 复用、失败保留装备，以及 Loot RNG isolation；完成实现、风险匹配测试与 Code Review 后再进入 M6-06，不提前实现 M6 Main UI / Debug。
 
 ## 验证策略
 
