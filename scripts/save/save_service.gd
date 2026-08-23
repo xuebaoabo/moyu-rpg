@@ -16,6 +16,13 @@ const RealmLayerResolverScript = preload(
 )
 const SaveCodecScript = preload("res://scripts/save/save_codec.gd")
 const SaveV1ValidatorScript = preload("res://scripts/save/save_v1_validator.gd")
+const SaveV1ToV2MigratorScript = preload(
+	"res://scripts/save/save_v1_to_v2_migrator.gd"
+)
+const SaveV2ValidatorScript = preload("res://scripts/save/save_v2_validator.gd")
+const FarmingStageResolverScript = preload(
+	"res://scripts/session/farming_stage_resolver.gd"
+)
 
 const DEFAULT_SAVE_PATH := "user://save.json"
 const DEFAULT_BACKUP_PATH := "user://save.bak"
@@ -40,8 +47,11 @@ var _backup_path: String = DEFAULT_BACKUP_PATH
 var _temporary_path: String = DEFAULT_TEMPORARY_PATH
 var _backup_temporary_path: String = DEFAULT_BACKUP_PATH + ".tmp"
 var _codec
-var _validator
+var _v2_validator
+var _v1_to_v2_migrator
+var _farming_stage_resolver
 var _realm_layer_resolver
+var _stage_repository
 
 
 func _init(dependencies: Dictionary = {}) -> void:
@@ -54,7 +64,10 @@ func _init(dependencies: Dictionary = {}) -> void:
 		dependencies.get("backup_temporary_path", _backup_path + ".tmp")
 	)
 	_codec = SaveCodecScript.new()
-	_validator = SaveV1ValidatorScript.new(dependencies)
+	_v2_validator = SaveV2ValidatorScript.new(dependencies)
+	_v1_to_v2_migrator = SaveV1ToV2MigratorScript.new(dependencies)
+	_farming_stage_resolver = FarmingStageResolverScript.new()
+	_stage_repository = dependencies.get("stage_repository")
 	_realm_layer_resolver = RealmLayerResolverScript.new(
 		_dictionary_copy(dependencies.get("progression_config"))
 	)
@@ -73,7 +86,7 @@ func build_save_data(runtime: Dictionary, saved_at_unix: int) -> Dictionary:
 	var auto_salvage_settings = runtime["auto_salvage_settings"]
 	var equipment_instance_serial = runtime["equipment_instance_serial"]
 
-	var profession_ids: Array[String] = _validator.get_profession_ids()
+	var profession_ids: Array[String] = _v2_validator.get_profession_ids()
 	var character_snapshot_value: Variant = character_state.call(
 		"save_snapshot", profession_ids
 	)
@@ -144,7 +157,7 @@ func build_save_data(runtime: Dictionary, saved_at_unix: int) -> Dictionary:
 		loadout_snapshot[slot_id] = String(item.instance_id)
 
 	var document := {
-		"save_version": SaveV1ValidatorScript.SAVE_VERSION,
+		"save_version": SaveV2ValidatorScript.SAVE_VERSION,
 		"saved_at_unix": saved_at_unix,
 		"character": (character_snapshot_value as Dictionary).duplicate(true),
 		"progression": (progression_snapshot_value as Dictionary).duplicate(true),
@@ -162,11 +175,11 @@ func build_save_data(runtime: Dictionary, saved_at_unix: int) -> Dictionary:
 			settings_snapshot_value as Dictionary
 		).duplicate(true),
 	}
-	return _validator.validate_and_normalize(document)
+	return _v2_validator.validate_and_normalize(document)
 
 
 func encode_data(document: Variant) -> Dictionary:
-	var validation: Dictionary = _validator.validate_and_normalize(document)
+	var validation: Dictionary = _v2_validator.validate_and_normalize(document)
 	if not bool(validation.get("success", false)):
 		return validation
 	return _codec.encode(validation["data"])
@@ -176,7 +189,7 @@ func decode_and_validate(json_text: String) -> Dictionary:
 	var decoded: Dictionary = _codec.decode(json_text)
 	if not bool(decoded.get("success", false)):
 		return decoded
-	return _validator.validate_and_normalize(decoded["data"])
+	return _validate_and_normalize_document(decoded["data"])
 
 
 func save_runtime(runtime: Dictionary, saved_at_unix: int = -1) -> Dictionary:
@@ -292,7 +305,7 @@ func load_data() -> Dictionary:
 
 
 func restore_data(document: Variant, runtime: Dictionary) -> Dictionary:
-	var validation: Dictionary = _validator.validate_and_normalize(document)
+	var validation: Dictionary = _validate_and_normalize_document(document)
 	if not bool(validation.get("success", false)):
 		return validation
 	var runtime_error := _runtime_error(runtime, true)
@@ -326,7 +339,7 @@ func restore_data(document: Variant, runtime: Dictionary) -> Dictionary:
 			"success": false,
 			"status": STATUS_FAILED,
 			"error": ERROR_COMMIT_MISMATCH if rollback_succeeded else ERROR_ROLLBACK_FAILED,
-			"message": "Restored runtime does not match the validated Save v1 document",
+			"message": "Restored runtime does not match the normalized Save v2 document",
 			"rollback_succeeded": rollback_succeeded,
 		}
 	return {
@@ -339,6 +352,17 @@ func restore_data(document: Variant, runtime: Dictionary) -> Dictionary:
 
 
 func _build_restore_plan(normalized: Dictionary) -> Dictionary:
+	var progression: Dictionary = normalized["progression"]
+	var runtime_stage_result: Dictionary = (
+		_farming_stage_resolver.resolve_runtime_stage(
+			progression, _stage_repository
+		)
+	)
+	if not bool(runtime_stage_result.get("success", false)):
+		return _failure(
+			ERROR_RESTORE_FAILED,
+			String(runtime_stage_result.get("message", "Invalid progression restore target")),
+		)
 	var equipment: Dictionary = normalized["equipment"]
 	var instances_by_id: Dictionary = {}
 	for instance_value in equipment["instances"] as Array:
@@ -373,7 +397,8 @@ func _build_restore_plan(normalized: Dictionary) -> Dictionary:
 		{
 			"character": (normalized["character"] as Dictionary).duplicate(true),
 			"realm_mapping": realm_mapping,
-			"progression": (normalized["progression"] as Dictionary).duplicate(true),
+			"progression": progression.duplicate(true),
+			"runtime_stage_number": int(runtime_stage_result["stage_number"]),
 			"wallet": (normalized["wallet"] as Dictionary).duplicate(true),
 			"inventory_items": inventory_items,
 			"loadout_items": loadout_items,
@@ -391,12 +416,12 @@ func _build_restore_plan(normalized: Dictionary) -> Dictionary:
 
 
 func _snapshot_runtime_for_rollback(runtime: Dictionary) -> Dictionary:
-	var profession_ids: Array[String] = _validator.get_profession_ids()
+	var profession_ids: Array[String] = _v2_validator.get_profession_ids()
 	var character_value: Variant = runtime["character_state"].call(
 		"save_snapshot", profession_ids
 	)
-	var progression_value: Variant = runtime["session_state"].call(
-		"progression_snapshot"
+	var session_restore_value: Variant = runtime["session_state"].call(
+		"save_restore_snapshot"
 	)
 	var wallet_value: Variant = runtime["wallet"].call("to_dictionary")
 	var inventory_value: Variant = runtime["inventory"].call("get_items")
@@ -412,7 +437,7 @@ func _snapshot_runtime_for_rollback(runtime: Dictionary) -> Dictionary:
 	)
 	if (
 		typeof(character_value) != TYPE_DICTIONARY
-		or typeof(progression_value) != TYPE_DICTIONARY
+		or typeof(session_restore_value) != TYPE_DICTIONARY
 		or typeof(wallet_value) != TYPE_DICTIONARY
 		or typeof(inventory_value) != TYPE_ARRAY
 		or typeof(loadout_value) != TYPE_DICTIONARY
@@ -431,7 +456,9 @@ func _snapshot_runtime_for_rollback(runtime: Dictionary) -> Dictionary:
 		{
 			"character": character.duplicate(true),
 			"realm_mapping": realm_mapping,
-			"progression": (progression_value as Dictionary).duplicate(true),
+			"session_restore_snapshot": (
+				session_restore_value as Dictionary
+			).duplicate(true),
 			"wallet": (wallet_value as Dictionary).duplicate(true),
 			"inventory_items": (inventory_value as Array).duplicate(),
 			"loadout_items": (loadout_value as Dictionary).duplicate(),
@@ -452,7 +479,10 @@ func _apply_restore_plan(runtime: Dictionary, plan: Dictionary) -> String:
 	)):
 		return "Character restore failed"
 	if not bool(runtime["session_state"].call(
-		"restore_progression_snapshot", plan["progression"]
+		"restore_progression_snapshot",
+		plan["progression"],
+		_stage_repository,
+		plan["runtime_stage_number"]
 	)):
 		return "Progression restore failed"
 	if not bool(runtime["wallet"].call("restore_snapshot", plan["wallet"])):
@@ -482,7 +512,7 @@ func _rollback_runtime(runtime: Dictionary, before: Dictionary) -> bool:
 		"restore_save_snapshot", before["character"], before["realm_mapping"]
 	)) and success
 	success = bool(runtime["session_state"].call(
-		"restore_progression_snapshot", before["progression"]
+		"restore_save_rollback_snapshot", before["session_restore_snapshot"]
 	)) and success
 	success = bool(runtime["wallet"].call(
 		"restore_snapshot", before["wallet"]
@@ -519,6 +549,8 @@ func _runtime_error(runtime: Dictionary, require_restore: bool) -> String:
 	if require_restore:
 		required["character_state"].append("restore_save_snapshot")
 		required["session_state"].append("restore_progression_snapshot")
+		required["session_state"].append("save_restore_snapshot")
+		required["session_state"].append("restore_save_rollback_snapshot")
 		required["wallet"].append("restore_snapshot")
 		required["inventory"].append("restore_snapshot")
 		required["loadout"].append("restore_snapshot")
@@ -531,6 +563,47 @@ func _runtime_error(runtime: Dictionary, require_restore: bool) -> String:
 		if not _object_has_methods(runtime[dependency_id], required[dependency_id]):
 			return "Runtime dependency '%s' is incompatible" % dependency_id
 	return ""
+
+
+func _validate_and_normalize_document(document: Variant) -> Dictionary:
+	if typeof(document) != TYPE_DICTIONARY:
+		return _v2_validator.validate_and_normalize(document)
+	var source: Dictionary = document
+	if not source.has("save_version"):
+		return _v2_validator.validate_and_normalize(source)
+	var version_value: Variant = source.get("save_version")
+	if typeof(version_value) != TYPE_INT and typeof(version_value) != TYPE_FLOAT:
+		return {
+			"success": false,
+			"error": SaveV2ValidatorScript.ERROR_INVALID_VALUE,
+			"path": "save_version",
+			"message": "save_version must be an integer",
+		}
+	var numeric_version := float(version_value)
+	if (
+		not is_finite(numeric_version)
+		or numeric_version != floor(numeric_version)
+		or numeric_version < 0.0
+		or numeric_version > float(SaveV1ValidatorScript.MAX_SAFE_JSON_INTEGER)
+	):
+		return {
+			"success": false,
+			"error": SaveV2ValidatorScript.ERROR_INVALID_VALUE,
+			"path": "save_version",
+			"message": "save_version must be a JSON-safe integer",
+		}
+	match int(version_value):
+		SaveV1ValidatorScript.SAVE_VERSION:
+			return _v1_to_v2_migrator.migrate(source)
+		SaveV2ValidatorScript.SAVE_VERSION:
+			return _v2_validator.validate_and_normalize(source)
+		_:
+			return {
+				"success": false,
+				"error": SaveV2ValidatorScript.ERROR_UNSUPPORTED_VERSION,
+				"path": "save_version",
+				"message": "Unsupported save_version %d" % int(version_value),
+			}
 
 
 func _load_path(path: String) -> Dictionary:

@@ -165,7 +165,7 @@ func _test_backup_recovery_and_unusable_save_safety() -> void:
 	var document: Dictionary = unsupported_source["service"].build_save_data(
 		unsupported_source["runtime"], 2200
 	)["data"]
-	document["save_version"] = 2
+	document["save_version"] = 3
 	_write_text(unsupported_paths["save_path"], JSON.stringify(document))
 	var unsupported_before := _read_text(unsupported_paths["save_path"])
 	var unsupported_main = _new_production_main(unsupported_paths)
@@ -187,6 +187,7 @@ func _test_boss_fallback_progression_restores_safe_challenge_runtime() -> void:
 	source_state.current_stage_number = 8
 	source_state.highest_cleared_stage = 9
 	source_state.highest_stable_normal_stage = 8
+	source_state.online_activity_mode = "farming"
 	source_state.progression_blocked_by_boss = true
 	source_state.boss_failure_stage = 10
 	source_state.consecutive_boss_failures = 3
@@ -200,7 +201,7 @@ func _test_boss_fallback_progression_restores_safe_challenge_runtime() -> void:
 	source_state.append_event("boss_fallback_applied", {"stage_number": 8})
 	assert_true(
 		source["service"].save_runtime(source["runtime"], 3500).get("success", false),
-		"real Boss fallback progression saves through Save v1",
+		"real Boss fallback progression saves through Save v2",
 	)
 
 	_clock_unix = 3500
@@ -398,10 +399,11 @@ func _test_victory_save_waits_for_complete_loot_pipeline() -> void:
 		assert_true(inventory.add_items([item]), "victory fixture adds strong %s" % template_id)
 		assert_true(manager.equip(String(item.instance_id)), "victory fixture equips strong %s" % template_id)
 	assert_true(main.get("_session_controller").restore_progression_snapshot({
-		"current_stage_number": 9,
 		"highest_cleared_stage": 8,
 		"highest_stable_normal_stage": 8,
 		"progression_complete": false,
+		"selected_farming_stage_number": 0,
+		"online_activity_mode": "progression",
 	}), "victory fixture restores legal Stage 9 progression")
 	var gold_before := int(main.get("_resource_wallet").get_gold())
 	assert_true(main.get("_session_controller").start_auto_battle(), "victory fixture starts Elite encounter")

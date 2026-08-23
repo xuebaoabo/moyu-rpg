@@ -194,6 +194,18 @@ func _test_active_battle_rule_hint_is_permanent() -> void:
 func _test_overlay_structure_and_main_entry_do_not_pause() -> void:
 	var main_scene: PackedScene = load(MAIN_SCENE_PATH)
 	var main = main_scene.instantiate()
+	var suffix := str(Time.get_ticks_usec())
+	var persistence_paths := {
+		"save_path": "res://.test_artifacts/equipment_ui_%s_save.json" % suffix,
+		"backup_path": "res://.test_artifacts/equipment_ui_%s_save.bak" % suffix,
+		"temporary_path": "res://.test_artifacts/equipment_ui_%s_save.tmp" % suffix,
+		"backup_temporary_path": "res://.test_artifacts/equipment_ui_%s_save.bak.tmp" % suffix,
+	}
+	_cleanup_persistence_paths(persistence_paths)
+	assert_true(
+		main.configure_for_testing(persistence_paths),
+		"formal Main UI accepts isolated persistence paths",
+	)
 	_add_node(main)
 	assert_true(main.is_runtime_ready(), "formal Main UI initializes headlessly")
 	var panel = main.get("_equipment_panel")
@@ -301,7 +313,9 @@ func _test_overlay_structure_and_main_entry_do_not_pause() -> void:
 		loadout_revision_before,
 		"ordinary Main frame does not rebuild unchanged LoadoutList"
 	)
+	main.set("_persistence_enabled", false)
 	_free_node(main)
+	_cleanup_persistence_paths(persistence_paths)
 
 
 func _test_empty_state_newest_first_and_selection_stability() -> void:
@@ -1399,3 +1413,11 @@ func _free_node(node) -> void:
 	if node.get_parent() != null:
 		node.get_parent().remove_child(node)
 	node.free()
+
+
+func _cleanup_persistence_paths(paths: Dictionary) -> void:
+	for path_value in paths.values():
+		var path := String(path_value)
+		for candidate in [path, path + ".replace_old"]:
+			if FileAccess.file_exists(candidate):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(candidate))

@@ -194,13 +194,72 @@ func progression_snapshot() -> Dictionary:
 	return _state.progression_snapshot()
 
 
-func restore_progression_snapshot(snapshot: Dictionary) -> bool:
-	if not _state.restore_progression_snapshot(snapshot):
+func restore_progression_snapshot(
+	snapshot: Dictionary,
+	stage_repository = null,
+	expected_runtime_stage_number: int = 0
+) -> bool:
+	var effective_stage_repository = (
+		_stage_repository if stage_repository == null else stage_repository
+	)
+	if not _state.restore_progression_snapshot(
+		snapshot, effective_stage_repository, expected_runtime_stage_number
+	):
 		return false
-	_state.consecutive_boss_failures = 0
-	_state.boss_failure_stage = 0
-	_state.pending_challenge_stage = 0
+	_current_combat_engine = null
+	_current_combat_event_cursor = 0
+	_active_encounter_metadata.clear()
+	_combat_stream_sequence = 0
+	_pending_combat_events.clear()
+	_next_encounter_stage_number = 0
+	_boss_fallback_pending = false
+	_is_advancing = false
+	_advance_transition_count = 0
 	_state.progression_blocked_by_boss = _is_restored_boss_fallback_progression()
+	return true
+
+
+func save_restore_snapshot() -> Dictionary:
+	return {
+		"state": _state.save_restore_snapshot(),
+		"current_combat_engine": _current_combat_engine,
+		"current_combat_event_cursor": _current_combat_event_cursor,
+		"active_encounter_metadata": _active_encounter_metadata.duplicate(true),
+		"combat_stream_sequence": _combat_stream_sequence,
+		"pending_combat_events": _pending_combat_events.duplicate(true),
+		"next_encounter_stage_number": _next_encounter_stage_number,
+		"boss_fallback_pending": _boss_fallback_pending,
+		"is_advancing": _is_advancing,
+		"advance_transition_count": _advance_transition_count,
+	}
+
+
+func restore_save_rollback_snapshot(snapshot: Dictionary) -> bool:
+	if (
+		typeof(snapshot.get("state")) != TYPE_DICTIONARY
+		or typeof(snapshot.get("active_encounter_metadata")) != TYPE_DICTIONARY
+		or typeof(snapshot.get("pending_combat_events")) != TYPE_ARRAY
+	):
+		return false
+	if not _state.restore_save_rollback_snapshot(snapshot["state"]):
+		return false
+	_current_combat_engine = snapshot.get("current_combat_engine")
+	_current_combat_event_cursor = int(snapshot.get("current_combat_event_cursor", 0))
+	_active_encounter_metadata = (
+		snapshot["active_encounter_metadata"] as Dictionary
+	).duplicate(true)
+	_combat_stream_sequence = int(snapshot.get("combat_stream_sequence", 0))
+	_pending_combat_events.clear()
+	for event_value in snapshot["pending_combat_events"] as Array:
+		if typeof(event_value) != TYPE_DICTIONARY:
+			return false
+		_pending_combat_events.append((event_value as Dictionary).duplicate(true))
+	_next_encounter_stage_number = int(
+		snapshot.get("next_encounter_stage_number", 0)
+	)
+	_boss_fallback_pending = bool(snapshot.get("boss_fallback_pending", false))
+	_is_advancing = bool(snapshot.get("is_advancing", false))
+	_advance_transition_count = int(snapshot.get("advance_transition_count", 0))
 	return true
 
 
@@ -1106,6 +1165,7 @@ func _apply_next_encounter_boundary() -> bool:
 			_enter_technical_stop(REASON_INVALID_STAGE)
 			return false
 		_change_current_stage(challenge_stage_number, "continue_challenge")
+		_state.online_activity_mode = "progression"
 		_state.progression_blocked_by_boss = false
 		_state.boss_failure_stage = 0
 		_state.consecutive_boss_failures = 0
@@ -1139,6 +1199,7 @@ func _apply_next_encounter_boundary() -> bool:
 	_next_encounter_stage_number = 0
 	_boss_fallback_pending = false
 	if is_boss_fallback:
+		_state.online_activity_mode = "farming"
 		_state.progression_blocked_by_boss = true
 		_state.append_event(
 			"boss_fallback_applied", {"stage_number": next_stage_number}
@@ -1269,7 +1330,10 @@ func _get_final_stage_number() -> int:
 
 
 func _is_restored_boss_fallback_progression() -> bool:
-	if _state.progression_complete:
+	if (
+		_state.progression_complete
+		or String(_state.online_activity_mode) != "farming"
+	):
 		return false
 	var current_stage_number := int(_state.current_stage_number)
 	var highest_cleared_stage := int(_state.highest_cleared_stage)

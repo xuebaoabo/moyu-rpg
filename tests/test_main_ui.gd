@@ -1232,15 +1232,43 @@ func _session_event(
 
 
 func _add_main(main) -> void:
+	var dependency_overrides_value: Variant = main.get("_dependency_overrides")
+	if (
+		typeof(dependency_overrides_value) == TYPE_DICTIONARY
+		and (dependency_overrides_value as Dictionary).is_empty()
+	):
+		var suffix := str(Time.get_ticks_usec())
+		var persistence_paths := {
+			"save_path": "res://.test_artifacts/main_ui_%s_save.json" % suffix,
+			"backup_path": "res://.test_artifacts/main_ui_%s_save.bak" % suffix,
+			"temporary_path": "res://.test_artifacts/main_ui_%s_save.tmp" % suffix,
+			"backup_temporary_path": "res://.test_artifacts/main_ui_%s_save.bak.tmp" % suffix,
+		}
+		_cleanup_persistence_paths(persistence_paths)
+		main.configure_for_testing(persistence_paths)
+		main.set_meta("test_persistence_paths", persistence_paths)
 	var tree := Engine.get_main_loop() as SceneTree
 	tree.root.add_child(main)
 	main.set_process(false)
 
 
 func _free_main(main) -> void:
+	var persistence_paths: Dictionary = {}
+	if main.has_meta("test_persistence_paths"):
+		persistence_paths = main.get_meta("test_persistence_paths")
+		main.set("_persistence_enabled", false)
 	if main.get_parent() != null:
 		main.get_parent().remove_child(main)
 	main.free()
+	_cleanup_persistence_paths(persistence_paths)
+
+
+func _cleanup_persistence_paths(paths: Dictionary) -> void:
+	for path_value in paths.values():
+		var path := String(path_value)
+		for candidate in [path, path + ".replace_old"]:
+			if FileAccess.file_exists(candidate):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(candidate))
 
 
 func _label(main, unique_name: String) -> Label:

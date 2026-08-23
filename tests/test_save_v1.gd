@@ -8,12 +8,15 @@ const SaveCodecScript = preload("res://scripts/save/save_codec.gd")
 const SaveRuntimeFactoryScript = preload(
 	"res://tests/support/save_runtime_factory.gd"
 )
+const SaveV1FixtureScript = preload("res://tests/support/save_v1_fixture.gd")
 const SaveV1ValidatorScript = preload("res://scripts/save/save_v1_validator.gd")
 
 var _factory
 var _source: Dictionary = {}
 var _document: Dictionary = {}
 var _decoded_document: Dictionary = {}
+var _normalized_v2: Dictionary = {}
+var _validator
 
 
 func run() -> void:
@@ -22,13 +25,21 @@ func run() -> void:
 	assert_equal(_source.get("error", "missing"), "", "populated Save fixture initializes")
 	if not String(_source.get("error", "")).is_empty():
 		return
+	_validator = SaveV1ValidatorScript.new(_source["save_dependencies"])
 	var build_result: Dictionary = _source["service"].build_save_data(
 		_source["runtime"], 1700000000
 	)
 	assert_true(build_result.get("success", false), build_result.get("message", "Save build failed"))
 	if not bool(build_result.get("success", false)):
 		return
-	_document = (build_result["data"] as Dictionary).duplicate(true)
+	var historical_v1 := SaveV1FixtureScript.from_v2(build_result["data"], 10)
+	var v1_validation: Dictionary = _validator.validate_and_normalize(
+		historical_v1
+	)
+	assert_true(v1_validation.get("success", false), "historical Save v1 fixture validates")
+	if not bool(v1_validation.get("success", false)):
+		return
+	_document = (v1_validation["data"] as Dictionary).duplicate(true)
 	_test_explicit_contract()
 	_test_codec_round_trip()
 	_test_restore_round_trip_without_reroll()
@@ -103,9 +114,8 @@ func _test_codec_round_trip() -> void:
 	var codec = SaveCodecScript.new()
 	var encoded := codec.encode(_document)
 	assert_true(encoded.get("success", false), encoded.get("message", "encode failed"))
-	var decoded: Dictionary = _source["service"].decode_and_validate(
-		String(encoded.get("json_text", ""))
-	)
+	var raw_decoded: Dictionary = codec.decode(String(encoded.get("json_text", "")))
+	var decoded: Dictionary = _validator.validate_and_normalize(raw_decoded.get("data"))
 	assert_true(decoded.get("success", false), decoded.get("message", "decode failed"))
 	if bool(decoded.get("success", false)):
 		_decoded_document = (decoded["data"] as Dictionary).duplicate(true)
@@ -116,6 +126,12 @@ func _test_codec_round_trip() -> void:
 			encoded.get("json_text"),
 			"Save encode/decode preserves the canonical JSON contract",
 		)
+	var migrated: Dictionary = _source["service"].decode_and_validate(
+		String(encoded.get("json_text", ""))
+	)
+	assert_true(migrated.get("success", false), "SaveService migrates validated v1 to v2")
+	if bool(migrated.get("success", false)):
+		_normalized_v2 = (migrated["data"] as Dictionary).duplicate(true)
 	var corrupt := codec.decode("{broken")
 	assert_false(corrupt.get("success", true), "corrupt JSON is rejected")
 	assert_equal(corrupt.get("error"), SaveCodecScript.ERROR_CORRUPT_JSON, "corrupt JSON has stable error")
@@ -137,7 +153,7 @@ func _test_restore_round_trip_without_reroll() -> void:
 	var reencoded_after: Dictionary = target["service"].encode_data(
 		encoded_after.get("data")
 	)
-	var source_encoding: Dictionary = _source["service"].encode_data(_document)
+	var source_encoding: Dictionary = _source["service"].encode_data(_normalized_v2)
 	assert_equal(
 		reencoded_after.get("json_text"),
 		source_encoding.get("json_text"),
@@ -193,7 +209,12 @@ func _test_historical_affix_roll_outside_current_range() -> void:
 		"fixture affix roll is outside the current generation range",
 	)
 
-	var encoded: Dictionary = _source["service"].encode_data(historical_document)
+	var historical_validation: Dictionary = _validator.validate_and_normalize(
+		historical_document
+	)
+	var encoded: Dictionary = SaveCodecScript.new().encode(
+		historical_validation.get("data")
+	)
 	assert_true(
 		encoded.get("success", false),
 		encoded.get("message", "historical affix Save encode failed"),
@@ -312,7 +333,7 @@ func _test_mid_restore_failure_rolls_back() -> void:
 
 
 func _assert_invalid(document: Dictionary, expected_error: String, label: String) -> void:
-	var result: Dictionary = _source["service"].encode_data(document)
+	var result: Dictionary = _validator.validate_and_normalize(document)
 	assert_false(result.get("success", true), "%s is rejected" % label)
 	assert_equal(result.get("error"), expected_error, "%s exposes the expected error" % label)
 

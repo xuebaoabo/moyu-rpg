@@ -142,7 +142,12 @@ func _test_no_clear_exit_save_consumes_offline_without_rewards() -> void:
 	var initial_progression: Dictionary = new_game.get(
 		"_session_controller"
 	).progression_snapshot()
-	assert_equal(initial_progression["current_stage_number"], 1, "new game starts at Stage 1")
+	assert_false(initial_progression.has("current_stage_number"), "Save v2 progression excludes runtime Stage")
+	assert_equal(
+		new_game.get("_session_controller").get_state()["current_stage_number"],
+		1,
+		"new game starts at Stage 1",
+	)
 	assert_equal(initial_progression["highest_cleared_stage"], 0, "new game has no cleared Stage")
 	assert_equal(initial_progression["highest_stable_normal_stage"], 0, "new game has no stable farming Stage")
 	_free_main(new_game, true)

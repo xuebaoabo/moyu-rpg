@@ -4,6 +4,20 @@
 
 ## M8 v0.1.0 — 2026-08-23
 
+### M8-01 Farming / Progression State Contract + Save v2 — Implementation Complete / Review Pending
+
+- `BattleSessionState` 新增长期 `selected_farming_stage_number` / `online_activity_mode`；正式 progression snapshot 移除 `current_stage_number`，Load 通过长期事实重建全新安全 runtime Stage。
+- 新增纯 `FarmingStageResolver`，严格验证显式 / 自动 Normal farming source，并统一派生 new game、progression、farming 与 Stage 50 terminal repeat 的 restore target；未接入 M8-02 在线选关或 M8-03 Offline override。
+- 新增独立 strict `SaveV2Validator`；顶层 exact fields 沿用 v1，progression exact fields 为 highest clear、highest stable normal、completion、selected farming 与 online mode。Character / Wallet / Equipment / gameplay settings 继续复用冻结的 v1 严格规则，`SaveV1Validator` 历史 schema 未修改。
+- 新增专用 `SaveV1ToV2Migrator`：合法 v1 先完整验证，selection 固定为 0；只有明确旧 Boss fallback 形态派生 farming，其余为 progression；Stage 50、new game、cleared > 0 + stable 0 consistency failure 均按 M8-00 契约处理。
+- `SaveService` 改为 version-aware：v1 exact validate → in-memory migration → v2 validate，或直接 v2 validate；unsupported version 失败。写入永远构建并验证 Save v2。
+- Primary / backup 各自按声明版本验证；支持 invalid v2 primary + valid v1 backup recovery。Load / migration / recovery 0 文件写入；第一次后续正式 Save 才写 v2，并把原合法 v1 primary 原字节保存为 backup。
+- Restore 继续执行 normalized v2 restore plan → live snapshot → apply → final build / commit mismatch → rollback；Session rollback 面扩展到 current Stage、phase / timer、Boss / pending 状态、event stream 与 Controller transient references，避免跨领域 apply failure 留下半恢复。
+- 旧 v1 Boss fallback migration 恢复到 resolved stable Normal，并保留现有 `continue_challenge()` 兼容；本阶段未实现 manual farming request、pending route、general continue progression、challenge-failure restore 或新 routing precedence。
+- `OfflineService`、UI、Client Settings、Office / FPS / static presentation 均未修改；M8-02 尚未开始。
+- 验证：M8-01 targeted 4 suites / 149 assertions / 0 failures；M7 Save / Offline / UI acceptance 10 / 1532 / 0；M0～M6 普通 functional / integration regression 44 / 5368 / 0；合计 58 suites / 7049 assertions / 0 failures。按 D-024 未提前执行 M8-07 长时间 soak / FPS matrix。
+- 当前状态：**M8-01 Implementation Complete / Review Pending**；GitHub Issue #9 保持 Open，M8-01 checkbox 暂不勾选。
+
 ### M8-00 Truth Source Sync + Architecture Review Completed / Approved
 
 - M0～M7 状态核对为 Completed / Approved / merged；GitHub Issue #8 已 Closed / Completed。M8 Design Review 为 Approved / Final，GitHub Issue #9 保持 Open。

@@ -155,6 +155,18 @@ func run() -> void:
 
 func _test_formal_main_owns_m3_06_runtime() -> void:
 	var main = _main_scene.instantiate()
+	var suffix := str(Time.get_ticks_usec())
+	var persistence_paths := {
+		"save_path": "res://.test_artifacts/main_loot_%s_save.json" % suffix,
+		"backup_path": "res://.test_artifacts/main_loot_%s_save.bak" % suffix,
+		"temporary_path": "res://.test_artifacts/main_loot_%s_save.tmp" % suffix,
+		"backup_temporary_path": "res://.test_artifacts/main_loot_%s_save.bak.tmp" % suffix,
+	}
+	_cleanup_persistence_paths(persistence_paths)
+	assert_true(
+		main.configure_for_testing(persistence_paths),
+		"formal Main accepts isolated persistence paths",
+	)
 	_add_main(main)
 	assert_true(main.is_runtime_ready(), "formal Main initializes M3-06 runtime")
 	assert_equal(main.get_initialization_error(), "", "formal M3-06 initialization has no error")
@@ -247,7 +259,9 @@ func _test_formal_main_owns_m3_06_runtime() -> void:
 		"equipment-2",
 		"repeated Session metadata cannot duplicate a production Equipment ID",
 	)
+	main.set("_persistence_enabled", false)
 	_free_main(main)
+	_cleanup_persistence_paths(persistence_paths)
 
 
 func _test_large_delta_processes_every_victory_once_in_order() -> void:
@@ -516,3 +530,11 @@ func _free_main(main) -> void:
 	if main.get_parent() != null:
 		main.get_parent().remove_child(main)
 	main.free()
+
+
+func _cleanup_persistence_paths(paths: Dictionary) -> void:
+	for path_value in paths.values():
+		var path := String(path_value)
+		for candidate in [path, path + ".replace_old"]:
+			if FileAccess.file_exists(candidate):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(candidate))

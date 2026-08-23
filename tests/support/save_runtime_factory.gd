@@ -74,12 +74,13 @@ func create(populated: bool = false, path_overrides: Dictionary = {}) -> Diction
 		"auto_salvage_settings": AutoSalvageSettingsScript.new(),
 		"equipment_instance_serial": EquipmentInstanceSerialScript.new(),
 	}
+	var stage_repository = StageRepositoryScript.new(configs["stages"])
 	var service_dependencies := {
 		"progression_config": configs["progression"],
 		"professions_config": configs["professions"],
 		"resources_config": configs["resources"],
 		"equipment_slots_config": configs["equipment_slots"],
-		"stage_repository": StageRepositoryScript.new(configs["stages"]),
+		"stage_repository": stage_repository,
 		"equipment_repository": equipment_repository,
 		"affix_repository": affix_repository,
 	}
@@ -90,6 +91,8 @@ func create(populated: bool = false, path_overrides: Dictionary = {}) -> Diction
 		"configs": configs,
 		"equipment_repository": equipment_repository,
 		"affix_repository": affix_repository,
+		"stage_repository": stage_repository,
+		"save_dependencies": service_dependencies.duplicate(),
 		"runtime": runtime,
 		"service": SaveServiceScript.new(service_dependencies),
 	}

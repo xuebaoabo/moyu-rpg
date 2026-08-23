@@ -89,7 +89,7 @@ func run() -> void:
 		"incomplete primary also falls back to backup",
 	)
 	var unsupported_primary: Dictionary = preserved_backup["data"].duplicate(true)
-	unsupported_primary["save_version"] = 2
+	unsupported_primary["save_version"] = 3
 	_write_text(_paths["save_path"], JSON.stringify(unsupported_primary))
 	var unsupported_recovery: Dictionary = service.load_data()
 	assert_equal(
