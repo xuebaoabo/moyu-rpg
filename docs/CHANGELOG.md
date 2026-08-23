@@ -4,6 +4,15 @@
 
 ## M6 v0.1.0 — 2026-08-22
 
+### M6-02 Code Review Approved / merged
+
+- M6-02 Manual Salvage + Equipment Essence 已完成并通过 Code Review；主实现 checkpoint 为 `da99820a80e13e49b5bcebffca21c0f81e474c6a`，Review 修复 checkpoint 为 `3e624dc758eb2040a33c1074fa2138338b1a3449`。
+- `EquipmentSalvageService` / `EquipmentSalvageResult` 已建立，single 与 batch 共用正式 all-or-nothing transaction 语义，rarity yield 完全读取 EquipmentRepository，分解全程 0 RNG。
+- Inventory ownership → ResourceWallet Equipment Essence 使用完整 preflight、commit、final validation 与 rollback；成功保持 survivor 顺序，失败恢复 ordered storage、id lookup 与完整 Wallet。
+- Review 修复补强 ordered Inventory 与 `_items_by_id` lookup 的一致性校验，避免 stale lookup 部分提交被误判为 success。
+- D-024 风险匹配验证通过：主实现 10 suites / 2043 assertions / 0 failures；Review 修复 4 suites / 410 assertions / 0 failures；`git diff --check` PASS。
+- M6 当前进入 M6-03 Slot Enhancement Transaction；M6-03 Review Approved 前不进入 M6-04。
+
 ### M6-01 Code Review Approved / merged
 
 - M6-01 Equipment Progression Data Contract 已完成并通过 Code Review，checkpoint 为 `8475f378292adb48e4ab6094a9b9b924a9b4e8a2`。
@@ -11,7 +20,7 @@
 - Common / Rare / Epic / Legendary 已建立正式数据驱动 display color、Repository 与 Validator 契约；正式 UI 着色仍保留到 M6-06。
 - 独立 `SlotEnhancementState`、`AutoSalvageSettings` 与数据驱动 `FeatureUnlockResolver` 已建立；`CharacterState.slot_enhancement_levels` 仅保留为 legacy placeholder。
 - D-024 风险匹配验证通过：14 suites / 2323 assertions / 0 failures；补充 Repository / EquipmentGenerator 复跑 352 assertions / 0 failures；`git diff --check` PASS。
-- M6 当前进入 M6-02 Manual Salvage + Equipment Essence；M6-02 Review Approved 前不进入 M6-03。
+- 本节记录 M6-01 Review 完成时的阶段状态；M6-02 现已 Code Review Approved / merged。
 
 ### M6 Design Review Approved / Final
 
