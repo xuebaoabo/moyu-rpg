@@ -401,12 +401,12 @@ text = "Feature Unlocked"
 [node name="M6SafeCommonButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6QuickLevels"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Safe Common"
+text = "Run Safe Common Auto Salvage"
 
 [node name="M6KeepCommonButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6QuickLevels"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Keep Common"
+text = "Run Keep Common Auto Salvage"
 
 [node name="M6AutoSalvageToggle" type="CheckButton" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 unique_name_in_owner = true

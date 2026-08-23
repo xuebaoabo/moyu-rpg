@@ -10,6 +10,11 @@ const EquipmentInstanceScript = preload(
 const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
 
+const AUTO_FIXTURE_SALVAGED := "salvaged"
+const AUTO_FIXTURE_KEPT := "kept"
+const AUTO_FIXTURE_GATE_NOT_MET := "gate_not_met"
+const AUTO_FIXTURE_TECHNICAL_FAILURE := "technical_failure"
+
 var last_error: String = ""
 
 var _equipment_repository
@@ -88,7 +93,8 @@ func is_m6_valid() -> bool:
 		)
 		and bool(_auto_salvage_settings.call("is_valid"))
 		and _object_has_methods(
-			_auto_salvage_service, ["request_safe_common_enabled"]
+			_auto_salvage_service,
+			["request_safe_common_enabled", "process_newly_collected"],
 		)
 	)
 
@@ -169,6 +175,95 @@ func create_safe_common_fixture():
 
 func create_keep_common_fixture():
 	return _create_common_policy_fixture(false)
+
+
+func run_common_auto_salvage_fixture(should_be_safe: bool) -> Dictionary:
+	last_error = ""
+	if not is_m6_valid():
+		return _fixture_technical_result(
+			"M6 Debug dependencies are unavailable"
+		)
+	var item = _create_common_policy_fixture(should_be_safe)
+	if item == null:
+		return _fixture_technical_result(
+			last_error if not last_error.is_empty() else "Common policy fixture construction failed"
+		)
+	var instance_id := String(item.instance_id)
+	var item_snapshot: Dictionary = item.to_dictionary().duplicate(true)
+	var essence_before := int(
+		_resource_wallet.call("get_material", "equipment_essence")
+	)
+	var result = _auto_salvage_service.call(
+		"process_newly_collected", [instance_id]
+	)
+	if not _object_has_methods(
+		result,
+		["is_success", "is_gameplay_rejection", "is_technical_failure", "to_dictionary"],
+	):
+		return _fixture_technical_result(
+			"Auto Salvage fixture returned an invalid result",
+			instance_id,
+			item_snapshot,
+			essence_before,
+		)
+	var result_data: Dictionary = result.call("to_dictionary")
+	var item_retained := bool(_inventory.call("has_item", instance_id))
+	var essence_after := int(
+		_resource_wallet.call("get_material", "equipment_essence")
+	)
+	var outcome := ""
+	if bool(result.call("is_technical_failure")) or bool(
+		result.call("is_gameplay_rejection")
+	):
+		outcome = AUTO_FIXTURE_TECHNICAL_FAILURE
+	elif not bool(result_data.get("active", false)):
+		var skip_reason := String(result_data.get("skip_reason", ""))
+		if skip_reason in ["feature_locked", "safe_common_disabled"]:
+			outcome = AUTO_FIXTURE_GATE_NOT_MET
+	else:
+		var entries_value: Variant = result_data.get("entries", [])
+		if typeof(entries_value) == TYPE_ARRAY and (entries_value as Array).size() == 1:
+			var entry_value: Variant = (entries_value as Array)[0]
+			if typeof(entry_value) == TYPE_DICTIONARY:
+				var entry: Dictionary = entry_value
+				if String(entry.get("instance_id", "")) == instance_id:
+					var decision := String(entry.get("decision", ""))
+					if decision == "salvaged":
+						outcome = AUTO_FIXTURE_SALVAGED
+					elif decision == "kept":
+						outcome = AUTO_FIXTURE_KEPT
+	if outcome.is_empty():
+		outcome = AUTO_FIXTURE_TECHNICAL_FAILURE
+
+	var essence_delta := essence_after - essence_before
+	var state_matches := (
+		(outcome == AUTO_FIXTURE_SALVAGED and not item_retained and essence_delta > 0)
+		or (outcome == AUTO_FIXTURE_KEPT and item_retained and essence_delta == 0)
+		or (
+			outcome == AUTO_FIXTURE_GATE_NOT_MET
+			and item_retained
+			and essence_delta == 0
+		)
+	)
+	if outcome != AUTO_FIXTURE_TECHNICAL_FAILURE and not state_matches:
+		outcome = AUTO_FIXTURE_TECHNICAL_FAILURE
+		result_data["diagnostic"] = "Auto Salvage fixture result did not match live state"
+	if outcome == AUTO_FIXTURE_TECHNICAL_FAILURE:
+		last_error = String(result_data.get("diagnostic", ""))
+		if last_error.is_empty():
+			last_error = String(result_data.get("error", "Auto Salvage fixture failed"))
+	return {
+		"ok": outcome != AUTO_FIXTURE_TECHNICAL_FAILURE,
+		"fixture_kind": "safe" if should_be_safe else "keep",
+		"outcome": outcome,
+		"instance_id": instance_id,
+		"item_snapshot": item_snapshot,
+		"item_retained": item_retained,
+		"essence_before": essence_before,
+		"essence_after": essence_after,
+		"essence_delta": essence_delta,
+		"auto_salvage_result": result_data.duplicate(true),
+	}
 
 
 func generate_to_inventory(
@@ -325,6 +420,32 @@ func _fail(message: String):
 func _fail_bool(message: String) -> bool:
 	last_error = message
 	return false
+
+
+func _fixture_technical_result(
+	message: String,
+	instance_id: String = "",
+	item_snapshot: Dictionary = {},
+	essence_amount: int = 0,
+) -> Dictionary:
+	last_error = message
+	return {
+		"ok": false,
+		"fixture_kind": "",
+		"outcome": AUTO_FIXTURE_TECHNICAL_FAILURE,
+		"instance_id": instance_id,
+		"item_snapshot": item_snapshot.duplicate(true),
+		"item_retained": (
+			not instance_id.is_empty() and bool(_inventory.call("has_item", instance_id))
+		),
+		"essence_before": essence_amount,
+		"essence_after": essence_amount,
+		"essence_delta": 0,
+		"auto_salvage_result": {
+			"status": "technical_failure",
+			"diagnostic": message,
+		},
+	}
 
 
 static func _object_has_methods(value: Variant, method_names: Array) -> bool:

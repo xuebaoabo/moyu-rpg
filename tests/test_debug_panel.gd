@@ -27,6 +27,7 @@ const EquipmentRepositoryScript = preload(
 const EquipmentSalvageServiceScript = preload("res://scripts/equipment/equipment_salvage_service.gd")
 const AutoSalvageSettingsScript = preload("res://scripts/equipment/auto_salvage_settings.gd")
 const AutoSalvageServiceScript = preload("res://scripts/equipment/auto_salvage_service.gd")
+const AutoSalvageResultScript = preload("res://scripts/equipment/auto_salvage_result.gd")
 const FeatureUnlockResolverScript = preload("res://scripts/cultivation/feature_unlock_resolver.gd")
 const SafeCommonAutoSalvagePolicyScript = preload("res://scripts/equipment/safe_common_auto_salvage_policy.gd")
 const SlotEnhancementStateScript = preload("res://scripts/equipment/slot_enhancement_state.gd")
@@ -158,6 +159,25 @@ class FailingDebugEquipmentService:
 		return "Injected visible Debug equipment failure"
 
 
+class TechnicalFailureAutoSalvageService:
+	extends RefCounted
+
+	func request_safe_common_enabled(_enabled: bool):
+		return null
+
+	func process_newly_collected(instance_ids: Array):
+		return AutoSalvageResultScript.new(
+			{
+				"status": AutoSalvageResultScript.STATUS_TECHNICAL_FAILURE,
+				"error": "injected_debug_fixture_failure",
+				"error_source": "test",
+				"diagnostic": "Injected Debug Auto Salvage technical failure",
+				"active": true,
+				"requested_instance_ids": instance_ids,
+			}
+		)
+
+
 func run() -> void:
 	var balance = BalanceRepositoryScript.new()
 	assert_true(balance.load_from_directory(), balance.get_error_report())
@@ -187,6 +207,7 @@ func run() -> void:
 	_test_stage_boundary_and_batch_buttons_preserve_live_state()
 	_test_debug_equipment_failure_is_visible()
 	_test_m6_live_fixtures_use_formal_state()
+	_test_m6_auto_salvage_fixture_technical_failure_is_visible()
 	_test_formal_main_debug_equipment_generation_smoke()
 
 
@@ -570,6 +591,14 @@ func _test_formal_main_debug_equipment_generation_smoke() -> void:
 		),
 		"formal Loadout owns the equipped Debug item"
 	)
+	assert_true(panel.set_debug_feature_unlocked(true), "formal Main Debug fixture unlocks through shared CharacterState")
+	assert_true(panel.request_debug_auto_salvage(true), "formal Main Debug fixture enables through shared AutoSalvageService")
+	var essence_before := int(main.get("_resource_wallet").get_material("equipment_essence"))
+	(panel.get_node("%M6SafeCommonButton") as Button).emit_signal("pressed")
+	var auto_fixture: Dictionary = panel.get_last_auto_salvage_fixture_result()
+	assert_equal(auto_fixture.get("outcome"), "salvaged", "formal Debug UI button executes production Auto Salvage")
+	assert_equal(main.get("_resource_wallet").get_material("equipment_essence"), essence_before + 1, "formal Debug UI fixture grants the Common production yield")
+	assert_false(main.get("_equipment_inventory").has_item(String(auto_fixture.get("instance_id", ""))), "formal Debug UI safe candidate leaves Inventory")
 	_free_node(main)
 
 
@@ -603,10 +632,45 @@ func _test_m6_live_fixtures_use_formal_state() -> void:
 	assert_equal(character.global_layer, 9, "locked fixture derives global_layer below formal requirement")
 	assert_false(panel.request_debug_auto_salvage(true), "locked Debug toggle still uses production feature gate")
 	assert_false(panel.get_debug_m6_snapshot()["safe_common_enabled"], "locked gateway preserves formal setting")
+	var inventory = panel.get("_equipment_inventory")
+	var wallet = panel.get("_resource_wallet")
+	var combat_before: Dictionary = fake.combat_state.duplicate(true)
+	var locked_essence_before := int(wallet.get_material("equipment_essence"))
+	assert_true(panel.execute_debug_auto_salvage_fixture(true), "locked Debug fixture executes the formal Auto Salvage no-op")
+	var locked: Dictionary = panel.get_last_auto_salvage_fixture_result()
+	assert_equal(locked.get("outcome"), "gate_not_met", "locked fixture reports the feature gate")
+	assert_equal((locked.get("auto_salvage_result", {}) as Dictionary).get("skip_reason"), "feature_locked", "locked fixture retains the production skip reason")
+	assert_true(inventory.has_item(String(locked.get("instance_id", ""))), "locked fixture candidate remains in Inventory")
+	assert_equal(wallet.get_material("equipment_essence"), locked_essence_before, "locked fixture grants no Essence")
+	assert_contains((panel.get_node("%DebugStatusLabel") as Label).text, "gate_not_met", "locked fixture result is visible in Debug UI")
 	assert_true(panel.set_debug_feature_unlocked(true), "Debug builds formal unlocked global_layer fixture")
 	assert_equal(character.global_layer, 10, "unlocked fixture uses formal resolver requirement")
+	var disabled_essence_before := int(wallet.get_material("equipment_essence"))
+	assert_true(panel.execute_debug_auto_salvage_fixture(true), "disabled Debug fixture executes the formal Auto Salvage no-op")
+	var disabled: Dictionary = panel.get_last_auto_salvage_fixture_result()
+	assert_equal(disabled.get("outcome"), "gate_not_met", "disabled fixture reports the setting gate")
+	assert_equal((disabled.get("auto_salvage_result", {}) as Dictionary).get("skip_reason"), "safe_common_disabled", "disabled fixture retains the production skip reason")
+	assert_true(inventory.has_item(String(disabled.get("instance_id", ""))), "disabled fixture candidate remains in Inventory")
+	assert_equal(wallet.get_material("equipment_essence"), disabled_essence_before, "disabled fixture grants no Essence")
 	assert_true(panel.request_debug_auto_salvage(true), "Debug toggles Safe Common through production gateway")
 	assert_true(panel.get_debug_m6_snapshot()["safe_common_enabled"], "Debug snapshot reads formal setting")
+	var safe_essence_before := int(wallet.get_material("equipment_essence"))
+	assert_true(panel.execute_debug_auto_salvage_fixture(true), "safe fixture hands only the new instance_id to formal AutoSalvageService")
+	var auto_safe: Dictionary = panel.get_last_auto_salvage_fixture_result()
+	assert_equal(auto_safe.get("outcome"), "salvaged", "safe fixture reports salvaged")
+	assert_equal(auto_safe.get("essence_delta"), 1, "safe Common receives the formal +1 yield")
+	assert_false(inventory.has_item(String(auto_safe.get("instance_id", ""))), "safe candidate disappears through formal salvage")
+	assert_equal(wallet.get_material("equipment_essence"), safe_essence_before + 1, "safe fixture mutates the shared Wallet only through formal salvage")
+	assert_equal((auto_safe.get("auto_salvage_result", {}) as Dictionary).get("requested_instance_ids"), [auto_safe.get("instance_id")], "Debug handoff contains exactly the newly created candidate")
+	assert_contains((panel.get_node("%DebugStatusLabel") as Label).text, "salvaged", "safe fixture result is visible in Debug UI")
+	var keep_essence_before := int(wallet.get_material("equipment_essence"))
+	assert_true(panel.execute_debug_auto_salvage_fixture(false), "keep fixture runs through formal AutoSalvageService")
+	var auto_keep: Dictionary = panel.get_last_auto_salvage_fixture_result()
+	assert_equal(auto_keep.get("outcome"), "kept", "higher raw main stat fixture reports kept")
+	assert_true(inventory.has_item(String(auto_keep.get("instance_id", ""))), "keep candidate remains in Inventory")
+	assert_equal(wallet.get_material("equipment_essence"), keep_essence_before, "keep fixture grants no Essence")
+	assert_true(float((auto_keep.get("item_snapshot", {}) as Dictionary).get("main_stats", {}).get("atk", 0.0)) > 100.0, "keep fixture has one strictly higher raw main stat")
+	assert_contains((panel.get_node("%DebugStatusLabel") as Label).text, "kept", "keep fixture result is visible in Debug UI")
 	assert_true(panel.create_debug_common_fixture(true), "Debug constructs a deterministic safe Common fixture")
 	var safe: Dictionary = panel.get_last_generated_equipment_snapshot()
 	assert_equal(safe.get("rarity"), "common", "safe fixture is formal Common equipment")
@@ -615,7 +679,31 @@ func _test_m6_live_fixtures_use_formal_state() -> void:
 	assert_equal(keep.get("rarity"), "common", "keep fixture is formal Common equipment")
 	assert_true(float((keep["main_stats"] as Dictionary)["atk"]) > float((safe["main_stats"] as Dictionary)["atk"]), "must-keep fixture has a higher raw main stat")
 	assert_equal(fake.live_seed_consumption_count, 0, "all M6 Debug fixtures consume zero live Session RNG")
+	assert_equal(fake.combat_state, combat_before, "all M6 Debug Auto Salvage fixtures preserve CombatState")
 	assert_contains((panel.get_node("%M6StateText") as RichTextLabel).text, "+50", "Debug UI displays valuable cap fixture")
+	_free_node(panel)
+
+
+func _test_m6_auto_salvage_fixture_technical_failure_is_visible() -> void:
+	var character = _new_character()
+	var fake = FakeLiveSession.new()
+	fake.character_state = character
+	var panel = _new_panel(
+		true,
+		character,
+		fake,
+		null,
+		TechnicalFailureAutoSalvageService.new(),
+	)
+	assert_true(panel.is_debug_m6_available(), "technical fixture keeps complete M6 Debug wiring")
+	assert_false(panel.execute_debug_auto_salvage_fixture(true), "technical Auto Salvage result is not reported as success")
+	var result: Dictionary = panel.get_last_auto_salvage_fixture_result()
+	assert_equal(result.get("outcome"), "technical_failure", "technical fixture has a stable outcome")
+	assert_true(bool(result.get("item_retained", false)), "technical fixture retains its candidate")
+	assert_equal(result.get("essence_delta"), 0, "technical fixture grants no Essence")
+	assert_contains((panel.get_node("%DebugStatusLabel") as Label).text, "technical_failure", "technical failure is visible in Debug status")
+	assert_contains((panel.get_node("%EquipmentGenerationResult") as RichTextLabel).text, "technical_failure", "technical failure is visible in Debug fixture result")
+	assert_equal(fake.live_seed_consumption_count, 0, "technical fixture consumes no live Session RNG")
 	_free_node(panel)
 
 
@@ -692,6 +780,7 @@ func _new_panel(
 	live_character,
 	live_session,
 	debug_equipment_service = null,
+	auto_salvage_service_override = null,
 ):
 	var equipment_repository = EquipmentRepositoryScript.new(
 		_configs["equipment"], _configs["equipment_slots"]
@@ -732,7 +821,7 @@ func _new_panel(
 			"equipment_repository": equipment_repository,
 		}
 	)
-	var auto_service = AutoSalvageServiceScript.new(
+	var auto_service: Variant = AutoSalvageServiceScript.new(
 		{
 			"settings": auto_settings,
 			"feature_unlock_resolver": feature_resolver,
@@ -744,6 +833,8 @@ func _new_panel(
 			"salvage_service": salvage_service,
 		}
 	)
+	if auto_salvage_service_override != null:
+		auto_service = auto_salvage_service_override
 	var panel = _debug_panel_scene.instantiate()
 	var dependencies := {
 		"debug_enabled": debug_enabled,

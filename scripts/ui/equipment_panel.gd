@@ -155,6 +155,7 @@ func configure(dependencies: Dictionary) -> bool:
 
 func _ready() -> void:
 	_inventory_list.item_selected.connect(_on_inventory_item_selected)
+	_inventory_list.multi_selected.connect(_on_inventory_multi_selected)
 	_loadout_list.item_selected.connect(_on_loadout_item_selected)
 	_equip_button.pressed.connect(_on_equip_pressed)
 	_unequip_button.pressed.connect(_on_unequip_pressed)
@@ -300,6 +301,8 @@ func set_batch_salvage_selection(instance_ids: Array) -> bool:
 
 
 func salvage_batch_selected() -> bool:
+	if is_node_ready() and _batch_mode_enabled:
+		_update_batch_selection_from_list()
 	if not _batch_mode_enabled or _batch_selected_ids.is_empty():
 		return false
 	return _request_manual_salvage(_batch_selected_ids, true)
@@ -580,9 +583,14 @@ func _on_inventory_item_selected(item_index: int) -> void:
 	if item_index < 0 or item_index >= _inventory_list.item_count:
 		return
 	if _batch_mode_enabled:
-		_update_batch_selection_from_list()
 		return
 	select_inventory_item(String(_inventory_list.get_item_metadata(item_index)))
+
+
+func _on_inventory_multi_selected(_item_index: int, _selected: bool) -> void:
+	if not _batch_mode_enabled:
+		return
+	_update_batch_selection_from_list()
 
 
 func _on_loadout_item_selected(item_index: int) -> void:
@@ -1096,21 +1104,30 @@ func _apply_item_name_color(item_list: ItemList, item_index: int, item) -> void:
 
 func _sync_batch_list_selection() -> void:
 	_inventory_list.deselect_all()
-	var surviving_ids: Array[String] = []
 	for instance_id in _batch_selected_ids:
 		var item_index := int(_inventory_render_index_by_id.get(instance_id, -1))
-		if item_index < 0:
+		if item_index < 0 or not bool(_inventory.call("has_item", instance_id)):
 			continue
 		_inventory_list.select(item_index, false)
-		surviving_ids.append(instance_id)
-	_batch_selected_ids = surviving_ids
-	_batch_salvage_button.disabled = surviving_ids.is_empty()
+	_update_batch_selection_from_list()
 
 
 func _update_batch_selection_from_list() -> void:
 	var selected_ids: Array[String] = []
+	var seen: Dictionary = {}
 	for item_index in _inventory_list.get_selected_items():
-		selected_ids.append(String(_inventory_list.get_item_metadata(item_index)))
+		if item_index < 0 or item_index >= _inventory_list.item_count:
+			continue
+		var instance_id := String(_inventory_list.get_item_metadata(item_index))
+		if (
+			instance_id.is_empty()
+			or seen.has(instance_id)
+			or not bool(_inventory.call("has_item", instance_id))
+		):
+			_inventory_list.deselect(item_index)
+			continue
+		seen[instance_id] = true
+		selected_ids.append(instance_id)
 	_batch_selected_ids = selected_ids
 	_batch_salvage_button.disabled = selected_ids.is_empty()
 

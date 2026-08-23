@@ -114,6 +114,7 @@ var _debug_session_seed: int = DEFAULT_DEBUG_SESSION_SEED
 var _last_batch_result: Dictionary = {}
 var _final_stats: Dictionary = {}
 var _last_generated_equipment_snapshot: Dictionary = {}
+var _last_auto_salvage_fixture_result: Dictionary = {}
 var _debug_equipment_ready: bool = false
 var _debug_m6_ready: bool = false
 var _m6_toggle_refreshing: bool = false
@@ -277,6 +278,10 @@ func get_last_generated_equipment_snapshot() -> Dictionary:
 	return _last_generated_equipment_snapshot.duplicate(true)
 
 
+func get_last_auto_salvage_fixture_result() -> Dictionary:
+	return _last_auto_salvage_fixture_result.duplicate(true)
+
+
 func get_debug_m6_snapshot() -> Dictionary:
 	if not is_debug_m6_available():
 		return {}
@@ -358,6 +363,55 @@ func create_debug_common_fixture(should_be_safe: bool) -> bool:
 		else "已构造必须保留的 Common fixture"
 	)
 	return true
+
+
+func execute_debug_auto_salvage_fixture(should_be_safe: bool) -> bool:
+	if not is_debug_m6_available():
+		return false
+	var result_value: Variant = _debug_equipment_service.call(
+		"run_common_auto_salvage_fixture", should_be_safe
+	)
+	if typeof(result_value) != TYPE_DICTIONARY:
+		_last_auto_salvage_fixture_result = {
+			"ok": false,
+			"outcome": "technical_failure",
+			"auto_salvage_result": {
+				"diagnostic": "Debug fixture returned an invalid result"
+			},
+		}
+	else:
+		_last_auto_salvage_fixture_result = (result_value as Dictionary).duplicate(true)
+	var item_snapshot_value: Variant = _last_auto_salvage_fixture_result.get(
+		"item_snapshot", {}
+	)
+	if typeof(item_snapshot_value) == TYPE_DICTIONARY:
+		_last_generated_equipment_snapshot = (
+			item_snapshot_value as Dictionary
+		).duplicate(true)
+	_refresh_auto_salvage_fixture_result()
+	_refresh_m6_state()
+	live_progression_changed.emit()
+	var outcome := String(
+		_last_auto_salvage_fixture_result.get("outcome", "technical_failure")
+	)
+	match outcome:
+		"salvaged":
+			_status_label.text = "Debug Auto Salvage: salvaged（safe item 已自动分解）"
+		"kept":
+			_status_label.text = "Debug Auto Salvage: kept（keep item 已保留）"
+		"gate_not_met":
+			var auto_result: Dictionary = _last_auto_salvage_fixture_result.get(
+				"auto_salvage_result", {}
+			)
+			_status_label.text = "Debug Auto Salvage: gate_not_met（%s）" % String(
+				auto_result.get("skip_reason", "unknown_gate")
+			)
+		_:
+			var diagnostic := String(_debug_equipment_service.call("get_last_error"))
+			_status_label.text = "Debug Auto Salvage: technical_failure（%s）" % (
+				diagnostic if not diagnostic.is_empty() else "unknown"
+			)
+	return bool(_last_auto_salvage_fixture_result.get("ok", false))
 
 
 func request_debug_auto_salvage(enabled: bool) -> bool:
@@ -503,6 +557,9 @@ func _initialize_dependencies() -> bool:
 		and _object_has_method(_debug_equipment_service, "set_slot_level")
 		and _object_has_method(_debug_equipment_service, "create_safe_common_fixture")
 		and _object_has_method(_debug_equipment_service, "create_keep_common_fixture")
+		and _object_has_method(
+			_debug_equipment_service, "run_common_auto_salvage_fixture"
+		)
 		and _object_has_method(_debug_equipment_service, "request_safe_common_enabled")
 		and bool(_debug_equipment_service.call("is_m6_valid"))
 	)
@@ -557,8 +614,12 @@ func _connect_controls() -> void:
 	_m6_level_50_button.pressed.connect(func() -> void: _set_selected_m6_level(50))
 	_m6_lock_feature_button.pressed.connect(func() -> void: set_debug_feature_unlocked(false))
 	_m6_unlock_feature_button.pressed.connect(func() -> void: set_debug_feature_unlocked(true))
-	_m6_safe_common_button.pressed.connect(func() -> void: create_debug_common_fixture(true))
-	_m6_keep_common_button.pressed.connect(func() -> void: create_debug_common_fixture(false))
+	_m6_safe_common_button.pressed.connect(
+		func() -> void: execute_debug_auto_salvage_fixture(true)
+	)
+	_m6_keep_common_button.pressed.connect(
+		func() -> void: execute_debug_auto_salvage_fixture(false)
+	)
 	_m6_auto_salvage_toggle.toggled.connect(_on_m6_auto_salvage_toggled)
 
 
@@ -853,6 +914,26 @@ func _refresh_equipment_generation_result(item) -> void:
 	]
 
 
+func _refresh_auto_salvage_fixture_result() -> void:
+	if not is_node_ready() or _last_auto_salvage_fixture_result.is_empty():
+		return
+	var auto_result: Dictionary = _last_auto_salvage_fixture_result.get(
+		"auto_salvage_result", {}
+	)
+	_equipment_result_text.text = (
+		"Debug Auto Salvage fixture\n"
+		+ "outcome：%s\ninstance_id：%s\nitem_retained：%s\n"
+		+ "essence_delta：%d\nskip_reason：%s\ndiagnostic：%s"
+	) % [
+		String(_last_auto_salvage_fixture_result.get("outcome", "technical_failure")),
+		String(_last_auto_salvage_fixture_result.get("instance_id", "")),
+		str(bool(_last_auto_salvage_fixture_result.get("item_retained", true))),
+		int(_last_auto_salvage_fixture_result.get("essence_delta", 0)),
+		String(auto_result.get("skip_reason", "")),
+		String(auto_result.get("diagnostic", "")),
+	]
+
+
 func _on_rebuild_pressed() -> void:
 	rebuild_debug_character(_request_from_controls())
 
@@ -962,6 +1043,14 @@ func _refresh_m6_state() -> void:
 		lines.append("%s：+%d" % [
 			_slot_debug_name(slot), int(slot_levels.get(slot_id, -1))
 		])
+	if not _last_auto_salvage_fixture_result.is_empty():
+		lines.append(
+			"Auto Salvage fixture：%s" % String(
+				_last_auto_salvage_fixture_result.get(
+					"outcome", "technical_failure"
+				)
+			)
+		)
 	_m6_state_text.text = "\n".join(lines)
 	_m6_toggle_refreshing = true
 	_m6_auto_salvage_toggle.set_pressed_no_signal(

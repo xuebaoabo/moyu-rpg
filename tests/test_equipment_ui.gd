@@ -119,6 +119,7 @@ class CountingSalvageService:
 	var delegate
 	var one_calls: int = 0
 	var batch_calls: int = 0
+	var batch_requests: Array[Array] = []
 
 	func _init(p_delegate) -> void:
 		delegate = p_delegate
@@ -129,6 +130,7 @@ class CountingSalvageService:
 
 	func salvage_batch(instance_ids: Array):
 		batch_calls += 1
+		batch_requests.append(instance_ids.duplicate())
 		return delegate.salvage_batch(instance_ids)
 
 
@@ -167,6 +169,7 @@ func run() -> void:
 	_test_next_encounter_hint_tracks_battle_serial()
 	_test_active_battle_equip_only_changes_next_encounter()
 	_test_rarity_colors_and_manual_salvage_ui()
+	_test_batch_salvage_uses_formal_multi_selected_signal()
 	_test_slot_enhancement_and_auto_salvage_ui()
 
 
@@ -815,6 +818,185 @@ func _test_rarity_colors_and_manual_salvage_ui() -> void:
 	_free_node(rejection_panel)
 
 
+func _test_batch_salvage_uses_formal_multi_selected_signal() -> void:
+	var fixture := _new_panel_fixture(DisplaySession.new())
+	var panel = fixture["panel"]
+	var inventory = fixture["inventory"]
+	var counting_salvage = CountingSalvageService.new(fixture["salvage_service"])
+	panel.set("_salvage_service", counting_salvage)
+	assert_true(
+		inventory.add_items(
+			[
+				_quality_item("signal-common", EquipmentRarityScript.COMMON, 1.0),
+				_quality_item("signal-rare", EquipmentRarityScript.RARE, 2.0),
+			]
+		),
+		"formal multi-selected fixture enters Inventory",
+	)
+	panel.open_panel()
+	var inventory_list := panel.get_node("%InventoryList") as ItemList
+	var batch_toggle := panel.get_node("%BatchSalvageModeToggle") as CheckButton
+	var batch_button := panel.get_node("%BatchSalvageButton") as Button
+	batch_toggle.set_pressed_no_signal(true)
+	batch_toggle.emit_signal("toggled", true)
+	assert_equal(
+		inventory_list.select_mode,
+		ItemList.SELECT_MULTI,
+		"batch toggle switches the formal ItemList to SELECT_MULTI",
+	)
+	_emit_inventory_multi_selected(panel, "signal-common", true)
+	_emit_inventory_multi_selected(panel, "signal-rare", true)
+	_assert_batch_selection_matches_control(
+		panel,
+		inventory_list,
+		["signal-common", "signal-rare"],
+		"two formal multi_selected additions",
+	)
+	assert_false(batch_button.disabled, "two valid formal selections enable batch salvage")
+
+	_emit_inventory_multi_selected(panel, "signal-rare", false)
+	_assert_batch_selection_matches_control(
+		panel,
+		inventory_list,
+		["signal-common"],
+		"formal multi_selected deselection removes the stale id",
+	)
+	assert_false(batch_button.disabled, "one remaining valid selection keeps batch enabled")
+	_emit_inventory_multi_selected(panel, "signal-common", false)
+	_assert_batch_selection_matches_control(
+		panel,
+		inventory_list,
+		[],
+		"all formal selections removed",
+	)
+	assert_true(batch_button.disabled, "zero formal selections disable batch salvage")
+
+	_emit_inventory_multi_selected(panel, "signal-common", true)
+	_emit_inventory_multi_selected(panel, "signal-rare", true)
+	_emit_inventory_multi_selected(panel, "signal-rare", false)
+	batch_button.emit_signal("pressed")
+	assert_equal(counting_salvage.batch_calls, 1, "Common formal selection calls salvage_batch once")
+	assert_equal(
+		counting_salvage.batch_requests[0],
+		["signal-common"],
+		"deselected equipment never enters the final salvage_batch request",
+	)
+	assert_false(inventory.has_item("signal-common"), "selected Common is salvaged")
+	assert_true(inventory.has_item("signal-rare"), "deselected Rare remains in Inventory")
+
+	batch_toggle.set_pressed_no_signal(false)
+	batch_toggle.emit_signal("toggled", false)
+	assert_equal(
+		inventory_list.select_mode,
+		ItemList.SELECT_SINGLE,
+		"leaving batch mode restores SELECT_SINGLE",
+	)
+	assert_true((panel.get("_batch_selected_ids") as Array).is_empty(), "leaving batch mode clears batch ids")
+	var rare_index := _inventory_index_for_id(inventory_list, "signal-rare")
+	inventory_list.select(rare_index)
+	inventory_list.emit_signal("item_selected", rare_index)
+	assert_equal(panel.get_selected_instance_id(), "signal-rare", "single selection still uses item_selected after batch mode")
+	assert_true(panel.equip_selected(), "Equip behavior remains available after leaving batch mode")
+	_free_node(panel)
+
+	var refresh_fixture := _new_panel_fixture(DisplaySession.new())
+	var refresh_panel = refresh_fixture["panel"]
+	var refresh_inventory = refresh_fixture["inventory"]
+	assert_true(
+		refresh_inventory.add_items(
+			[
+				_quality_item("refresh-common", EquipmentRarityScript.COMMON, 1.0),
+				_quality_item("refresh-rare", EquipmentRarityScript.RARE, 2.0),
+			]
+		),
+		"refresh filtering fixture enters Inventory",
+	)
+	refresh_panel.open_panel()
+	(refresh_panel.get_node("%BatchSalvageModeToggle") as CheckButton).emit_signal(
+		"toggled", true
+	)
+	_emit_inventory_multi_selected(refresh_panel, "refresh-common", true)
+	_emit_inventory_multi_selected(refresh_panel, "refresh-rare", true)
+	assert_true(
+		refresh_fixture["manager"].equip("refresh-rare"),
+		"formal Equip removes a selected target from Inventory",
+	)
+	refresh_panel.refresh_view()
+	_assert_batch_selection_matches_control(
+		refresh_panel,
+		refresh_panel.get_node("%InventoryList") as ItemList,
+		["refresh-common"],
+		"formal Inventory refresh filters a disappeared target",
+	)
+	assert_false(
+		(refresh_panel.get_node("%BatchSalvageButton") as Button).disabled,
+		"one surviving selection remains actionable after refresh",
+	)
+	_free_node(refresh_panel)
+
+	var ordinary_fixture := _new_panel_fixture(DisplaySession.new())
+	var ordinary_panel = ordinary_fixture["panel"]
+	var ordinary_inventory = ordinary_fixture["inventory"]
+	var ordinary_counting = CountingSalvageService.new(
+		ordinary_fixture["salvage_service"]
+	)
+	ordinary_panel.set("_salvage_service", ordinary_counting)
+	assert_true(
+		ordinary_inventory.add_items(
+			[
+				_quality_item("ordinary-common", EquipmentRarityScript.COMMON, 1.0),
+				_quality_item("ordinary-rare", EquipmentRarityScript.RARE, 2.0),
+			]
+		),
+		"Common and Rare formal batch fixture enters Inventory",
+	)
+	ordinary_panel.open_panel()
+	(ordinary_panel.get_node("%BatchSalvageModeToggle") as CheckButton).emit_signal(
+		"toggled", true
+	)
+	_emit_inventory_multi_selected(ordinary_panel, "ordinary-common", true)
+	_emit_inventory_multi_selected(ordinary_panel, "ordinary-rare", true)
+	(ordinary_panel.get_node("%BatchSalvageButton") as Button).emit_signal("pressed")
+	assert_false(ordinary_panel.has_pending_salvage_confirmation(), "Common and Rare batch needs no high-quality confirmation")
+	assert_equal(ordinary_counting.batch_calls, 1, "Common and Rare formal batch calls salvage_batch exactly once")
+	_free_node(ordinary_panel)
+
+	var high_fixture := _new_panel_fixture(DisplaySession.new())
+	var high_panel = high_fixture["panel"]
+	var high_inventory = high_fixture["inventory"]
+	var high_wallet = high_fixture["wallet"]
+	var high_counting = CountingSalvageService.new(high_fixture["salvage_service"])
+	high_panel.set("_salvage_service", high_counting)
+	assert_true(
+		high_inventory.add_items(
+			[
+				_quality_item("signal-epic", EquipmentRarityScript.EPIC, 3.0),
+				_quality_item("signal-legendary", EquipmentRarityScript.LEGENDARY, 4.0),
+			]
+		),
+		"Epic and Legendary formal batch fixture enters Inventory",
+	)
+	high_panel.open_panel()
+	(high_panel.get_node("%BatchSalvageModeToggle") as CheckButton).emit_signal(
+		"toggled", true
+	)
+	_emit_inventory_multi_selected(high_panel, "signal-epic", true)
+	_emit_inventory_multi_selected(high_panel, "signal-legendary", true)
+	var inventory_before_cancel: Array = high_inventory.get_items()
+	var wallet_before_cancel: Dictionary = high_wallet.to_dictionary()
+	(high_panel.get_node("%BatchSalvageButton") as Button).emit_signal("pressed")
+	assert_true(high_panel.has_pending_salvage_confirmation(), "Epic and Legendary formal batch opens confirmation")
+	assert_equal(high_counting.batch_calls, 0, "high-quality formal batch does not mutate before confirmation")
+	high_panel.cancel_pending_salvage()
+	assert_equal(high_inventory.get_items(), inventory_before_cancel, "cancel confirmation preserves exact Inventory")
+	assert_equal(high_wallet.to_dictionary(), wallet_before_cancel, "cancel confirmation preserves exact Wallet")
+	assert_equal(high_counting.batch_calls, 0, "cancel confirmation causes zero salvage mutation")
+	(high_panel.get_node("%BatchSalvageButton") as Button).emit_signal("pressed")
+	assert_true(high_panel.confirm_pending_salvage(), "confirmed high-quality formal batch commits")
+	assert_equal(high_counting.batch_calls, 1, "confirmed Epic and Legendary batch calls salvage_batch exactly once")
+	_free_node(high_panel)
+
+
 func _test_slot_enhancement_and_auto_salvage_ui() -> void:
 	var session = DisplaySession.new()
 	var fixture := _new_panel_fixture(session)
@@ -1119,6 +1301,43 @@ func _quality_item(instance_id: String, rarity: int, value: float):
 		{"hp": value, "atk": value, "def": value},
 		[],
 	)
+
+
+func _emit_inventory_multi_selected(
+	panel, instance_id: String, selected: bool
+) -> void:
+	var inventory_list := panel.get_node("%InventoryList") as ItemList
+	var item_index := _inventory_index_for_id(inventory_list, instance_id)
+	assert_true(item_index >= 0, "formal ItemList contains '%s'" % instance_id)
+	if item_index < 0:
+		return
+	if selected:
+		inventory_list.select(item_index, false)
+	else:
+		inventory_list.deselect(item_index)
+	inventory_list.emit_signal("multi_selected", item_index, selected)
+
+
+func _assert_batch_selection_matches_control(
+	panel, inventory_list: ItemList, expected_ids: Array, label: String
+) -> void:
+	var control_ids: Array[String] = []
+	for item_index in inventory_list.get_selected_items():
+		control_ids.append(String(inventory_list.get_item_metadata(item_index)))
+	var batch_ids: Array = (panel.get("_batch_selected_ids") as Array).duplicate()
+	var sorted_expected: Array = expected_ids.duplicate()
+	control_ids.sort()
+	batch_ids.sort()
+	sorted_expected.sort()
+	assert_equal(control_ids, sorted_expected, "%s keeps the ItemList selection exact" % label)
+	assert_equal(batch_ids, sorted_expected, "%s keeps _batch_selected_ids exact" % label)
+
+
+func _inventory_index_for_id(inventory_list: ItemList, instance_id: String) -> int:
+	for item_index in range(inventory_list.item_count):
+		if String(inventory_list.get_item_metadata(item_index)) == instance_id:
+			return item_index
+	return -1
 
 
 func _finish_battle(controller, label: String) -> void:
