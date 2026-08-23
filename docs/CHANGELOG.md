@@ -4,6 +4,15 @@
 
 ## M6 v0.1.0 — 2026-08-22
 
+### M6-01 Code Review Approved / merged
+
+- M6-01 Equipment Progression Data Contract 已完成并通过 Code Review，checkpoint 为 `8475f378292adb48e4ab6094a9b9b924a9b4e8a2`。
+- `equipment_essence` 已进入正式 ResourceWallet material 契约；rarity salvage yield 已迁移为 Equipment quality 单一数据真相源。
+- Common / Rare / Epic / Legendary 已建立正式数据驱动 display color、Repository 与 Validator 契约；正式 UI 着色仍保留到 M6-06。
+- 独立 `SlotEnhancementState`、`AutoSalvageSettings` 与数据驱动 `FeatureUnlockResolver` 已建立；`CharacterState.slot_enhancement_levels` 仅保留为 legacy placeholder。
+- D-024 风险匹配验证通过：14 suites / 2323 assertions / 0 failures；补充 Repository / EquipmentGenerator 复跑 352 assertions / 0 failures；`git diff --check` PASS。
+- M6 当前进入 M6-02 Manual Salvage + Equipment Essence；M6-02 Review Approved 前不进入 M6-03。
+
 ### M6 Design Review Approved / Final
 
 - 新增 `M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`，正式定义 M6“装备精华、分解与槽位强化闭环”。
@@ -28,7 +37,7 @@
 - M6 实施拆分冻结为 M6-01 Equipment Progression Data Contract、M6-02 Manual Salvage + Equipment Essence、M6-03 Slot Enhancement Transaction、M6-04 Stats / Comparison / Encounter Integration、M6-05 Safe Auto Salvage V1、M6-06 Main UI + Debug、M6-07 Finalization。
 - M6 正式最低 acceptance 冻结为 50 项；实现阶段可以增加细化测试，不得删除规格中的产品 / 架构语义。
 - M6 明确不实现 Save / Load、Offline、完整智能装备评分 / 推荐、Rare+ 自动分解、收藏 / 锁定、Boss mechanics、第二技能、职业专精、Legendary Rule Affix、套装、洗练 / 宝石 / 制作、强化失败机制等后续系统。
-- 当前状态：M6 Design Review Approved / Final；runtime 尚未开始实现；下一步为 M6-01。
+- 本节记录 M6 Design Review 时的设计基线；当前 runtime 已开始，M6-01 已 Code Review Approved / merged，下一阶段为 M6-02。
 
 ## M5 v0.1.0 — 2026-08-22
 

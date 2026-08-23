@@ -68,13 +68,14 @@
 - M5-07：Review Approved / merged，checkpoint `2e18b4101145c7f6d2007324c02b3bfedf201c54`
 - M5 最终测试基线：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures
 - M5 38 / 38 acceptance：PASS
-- M6 装备精华、分解与槽位强化闭环：Design Review Approved / Final；implementation not started
+- M6 装备精华、分解与槽位强化闭环：Design Review Approved / Final；implementation in progress
 - M6 正式规格：`docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
 - M6 架构 / 产品决策：D-029～D-032
 - M6 跟踪：GitHub Issue #7，Open
 - M6 实施拆分：M6-01～M6-07 已冻结
 - M6 正式最低 acceptance：50 项
-- 当前实施阶段：**M6-01 — Equipment Progression Data Contract，已批准设计但尚未开始代码实现**
+- M6-01：Code Review Approved / merged，checkpoint `8475f378292adb48e4ab6094a9b9b924a9b4e8a2`
+- 当前实施阶段：**M6-02 — Manual Salvage + Equipment Essence**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -85,7 +86,8 @@
 5. `docs/CODEX_GUIDE.md`
 6. `docs/CHANGELOG.md`
 7. `docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
-8. GitHub Issue #7
+8. `docs/M6_RARITY_VISUAL_ADDENDUM_V0.1.0.md`
+9. GitHub Issue #7
 
 若当前任务需要核对已冻结前置边界，再按需读取：
 
@@ -290,8 +292,8 @@ StageRepository 的 materialized Stage 数据是 runtime 关卡奖励真相源�
 
 ### 9.3 M6
 
-- M6-01 只建立 data contract / state / resolver 基础，不实现分解事务、强化消费、属性接入、Auto Salvage pipeline 或 UI。
-- M6-02 才实现正式 Manual Salvage + Equipment Essence ownership transaction。
+- M6-01 已完成 data contract / state / resolver 基础并 Code Review Approved / merged。
+- M6-02 当前实现正式 Manual Salvage + Equipment Essence ownership transaction。
 - M6-03 才实现 Slot Enhancement transaction。
 - M6-04 才接入 EquipmentStatAggregator / Comparison / next encounter。
 - M6-05 才接入 Safe Auto Salvage V1。
@@ -348,10 +350,10 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M6 Design Review：Approved / Final
 - M6 Tracking：GitHub Issue #7 Open
 - M6-01～M6-07：正式拆分已冻结
-- M6 runtime：尚未开始
-- 当前下一阶段：**M6-01 — Equipment Progression Data Contract**
+- M6-01：Code Review Approved / merged
+- 当前阶段：**M6-02 — Manual Salvage + Equipment Essence**
 
-M6-01 完成并 Review Approved 前，不进入 M6-02，也不提前实现分解 transaction、强化 transaction、属性聚合、Auto Salvage pipeline 或 Main UI。
+M6-02 完成并 Review Approved 前，不进入 M6-03，也不提前实现强化 transaction、属性聚合、Auto Salvage pipeline 或 Main UI。
 
 ## 13. 每次代码改动前
 
@@ -415,7 +417,7 @@ BattleSessionController、encounter boundary、Reward settlement timing、Combat
 - 不自动分解 Rare / Epic / Legendary。
 - 不在 Loot 完整生成之前跳过装备生成来实现 Auto Salvage。
 - 不把 realm feature unlock 写成散落在 UI / Service 的 realm-name if/else。
-- 不在 M6-01 提前实现 M6-02～M6-06。
+- 不在当前 M6 子阶段提前实现后续 M6 子阶段。
 - 不未经文档批准重写核心公式。
 - 不添加体力、签到、充值战力等项目红线设计。
 - 不为了测试压缩正式长期成长曲线。
