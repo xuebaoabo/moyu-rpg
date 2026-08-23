@@ -2,6 +2,28 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M8 v0.1.0 — 2026-08-23
+
+### M8-00 Truth Source Sync + Architecture Review Completed / Approved
+
+- M0～M7 状态核对为 Completed / Approved / merged；GitHub Issue #8 已 Closed / Completed。M8 Design Review 为 Approved / Final，GitHub Issue #9 保持 Open。
+- M8 正式规格基线为 `1cbf9237a237cb785f1ead83ecd4b232c041c82c`；本次在同一 `M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md` 中补齐已预留的 M8-00 精确架构契约，不改变已批准产品范围，因此不升级规格版本。
+- Progression / Farming 正式拆分：highest clear 保存历史 first-clear，highest stable normal 由系统维护，progression target 由 highest clear + 1 派生，selection 与 online mode 独立保存，`current_stage_number` 收窄为 runtime encounter Stage。
+- M8 V1 manual farming 只允许已通关 Normal；显式选择优先于自动 highest stable normal，非法 persisted positive selection 不允许静默 fallback。
+- Farming victory 保持 repeat-clear Character EXP / Cultivation / Gold / Profession EXP / Loot / Safe Auto Salvage；不产生 first progression clear、Boss Core，不推进或倒退任何历史 / 解锁。
+- 自然 progression 的 Normal / Elite defeat 不新增 N 连败自动 fallback；从 farming 发起的 Normal / Elite / Boss progression challenge 失败后恢复此前 resolved farming stage。
+- 既有 Boss 三连败 fallback 保留并改用统一 resolved farming resolver；fallback 进入明确 farming mode，从 farming 再挑战 Boss 失败不需要重新累计三次。
+- Save v2 精确 shape 已冻结：顶层沿用 v1 exact fields，不新增 navigation object；v2 progression exact fields 为 highest cleared、highest stable normal、progression complete、selected farming stage 与 online activity mode；`current_stage_number` 从 v2 移除。
+- v1→v2 narrow migration 已冻结：版本对应 exact validation → migration plan → validate v2 → restore plan → live snapshot / apply / final validation / rollback；不建设通用 migration framework。
+- Migration edge cases 已冻结：Stage 50 complete 重建 final Stage terminal repeat；new game 重建 progression Stage 1；已有 clear 但 stable normal 为 0 则 migration consistency failure；primary v2 invalid 可恢复合法 backup v1 并 migration。
+- Load / migration 本身不写文件；完整 startup 成功后的第一次既有 Save trigger 才写 v2。Failure 禁用 persistence、禁止静默 new game，并保持 primary / backup 原文件不被覆盖。
+- next-encounter boundary 已冻结：当前 encounter fact、Reward / Stage progression 与 immutable Loot metadata → timer → pending breakthrough → explicit M8 route → challenge-failure / Boss fallback / scheduled route → target validation → no-RNG pre-flight → seed allocation / accepted start。实际 Loot ownership 延续既有 Main post-advance pipeline 并在同帧 Save 前完成；Rejected selection / no-op 本身 0 RNG，large delta 不得越过 pending intent。
+- Online / Offline 共用严格 farming resolver；M8 只改变 Offline farming-stage source。M7 的 7-day cap、1800 秒 chunks、representative Combat、Reward / Loot / Safe Auto Salvage、RNG isolation、startup immediate Save、duplicate prevention、rollback 与 monotonic anchor 全部保持冻结。
+- Client Settings 契约冻结为独立 `user://settings.cfg`：office off、60 FPS、static off；合法 FPS 为 60 / 30 / 10。损坏配置整组回默认，不影响 gameplay Save、RNG 或 simulation correctness。
+- `DECISIONS.md` 新增 D-033～D-037；`PROJECT_GDD.md` 升级为 v0.1.7，并移除已经由 M7 完成的 Save JSON Schema / Offline 快速结算“待定”债务。
+- M8-00 仅修改正式文档，未修改 CombatEngine、BattleSessionController、SaveService / OfflineService runtime、Main / UI runtime 或任何测试。按 D-024 不运行 Godot regression；验证限定为文档 / Issue / Spec 交叉核对、`git diff --check` 与 `git status -sb`。
+- 当前状态：M8-00 Completed / Approved；M8 runtime Not Started；M8-01～M8-07 均未开始。
+
 ## M7 v0.1.1 — 2026-08-23
 
 ### M7 Final Code Review / Finalization Approved

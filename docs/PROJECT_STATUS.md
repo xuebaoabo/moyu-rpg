@@ -3,13 +3,16 @@
 ## 当前阶段
 
 - 项目：摸鱼修炼录 / Moyu RPG
-- 当前里程碑：M7 — 本地存档与离线收益闭环（Completed）
-- 状态：M7 Completed / Approved / merged；M7-01～M7-04 Code Review Approved / merged
-- 正式规格：`docs/M7_SAVE_OFFLINE_SPEC_V0.1.1.md`（取代 v0.1.0；旧版保留为历史基线）
-- GitHub Issue：#8 `M7: 本地存档与离线收益闭环` — Open
-- GDD 当前结构基线：v0.1.6
+- 当前里程碑：M8 — 挂机控制与办公模式闭环
+- 当前阶段：M8-00 — Truth Source Sync + Architecture Review（Completed）
+- 状态：M8 Design Review Approved / Final；M8-00 Architecture Review Approved / Completed；M8 runtime Not Started
+- 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
+- GitHub Issue：#9 `M8: 挂机控制与办公模式闭环` — Open
+- 前置完成状态：M0～M7 Completed / Approved / merged；Issue #8 Closed / Completed
+- GDD 当前结构基线：v0.1.7
 - 数值基线：`docs/BALANCE_V0.1.1.md`
-- M6 架构 / 产品决策：`docs/DECISIONS.md` D-029～D-032
+- M8 架构 / 产品决策：`docs/DECISIONS.md` D-033～D-037
+- M8 正式规格基线 checkpoint：`1cbf9237a237cb785f1ead83ecd4b232c041c82c`
 - M5 最终实现 checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`
 - M5 最终完整测试基线：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures
 - M6-01 checkpoint：`8475f378292adb48e4ab6094a9b9b924a9b4e8a2`
@@ -262,10 +265,26 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
   - Finalization：M7 Save / Offline / UI acceptance 10 suites / 1529 assertions / 0 failures；M0～M6 筛选后的普通 functional / integration regression 44 suites / 5367 assertions / 0 failures；总计 54 suites / 6896 assertions / 0 failures。Production Main headless smoke 覆盖 no-save、exit Save、合法 Save restore、positive Offline、UI scene 与退出 anchor，PASS。
   - M7 Final Code Review Approved；M7 正式状态为 Completed / Approved / merged。
 
+## M8 Design / M8-00 状态
+
+M8 正式主题：**挂机控制与办公模式闭环**。
+
+- M8 Design Review：Approved / Final。
+- 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`。
+- GitHub Issue #9：Open。
+- M8-00 Truth Source Sync + Architecture Review：Completed / Approved。
+- M8 runtime：Not Started；M8-01～M8-07 均未开始。
+- Progression / Farming truth 已拆分；manual farming 只允许已通关 Normal。
+- Save v2 精确 shape 已冻结：不新增 navigation object；v2 progression 只保存 highest clear、highest stable normal、completion、selected farming 与 online mode，不保存 `current_stage_number`。
+- v1→v2 narrow migration、primary / backup recovery、apply / rollback 与首次 v2 写入时机已冻结；不建设通用 migration framework。
+- next-encounter boundary 已冻结为：完成当前 encounter fact、Reward / Stage progression 并固定 Loot metadata → timer → pending breakthrough → explicit routing → outcome-derived routing → target validation → pre-flight → seed allocation / accepted start；实际 Loot ownership 继续由既有 Main post-advance pipeline 在同帧 Save 前完成。
+- Online / Offline 共用严格 resolved farming selection；M7 Offline settlement / RNG / Save anchor 规则不变。
+- Office / 60-30-10 FPS / static presentation 属于独立 Client Settings，不进入 gameplay Save。
+
 ## 当前下一步
 
-M7 已完成并通过 Final Code Review。下一里程碑尚未进行 Design Review；不得自行定义或开始其范围。GitHub Issue #8 当前仍为 Open，由项目流程在最终文档 commit push 后关闭。
+M8-00 已完成并通过 Architecture Review。本次工作在 M8-00 停止；M8 runtime 尚未开始，未经新的明确实施任务不得开始 M8-01。GitHub Issue #8 已 Closed / Completed；GitHub Issue #9 保持 Open。
 
 ## 验证策略
 
-M2～M6 已冻结。M7-04 按 D-024 执行完整 M7 acceptance、筛选后的 M0～M6 普通功能 / integration regression、直接受影响的 Main / Balance / Equipment ownership 回归与 production Main smoke。M7-04 未修改 CombatEngine / Session timing、production gameplay RNG consumption 或 online Loot algorithm，因此未重复 10/30/60 FPS、全套 same-seed、single large-delta、历史 Loot soak、M6 ownership soak 或额外 RNG audit。
+M2～M7 已冻结。M8-00 仅修改正式文档，按 D-024 执行 truth-source / Issue / Spec 交叉核对、`git diff --check` 与 `git status -sb`；不要求 Godot regression、FPS、Loot soak、Save runtime 或 Session runtime tests。M8-00 未修改任何 runtime。

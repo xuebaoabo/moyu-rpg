@@ -12,6 +12,8 @@
 
 **跟踪：GitHub Issue #9 `M8: 挂机控制与办公模式闭环`**
 
+**实现状态：M8-00 Truth Source Sync + Architecture Review Completed；M8 runtime Not Started**
+
 ---
 
 ## 1. M8 目标
@@ -123,10 +125,18 @@ M8 不要求立刻删除 BattleSessionState 中的该字段；允许保留为 ru
 统一 resolver：
 
 ```text
-if selected_farming_stage_number > 0 and selection is valid:
+if selected_farming_stage_number > 0:
+    validate selected Stage exists, is already cleared, and is Normal
+    if validation fails:
+        return technical / persistence consistency failure
     resolved_farming_stage = selected_farming_stage_number
-else:
+else if highest_stable_normal_stage > 0:
+    validate highest_stable_normal_stage exists, is already cleared, and is Normal
+    if validation fails:
+        return technical / persistence consistency failure
     resolved_farming_stage = highest_stable_normal_stage
+else:
+    resolved_farming_stage = none
 ```
 
 合法新游戏状态：
@@ -139,7 +149,7 @@ selected_farming_stage_number == 0
 
 此时没有 resolved farming stage，不能默认解锁或刷取 Stage 1。
 
-玩家选择失效属于 Save / runtime 数据一致性问题，不能静默改为任意 Stage。v2 Load / restore 必须按正式 migration / validation 规则处理。
+`resolved_farming_stage = none` 只允许出现在上述尚未通关任何关卡的状态，且该状态不能进入 farming mode。玩家选择失效、已有 clear 但 stable normal 为 0，或自动 stable normal 本身非法，都属于 Save / runtime 数据一致性问题，不能静默改为任意 Stage。v2 Load / restore 必须按正式 migration / validation 规则处理。
 
 ---
 
@@ -280,6 +290,37 @@ M8 Farming routing 本身 0 RNG。
 
 M5 pending breakthrough 的 next-encounter 安全边界继续保留。M8 routing 与 breakthrough boundary 必须定义稳定顺序，不能绕过或吞掉已经合法登记的 breakthrough intent。
 
+### 6.1 请求入口
+
+Farming selection / route 与 continue progression request 必须先在不消耗 RNG 的请求入口完成验证：
+
+1. Farming selection / “前往挂机”验证 resolved Stage 存在、已经正式通关且为 Normal；“继续推进”则验证 progression 未完成且派生的 `highest_cleared_stage + 1` 是存在的正式 Stage，不要求该 progression target 为 Normal；
+2. 判断 request 是否与当前长期选择 / 已登记 routing intent 完全相同；
+3. 非法选择返回 gameplay rejection；完全相同返回 no-op / idempotent success；两者均不得修改 pending state、不得标记 Save dirty、不得消耗 RNG；
+4. 合法 selection change 只更新 `selected_farming_stage_number` 并标记长期状态 dirty，不自行把 progression mode 切成 farming；如果当前已经是 farming mode，则它同时影响下一 encounter resolved target，active battle / `advance()` 中登记 pending farming route；
+5. 合法“前往挂机”才把 `online_activity_mode` 设为 farming；合法“继续推进”才设为 progression 并登记本次 challenge 的 runtime-only return-to-farming context。Mode change 是长期状态变化，应进入既有 deferred Save；
+6. active battle 或 `advance()` 中只保留一个 pending route；同一 boundary 前后续合法显式 route request 以最后一次玩家意图为准；
+7. 请求入口不得调用 encounter pre-flight 或分配 battle seed。
+
+Persisted / migrated 的非法选择不能走 gameplay rejection；它属于 technical / persistence failure。
+
+### 6.2 下一 encounter boundary 正式顺序
+
+当前 active CombatState 永远先按 encounter-start snapshot 完成。进入下一 encounter 的稳定顺序冻结为：
+
+1. **完成当前 encounter fact**：固定 CombatResult、`battle_finished` identity 与不可变 encounter metadata；routing 不得取消、重标或改写当前场。
+2. **完成当前长期结算并固定 Loot fact**：victory 先同步完成 Reward Settlement，再合法更新 first-clear / highest cleared / highest stable normal / progression complete；defeat 先记录现有 Boss failure / fallback schedule。当前 victory 的 Loot eligibility 与 immutable finished-event metadata 此时已经固定，后续 routing 无权取消、重标或改变其 RNG consumption。实际 Loot → Inventory → Safe Auto Salvage 继续由 M3 Main post-`Session.advance()` pipeline 在同一帧处理并在 Save 前完成；M8 不新增 Session↔Main Loot acknowledgement、不把 Loot 公式搬入 Session，也不新增第二套 Loot settlement。
+3. **完成既有正 timer**：victory intermission 或 defeat revive 必须完整结束；active battle 中的 routing request 不能跳过 timer。
+4. **处理 pending breakthrough**：沿用 M5 的重新 Evaluate → success commit / gameplay rejection / technical failure 语义。合法 rejection 清除该 intent 后继续；technical failure 停止，后续 routing、pre-flight 与 seed allocation 均不得发生。
+5. **解析显式 M8 route**：应用最后一个合法 pending farming / continue-progression request。显式 farming route 优先于尚未发生的普通 / Elite / Boss retry 与 Boss fallback；continue progression 派生 `highest_cleared_stage + 1`，并为该次 challenge 保存仅限当前 runtime 的“失败恢复到此前 resolved farming stage”上下文。
+6. **解析 outcome-derived route**：若没有更晚的显式 route，则依次处理从 farming 发起的 progression challenge defeat → 恢复 captured farming stage、Boss threshold fallback → 当前 resolved farming stage、最后才是既有 scheduled advance / repeat / retry。Boss fallback 与 challenge failure 都把 `online_activity_mode` 明确设为 `farming`。
+7. **完成唯一 target decision**：progression 未完成时 target 为派生 progression target；farming 时 target 为严格验证后的 resolved farming stage。Stage 50 已完成且 mode 为 progression 时，允许继续沿用既有 terminal repeat，runtime target 为正式 final Stage；`progression_target_stage` 本身仍为 none。
+8. **target routing validation**：验证 route 与长期导航事实一致。玩家 request 已在入口被拒绝的非法目标不得到达此处；persisted / migration inconsistency 在此进入 technical / persistence failure。
+9. **encounter pre-flight**：routing decision 完成后才读取 Stage、Character / Profession / Equipment snapshot，构造 Enemy / Skill 并执行现有无 RNG pre-flight。
+10. **seed allocation / start attempt**：只有 pre-flight 全部成功后才从 Session RNG 分配一个不回滚、不复用的 battle seed；Engine 接受 start 后才增加 battle serial。
+
+该顺序保持 large delta 不越过 pending breakthrough 或显式 routing，并保持 rejected request / no-op 本身 0 RNG。M8-00 只冻结顺序，不修改 BattleSessionController runtime。
+
 ---
 
 ## 7. Save v2
@@ -298,19 +339,92 @@ save_version = 2
 
 ### 7.2 Save v2 长期导航事实
 
-Save v2 progression / navigation 必须表达：
+Save v2 不新增独立 `navigation` object。顶层 exact-field shape 与 v1 保持相同，只把 `save_version` 改为 2，并用新的 exact-field `progression` object 取代 v1 progression shape：
 
-- `highest_cleared_stage`
-- `highest_stable_normal_stage`
-- `progression_complete`
-- `selected_farming_stage_number`
-- `online_activity_mode`
+```text
+{
+  "save_version": 2,
+  "saved_at_unix": int,
+  "character": {
+    "level": int,
+    "current_exp": int,
+    "global_layer": int,
+    "cultivation": int,
+    "foundation_hp": number,
+    "foundation_atk": number,
+    "foundation_def": number,
+    "profession_id": string,
+    "profession_progress": {
+      "<each formal profession_id>": {"level": int, "exp": int}
+    }
+  },
+  "progression": {
+    "highest_cleared_stage": int,
+    "highest_stable_normal_stage": int,
+    "progression_complete": bool,
+    "selected_farming_stage_number": int,
+    "online_activity_mode": "progression" | "farming"
+  },
+  "wallet": {
+    "gold": int,
+    "materials": {"<each formal resource_id>": int}
+  },
+  "equipment": {
+    "instances": [
+      {
+        "instance_id": string,
+        "template_id": string,
+        "item_level": int,
+        "rarity": string,
+        "main_stats": {"<each main stat present on the template>": number},
+        "affixes": [
+          {
+            "affix_id": string,
+            "tier_id": string,
+            "value_kind": string,
+            "value": number
+          }
+        ]
+      }
+    ],
+    "inventory_instance_ids": [string],
+    "loadout": {
+      "weapon": string | null,
+      "helmet": string | null,
+      "chest": string | null,
+      "gloves": string | null,
+      "boots": string | null,
+      "necklace": string | null,
+      "ring": string | null,
+      "talisman": string | null
+    },
+    "slot_enhancement_levels": {
+      "weapon": int,
+      "helmet": int,
+      "chest": int,
+      "gloves": int,
+      "boots": int,
+      "necklace": int,
+      "ring": int,
+      "talisman": int
+    },
+    "next_equipment_instance_serial": int
+  },
+  "gameplay_settings": {
+    "safe_common_enabled": bool
+  }
+}
+```
 
-`current_stage_number` 不再作为新的长期导航权威。
+所有对象继续使用 strict exact-field validation；`profession_progress`、`materials`、八槽、Equipment ownership、历史 roll、JSON-safe integer 与 finite numeric 规则全部继承 Save v1。`current_stage_number` 不出现在 Save v2，Client / Presentation Settings 也不进入该文档。
 
-Save v2 继续保存 M7 v1 中 Character、Wallet、Equipment instances / ownership、SlotEnhancementState、Equipment serial、AutoSalvageSettings 和 `saved_at_unix` 等既有长期事实。
+Save v2 progression consistency 至少要求：
 
-M8-01 开工前必须冻结精确 JSON document shape；此处冻结的是语义，不要求本 Design Review 预先指定内部嵌套字段名以外的全部 codec 实现细节。
+- `highest_cleared_stage` 在 0～final Stage；`progression_complete == (highest_cleared_stage == final Stage)`；
+- `highest_stable_normal_stage` 为 0 或已通关且存在的 Normal；只有 `highest_cleared_stage == 0` 时允许其为 0；
+- `selected_farming_stage_number` 为 0，或已通关且存在的 Normal；
+- `online_activity_mode` 只能是 `progression` / `farming`；farming mode 必须能严格 resolve 到合法 Normal；
+- progression complete + progression mode 是合法终局状态，启动后按既有 final Stage terminal repeat 重建 runtime，不伪造 Stage 51。
 
 ### 7.3 Load 后重建
 
@@ -328,6 +442,19 @@ Load 只恢复长期事实，然后创建新的安全 Session。
 
 启动时根据 `online_activity_mode` + resolved target 构造新的安全 online Session。
 
+具体重建规则：
+
+```text
+if online_activity_mode == farming:
+    runtime_stage = resolved_farming_stage
+else if not progression_complete:
+    runtime_stage = highest_cleared_stage + 1
+else:
+    runtime_stage = final_stage_number
+```
+
+最后一项只保留 M2 已批准的 Stage 50 完成后 terminal repeat；它不把 final Boss 变成可手动选择的 farming stage。
+
 ### 7.4 v1 → v2 migration
 
 默认：
@@ -338,10 +465,10 @@ selected_farming_stage_number = 0
 
 旧 v1 若符合 M7 已有合法 Boss fallback 保存形态：
 
+- `progression_complete == false`
 - `current_stage_number == highest_stable_normal_stage`
 - `highest_stable_normal_stage > 0`
 - `highest_cleared_stage + 1` 是合法 Boss
-- progression 未完成
 
 则迁移：
 
@@ -360,16 +487,48 @@ online_activity_mode = progression
 1. 先完整 decode / validate v1；
 2. 生成 v2 migration plan；
 3. 完整 validate v2；
-4. 再 restore live runtime；
-5. 任何失败不得留下半恢复状态。
+4. 构造 v2 restore plan；
+5. 对 live runtime 取完整 rollback snapshot 后一次性 apply；
+6. apply / final validation 失败时恢复调用前状态；rollback failure 进入明确 persistence safety stop。
 
 不得因为 migration 失败静默进入 new game 后覆盖旧档。
 
-### 7.5 Backup
+### 7.5 Migration edge cases
+
+- **Stage 50 complete**：v1 validator 已要求 `progression_complete == true`、`highest_cleared_stage == final Stage` 且 `current_stage_number == final Stage`。迁移为 `selected_farming_stage_number = 0`、`online_activity_mode = progression`；Load 后重建 final Stage terminal repeat，不创建 Stage 51。
+- **new game v1**：`current_stage_number = 1`、highest cleared / stable normal 均为 0、progression incomplete。迁移为 auto selection 0 + progression mode；首次 runtime target 由 progression 派生为 Stage 1，Offline 仍无 farming stage。
+- **`highest_stable_normal_stage == 0`**：仅 highest cleared 同时为 0 时可迁移。已有 clear 却没有 stable normal 的 v1 即使通过旧 schema 的局部结构校验，也会在 migration consistency / v2 validation 阶段失败；不得猜测或回填 Stage。
+- **corrupt / invalid v1**：不生成 migration plan，按既有 primary → backup 顺序尝试其它文件；无合法 fallback 时保持 persistence disabled 并保留原文件。
+- **primary v1 invalid + backup v1 valid**：允许从 backup recovery，再执行 v1 → v2 migration。
+- **primary v2 invalid + backup v1 valid**：允许按版本分别精确验证；primary 失败后从合法 backup v1 recovery + migration。不得用 v2 validator 接受 v1 扩展字段，也不得用 v1 validator 宽松接受 v2。
+- **unsupported future version**：该文件对当前 runtime 不可用；仍可尝试另一个合法 v1 / v2 backup，但不得降级解释 future document。
+- **primary v1 schema valid but migration / v2 consistency invalid**：该 primary candidate 视为不可迁移，可在任何 live apply 之前继续尝试合法 backup。只有 source decode / version validation / migration / normalized v2 validation 全部成功后，才选定用于 restore 的 candidate。
+
+### 7.6 Migration write / rollback / file preservation
+
+Load / migration 本身不写文件。只有以下全部完成后，第一次既有正式 Save trigger 才真正写 v2：
+
+1. source file decode + 对应版本 validator 成功；
+2. migration plan 与 v2 validation 成功；
+3. restore plan apply + final live-state validation 成功；
+4. Offline settlement（若有）与正常 startup 成功。
+
+positive Offline elapsed 的 startup immediate Save 可以成为第一次 v2 Save；zero elapsed 时不为 migration 单独强制写盘，等待下一次 deferred / periodic / normal-exit Save。成功写 v2 时继续沿用 verified temp replacement：合法 primary v1 在替换前成为 `save.bak`；若是 invalid primary + valid backup recovery，invalid primary 不得覆盖合法 backup，第一次 v2 Save 写 primary 并保留合法 v1 backup。
+
+decode、migration、v2 validation、restore plan、apply 或 startup 任一步失败时：
+
+- 不得执行 autosave / periodic / exit Save；
+- migration apply 前 live runtime 不变；apply 中途失败必须用完整 snapshot rollback；
+- 原 primary / backup 字节保持不变；
+- 禁止静默 new game、禁止用默认状态覆盖旧档。
+
+若已选定 normalized v2 candidate 并开始 live apply，apply / final validation failure 在 rollback 后直接进入 persistence safety stop；不在同一次启动中继续用另一文件做第二次 live apply，以避免扩大跨领域恢复面。
+
+### 7.7 Backup
 
 继续保留 M7 primary / backup 安全语义。
 
-能够成功读取合法 v1 primary / backup 时必须允许定向 migration；migration 后的第一次成功 Save 才写成 v2。
+能够成功读取合法 v1 primary / backup 时必须允许定向 migration；migration 后的第一次成功 Save 才写成 v2。Primary 与 backup 必须各自按声明的 `save_version` 做 exact-field validation，再决定是否 recovery / migration。
 
 ---
 
@@ -381,12 +540,14 @@ M8 采用 Online / Offline 一致的显式挂机选择。
 
 ```text
 if selected_farming_stage_number > 0:
+    validate selected Stage exists, is already cleared, and is Normal
     offline_farming_stage = selected_farming_stage_number
 else:
+    validate automatic highest stable Normal, or accept the legal no-clear state
     offline_farming_stage = highest_stable_normal_stage
 ```
 
-显式选择必须经过与 Online 同源的 Normal / already-cleared validation。
+显式选择必须经过与 Online 同源的 Normal / already-cleared validation。非法 positive selection 是 persistence consistency failure，不能静默回退到 highest stable；只有字段值恰好为 0 才使用自动 highest stable。
 
 ### 8.2 保持 M7 Offline 规则
 
@@ -476,7 +637,24 @@ user://settings.cfg
 - target presentation FPS：60 / 30 / 10；
 - static presentation enabled。
 
-客户端设置损坏应回安全默认，不得破坏游戏 Save。
+M8 V1 冻结的最小契约：
+
+```text
+user://settings.cfg
+
+[presentation]
+office_mode_enabled=false
+target_presentation_fps=60
+static_presentation_enabled=false
+```
+
+- 合法值：两个 enabled 字段必须为 bool；FPS 只允许整数 `60 / 30 / 10`；
+- 文件不存在：使用完整默认值，不创建 gameplay Save；
+- ConfigFile 无法解析、section / field 缺失、类型错误或 FPS 不在枚举中：整组 Presentation Settings 回完整安全默认值，不把部分损坏配置混入 runtime；
+- 其它未知 section / key 不属于本契约，读取时忽略；它们不会进入 gameplay Save，也不会让三个正式字段形成第二套来源；
+- 读取 fallback 本身不修改文件；只有玩家之后明确修改 Client Settings 时才按独立设置流程写入；
+- Client Settings load / save failure 不能禁用 gameplay persistence，也不能修改 Save v2；
+- 读取、验证、切换这些字段 0 gameplay RNG，且不得改变 Combat / Session simulation delta、Reward、Loot 或 Offline correctness。
 
 ### 10.2 F10
 
@@ -572,11 +750,11 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ### M8-00 — Truth Source Sync + Architecture Review
 
-- 同步 GDD / DECISIONS / CHANGELOG / PROJECT_STATUS / CODEX_GUIDE；
-- 修正 M7 Issue #8 已 Closed 的陈旧状态；
-- 加入本 M8 正式规格；
-- 冻结 Save v2 document shape、v1→v2 migration failure semantics、routing boundary ordering；
-- 不写 runtime。
+- **Completed**；
+- 已同步 GDD / DECISIONS / CHANGELOG / PROJECT_STATUS / CODEX_GUIDE；
+- 已修正 M7 Issue #8 Closed / Completed 状态；
+- 已冻结 Save v2 document shape、v1→v2 migration failure semantics、routing boundary ordering 与 Client Settings 边界；
+- 未写 runtime。
 
 ### M8-01 — Farming / Progression State Contract + Save v2
 
@@ -660,11 +838,11 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ---
 
-## 14. 开工门槛
+## 14. M8 runtime 开工门槛与当前状态
 
-M8 Design Review 已 Approved / Final，但 runtime 仍未开始。
+M8 Design Review 已 Approved / Final。M8-00 Truth Source Sync + Architecture Review 已完成，Architecture Review 结论为 **Approved**。
 
-必须先完成 M8-00：
+M8-01 的文档门槛已由 M8-00 完成：
 
 1. 仓库真相源同步；
 2. Save v2 精确文档形状冻结；
@@ -672,4 +850,4 @@ M8 Design Review 已 Approved / Final，但 runtime 仍未开始。
 4. pending breakthrough / farming / progression routing boundary 顺序冻结；
 5. 架构 Review 通过。
 
-在 M8-00 完成前，不得开始 M8-01～M8-07 runtime 实现。
+当前执行状态仍为：**M8 runtime Not Started**。本次工作在 M8-00 停止，不开始 M8-01；后续只有新的明确实施任务才可进入 M8-01。

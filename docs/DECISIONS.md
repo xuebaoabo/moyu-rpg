@@ -517,3 +517,95 @@ GDD 已定义多个大境界功能解锁。如果每个功能各写一套境界 
 
 ### 影响
 M6 首批正式 feature key 为 `slot_enhancement` 与 `auto_salvage`，最低要求均为炼体境一层对应 global layer。Production、UI 与 Debug 共用同一 resolver；后续 feature 可复用，但不得因为 resolver 已存在就视为对应玩法已实现。
+
+---
+
+## D-033：Progression Target 与 Farming Selection 正式拆分，current Stage 收窄为 runtime encounter Stage
+
+**日期：2026-08-23**
+**状态：已采纳**
+
+### 决策
+`highest_cleared_stage` 继续作为 first-clear progression truth，`highest_stable_normal_stage` 继续作为系统维护的默认安全普通挂机关；玩家偏好使用独立 `selected_farming_stage_number`，在线意图使用 `online_activity_mode = progression / farming`。Alpha 线性 `progression_target_stage` 只由 `highest_cleared_stage + 1` 派生，不持久化。`current_stage_number` 从 M8 起只表示当前 / 下一 encounter 的 runtime Stage，不再承担长期推进或挂机偏好真相。
+
+下一 encounter boundary 固定先完成当前 encounter fact、Reward / Stage progression 并固定不可变 Loot eligibility / metadata，再完成 timer；随后按 pending breakthrough → 显式 M8 route → challenge failure / Boss fallback / scheduled route → target validation → no-RNG pre-flight → seed allocation / accepted start 的顺序处理。实际 Loot ownership 继续由既有 Main post-advance pipeline 在同帧 Save 前完成；M8 不增加 Session↔Main acknowledgement。Large delta 不得越过 pending intent。
+
+### 原因
+一个字段同时表示历史进度、挂机偏好与当前 encounter 会让 Save、Boss fallback、Offline 和 active-battle routing 相互覆盖。明确三类生命周期后，玩家选关不再篡改历史，Session 仍可保持 encounter snapshot 与 seed 边界。
+
+### 影响
+M8 request validation / no-op 为 0 RNG；active battle 只登记下一 encounter route。Stage 50 complete + progression mode 保留既有 final Stage terminal repeat，但不产生 Stage 51，也不把 final Boss 变成可手动选择的 farming stage。
+
+---
+
+## D-034：M8 手动挂机只允许已通关 Normal，并与 Boss fallback 共用严格 resolver
+
+**日期：2026-08-23**
+**状态：已采纳**
+
+### 决策
+M8 V1 的正数 `selected_farming_stage_number` 必须存在、已经正式通关且为 Normal；Elite / Boss 不可手动选择。字段为 0 时才自动使用 `highest_stable_normal_stage`。非法 positive selection 是 persistence consistency failure，不能静默回退。Boss 三连败 fallback、玩家手动前往挂机以及从 farming challenge 失败后的恢复都使用同一 resolved farming 语义；合法显式选择优先于自动 highest stable normal。
+
+### 原因
+Normal-only 保持首版产品边界清晰，并避免把 Boss first-clear / Core 与重复挂机混淆。严格 resolver 防止损坏或迁移错误被悄悄解释成玩家没有做过的选择。
+
+### 影响
+手动 farming victory 继续获得 repeat-clear Character EXP、Cultivation、Gold、encounter profession EXP、Loot 与 Safe Auto Salvage，但 `first_progression_clear = false`，不推进历史、不发 Boss Core。从 farming 发起的 Normal / Elite / Boss progression challenge 失败后恢复此前 resolved farming stage；自然 progression 的普通 / Elite 失败仍按既有 revive → retry。
+
+---
+
+## D-035：Save v2 只在既有 progression object 中增加 M8 长期导航状态，并采用 narrow v1→v2 migration
+
+**日期：2026-08-23**
+**状态：已采纳**
+
+### 决策
+Save v1 保持 strict exact-field schema，不原地增字段。Save v2 顶层对象保持 `save_version / saved_at_unix / character / progression / wallet / equipment / gameplay_settings`，不新增独立 `navigation` object。v2 `progression` exact fields 为：
+
+```text
+highest_cleared_stage
+highest_stable_normal_stage
+progression_complete
+selected_farming_stage_number
+online_activity_mode
+```
+
+`current_stage_number` 不进入 v2。M8 只实现 v1→v2 定向 migration：先按声明版本 exact decode / validate，再生成 migration plan、validate v2、构造 restore plan、对 live runtime snapshot 后 apply；apply / final validation 失败必须 rollback。Migration / Load 不写文件，完整 startup 成功后的第一次正式 Save 才写 v2。
+
+### 原因
+独立 navigation object 会在当前只有五个相关字段时增加不必要层级，并提高产生第二套 progression truth 的风险。定向 migration 足以处理 M8，通用框架会扩大实现与回滚面。
+
+### 影响
+v1 默认迁移 selection 0；仅既有合法 Boss fallback 保存形态迁移为 farming，其余为 progression。Stage 50 complete 迁移为 progression 并重建 final Stage terminal repeat；new game 重建 Stage 1；已有 clear 但 stable normal 为 0 的状态 migration consistency failure。Primary v2 invalid 时可以恢复合法 backup v1 并迁移。任何 migration failure 都保持 persistence disabled；apply failure 必须 rollback，rollback failure 进入 safety stop，primary / backup 原文件均不被覆盖。
+
+---
+
+## D-036：显式 Farming Selection 同时作用于 Online / Offline，M7 Offline settlement 规则继续冻结
+
+**日期：2026-08-23**
+**状态：已采纳**
+
+### 决策
+Online 与 Offline 共用同一严格 farming resolver：正数显式选择优先，0 才使用 `highest_stable_normal_stage`。M8 只改变 Offline farming-stage source，不改变 7-day cap、1800 秒 chunks、representative Combat、estimated victories、Reward / Equipment Loot / Safe Auto Salvage、RNG isolation、startup immediate Save、duplicate prevention、rollback 或 monotonic anchor。
+
+### 原因
+玩家已经明确选择的安全普通关不应只在线生效，否则 Offline Summary 与玩家意图相互矛盾。复用 M7 settlement 则避免选关功能扩张为新的 Offline 模拟系统。
+
+### 影响
+v1 migration 的 selection 为 0，因此旧玩家默认 Offline 行为与 M7 完全一致。非法 persisted selection 必须在 Load / settlement 前失败，不能静默改刷其它 Stage。
+
+---
+
+## D-037：Office / FPS / Static Presentation 属于独立 Client Settings，不属于 gameplay Save truth
+
+**日期：2026-08-23**
+**状态：已采纳**
+
+### 决策
+Office mode、60 / 30 / 10 presentation FPS 与 static presentation 使用独立本机 Client Settings（Alpha 推荐 `user://settings.cfg`）。默认值为 office off、60 FPS、static off；合法值为两个 bool 与 FPS 枚举 60 / 30 / 10。文件缺失或任一字段损坏时整组回安全默认，且只有玩家明确修改后才写设置文件。
+
+### 原因
+这些值描述设备与展示偏好，不是角色成长或玩法导航事实。把它们放进 Save v2 会污染 gameplay schema，也会让跨设备 / 未来多存档语义变得不清晰。
+
+### 影响
+Client Settings 读写失败不得破坏、禁用或改写 gameplay Save；设置读取 / 切换 0 gameplay RNG，不改变 Combat / Session simulation、Reward、Loot 或 Offline correctness。F10 只切 presentation。

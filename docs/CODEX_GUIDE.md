@@ -34,7 +34,7 @@
 
 ## 3. 当前正式设计版本与交接状态
 
-- GDD 结构基线：v0.1.6
+- GDD 结构基线：v0.1.7
 - 数值基线：v0.1.1
 - 当前数值文件：`docs/BALANCE_V0.1.1.md`
 - M2 竖切：Completed / Approved / Frozen
@@ -86,7 +86,7 @@
 - M6-07 当前完整基线：Godot 4.7.2 / 57 suites / 9240 assertions / 0 failures；10 / 30 / 60 FPS、same-seed、large-delta、RNG isolation、soak 与 Main production smoke PASS
 - M7 本地存档与离线收益闭环：Completed / Approved / merged；M7-01～M7-04 Code Review Approved / merged
 - M7 正式规格：`docs/M7_SAVE_OFFLINE_SPEC_V0.1.1.md`（取代 v0.1.0；旧版保留为历史基线）
-- M7 跟踪：GitHub Issue #8，Open
+- M7 跟踪：GitHub Issue #8，Closed / Completed
 - M7 设计基线 checkpoint：`705e43893b1e0978324dec94e517e2ba205aa7ce`
 - M7-01：Code Review Approved / merged；主实现 checkpoint `dff2cc842d38ad296f8219181b9feb49a76d6390`，Review 修复 / 最终 checkpoint `5b5eb76e191d0fe1a6669c5310c5f6d6d7c061db`
 - M7-01 最终风险匹配验证：Godot 4.7.2 / 12 suites / 1162 assertions / 0 failures
@@ -95,7 +95,13 @@
 - M7-03：Code Review Approved / merged；主实现 checkpoint `89e0fb41316108df55d958d842c3278b2142bd48`，Review fix / final checkpoint `7d765d3a6f4f59b145b50d01c8516bb3bd67fa35`；最终验证 Godot 4.7.2 / 5 suites / 1311 assertions / 0 failures
 - M7-04：Code Review Approved / merged；implementation / Finalization checkpoint `4e21b2d5612717ed30ff04b11edf35a5d0f8c708`
 - M7 Finalization 最终验证：Godot 4.7.2 / 54 suites / 6896 assertions / 0 failures；M7 acceptance 10 / 1529、M0～M6 筛选后的普通回归 44 / 5367，Production Main headless smoke PASS
-- 当前项目状态：**M7 Completed / Approved / merged**
+- M8 挂机控制与办公模式闭环：Design Review Approved / Final
+- M8 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
+- M8 跟踪：GitHub Issue #9，Open
+- M8 正式规格基线 checkpoint：`1cbf9237a237cb785f1ead83ecd4b232c041c82c`
+- M8-00 Truth Source Sync + Architecture Review：Completed / Approved
+- M8-01～M8-07：Not Started
+- 当前项目状态：**M0～M7 Completed / Approved / merged；M8-00 Completed；M8 runtime Not Started**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -106,7 +112,9 @@
 5. `docs/CODEX_GUIDE.md`
 6. `docs/CHANGELOG.md`
 7. `docs/M7_SAVE_OFFLINE_SPEC_V0.1.1.md`
-8. GitHub Issue #8
+8. `docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
+9. GitHub Issue #8
+10. GitHub Issue #9
 
 若当前任务需要核对已冻结前置边界，再按需读取：
 
@@ -116,7 +124,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M7 已完成 / Approved / merged。下一里程碑尚未进行 Design Review；Codex 不得自行定义或开始其范围，也不得借最终文档收口修改已冻结的 M7 功能规则。
+M2 已冻结，M3～M7 已完成 / Approved / merged。M8 Design Review 与 M8-00 Architecture Review 已 Approved，M8 runtime 尚未开始；没有新的明确 M8-01 实施任务时不得开始 runtime，也不得借 M8 修改已冻结的 M7 Save / Offline settlement 规则。
 
 ## 4. 目录约定
 
@@ -245,6 +253,23 @@ docs/
 - loaded startup 在长期 restore 后、正常 UI / interaction 前执行 Offline；正数 elapsed 成功后立即 Save。Offline 或 immediate Save technical failure 必须通过现有 SaveService restore 回到结算前全部长期状态并阻止启动。
 - Main 的最近成功 Save anchor 单调；clock rollback 时 Offline=0，之后任何正式 Save 使用 `max(now, anchor)`。startup Offline result 只保留于内存供 M7-04 UI，不能进入 Save v1。
 - M7-04 Offline Summary 只能展示 `MainController.get_startup_offline_result()` 的副本；UI 不得持有 OfflineService、重新 settle、发奖、修改长期状态或触发关闭 Save。同一 Main 只展示一次，startup failure 继续走既有错误路径。
+
+### 5.4 M8 Farming / Save v2 / Client Settings 硬规则
+
+- `highest_cleared_stage` 是历史 first-clear truth；`highest_stable_normal_stage` 是系统维护的自动安全 Normal；玩家 selection 不得覆盖二者。
+- `progression_target_stage` 在未完成时只由 `highest_cleared_stage + 1` 派生；不持久化第二套 target。
+- `selected_farming_stage_number = 0` 表示自动；positive 必须存在、已通关且为 Normal。Elite / Boss 不允许手动 farming。
+- `online_activity_mode` 只允许 `progression / farming`；`current_stage_number` 仅为当前 / 下一 encounter runtime Stage，不进入 Save v2。
+- Farming victory 使用正常 repeat-clear Reward / Loot / Safe Auto Salvage，`first_progression_clear = false`；不得推进历史、重发 Boss Core 或倒退任何解锁。
+- 自然 progression 的 Normal / Elite defeat 继续 revive → retry，不新增 N 连败 fallback；从 farming 发起的 progression challenge 失败后恢复此前 resolved farming stage。
+- Boss 三连败 fallback 保留，目标使用严格 resolved farming stage 并进入 farming mode；从 farming 再挑战 Boss 的第一次失败即恢复 farming。
+- Farming selection / routing request 的 gameplay rejection 与 no-op 0 RNG、无 Save dirty；非法 persisted selection 是 technical / persistence failure，不能静默 fallback。
+- next-encounter boundary：完成当前 encounter fact、Reward / Stage progression 并固定 immutable Loot metadata → timer → pending breakthrough → explicit M8 route → challenge-failure / Boss fallback / scheduled route → target validation → pre-flight → seed allocation / accepted start。实际 Loot ownership 继续由既有 Main post-advance pipeline 在同帧 Save 前完成。
+- Save v1 exact schema 永不原地扩展。Save v2 顶层不新增 navigation object；`progression` exact fields 为 `highest_cleared_stage / highest_stable_normal_stage / progression_complete / selected_farming_stage_number / online_activity_mode`。
+- v1→v2 只做 narrow migration：版本对应 exact validation → migration plan → validate v2 → restore plan → live snapshot / apply / final validation / rollback。Load / migration 不写盘，完整 startup 后第一次正式 Save 才写 v2。
+- Primary / backup 分别按声明版本验证；primary v2 invalid 可以恢复合法 backup v1 + migration。Migration failure 禁用 persistence，保留 live runtime 原状态或完整 rollback，并保持原文件不被覆盖。
+- Online / Offline 共用严格 farming resolver；M8 只改变 Offline farming-stage source，M7 7-day / chunks / Reward / Loot / RNG / immediate Save / duplicate prevention / rollback / anchor 规则全部冻结。
+- Office mode、60 / 30 / 10 FPS 与 static presentation 使用独立 Client Settings，默认 off / 60 / off；不进入 gameplay Save，不消耗 gameplay RNG，不改变 simulation correctness。
 
 ## 6. 数值实现规则
 
@@ -388,13 +413,17 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 
 - M6：Completed / Approved / merged
 - M7 Design Review：Approved / Final
-- M7 Tracking：GitHub Issue #8 Open
+- M7 Tracking：GitHub Issue #8 Closed / Completed
 - M7-01：Code Review Approved / merged
 - M7-02：Code Review Approved / merged
 - M7-03：Code Review Approved / merged
 - M7-04：Code Review Approved / merged，checkpoint `4e21b2d5612717ed30ff04b11edf35a5d0f8c708`
 - M7：**Completed / Approved / merged**
-- 下一里程碑尚未进行 Design Review，不得自行写入其范围或开始实施。
+- M8 Design Review：**Approved / Final**
+- M8 Tracking：GitHub Issue #9 Open
+- M8-00 Truth Source Sync + Architecture Review：**Completed / Approved**
+- M8 runtime：**Not Started**；M8-01～M8-07 未开始
+- 本次在 M8-00 停止；没有新的明确实施任务不得开始 M8-01。
 
 ## 13. 每次代码改动前
 
@@ -458,7 +487,14 @@ BattleSessionController、encounter boundary、Reward settlement timing、Combat
 - 不自动分解 Rare / Epic / Legendary。
 - 不在 Loot 完整生成之前跳过装备生成来实现 Auto Salvage。
 - 不把 realm feature unlock 写成散落在 UI / Service 的 realm-name if/else。
-- 不在当前 M7 子阶段提前实现后续 M7 子阶段。
+- 不把 `current_stage_number` 写回 Save v2 或重新解释为 progression / farming 长期 truth。
+- 不让手动 farming 修改 highest clear、highest stable normal、first-clear / Boss Core 历史、progression complete 或已有解锁。
+- 不允许 Elite / Boss 进入 M8 V1 手动 farming selection。
+- 不把非法 persisted farming selection 静默回退为 highest stable 或任意 Stage。
+- 不让 M8 routing 绕过 pending breakthrough、target pre-flight 或 seed allocation 边界。
+- 不建设超出 M8 需要的通用 Save migration framework，也不在 migration / restore 完成前写盘。
+- 不把 Office / FPS / static presentation 写入 gameplay Save 或用于改变 simulation timestep / RNG。
+- M8-00 完成后仍不得在没有明确实施任务时开始 M8-01～M8-07。
 - 不未经文档批准重写核心公式。
 - 不添加体力、签到、充值战力等项目红线设计。
 - 不为了测试压缩正式长期成长曲线。
@@ -480,7 +516,7 @@ ChatGPT 先把正式需求、边界、关键约束、风险和验收分析清楚
 
 典型：数据模型、Repository、Validator、Service、局部 UI、常规测试、方案明确的跨文件实现。
 
-当前 M7 子阶段继续根据实际跨系统风险选择，不固定套用一个档位。
+后续 M8 子阶段继续根据实际跨系统风险选择，不固定套用一个档位。
 
 ### 16.3 xhigh
 

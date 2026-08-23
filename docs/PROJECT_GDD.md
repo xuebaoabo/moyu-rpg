@@ -1,10 +1,10 @@
 # 《摸鱼修炼录》项目设计文档（GDD）
 
-**文档版本：v0.1.6**
+**文档版本：v0.1.7**
 
 **基线日期：2026-08-23**
 
-**状态：M6 装备精华、分解与槽位强化规则基线**
+**状态：M8 挂机控制与办公模式架构基线；M8 runtime Not Started**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -60,13 +60,16 @@ Alpha v0.1 不追求内容量，而是验证以下核心闭环是否“上头”
 1. 角色自动攻击。
 2. 击杀怪物获得经验、修为、金币、职业经验和装备。
 3. 普通关卡首次击败后自动推进。
-4. Boss 关卡失败后停止推进并回到最高已稳定刷取的普通关卡。
-5. 玩家回来时只需处理“值得看的装备”和关键成长点。
-6. 普通操作目标：30 秒～2 分钟完成一次整理。
+4. 玩家可以选择任一已经正式通关的 Normal Stage 进行稳定在线挂机；Elite / Boss 不属于 M8 V1 手动挂机选择。
+5. 自然 progression 卡在 Normal / Elite 时继续沿用失败 → 复活 → 重试；UI 提供“前往挂机”，不新增通用 N 连败自动 fallback。
+6. Boss 既有三连败 fallback 保留；有合法显式挂机选择时优先返回该关，否则返回系统维护的最高稳定 Normal。
+7. 玩家从 farming 点击“继续推进”后，如 progression challenge 失败，恢复此前 resolved farming stage；该规则适用于 Normal / Elite / Boss。
+8. 玩家回来时只需处理“值得看的装备”和关键成长点。
+9. 普通操作目标：30 秒～2 分钟完成一次整理。
 
 ## 2.2 离线
 
-离线期间只结算“已经通关的最高稳定关卡”，Alpha v0.1 不允许离线首次击败新 Boss。
+离线期间使用与 Online 相同的 resolved farming selection：显式选择合法已通关 Normal 时优先使用；选择为自动时使用系统维护的最高稳定 Normal。Alpha v0.1 不允许离线首次击败新 Boss。
 
 目的：
 
@@ -253,11 +256,30 @@ DebugCharacterBuilder 以 global layer 为唯一权威，通过 Progression 配�
 
 - normal / elite defeat 不改变通关进度，进入 5 秒 revive，之后满 HP 重试同一 Stage。
 - Boss 第 1 / 2 次 defeat 各进入 5 秒 revive，之后重试同一 Boss。
-- Boss 第 3 次 defeat 仍先完成 5 秒 revive，再退回 `highest_stable_normal_stage`。
-- fallback 后 `progression_blocked_by_boss = true`，自动战斗重复该普通关，不会自行爬回 Elite / Boss。
-- 玩家点击“继续挑战”时，只登记 `pending_challenge_stage = highest_cleared_stage + 1`。当前 fallback battle 继续按原 Stage 结算；victory 的 0.5 秒 intermission 或 defeat 的 5 秒 revive 完成后，下一 encounter 边界才应用目标、清除 blocked / failure streak 并开始新 cycle。重复点击幂等；非 blocked 状态返回 false。
+- Boss 第 3 次 defeat 仍先完成 5 秒 revive，再退回 M8 resolved farming stage：合法显式选择优先，否则使用 `highest_stable_normal_stage`。
+- fallback 后进入明确 farming mode，自动战斗重复该普通关，不会自行爬回 Elite / Boss。
+- 玩家点击“继续推进”时只登记 next-encounter progression route。当前 farming battle 继续按原 Stage 结算；victory 的 0.5 秒 intermission 或 defeat 的 5 秒 revive 完成后，下一 encounter boundary 才应用派生 target。重复点击幂等。
 
 首次 victory 仅在 `current_stage == highest_cleared + 1` 时提高 highest cleared；normal 首次通关同时更新 highest stable normal。首次通关在 0.5 秒 intermission 后推进下一 Stage。已通关关卡 victory 只在 0.5 秒后重复当前 Stage。Stage 50 首次胜利设置 progression complete，禁止 Stage 51，之后可以重复 Stage 50。
+
+## 5.1 M8 Progression / Farming navigation
+
+M8 起正式拆分：
+
+- `highest_cleared_stage`：历史 first-clear progression truth；只前进，不因选关或重复挂机倒退；
+- `highest_stable_normal_stage`：系统维护的最高已通关 Normal，是自动模式默认安全挂机关；玩家选择不得覆盖；
+- `progression_target_stage`：progression 未完成时由 `highest_cleared_stage + 1` 派生；完成时为 none，不持久化第二套 target；
+- `selected_farming_stage_number`：0 表示自动；正数必须是存在、已通关、Normal 的显式偏好；
+- `online_activity_mode`：长期玩家意图 `progression / farming`；
+- `current_stage_number`：仅为 Session 当前 / 下一 encounter runtime Stage，不再是 Save v2 长期导航权威。
+
+统一 farming resolver：正数 selection 先严格验证后使用；只有 selection 为 0 才使用 `highest_stable_normal_stage`。非法 persisted selection 不能静默 fallback。尚未通关任何关卡时 resolved farming stage 为 none，不能默认刷 Stage 1，也不能进入 farming mode。
+
+M8 farming victory 是正常 repeat-clear：Character EXP、Cultivation、Gold、encounter-start Profession EXP、Loot 与 Safe Auto Salvage 均继续；`first_progression_clear = false`，不推进 highest cleared / stable normal，不修改 first-clear、Boss Core、progression complete 或已有解锁记录。
+
+产品入口泛化为“继续推进”。从 farming 发起的 progression challenge 失败后，在 revive / next-encounter boundary 恢复此前 resolved farming stage；自然 progression 的 Normal / Elite defeat 不自动 fallback。Boss 三连败 fallback 继续存在，但目标改为统一 resolved farming stage 并进入明确 farming mode；从 farming 再挑战 Boss 的第一次失败即恢复 farming，不需要重新累计三次。
+
+Active battle 中的 farming / progression route 只登记下一 encounter intent，不修改当前 CombatState。正式 boundary 顺序为：当前 encounter fact 与 Reward / Stage progression 完成并固定不可变 Loot metadata → intermission / revive → pending breakthrough → 显式 route → challenge-failure / Boss fallback / scheduled route → target validation → no-RNG pre-flight → seed allocation / accepted start。实际 Loot ownership 继续由既有 Main post-advance pipeline 在同帧 Save 前完成，不新增 Session↔Main acknowledgement。Rejected selection 与 no-op 本身 0 RNG；large delta 不得越过 pending intent。
 
 ---
 
@@ -762,9 +784,11 @@ M1 运行时由 StageRepository 直接读取 `stages.json`，再由 EnemyFactory
 
 结算：角色经验、修为、金币、当前激活职业经验、装备，以及 Safe Auto Salvage 实际产生的装备精华。
 
-M7 Alpha 首版直接使用已持久化的 `highest_stable_normal_stage` 作为离线 farming stage 真相。结算前必须验证该值大于 0、已经通关、在正式 StageRepository 中存在，且 enemy type 为 normal。
+M8 使用 Online / Offline 共用的 resolved farming selection：`selected_farming_stage_number > 0` 时必须严格验证其存在、已通关且为 Normal 并优先使用；字段为 0 时使用 `highest_stable_normal_stage`。非法 positive selection 属于 persistence consistency failure，不能静默回退；尚无任何 clear 且 stable / selection 均为 0 时仍合法结算为 no-farming-stage。
 
-“最近在线模拟 30 场胜率 ≥ 95% 且平均剩余 HP ≥ 20%”保留为后续稳定性判定升级方向，不属于 M7 当前实现；M7 不新增 30 场历史统计系统。
+M8 只修改 farming-stage source。M7 已 Approved 的 7-day cap、1800 秒 bounded chunks、representative Combat、estimated victories、Character EXP / Cultivation / Gold / active Profession EXP、bounded Equipment Loot、Safe Auto Salvage / Equipment Essence、不推进 Stage、不首次击败 Boss、不发 Boss Core / first-clear reward、不自动突破、Offline RNG isolation、startup immediate Save / duplicate prevention / rollback 与 monotonic `saved_at_unix` anchor 全部保持冻结。
+
+“最近在线模拟 30 场胜率 ≥ 95% 且平均剩余 HP ≥ 20%”保留为后续稳定性判定升级方向，不属于 M7 / M8 当前范围；M8 不新增 30 场历史统计系统。
 
 离线不首次击败 Boss、不推进 Stage、不产生 Boss Core 或任何 first-clear reward，也不自动突破境界。
 
@@ -780,13 +804,29 @@ M7 Alpha 首版直接使用已持久化的 `highest_stable_normal_stage` 作为�
 
 静态 UI 下战斗逻辑继续运行，动画停止。
 
+Office mode、target presentation FPS 与 static presentation 是独立本机 Client / Presentation Settings，不属于 Save v2 gameplay truth。Alpha 默认值为 office off、60 FPS、static off；FPS 合法值只允许整数 60 / 30 / 10。推荐使用 `user://settings.cfg` 的 `[presentation]` section。
+
+Client settings 文件不存在、无法解析、字段缺失、类型错误或 FPS 非法时，整组回完整安全默认；读取 fallback 不主动写文件，只有玩家明确修改设置后才写。Client settings failure 不影响 gameplay Save，不消耗 gameplay RNG，也不得改变 Combat / Session simulation、Reward / Loot 或 Offline correctness。
+
 ---
 
 # 28. 存档
 
-必须从 Alpha v0.1 开始版本化。
+必须从 Alpha v0.1 开始版本化。M7 已完成 strict exact-field Save v1；M8 不原地给 v1 增字段，正式使用 `save_version = 2`。
 
-至少包含：save_version、角色属性、等级/经验、境界/修为、职业及职业经验、装备、槽位强化、资源、当前区域、已通关关卡、掉落保底计数、自动分解规则、最后存档时间、设置项。
+Save v2 顶层 exact fields 继续为 `save_version / saved_at_unix / character / progression / wallet / equipment / gameplay_settings`，不新增独立 navigation object。`progression` exact fields 为：
+
+```text
+highest_cleared_stage
+highest_stable_normal_stage
+progression_complete
+selected_farming_stage_number
+online_activity_mode
+```
+
+`current_stage_number` 不进入 Save v2。Character、Wallet、Equipment instances / ownership、八槽强化、Equipment serial、Safe Common setting、JSON-safe integer、historical roll 与 rollback 规则继续继承 M7 Save v1。Office / FPS / static presentation 不进入 gameplay Save。
+
+M8 只建设 v1→v2 narrow migration，不建设通用 migration framework。顺序必须是版本对应的 decode / exact validation → migration plan → validate v2 → restore plan → live snapshot → apply → final validation；失败 rollback 并保持 persistence disabled。Migration / Load 本身不写盘，完整 startup 成功后的第一次既有正式 Save 才写 v2；任何 failure 不得静默 new game，也不得覆盖原 primary / backup。
 
 禁止用 UI 节点状态作为唯一存档来源。
 
@@ -822,13 +862,13 @@ M7 Alpha 首版直接使用已持久化的 `highest_stable_normal_stage` 作为�
 
 1. 自动装备推荐 / Build 候选评分算法
 2. Boss 评分算法
-3. 存档 JSON Schema
-4. 离线快速结算正式契约
-5. 闭关系统正式契约
-6. Rare+、低 ItemLevel、收藏 / 锁定等高级自动分解规则
-7. 聚气境 / 筑基境后续功能的实际 runtime 接入顺序（第二技能、职业专精、Legendary Rule、套装等）
+3. 闭关系统正式契约
+4. Rare+、低 ItemLevel、收藏 / 锁定等高级自动分解规则
+5. 聚气境 / 筑基境后续功能的实际 runtime 接入顺序（第二技能、职业专精、Legendary Rule、套装等）
+6. Save v2 之后如有新增长期事实时的下一次版本化 schema 演进（仅在实际需求出现后设计）
+7. Offline 稳定性判定升级（例如 bounded 最近战斗统计；不改变 M7 当前结算契约）
 
-M6 已正式冻结“炼体境 → 槽位强化 / Safe Auto Salvage V1”的首批功能解锁，因此“装备强化 / 自动分解里程碑范围”不再属于待定项；高级自动整理仍需未来独立设计。
+M6 已正式冻结“炼体境 → 槽位强化 / Safe Auto Salvage V1”的首批功能解锁；M7 已正式完成 Save v1 JSON Schema 与 Offline 快速结算契约；M8-00 已冻结 Save v2 精确 shape、narrow migration 与 farming resolver。因此这些已完成事项不再属于待定设计，高级自动整理与未来 schema / Offline 演进仍需独立 Design Review。
 
 ---
 
