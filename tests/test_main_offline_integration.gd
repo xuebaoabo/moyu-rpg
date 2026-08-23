@@ -80,6 +80,7 @@ func run() -> void:
 	if _main_scene == null:
 		return
 	_test_new_game_never_executes_offline()
+	_test_no_clear_exit_save_consumes_offline_without_rewards()
 	_test_zero_elapsed_and_successful_interval_are_consumed_once()
 	_test_backup_recovery_runs_offline_before_runtime()
 	_test_clock_rollback_anchor_never_moves_backward()
@@ -97,6 +98,67 @@ func _test_new_game_never_executes_offline() -> void:
 	assert_equal(main.get_startup_offline_result()["settled_offline_seconds"], 0, "new game exposes a zero startup summary")
 	assert_false(FileAccess.file_exists(paths["save_path"]), "new game startup does not force a Save")
 	_free_main(main)
+	_cleanup(paths)
+
+
+func _test_no_clear_exit_save_consumes_offline_without_rewards() -> void:
+	var paths := _new_paths("no_clear_exit_restart")
+	_clock_unix = SAVED_AT
+	var new_game = _new_main(paths)
+	assert_true(new_game.is_runtime_ready(), "no-clear player starts as a valid new game")
+	var initial_progression: Dictionary = new_game.get(
+		"_session_controller"
+	).progression_snapshot()
+	assert_equal(initial_progression["current_stage_number"], 1, "new game starts at Stage 1")
+	assert_equal(initial_progression["highest_cleared_stage"], 0, "new game has no cleared Stage")
+	assert_equal(initial_progression["highest_stable_normal_stage"], 0, "new game has no stable farming Stage")
+	_free_main(new_game, true)
+	assert_true(FileAccess.file_exists(paths["save_path"]), "normal exit writes the first no-clear Save")
+	var original_document: Dictionary = _load_paths(paths)["data"]
+	assert_equal(original_document["saved_at_unix"], SAVED_AT, "first no-clear Save uses the exit anchor")
+
+	_clock_unix = SAVED_AT + 3600
+	var resumed = _new_main(paths)
+	assert_true(resumed.is_runtime_ready(), "positive Offline with no cleared Stage starts normally")
+	var result: Dictionary = resumed.get_startup_offline_result()
+	assert_true(result["success"], "no-farming-stage Offline succeeds through production Main")
+	assert_equal(result["settled_offline_seconds"], 3600, "no-farming-stage consumes the positive interval")
+	for result_field in [
+		"farming_stage",
+		"chunks_processed",
+		"estimated_victories",
+		"character_exp_gained",
+		"cultivation_gained",
+		"gold_gained",
+		"profession_exp_gained",
+		"loot_opportunities",
+		"equipment_generated",
+		"equipment_retained",
+		"equipment_auto_salvaged",
+		"equipment_essence_gained",
+	]:
+		assert_equal(result[result_field], 0, "production no-farming-stage keeps %s at zero" % result_field)
+	assert_equal(resumed.get_last_save_result()["trigger"], "offline_settlement", "positive no-farming-stage performs immediate Save")
+	assert_equal(resumed.get_last_successful_save_anchor(), SAVED_AT + 3600, "immediate Save advances the no-farming-stage anchor")
+	var committed_document: Dictionary = _load_paths(paths)["data"]
+	assert_equal(committed_document["saved_at_unix"], SAVED_AT + 3600, "immediate Save consumes no-farming-stage elapsed")
+	for domain_id in ["character", "progression", "wallet", "equipment", "gameplay_settings"]:
+		assert_equal(
+			JSON.stringify(committed_document[domain_id]),
+			JSON.stringify(original_document[domain_id]),
+			"no-farming-stage grants no %s changes" % domain_id,
+		)
+	var committed_text := _read_text(paths["save_path"])
+	_free_main(resumed)
+
+	var restarted = _new_main(paths)
+	assert_true(restarted.is_runtime_ready(), "consumed no-farming-stage interval restarts normally")
+	var restart_result: Dictionary = restarted.get_startup_offline_result()
+	assert_true(restart_result["success"], "no-farming-stage restart result succeeds")
+	assert_equal(restart_result["settled_offline_seconds"], 0, "no-farming-stage elapsed is not processed twice")
+	assert_equal(_read_text(paths["save_path"]), committed_text, "zero elapsed restart does not rewrite the immediate Save")
+	_assert_safe_session(restarted, "no-farming-stage restart")
+	_free_main(restarted)
 	_cleanup(paths)
 
 
@@ -288,8 +350,9 @@ func _new_main(paths: Dictionary, extra_overrides: Dictionary = {}):
 	return main
 
 
-func _free_main(main) -> void:
-	main.set("_persistence_enabled", false)
+func _free_main(main, save_on_exit: bool = false) -> void:
+	if not save_on_exit:
+		main.set("_persistence_enabled", false)
 	if main.get_parent() != null:
 		main.get_parent().remove_child(main)
 	main.free()

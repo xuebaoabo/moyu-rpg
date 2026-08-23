@@ -135,6 +135,8 @@ func settle(saved_at_unix: int, now_unix: int) -> Dictionary:
 			ERROR_INVALID_FARMING_STAGE,
 			String(farming.get("message", "Offline farming stage is invalid")),
 		)
+	if not bool(farming.get("has_farming_stage", false)):
+		return result
 	var farming_stage: Dictionary = farming["stage"]
 	var farming_stage_number := int(farming_stage["number"])
 	result["farming_stage"] = farming_stage_number
@@ -552,6 +554,13 @@ func _resolve_farming_stage() -> Dictionary:
 	var highest_cleared_stage := int(
 		progression.get("highest_cleared_stage", 0)
 	)
+	if (
+		progression.has("highest_stable_normal_stage")
+		and progression.has("highest_cleared_stage")
+		and farming_stage_number == 0
+		and highest_cleared_stage == 0
+	):
+		return {"success": true, "has_farming_stage": false}
 	if farming_stage_number <= 0 or farming_stage_number > highest_cleared_stage:
 		return {
 			"success": false,
@@ -571,7 +580,11 @@ func _resolve_farming_stage() -> Dictionary:
 			"success": false,
 			"message": "highest_stable_normal_stage is not a formal normal stage",
 		}
-	return {"success": true, "stage": stage.duplicate(true)}
+	return {
+		"success": true,
+		"has_farming_stage": true,
+		"stage": stage.duplicate(true),
+	}
 
 
 func _configuration_error() -> String:

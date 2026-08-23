@@ -4,6 +4,13 @@
 
 ## M7 v0.1.1 — 2026-08-23
 
+### M7-03 Code Review follow-up — no-farming-stage startup fix
+
+- 修正合法初始 progression 的 Offline 启动语义：`highest_cleared_stage == 0 && highest_stable_normal_stage == 0` 现在表示尚无可刷取关卡，positive elapsed 成功返回 0 chunks / 0 rewards / 0 Loot，不创建代表战斗，也不默认刷取 Stage 1。
+- Main 继续复用现有 positive elapsed immediate Save，消费该区间并推进单调 `saved_at_unix` anchor；再次启动不会重复处理。已经存在 clear 却没有 stable stage，以及 positive stable stage 未通关、不存在或非 normal，仍按 `invalid_farming_stage` 处理。
+- 新增 OfflineService 与 production Main 直接回归，覆盖 new game → no battle clear → normal exit first Save → positive elapsed restart → immediate Save → second restart no duplicate；未修改 chunk、Loot、RNG、Auto Salvage、rollback 或 Save 架构，未实现 M7-04 UI。
+- D-024 定向 runner：Godot 4.7.2 / 5 suites / 1311 assertions / 0 failures；其中 OfflineService 147 assertions、Main Offline integration 146 assertions。
+
 ### M7-03 implementation complete / awaiting Code Review
 
 - 新增 `M7_SAVE_OFFLINE_SPEC_V0.1.1.md` 并取代 v0.1.0 成为 M7 当前正式规格；v0.1.0 保留为历史基线。v0.1.1 纠正旧规格中“Offline 不生成 Equipment Loot”的陈旧表述。

@@ -140,6 +140,10 @@ M7 Alpha 首版直接使用已持久化的 `highest_stable_normal_stage` 作为 
 - StageRepository 中存在；
 - `enemy_type_id == "normal"`。
 
+唯一的 no-farming-stage 合法状态是尚未通关任何关卡：`highest_cleared_stage == 0 && highest_stable_normal_stage == 0`。该状态即使存在正数 Offline elapsed 也成功结算为 0 chunks、0 rewards、0 Loot，随后仍由 Main 立即保存以消费这段 elapsed 并推进安全 Save anchor；不得默认解锁、刷取或奖励 Stage 1。
+
+`highest_stable_normal_stage == 0` 但 `highest_cleared_stage > 0`、stable stage 大于 highest cleared、StageRepository 不存在该 positive stage，或该 stage 不是 normal，仍属于 invalid farming progression。
+
 最近 30 场胜率与平均剩余 HP 统计是后续稳定性判定升级方向，不属于 M7；M7 不新增战斗历史或稳定性统计 Save 字段。
 
 ---

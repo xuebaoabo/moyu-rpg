@@ -86,12 +86,52 @@ func _test_zero_rollback_and_farming_stage_validation() -> void:
 	assert_equal(rollback["settled_offline_seconds"], 0, "clock rollback grants no Offline time")
 	assert_equal(_snapshot(environment), before, "clock rollback does not mutate state")
 
-	environment["progression_state"].highest_stable_normal_stage = 0
-	var missing_stage: Dictionary = environment["service"].settle(
+	var no_clear_factory := CountingCombatEngineFactory.new()
+	var no_clear_environment := _environment(
+		{"combat_engine_factory": Callable(no_clear_factory, "create")}
+	)
+	if no_clear_environment.is_empty():
+		return
+	no_clear_environment["progression_state"].current_stage_number = 1
+	no_clear_environment["progression_state"].highest_cleared_stage = 0
+	no_clear_environment["progression_state"].highest_stable_normal_stage = 0
+	var no_clear_before := _snapshot(no_clear_environment)
+	var no_farming_stage: Dictionary = no_clear_environment["service"].settle(
+		SAVED_AT, SAVED_AT + 3600
+	)
+	assert_true(no_farming_stage["success"], "no cleared Stage is a legal no-farming-stage state")
+	assert_equal(no_farming_stage["settled_offline_seconds"], 3600, "no-farming-stage preserves positive settled elapsed")
+	for result_field in [
+		"farming_stage",
+		"chunks_processed",
+		"estimated_victories",
+		"character_exp_gained",
+		"cultivation_gained",
+		"gold_gained",
+		"profession_exp_gained",
+		"loot_opportunities",
+		"equipment_generated",
+		"equipment_retained",
+		"equipment_auto_salvaged",
+		"equipment_essence_gained",
+	]:
+		assert_equal(
+			no_farming_stage[result_field],
+			0,
+			"no-farming-stage keeps %s at zero" % result_field,
+		)
+	assert_equal(no_clear_factory.creation_count, 0, "no-farming-stage creates no representative CombatEngine")
+	assert_equal(_snapshot(no_clear_environment), no_clear_before, "no-farming-stage leaves every long-term domain unchanged")
+
+	var inconsistent_environment := _environment()
+	if inconsistent_environment.is_empty():
+		return
+	inconsistent_environment["progression_state"].highest_stable_normal_stage = 0
+	var missing_stage: Dictionary = inconsistent_environment["service"].settle(
 		SAVED_AT, SAVED_AT + 1
 	)
-	assert_false(missing_stage["success"], "positive Offline requires a stable normal stage")
-	assert_equal(missing_stage["error"], "invalid_farming_stage", "missing stable stage has an explicit error")
+	assert_false(missing_stage["success"], "cleared progression without a stable Stage remains invalid")
+	assert_equal(missing_stage["error"], "invalid_farming_stage", "inconsistent missing stable Stage has an explicit error")
 
 	var elite_environment := _environment()
 	elite_environment["progression_state"].highest_cleared_stage = 9
