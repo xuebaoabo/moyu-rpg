@@ -4,7 +4,7 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M6 — 装备精华、分解与槽位强化闭环
-- 状态：M6 implementation in progress；M6-01、M6-02、M6-03、M6-04 Code Review Approved / merged
+- 状态：M6 implementation in progress；M6-01、M6-02、M6-03、M6-04、M6-05 Code Review Approved / merged；当前进入 M6-06
 - 正式规格：`docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
 - 品质视觉补充规格：`docs/M6_RARITY_VISUAL_ADDENDUM_V0.1.0.md`
 - GitHub Issue：#7 `M6: 装备精华、分解与槽位强化闭环` — Open
@@ -22,6 +22,7 @@
 - M6-03 风险匹配验证：5 suites / 364 assertions / 0 failures
 - M6-04 checkpoint：`32c75bb3ca3de965e3d051f7054285aafb6f8ebd`
 - M6-04 风险匹配验证：16 suites / 3511 assertions / 0 failures；10 / 30 / 60 FPS、same-seed、large-delta、M4 Reward / M5 Breakthrough Session 与 Main initialization PASS
+- M6-05 checkpoint：`37379ae9eb76da8fa0d1942ca2b3a62f70f10129`
 - M6-05 风险匹配验证：14 suites / 1502 assertions / 0 failures；Safe Common policy、settings / feature gate、newly-collected pipeline、Salvage failure、same-seed / Loot / Session RNG isolation 与 Main production smoke PASS
 - M6 正式最低 acceptance：基础规格 50 项 + rarity visual addendum 验证要求
 
@@ -33,7 +34,7 @@
 - M3：Completed / Approved / merged
 - M4：Completed / Approved / merged
 - M5：Completed / Approved / merged
-- M6：implementation in progress；M6-01、M6-02、M6-03、M6-04 Code Review Approved / merged；M6-05 implementation complete / awaiting Code Review
+- M6：implementation in progress；M6-01、M6-02、M6-03、M6-04、M6-05 Code Review Approved / merged；当前进入 M6-06
 
 ### M4 最终完成状态
 
@@ -178,24 +179,25 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
   - enhancement state 缺失、缺槽、越界或共享状态不一致时在 seed 分配前按 invalid equipment preflight 失败。
   - 风险匹配回归：16 suites / 3511 assertions / 0 failures；10 / 30 / 60 FPS、same-seed、large-delta、M4 Reward / M5 Breakthrough Session 与 Main initialization PASS。
   - Code Review 未发现阻塞问题；未提前实现 M6-05～M6-06。
-- M6-05 — Safe Auto Salvage V1：**implementation complete / awaiting Code Review**
+- M6-05 — Safe Auto Salvage V1：**Code Review Approved / merged**
+  - checkpoint：`37379ae9eb76da8fa0d1942ca2b3a62f70f10129`
   - `SafeCommonAutoSalvagePolicy` 只比较本次新入库 Common 与当前同槽已装备物品的 raw main_stats；空槽、任一更高属性、Rare+ 与任何不确定状态均保留。
   - `AutoSalvageService` 通过 `FeatureUnlockResolver` + `CharacterState.global_layer` 控制 `AutoSalvageSettings.safe_common_enabled`，每次执行重新检查 feature 与 setting。
-  - `LootInventoryCollector` 仅在完整 `LootResult` 成功写入 Inventory 后按掉落顺序交接 newly-collected instance ids；不扫描历史 Inventory。
+  - `LootInventoryCollector` 仅在完整 `LootResult` 成功写入 Inventory 后按掉落顺序交接 newly-collected instance ids；不会把历史 Inventory 当作自动分解候选来源。
   - 符合 policy 的目标逐件复用正式 `EquipmentSalvageService.salvage_one()`；单件失败保留装备、不给 Essence、不中止后续目标，也不回滚既有 battle / reward / Loot / Stage 状态。
-  - Auto Salvage feedback 与原 Loot collection error 分离；`rollback_failed` technical diagnostic 保留给上层。
+  - Auto Salvage feedback 与原 Loot collection error 分离；`rollback_failed` technical diagnostic 保留给上层，不触发 Session technical stop。
   - 风险匹配回归：14 suites / 1502 assertions / 0 failures；same-seed EquipmentInstance 序列、Loot / Session / Combat RNG isolation、ownership / Salvage 与 Main production smoke PASS。
-  - 未修改 CombatEngine、LootGenerator / EquipmentGenerator RNG 算法；未提前实现 M6-06。
-- M6-06 — Main UI + Debug：未开始
+  - Code Review 未发现阻塞问题；未修改 CombatEngine、LootGenerator / EquipmentGenerator RNG 算法；未提前实现 M6-06。
+- M6-06 — Main UI + Debug：**当前下一阶段**
 - M6-07 — Finalization：未开始
 
 完整范围、错误语义、事务规则与 50 项最低 acceptance 以 `docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md` 为准；rarity display color 与 M6-06 视觉要求以 `docs/M6_RARITY_VISUAL_ADDENDUM_V0.1.0.md` 为准。
 
 ## 当前下一步
 
-M6-01、M6-02、M6-03、M6-04 已 Code Review Approved / merged。**M6-05 — Safe Auto Salvage V1** 已完成实现与风险匹配验证，当前等待 Code Review。
+M6-01、M6-02、M6-03、M6-04、M6-05 已 Code Review Approved / merged。当前进入 **M6-06 — Main UI + Debug**。
 
-M6-05 Code Review Approved 前不进入 M6-06；不提前实现 M6 Main UI / Debug。
+M6-06 只实现正式 Equipment Essence / Manual Salvage / Slot Enhancement / Safe Auto Salvage / rarity name color UI 与对应 Debug fixtures；完成实现、风险匹配测试与 Code Review 后再进入 M6-07 Finalization。
 
 ## 验证策略
 
