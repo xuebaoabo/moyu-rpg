@@ -37,6 +37,7 @@ var _equipment_loadout
 var _equipment_repository
 var _affix_repository
 var _equipment_stat_aggregator
+var _slot_enhancement_state
 var _combat_math
 var _core_stats_config: Dictionary = {}
 var _professions_config: Dictionary = {}
@@ -48,6 +49,7 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_equipment_repository = dependencies.get("equipment_repository")
 	_affix_repository = dependencies.get("affix_repository")
 	_equipment_stat_aggregator = dependencies.get("equipment_stat_aggregator")
+	_slot_enhancement_state = dependencies.get("slot_enhancement_state")
 	_combat_math = dependencies.get("combat_math")
 	_core_stats_config = _dictionary_copy(dependencies.get("core_stats"))
 	_professions_config = _dictionary_copy(dependencies.get("professions"))
@@ -69,9 +71,23 @@ func is_valid() -> bool:
 		and bool(_affix_repository.call("is_valid"))
 		and _object_has_methods(
 			_equipment_stat_aggregator,
-			["is_valid", "aggregate", "get_last_error"]
+			[
+				"is_valid",
+				"aggregate",
+				"get_last_error",
+				"uses_slot_enhancement_state",
+			]
 		)
 		and bool(_equipment_stat_aggregator.call("is_valid"))
+		and _object_has_methods(
+			_slot_enhancement_state, ["is_valid", "levels_snapshot"]
+		)
+		and bool(_slot_enhancement_state.call("is_valid"))
+		and bool(
+			_equipment_stat_aggregator.call(
+				"uses_slot_enhancement_state", _slot_enhancement_state
+			)
+		)
 		and _object_has_methods(_combat_math, ["battle_power"])
 		and not _core_stats_config.is_empty()
 		and not _professions_config.is_empty()
@@ -82,6 +98,9 @@ func preview(candidate_equipment) -> Dictionary:
 	last_error = ""
 	if not is_valid():
 		return _fail("EquipmentComparisonService dependencies are invalid")
+	var enhancement_snapshot := _enhancement_snapshot()
+	if enhancement_snapshot.is_empty():
+		return _fail("SlotEnhancementState returned an invalid snapshot")
 	if not EquipmentInventoryScript.is_equipment_instance(candidate_equipment):
 		return _fail("candidate equipment is not an EquipmentInstance")
 	var instance_id := String(candidate_equipment.instance_id)
@@ -98,6 +117,8 @@ func preview(candidate_equipment) -> Dictionary:
 	var current_contribution := _aggregate(_equipment_loadout, "current Loadout")
 	if current_contribution.is_empty():
 		return {}
+	if _enhancement_snapshot() != enhancement_snapshot:
+		return _fail("current Loadout aggregation mutated SlotEnhancementState")
 	var current_final_stats := StatCalculatorScript.calculate(
 		_character_state,
 		_core_stats_config,
@@ -113,6 +134,8 @@ func preview(candidate_equipment) -> Dictionary:
 	var preview_contribution := _aggregate(preview_loadout, "preview Loadout")
 	if preview_contribution.is_empty():
 		return {}
+	if _enhancement_snapshot() != enhancement_snapshot:
+		return _fail("preview Loadout aggregation mutated SlotEnhancementState")
 	var preview_final_stats := StatCalculatorScript.calculate(
 		_character_state,
 		_core_stats_config,
@@ -148,6 +171,21 @@ func preview(candidate_equipment) -> Dictionary:
 
 func get_last_error() -> String:
 	return last_error
+
+
+func uses_slot_enhancement_state(slot_enhancement_state) -> bool:
+	return (
+		_slot_enhancement_state != null
+		and _slot_enhancement_state == slot_enhancement_state
+		and _object_has_methods(
+			_equipment_stat_aggregator, ["uses_slot_enhancement_state"]
+		)
+		and bool(
+			_equipment_stat_aggregator.call(
+				"uses_slot_enhancement_state", slot_enhancement_state
+			)
+		)
+	)
 
 
 func _create_preview_loadout(target_slot: int, candidate_equipment):
@@ -193,6 +231,15 @@ func _aggregate(loadout, label: String) -> Dictionary:
 		_fail(aggregation_error)
 		return {}
 	return (contribution_value as Dictionary).duplicate(true)
+
+
+func _enhancement_snapshot() -> Dictionary:
+	var snapshot_value: Variant = _slot_enhancement_state.call(
+		"levels_snapshot"
+	)
+	if typeof(snapshot_value) != TYPE_DICTIONARY:
+		return {}
+	return (snapshot_value as Dictionary).duplicate(true)
 
 
 static func _calculate_deltas(

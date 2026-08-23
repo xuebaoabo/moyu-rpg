@@ -76,7 +76,8 @@
 - M6 正式最低 acceptance：50 项
 - M6-01：Code Review Approved / merged，checkpoint `8475f378292adb48e4ab6094a9b9b924a9b4e8a2`
 - M6-02：Code Review Approved / merged，主实现 checkpoint `da99820a80e13e49b5bcebffca21c0f81e474c6a`，Review 修复 checkpoint `3e624dc758eb2040a33c1074fa2138338b1a3449`
-- 当前实施阶段：**M6-03 — Slot Enhancement Transaction**
+- M6-03：Code Review Approved / merged，checkpoint `8f8fe69f1f42d3980d408018074f651991b04716`
+- 当前实施阶段：**M6-04 — Stats / Comparison / Encounter Integration（implementation complete / awaiting Code Review）**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -295,8 +296,8 @@ StageRepository 的 materialized Stage 数据是 runtime 关卡奖励真相源�
 
 - M6-01 已完成 data contract / state / resolver 基础并 Code Review Approved / merged。
 - M6-02 已完成正式 Manual Salvage + Equipment Essence ownership transaction 并 Code Review Approved / merged。
-- M6-03 当前实现 Slot Enhancement transaction。
-- M6-04 才接入 EquipmentStatAggregator / Comparison / next encounter。
+- M6-03 已完成 Slot Enhancement transaction 并 Code Review Approved / merged。
+- M6-04 已完成 EquipmentStatAggregator / Comparison / next encounter 接入，当前等待 Code Review。
 - M6-05 才接入 Safe Auto Salvage V1。
 - M6-06 才实现 Main UI + Debug。
 - M6-07 执行 50 项最低 acceptance 与完整跨系统回归。
@@ -353,9 +354,10 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M6-01～M6-07：正式拆分已冻结
 - M6-01：Code Review Approved / merged
 - M6-02：Code Review Approved / merged
-- 当前阶段：**M6-03 — Slot Enhancement Transaction**
+- M6-03：Code Review Approved / merged
+- 当前阶段：**M6-04 — Stats / Comparison / Encounter Integration（implementation complete / awaiting Code Review）**
 
-M6-03 完成并 Review Approved 前，不进入 M6-04，也不提前接入属性聚合、Comparison、next encounter、Auto Salvage pipeline 或 Main UI。
+M6-04 Code Review Approved 前不进入 M6-05，也不提前接入 Auto Salvage pipeline 或 M6 Main UI。
 
 ## 13. 每次代码改动前
 

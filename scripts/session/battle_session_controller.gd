@@ -49,6 +49,7 @@ var _skill_repository
 var _session_rng
 var _equipment_loadout
 var _equipment_stat_aggregator
+var _slot_enhancement_state
 var _reward_settlement_service
 var _breakthrough_service
 var _resource_wallet
@@ -81,6 +82,7 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_session_rng = dependencies.get("session_rng")
 	_equipment_loadout = dependencies.get("equipment_loadout")
 	_equipment_stat_aggregator = dependencies.get("equipment_stat_aggregator")
+	_slot_enhancement_state = dependencies.get("slot_enhancement_state")
 	_reward_settlement_service = dependencies.get("reward_settlement_service")
 	_breakthrough_service = dependencies.get("breakthrough_service")
 	_resource_wallet = dependencies.get("resource_wallet")
@@ -1370,7 +1372,11 @@ func _valid_player_stats(player_stats: Dictionary) -> bool:
 func _valid_equipment_dependencies() -> bool:
 	var has_loadout := _equipment_loadout != null
 	var has_aggregator := _equipment_stat_aggregator != null
-	if has_loadout != has_aggregator:
+	var has_enhancement_state := _slot_enhancement_state != null
+	if (
+		has_loadout != has_aggregator
+		or has_loadout != has_enhancement_state
+	):
 		return false
 	if not has_loadout:
 		return true
@@ -1379,6 +1385,17 @@ func _valid_equipment_dependencies() -> bool:
 		and _object_has_method(_equipment_stat_aggregator, "is_valid")
 		and _object_has_method(_equipment_stat_aggregator, "aggregate")
 		and _object_has_method(_equipment_stat_aggregator, "get_last_error")
+		and _object_has_method(
+			_equipment_stat_aggregator, "uses_slot_enhancement_state"
+		)
+		and _object_has_method(_slot_enhancement_state, "is_valid")
+		and _object_has_method(_slot_enhancement_state, "levels_snapshot")
+		and bool(_slot_enhancement_state.call("is_valid"))
+		and bool(
+			_equipment_stat_aggregator.call(
+				"uses_slot_enhancement_state", _slot_enhancement_state
+			)
+		)
 		and bool(_equipment_stat_aggregator.call("is_valid"))
 	)
 

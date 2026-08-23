@@ -315,6 +315,7 @@ func _test_real_main_controller_initialization_smoke() -> void:
 	assert_equal(
 		main.get("_resource_wallet").materials_snapshot(),
 		{
+			"equipment_essence": 0,
 			"body_refinement_core": 0,
 			"qi_gathering_core": 0,
 			"foundation_establishment_core": 0,

@@ -13,6 +13,12 @@ const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 const EquipmentStatAggregatorScript = preload(
 	"res://scripts/equipment/equipment_stat_aggregator.gd"
 )
+const FailingSlotEnhancementStateScript = preload(
+	"res://tests/support/failing_slot_enhancement_state.gd"
+)
+const SlotEnhancementStateScript = preload(
+	"res://scripts/equipment/slot_enhancement_state.gd"
+)
 
 const CONTRIBUTION_FIELD_BY_AFFIX_ID := {
 	"attack_percent": "attack_percent",
@@ -35,6 +41,8 @@ const CONTRIBUTION_FIELD_BY_AFFIX_ID := {
 var _equipment_repository
 var _affix_repository
 var _aggregator
+var _equipment_slots_config: Dictionary = {}
+var _slot_enhancement_state
 
 
 func run() -> void:
@@ -45,9 +53,15 @@ func run() -> void:
 	_equipment_repository = EquipmentRepositoryScript.new(
 		balance.get_config("equipment"), balance.get_config("equipment_slots")
 	)
+	_equipment_slots_config = balance.get_config("equipment_slots")
 	_affix_repository = AffixRepositoryScript.new(balance.get_config("affixes"))
+	_slot_enhancement_state = SlotEnhancementStateScript.new(
+		_equipment_slots_config
+	)
 	_aggregator = EquipmentStatAggregatorScript.new(
-		_equipment_repository, _affix_repository
+		_equipment_repository,
+		_affix_repository,
+		_slot_enhancement_state,
 	)
 	assert_true(_equipment_repository.is_valid(), _equipment_repository.get_error_report())
 	assert_true(_affix_repository.is_valid(), _affix_repository.get_error_report())
@@ -56,10 +70,12 @@ func run() -> void:
 		return
 	_test_empty_loadout()
 	_test_main_stat_aggregation()
+	_test_slot_enhancement_multiplies_only_main_stats()
 	_test_all_ordinary_affixes_and_additive_merge()
 	_test_invalid_equipment_instances()
 	_test_repository_mechanic_parameters()
 	_test_loadout_shape_and_ownership_validation()
+	_test_invalid_slot_enhancement_state_is_not_treated_as_zero()
 	_test_deterministic_zero_rng_behavior()
 
 
@@ -118,6 +134,94 @@ func _test_main_stat_aggregation() -> void:
 	assert_approx(all_contribution["flat_hp"], expected_hp, "eight-slot HP aggregates")
 	assert_approx(all_contribution["flat_atk"], expected_atk, "eight-slot ATK aggregates")
 	assert_approx(all_contribution["flat_def"], expected_def, "eight-slot DEF aggregates")
+
+
+func _test_slot_enhancement_multiplies_only_main_stats() -> void:
+	var enhancement_state = SlotEnhancementStateScript.new(
+		_equipment_slots_config
+	)
+	_advance_slot_to(enhancement_state, EquipmentSlotScript.WEAPON, 1)
+	_advance_slot_to(enhancement_state, EquipmentSlotScript.HELMET, 10)
+	_advance_slot_to(enhancement_state, EquipmentSlotScript.RING, 50)
+	var aggregator = EquipmentStatAggregatorScript.new(
+		_equipment_repository,
+		_affix_repository,
+		enhancement_state,
+	)
+	assert_true(aggregator.is_valid(), "legal multi-slot enhancement state initializes")
+	var loadout = EquipmentLoadoutScript.new()
+	var weapon_affixes: Array[Dictionary] = [
+		_affix("attack_percent", 0.05)
+	]
+	assert_true(
+		loadout._set_item_for_transfer(
+			EquipmentSlotScript.WEAPON,
+			_new_item(
+				"enhanced-weapon",
+				"weapon",
+				{"atk": 10.0},
+				weapon_affixes,
+				EquipmentRarityScript.RARE,
+			)
+		),
+		"+1 enhanced weapon fixture equips",
+	)
+	assert_true(
+		loadout._set_item_for_transfer(
+			EquipmentSlotScript.HELMET,
+			_new_item("enhanced-helmet", "helmet", {"hp": 20.0}),
+		),
+		"+10 enhanced helmet fixture equips",
+	)
+	assert_true(
+		loadout._set_item_for_transfer(
+			EquipmentSlotScript.BOOTS,
+			_new_item("baseline-boots", "boots", {"def": 4.0}),
+		),
+		"+0 boots fixture equips",
+	)
+	var state_before: Dictionary = enhancement_state.levels_snapshot()
+	var contribution: Dictionary = aggregator.aggregate(loadout)
+	assert_approx(
+		contribution["flat_atk"],
+		10.2,
+		"+1 weapon applies the configured 1.02 multiplier to main ATK",
+	)
+	assert_approx(
+		contribution["flat_hp"],
+		25.0,
+		"+10 helmet includes the first interval bonus and applies 1.25 to main HP",
+	)
+	assert_approx(
+		contribution["flat_def"],
+		4.0,
+		"+0 boots remain byte-compatible with the M3 flat-stat baseline",
+	)
+	assert_approx(
+		contribution["attack_percent"],
+		0.05,
+		"ordinary Affix value is not multiplied by slot enhancement",
+	)
+	assert_equal(
+		enhancement_state.levels_snapshot(),
+		state_before,
+		"aggregation does not mutate the shared SlotEnhancementState",
+	)
+	assert_approx(
+		contribution["flat_atk"],
+		10.0 * 1.02,
+		"each occupied slot uses only its own enhancement level",
+	)
+	assert_equal(
+		loadout.get_item(EquipmentSlotScript.RING),
+		null,
+		"the +50 ring slot remains empty",
+	)
+	assert_approx(
+		contribution["flat_hp"],
+		20.0 * 1.25,
+		"an enhanced empty slot creates no phantom equipment contribution",
+	)
 
 
 func _test_all_ordinary_affixes_and_additive_merge() -> void:
@@ -431,7 +535,6 @@ func _test_loadout_shape_and_ownership_validation() -> void:
 		"missing slot",
 		"missing formal slot reports a stable aggregation error"
 	)
-
 	var duplicate_item = _new_item("duplicate-owner", "weapon")
 	var duplicate_slots: Dictionary = EquipmentLoadoutScript.new().get_items_by_slot()
 	duplicate_slots[EquipmentSlotScript.WEAPON] = duplicate_item
@@ -447,6 +550,61 @@ func _test_loadout_shape_and_ownership_validation() -> void:
 		"duplicate ownership reports the duplicated instance"
 	)
 
+
+func _test_invalid_slot_enhancement_state_is_not_treated_as_zero() -> void:
+	var missing_state_aggregator = EquipmentStatAggregatorScript.new(
+		_equipment_repository, _affix_repository, null
+	)
+	assert_false(
+		missing_state_aggregator.is_valid(),
+		"missing SlotEnhancementState invalidates the aggregator",
+	)
+	assert_true(
+		missing_state_aggregator.aggregate(EquipmentLoadoutScript.new()).is_empty(),
+		"missing SlotEnhancementState never falls back to +0",
+	)
+	assert_contains(
+		missing_state_aggregator.get_last_error(),
+		"unavailable",
+		"missing SlotEnhancementState reports an actionable error",
+	)
+
+	var missing_slot_state = FailingSlotEnhancementStateScript.new(
+		_equipment_slots_config
+	)
+	missing_slot_state.erase_raw_slot(EquipmentSlotScript.WEAPON)
+	var missing_slot_aggregator = EquipmentStatAggregatorScript.new(
+		_equipment_repository, _affix_repository, missing_slot_state
+	)
+	assert_false(
+		missing_slot_aggregator.is_valid(),
+		"SlotEnhancementState missing a formal slot invalidates aggregation",
+	)
+	assert_true(
+		missing_slot_aggregator.aggregate(EquipmentLoadoutScript.new()).is_empty(),
+		"missing enhancement slot cannot silently use +0",
+	)
+
+	var invalid_level_state = FailingSlotEnhancementStateScript.new(
+		_equipment_slots_config
+	)
+	invalid_level_state.inject_raw_level(EquipmentSlotScript.WEAPON, 51)
+	var invalid_level_aggregator = EquipmentStatAggregatorScript.new(
+		_equipment_repository, _affix_repository, invalid_level_state
+	)
+	assert_false(
+		invalid_level_aggregator.is_valid(),
+		"out-of-range enhancement level invalidates the aggregator",
+	)
+	assert_true(
+		invalid_level_aggregator.aggregate(EquipmentLoadoutScript.new()).is_empty(),
+		"out-of-range enhancement level cannot silently use +0",
+	)
+	assert_contains(
+		invalid_level_aggregator.get_last_error(),
+		"invalid slot level",
+		"out-of-range enhancement level reports a stable validation error",
+	)
 
 func _test_deterministic_zero_rng_behavior() -> void:
 	var loadout = EquipmentLoadoutScript.new()
@@ -509,3 +667,12 @@ func _affix(
 		"value_kind": String(definition.get("value_kind", "ratio")),
 		"value": value,
 	}
+
+
+func _advance_slot_to(state, slot: int, target_level: int) -> void:
+	while int(state.get_level(slot)) < target_level:
+		assert_true(
+			state.advance_level(slot),
+			"slot %s advances to +%d"
+			% [EquipmentSlotScript.to_id(slot), int(state.get_level(slot)) + 1],
+		)

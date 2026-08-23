@@ -26,6 +26,9 @@ const EquipmentStatAggregatorScript = preload(
 )
 const ScriptedSeedRNGScript = preload("res://tests/support/scripted_seed_rng.gd")
 const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd")
+const SlotEnhancementStateScript = preload(
+	"res://scripts/equipment/slot_enhancement_state.gd"
+)
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
 const StatCalculatorScript = preload("res://scripts/character/stat_calculator.gd")
 
@@ -497,23 +500,31 @@ func _test_active_battle_equip_only_changes_next_encounter() -> void:
 	var control_character = _new_safe_character()
 	var equipped_loadout = EquipmentLoadoutScript.new()
 	var control_loadout = EquipmentLoadoutScript.new()
+	var equipped_state = SlotEnhancementStateScript.new(
+		_configs["equipment_slots"]
+	)
+	var control_state = SlotEnhancementStateScript.new(
+		_configs["equipment_slots"]
+	)
 	var equipped_aggregator = EquipmentStatAggregatorScript.new(
-		_equipment_repository, _affix_repository
+		_equipment_repository, _affix_repository, equipped_state
 	)
 	var control_aggregator = EquipmentStatAggregatorScript.new(
-		_equipment_repository, _affix_repository
+		_equipment_repository, _affix_repository, control_state
 	)
 	var equipped_session = _new_session(
 		equipped_character,
 		equipped_loadout,
 		equipped_aggregator,
-		[91001, 91002]
+		[91001, 91002],
+		equipped_state,
 	)
 	var control_session = _new_session(
 		control_character,
 		control_loadout,
 		control_aggregator,
-		[91001, 91002]
+		[91001, 91002],
+		control_state,
 	)
 	assert_true(equipped_session.start_auto_battle(), "UI equipment Battle A starts")
 	assert_true(control_session.start_auto_battle(), "control Battle A starts")
@@ -529,7 +540,8 @@ func _test_active_battle_equip_only_changes_next_encounter() -> void:
 		equipped_character,
 		inventory,
 		equipped_loadout,
-		equipped_aggregator
+		equipped_aggregator,
+		equipped_state,
 	)
 	var panel = panel_fixture["panel"]
 	panel.open_panel()
@@ -575,7 +587,8 @@ func _new_panel_fixture(
 	character = null,
 	inventory = null,
 	loadout = null,
-	aggregator = null
+	aggregator = null,
+	slot_enhancement_state = null
 ) -> Dictionary:
 	if character == null:
 		character = CharacterStateScript.create_default(
@@ -588,9 +601,15 @@ func _new_panel_fixture(
 		inventory = EquipmentInventoryScript.new()
 	if loadout == null:
 		loadout = EquipmentLoadoutScript.new()
+	if slot_enhancement_state == null:
+		slot_enhancement_state = SlotEnhancementStateScript.new(
+			_configs["equipment_slots"]
+		)
 	if aggregator == null:
 		aggregator = EquipmentStatAggregatorScript.new(
-			_equipment_repository, _affix_repository
+			_equipment_repository,
+			_affix_repository,
+			slot_enhancement_state,
 		)
 	var manager = EquipmentManagerScript.new(
 		{
@@ -606,6 +625,7 @@ func _new_panel_fixture(
 			"equipment_repository": _equipment_repository,
 			"affix_repository": _affix_repository,
 			"equipment_stat_aggregator": aggregator,
+			"slot_enhancement_state": slot_enhancement_state,
 			"core_stats": _configs["core_stats"],
 			"professions": _configs["professions"],
 			"combat_math": CombatMathScript.new(_configs["core_stats"]),
@@ -635,10 +655,17 @@ func _new_panel_fixture(
 		"loadout": loadout,
 		"manager": manager,
 		"comparison_service": comparison_service,
+		"slot_enhancement_state": slot_enhancement_state,
 	}
 
 
-func _new_session(character, loadout, aggregator, seed_values: Array):
+func _new_session(
+	character,
+	loadout,
+	aggregator,
+	seed_values: Array,
+	slot_enhancement_state
+):
 	return BattleSessionControllerScript.new(
 		{
 			"character_state": character,
@@ -655,6 +682,7 @@ func _new_session(character, loadout, aggregator, seed_values: Array):
 			),
 			"equipment_loadout": loadout,
 			"equipment_stat_aggregator": aggregator,
+			"slot_enhancement_state": slot_enhancement_state,
 		}
 	)
 

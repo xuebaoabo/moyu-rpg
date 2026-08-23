@@ -32,6 +32,9 @@ const EquipmentRepositoryScript = preload(
 const EquipmentStatAggregatorScript = preload(
 	"res://scripts/equipment/equipment_stat_aggregator.gd"
 )
+const SlotEnhancementStateScript = preload(
+	"res://scripts/equipment/slot_enhancement_state.gd"
+)
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
 const BattleRewardResolverScript = preload(
 	"res://scripts/reward/battle_reward_resolver.gd"
@@ -129,6 +132,7 @@ var _equipment_repository
 var _affix_repository
 var _equipment_loadout
 var _equipment_stat_aggregator
+var _slot_enhancement_state
 var _equipment_generator
 var _equipment_inventory
 var _equipment_manager
@@ -326,8 +330,13 @@ func _initialize_runtime() -> bool:
 			_initialization_error += "\n" + affix_errors
 		return false
 	_equipment_loadout = EquipmentLoadoutScript.new()
+	_slot_enhancement_state = SlotEnhancementStateScript.new(
+		_equipment_slots_config
+	)
 	_equipment_stat_aggregator = EquipmentStatAggregatorScript.new(
-		_equipment_repository, _affix_repository
+		_equipment_repository,
+		_affix_repository,
+		_slot_enhancement_state,
 	)
 	if not _equipment_stat_aggregator.is_valid():
 		_initialization_error = "装备属性聚合器初始化失败"
@@ -371,6 +380,7 @@ func _initialize_runtime() -> bool:
 			"session_rng": _session_rng,
 			"equipment_loadout": _equipment_loadout,
 			"equipment_stat_aggregator": _equipment_stat_aggregator,
+			"slot_enhancement_state": _slot_enhancement_state,
 			"reward_settlement_service": _battle_reward_settlement_service,
 			"breakthrough_service": _breakthrough_service,
 			"resource_wallet": _resource_wallet,
@@ -420,6 +430,7 @@ func _initialize_runtime() -> bool:
 			"equipment_repository": _equipment_repository,
 			"affix_repository": _affix_repository,
 			"equipment_stat_aggregator": _equipment_stat_aggregator,
+			"slot_enhancement_state": _slot_enhancement_state,
 			"core_stats": _core_stats_config,
 			"professions": _professions_config,
 			"combat_math": _combat_math,
@@ -463,6 +474,9 @@ func _initialize_from_overrides() -> bool:
 	_equipment_loadout = _dependency_overrides.get("equipment_loadout")
 	_equipment_stat_aggregator = _dependency_overrides.get(
 		"equipment_stat_aggregator"
+	)
+	_slot_enhancement_state = _dependency_overrides.get(
+		"slot_enhancement_state"
 	)
 	_equipment_generator = _dependency_overrides.get("equipment_generator")
 	_equipment_inventory = _dependency_overrides.get("equipment_inventory")
@@ -562,14 +576,28 @@ func _validate_runtime_dependencies() -> bool:
 			return false
 	var has_equipment_loadout := _equipment_loadout != null
 	var has_equipment_aggregator := _equipment_stat_aggregator != null
-	if has_equipment_loadout != has_equipment_aggregator:
-		_initialization_error = "MainController 装备依赖必须成对提供"
+	var has_slot_enhancement_state := _slot_enhancement_state != null
+	if (
+		has_equipment_loadout != has_equipment_aggregator
+		or has_equipment_loadout != has_slot_enhancement_state
+	):
+		_initialization_error = "MainController 装备与槽位强化依赖必须完整提供"
 		return false
 	if has_equipment_loadout:
 		if (
 			not _object_has_method(_equipment_loadout, "get_items_by_slot")
 			or not _object_has_method(_equipment_stat_aggregator, "is_valid")
 			or not _object_has_method(_equipment_stat_aggregator, "aggregate")
+			or not _object_has_method(
+				_equipment_stat_aggregator, "uses_slot_enhancement_state"
+			)
+			or not _object_has_method(_slot_enhancement_state, "is_valid")
+			or not bool(_slot_enhancement_state.call("is_valid"))
+			or not bool(
+				_equipment_stat_aggregator.call(
+					"uses_slot_enhancement_state", _slot_enhancement_state
+				)
+			)
 			or not bool(_equipment_stat_aggregator.call("is_valid"))
 		):
 			_initialization_error = "MainController 装备属性依赖无效"
@@ -676,6 +704,14 @@ func _validate_m3_06_runtime_dependencies() -> bool:
 		or not _object_has_method(_loot_inventory_collector, "drain_pending_errors")
 		or not _object_has_method(_equipment_comparison_service, "is_valid")
 		or not bool(_equipment_comparison_service.call("is_valid"))
+		or not _object_has_method(
+			_equipment_comparison_service, "uses_slot_enhancement_state"
+		)
+		or not bool(
+			_equipment_comparison_service.call(
+				"uses_slot_enhancement_state", _slot_enhancement_state
+			)
+		)
 		or not _object_has_method(_session_controller, "get_session_events_since")
 	):
 		_initialization_error = "MainController M3-06 Loot / Inventory 依赖无效"

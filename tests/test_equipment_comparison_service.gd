@@ -26,12 +26,16 @@ const EquipmentStatAggregatorScript = preload(
 const ScriptedRNGScript = preload("res://tests/support/scripted_rng.gd")
 const ScriptedSeedRNGScript = preload("res://tests/support/scripted_seed_rng.gd")
 const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd")
+const SlotEnhancementStateScript = preload(
+	"res://scripts/equipment/slot_enhancement_state.gd"
+)
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
 
 var _configs: Dictionary = {}
 var _equipment_repository
 var _affix_repository
 var _aggregator
+var _slot_enhancement_state
 var _combat_math
 var _comparison_combat_rng
 
@@ -60,8 +64,13 @@ func run() -> void:
 		_configs["equipment"], _configs["equipment_slots"]
 	)
 	_affix_repository = AffixRepositoryScript.new(_configs["affixes"])
+	_slot_enhancement_state = SlotEnhancementStateScript.new(
+		_configs["equipment_slots"]
+	)
 	_aggregator = EquipmentStatAggregatorScript.new(
-		_equipment_repository, _affix_repository
+		_equipment_repository,
+		_affix_repository,
+		_slot_enhancement_state,
 	)
 	_combat_math = CombatMathScript.new(_configs["core_stats"])
 	assert_true(_equipment_repository.is_valid(), "comparison equipment Repository initializes")
@@ -69,6 +78,7 @@ func run() -> void:
 	assert_true(_aggregator.is_valid(), "comparison aggregator initializes")
 	_test_empty_slot_preview_uses_formal_math()
 	_test_replacement_preview_is_detached()
+	_test_current_and_preview_share_slot_enhancement_state()
 	_test_build_only_affix_keeps_battle_power_formula()
 	_test_preview_is_pure_and_consumes_no_rng()
 	_test_invalid_candidate_fails_without_mutation()
@@ -160,6 +170,66 @@ func _test_replacement_preview_is_detached() -> void:
 	assert_true(float(result["stat_deltas"]["atk"]) > 0.0, "stronger replacement has a positive ATK delta")
 
 
+func _test_current_and_preview_share_slot_enhancement_state() -> void:
+	var character = _new_character("warrior", 1)
+	character.slot_enhancement_levels["weapon"] = 50
+	var loadout = EquipmentLoadoutScript.new()
+	var current = _common_item("enhanced-current", "weapon", {"atk": 2.0})
+	var candidate = _common_item("enhanced-candidate", "weapon", {"atk": 8.0})
+	assert_true(
+		loadout._set_item_for_transfer(EquipmentSlotScript.WEAPON, current),
+		"enhanced comparison current item equips",
+	)
+	var enhancement_state = SlotEnhancementStateScript.new(
+		_configs["equipment_slots"]
+	)
+	for _level in range(10):
+		assert_true(
+			enhancement_state.advance_level(EquipmentSlotScript.WEAPON),
+			"comparison weapon enhancement advances toward +10",
+		)
+	var aggregator = EquipmentStatAggregatorScript.new(
+		_equipment_repository,
+		_affix_repository,
+		enhancement_state,
+	)
+	var service = _new_service(
+		character, loadout, aggregator, enhancement_state
+	)
+	var state_before: Dictionary = enhancement_state.levels_snapshot()
+	var loadout_before: Dictionary = loadout.get_items_by_slot()
+	var result: Dictionary = service.preview(candidate)
+	assert_true(service.is_valid(), "comparison accepts its aggregator's exact enhancement state")
+	assert_false(result.is_empty(), "+10 comparison produces a formal preview")
+	assert_approx(
+		float(result["stat_deltas"]["atk"]),
+		(8.0 - 2.0) * 1.25 * 1.03,
+		"current and candidate both use the same slot's +10 multiplier",
+	)
+	assert_equal(
+		enhancement_state.levels_snapshot(),
+		state_before,
+		"comparison does not mutate SlotEnhancementState",
+	)
+	assert_equal(
+		loadout.get_items_by_slot(),
+		loadout_before,
+		"enhanced detached preview leaves the real Loadout unchanged",
+	)
+	assert_equal(
+		character.slot_enhancement_levels["weapon"],
+		50,
+		"legacy CharacterState enhancement remains ignored by comparison",
+	)
+	var different_state = SlotEnhancementStateScript.new(
+		_configs["equipment_slots"]
+	)
+	assert_false(
+		_new_service(character, loadout, aggregator, different_state).is_valid(),
+		"comparison rejects an enhancement state different from its aggregator",
+	)
+
+
 func _test_build_only_affix_keeps_battle_power_formula() -> void:
 	var character = _new_character("", 1)
 	var loadout = EquipmentLoadoutScript.new()
@@ -219,6 +289,7 @@ func _test_preview_is_pure_and_consumes_no_rng() -> void:
 			"combat_rng_factory": Callable(self, "_create_comparison_combat_rng"),
 			"equipment_loadout": loadout,
 			"equipment_stat_aggregator": _aggregator,
+			"slot_enhancement_state": _slot_enhancement_state,
 		}
 	)
 	assert_true(session.start_auto_battle(), "purity fixture starts a real battle snapshot")
@@ -254,14 +325,24 @@ func _test_invalid_candidate_fails_without_mutation() -> void:
 	assert_equal(loadout.get_items_by_slot(), before, "failed comparison leaves the real Loadout unchanged")
 
 
-func _new_service(character, loadout):
+func _new_service(
+	character,
+	loadout,
+	aggregator = null,
+	slot_enhancement_state = null
+):
+	if aggregator == null:
+		aggregator = _aggregator
+	if slot_enhancement_state == null:
+		slot_enhancement_state = _slot_enhancement_state
 	return EquipmentComparisonServiceScript.new(
 		{
 			"character_state": character,
 			"equipment_loadout": loadout,
 			"equipment_repository": _equipment_repository,
 			"affix_repository": _affix_repository,
-			"equipment_stat_aggregator": _aggregator,
+			"equipment_stat_aggregator": aggregator,
+			"slot_enhancement_state": slot_enhancement_state,
 			"core_stats": _configs["core_stats"],
 			"professions": _configs["professions"],
 			"combat_math": _combat_math,

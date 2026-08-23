@@ -9,6 +9,12 @@ const CharacterStateScript = preload("res://scripts/character/character_state.gd
 const CombatLogFormatterScript = preload("res://scripts/ui/combat_log_formatter.gd")
 const CombatMathScript = preload("res://scripts/combat/combat_math.gd")
 const CountingSeedRNGScript = preload("res://tests/support/counting_seed_rng.gd")
+const FailingSlotEnhancementStateScript = preload(
+	"res://tests/support/failing_slot_enhancement_state.gd"
+)
+const FeatureUnlockResolverScript = preload(
+	"res://scripts/cultivation/feature_unlock_resolver.gd"
+)
 const RewardRuntimeFactoryScript = preload(
 	"res://tests/support/reward_runtime_factory.gd"
 )
@@ -27,7 +33,14 @@ const EquipmentStatAggregatorSourceScript = preload(
 	"res://tests/support/equipment_stat_aggregator_source.gd"
 )
 const ScriptedSeedRNGScript = preload("res://tests/support/scripted_seed_rng.gd")
+const ResourceWalletScript = preload("res://scripts/reward/resource_wallet.gd")
 const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd")
+const SlotEnhancementServiceScript = preload(
+	"res://scripts/equipment/slot_enhancement_service.gd"
+)
+const SlotEnhancementStateScript = preload(
+	"res://scripts/equipment/slot_enhancement_state.gd"
+)
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
 const StatCalculatorScript = preload("res://scripts/character/stat_calculator.gd")
 
@@ -38,6 +51,7 @@ var _configs: Dictionary = {}
 var _equipment_repository
 var _affix_repository
 var _aggregator
+var _slot_enhancement_state
 
 
 func run() -> void:
@@ -64,8 +78,13 @@ func run() -> void:
 		_configs["equipment"], _configs["equipment_slots"]
 	)
 	_affix_repository = AffixRepositoryScript.new(_configs["affixes"])
+	_slot_enhancement_state = SlotEnhancementStateScript.new(
+		_configs["equipment_slots"]
+	)
 	_aggregator = EquipmentStatAggregatorScript.new(
-		_equipment_repository, _affix_repository
+		_equipment_repository,
+		_affix_repository,
+		_slot_enhancement_state,
 	)
 	assert_true(_aggregator.is_valid(), "formal Session equipment aggregator initializes")
 	if not _aggregator.is_valid():
@@ -74,6 +93,8 @@ func run() -> void:
 	_test_invalid_equipment_preflight_preserves_seed()
 	_test_empty_equipment_m2_compatibility()
 	_test_same_loadout_seed_replay_and_fps_determinism()
+	_test_active_battle_enhancement_applies_only_to_later_encounters()
+	_test_enhancement_boundary_fps_large_delta_and_same_seed()
 	_test_main_runtime_and_session_use_same_final_stats()
 
 
@@ -274,7 +295,7 @@ func _test_invalid_equipment_preflight_preserves_seed() -> void:
 	var invalid_contribution := EquipmentStatAggregatorScript.empty_contribution()
 	invalid_contribution["flat_atk"] = INF
 	var invalid_stats_source = EquipmentStatAggregatorSourceScript.new(
-		invalid_contribution
+		invalid_contribution, true, "", _slot_enhancement_state
 	)
 	var invalid_stats_rng = CountingSeedRNGScript.new(42003)
 	var invalid_stats_controller = _new_controller(
@@ -289,6 +310,80 @@ func _test_invalid_equipment_preflight_preserves_seed() -> void:
 		invalid_stats_rng,
 		"invalid_player_stats",
 		"invalid FinalCombatStats"
+	)
+
+	var invalid_level_state = FailingSlotEnhancementStateScript.new(
+		_configs["equipment_slots"]
+	)
+	invalid_level_state.inject_raw_level(EquipmentSlotScript.WEAPON, 51)
+	var invalid_level_aggregator = EquipmentStatAggregatorScript.new(
+		_equipment_repository, _affix_repository, invalid_level_state
+	)
+	var invalid_level_rng = CountingSeedRNGScript.new(42004)
+	var invalid_level_controller = _new_controller(
+		_new_character(),
+		invalid_level_rng,
+		EquipmentLoadoutScript.new(),
+		invalid_level_aggregator,
+		invalid_level_state,
+	)
+	assert_false(
+		invalid_level_controller.start_auto_battle(),
+		"invalid enhancement level fails encounter preflight",
+	)
+	_assert_preflight_stop_without_seed(
+		invalid_level_controller,
+		invalid_level_rng,
+		"invalid_equipment",
+		"invalid enhancement level",
+	)
+
+	var missing_slot_state = FailingSlotEnhancementStateScript.new(
+		_configs["equipment_slots"]
+	)
+	missing_slot_state.erase_raw_slot(EquipmentSlotScript.HELMET)
+	var missing_slot_aggregator = EquipmentStatAggregatorScript.new(
+		_equipment_repository, _affix_repository, missing_slot_state
+	)
+	var missing_slot_rng = CountingSeedRNGScript.new(42005)
+	var missing_slot_controller = _new_controller(
+		_new_character(),
+		missing_slot_rng,
+		EquipmentLoadoutScript.new(),
+		missing_slot_aggregator,
+		missing_slot_state,
+	)
+	assert_false(
+		missing_slot_controller.start_auto_battle(),
+		"missing enhancement slot fails encounter preflight",
+	)
+	_assert_preflight_stop_without_seed(
+		missing_slot_controller,
+		missing_slot_rng,
+		"invalid_equipment",
+		"missing enhancement slot",
+	)
+
+	var missing_state_aggregator = EquipmentStatAggregatorScript.new(
+		_equipment_repository, _affix_repository, null
+	)
+	var missing_state_rng = CountingSeedRNGScript.new(42006)
+	var missing_state_controller = _new_controller(
+		_new_character(),
+		missing_state_rng,
+		EquipmentLoadoutScript.new(),
+		missing_state_aggregator,
+		_slot_enhancement_state,
+	)
+	assert_false(
+		missing_state_controller.start_auto_battle(),
+		"missing enhancement state fails encounter preflight",
+	)
+	_assert_preflight_stop_without_seed(
+		missing_state_controller,
+		missing_state_rng,
+		"invalid_equipment",
+		"missing enhancement state",
 	)
 
 
@@ -349,6 +444,140 @@ func _test_same_loadout_seed_replay_and_fps_determinism() -> void:
 	assert_equal(replay_a["seed_calls"], state["battle_serial"], "each equipped encounter still consumes one Session seed")
 
 
+func _test_active_battle_enhancement_applies_only_to_later_encounters() -> void:
+	var baseline := _new_enhancement_runtime("baseline", [46001, 46002])
+	var changed := _new_enhancement_runtime("changed", [46001, 46002, 46003])
+	var baseline_controller = baseline["controller"]
+	var changed_controller = changed["controller"]
+	assert_true(baseline_controller.start_auto_battle(), "enhancement baseline Battle A starts")
+	assert_true(changed_controller.start_auto_battle(), "enhancement changed Battle A starts")
+	assert_equal(
+		changed_controller.get_current_combat_state(),
+		baseline_controller.get_current_combat_state(),
+		"enhancement fixtures begin with identical Battle A snapshots",
+	)
+	var combat_before: Dictionary = changed_controller.get_current_combat_state()
+	var session_before: Dictionary = changed_controller.get_state()
+	var session_events_before: Array[Dictionary] = changed_controller.get_session_events()
+	var engine_before = changed_controller.get("_current_combat_engine")
+	var seed_calls_before := int(changed["session_rng"].call_count)
+	var legacy_level_before := int(
+		changed["character"].slot_enhancement_levels["weapon"]
+	)
+	var enhancement_result = changed["service"].enhance(
+		EquipmentSlotScript.WEAPON
+	)
+	assert_true(enhancement_result.is_success(), "formal active-battle enhancement succeeds")
+	assert_equal(
+		changed["state"].get_level(EquipmentSlotScript.WEAPON),
+		1,
+		"formal enhancement commits the long-lived weapon slot to +1",
+	)
+	assert_equal(
+		changed_controller.get_current_combat_state(),
+		combat_before,
+		"active enhancement leaves current CombatState byte-for-byte unchanged",
+	)
+	assert_equal(
+		changed_controller.get_state(),
+		session_before,
+		"active enhancement does not rebuild or mutate BattleSession state",
+	)
+	assert_true(
+		changed_controller.get("_current_combat_engine") == engine_before,
+		"active enhancement does not rebuild the current CombatEngine",
+	)
+	assert_equal(
+		changed_controller.get_session_events(),
+		session_events_before,
+		"active enhancement emits no Session event into the current battle",
+	)
+	assert_equal(
+		changed["session_rng"].call_count,
+		seed_calls_before,
+		"active enhancement consumes no Session RNG",
+	)
+	assert_equal(
+		changed["character"].slot_enhancement_levels["weapon"],
+		legacy_level_before,
+		"active enhancement never reads or writes the CharacterState legacy field",
+	)
+
+	_finish_active_battle(baseline_controller, "enhancement baseline Battle A")
+	_finish_active_battle(changed_controller, "enhancement changed Battle A")
+	assert_equal(
+		changed_controller.get_state()["last_combat_result"],
+		baseline_controller.get_state()["last_combat_result"],
+		"active enhancement cannot alter Battle A result",
+	)
+	assert_equal(
+		changed_controller.drain_pending_combat_events(),
+		baseline_controller.drain_pending_combat_events(),
+		"active enhancement cannot alter Battle A combat event stream",
+	)
+	_start_next_encounter(baseline_controller, "enhancement baseline Battle B")
+	_start_next_encounter(changed_controller, "enhancement changed Battle B")
+	var battle_b: Dictionary = changed_controller.get_current_combat_state()
+	_assert_player_snapshot_matches_stats(
+		battle_b["player"],
+		_final_stats_with_aggregator(
+			changed["character"], changed["loadout"], changed["aggregator"]
+		),
+		"enhanced Battle B",
+	)
+	assert_true(
+		float(battle_b["player"]["atk"])
+		> float(baseline_controller.get_current_combat_state()["player"]["atk"]),
+		"next encounter first consumes the committed +1 enhancement",
+	)
+
+	var battle_b_before: Dictionary = changed_controller.get_current_combat_state()
+	assert_true(
+		changed["service"].enhance(EquipmentSlotScript.WEAPON).is_success(),
+		"a second formal enhancement succeeds during Battle B",
+	)
+	assert_equal(
+		changed_controller.get_current_combat_state(),
+		battle_b_before,
+		"Battle B remains fixed after the slot advances from +1 to +2",
+	)
+	_finish_active_battle(changed_controller, "enhancement changed Battle B")
+	_start_next_encounter(changed_controller, "enhancement changed Battle C")
+	_assert_player_snapshot_matches_stats(
+		changed_controller.get_current_combat_state()["player"],
+		_final_stats_with_aggregator(
+			changed["character"], changed["loadout"], changed["aggregator"]
+		),
+		"enhanced Battle C",
+	)
+	assert_true(
+		float(changed_controller.get_current_combat_state()["player"]["atk"])
+		> float(battle_b["player"]["atk"]),
+		"every encounter preflight rereads the latest long-lived enhancement state",
+	)
+
+
+func _test_enhancement_boundary_fps_large_delta_and_same_seed() -> void:
+	var replay_a := _run_enhanced_session(1.0 / 30.0, 8.0, false)
+	var replay_b := _run_enhanced_session(1.0 / 30.0, 8.0, false)
+	var fps_10 := _run_enhanced_session(0.1, 8.0, false)
+	var fps_60 := _run_enhanced_session(1.0 / 60.0, 8.0, false)
+	var large_delta := _run_enhanced_session(8.0, 8.0, true)
+	assert_equal(replay_b, replay_a, "same-seed enhancement boundary replay is deterministic")
+	assert_equal(fps_10, replay_a, "enhancement next-encounter boundary is identical at 10 and 30 FPS")
+	assert_equal(fps_60, replay_a, "enhancement next-encounter boundary is identical at 60 and 30 FPS")
+	assert_equal(large_delta, replay_a, "one large delta preserves the enhancement encounter boundary")
+	assert_true(
+		int(replay_a["session_state"]["battle_serial"]) >= 2,
+		"enhancement FPS fixture crosses into a later encounter",
+	)
+	assert_equal(
+		replay_a["enhancement_levels"]["weapon"],
+		1,
+		"FPS and large-delta runs retain the exact +1 long-lived state",
+	)
+
+
 func _test_main_runtime_and_session_use_same_final_stats() -> void:
 	var formal_scene: PackedScene = load(MAIN_SCENE_PATH)
 	var formal_main = formal_scene.instantiate()
@@ -358,7 +587,29 @@ func _test_main_runtime_and_session_use_same_final_stats() -> void:
 	assert_true(formal_main.get("_affix_repository") != null, "formal Main owns AffixRepository")
 	assert_true(formal_main.get("_equipment_loadout") != null, "formal Main owns EquipmentLoadout")
 	assert_true(formal_main.get("_equipment_stat_aggregator") != null, "formal Main owns EquipmentStatAggregator")
+	assert_true(formal_main.get("_slot_enhancement_state") != null, "formal Main owns one SlotEnhancementState")
 	assert_true(bool(formal_main.get("_equipment_stat_aggregator").is_valid()), "formal Main aggregator is valid")
+	assert_true(
+		bool(
+			formal_main.get("_equipment_stat_aggregator").uses_slot_enhancement_state(
+				formal_main.get("_slot_enhancement_state")
+			)
+		),
+		"formal Main aggregator consumes its one production enhancement state",
+	)
+	assert_true(
+		formal_main.get("_session_controller").get("_slot_enhancement_state")
+		== formal_main.get("_slot_enhancement_state"),
+		"formal Session preflight receives Main's same enhancement state object",
+	)
+	assert_true(
+		bool(
+			formal_main.get("_equipment_comparison_service").uses_slot_enhancement_state(
+				formal_main.get("_slot_enhancement_state")
+			)
+		),
+		"formal Comparison receives Main's same enhancement state object",
+	)
 	assert_true(bool(formal_main.get("_equipment_loadout").is_empty()), "formal M3-05 runtime starts with an empty Loadout")
 	_free_main(formal_main)
 
@@ -410,6 +661,7 @@ func _test_main_runtime_and_session_use_same_final_stats() -> void:
 				"affix_repository": _affix_repository,
 				"equipment_loadout": loadout,
 				"equipment_stat_aggregator": _aggregator,
+				"slot_enhancement_state": _slot_enhancement_state,
 				"debug_tools_enabled": false,
 			}
 		),
@@ -490,11 +742,132 @@ func _run_equipped_session(
 	)
 
 
+func _run_enhanced_session(
+	delta_seconds: float, duration_seconds: float, single_advance: bool
+) -> Dictionary:
+	var context := _new_enhancement_runtime(
+		"enhanced-fps", CountingSeedRNGScript.new(47001)
+	)
+	var controller = context["controller"]
+	assert_true(controller.start_auto_battle(), "enhancement FPS fixture starts Battle A")
+	var battle_a_before: Dictionary = controller.get_current_combat_state()
+	var seed_calls_before := int(context["session_rng"].call_count)
+	assert_true(
+		context["service"].enhance(EquipmentSlotScript.WEAPON).is_success(),
+		"enhancement FPS fixture commits +1 during Battle A",
+	)
+	assert_equal(
+		controller.get_current_combat_state(),
+		battle_a_before,
+		"enhancement FPS fixture keeps Battle A snapshot fixed",
+	)
+	assert_equal(
+		context["session_rng"].call_count,
+		seed_calls_before,
+		"enhancement FPS fixture consumes no seed at transaction time",
+	)
+	var bridge: Array[Dictionary] = controller.drain_pending_combat_events()
+	if single_advance:
+		controller.advance(duration_seconds)
+		bridge.append_array(controller.drain_pending_combat_events())
+	else:
+		var elapsed := 0.0
+		while elapsed < duration_seconds - 0.000000001:
+			var step := minf(delta_seconds, duration_seconds - elapsed)
+			controller.advance(step)
+			bridge.append_array(controller.drain_pending_combat_events())
+			elapsed += step
+	var current_combat_state: Dictionary = controller.get_current_combat_state()
+	if not current_combat_state.is_empty():
+		_assert_player_snapshot_matches_stats(
+			current_combat_state["player"],
+			_final_stats_with_aggregator(
+				context["character"], context["loadout"], context["aggregator"]
+			),
+			"enhancement FPS current encounter",
+		)
+	return _normalize_variant(
+		{
+			"session_state": controller.get_state(),
+			"combat_state": current_combat_state,
+			"session_events": controller.get_session_events(),
+			"bridge": bridge,
+			"seed_calls": context["session_rng"].call_count,
+			"enhancement_levels": context["state"].levels_snapshot(),
+		}
+	)
+
+
+func _new_enhancement_runtime(prefix: String, session_rng_source: Variant) -> Dictionary:
+	var character = _new_character("warrior", 1)
+	_set_safe_profile(character)
+	character.global_layer = 10
+	character.slot_enhancement_levels["weapon"] = 37
+	var loadout = EquipmentLoadoutScript.new()
+	assert_true(
+		loadout._set_item_for_transfer(
+			EquipmentSlotScript.WEAPON,
+			_common_item("%s-weapon" % prefix, "weapon", {"atk": 5.0}),
+		),
+		"%s enhancement weapon equips" % prefix,
+	)
+	var enhancement_state = SlotEnhancementStateScript.new(
+		_configs["equipment_slots"]
+	)
+	var aggregator = EquipmentStatAggregatorScript.new(
+		_equipment_repository,
+		_affix_repository,
+		enhancement_state,
+	)
+	var session_rng = session_rng_source
+	if typeof(session_rng_source) == TYPE_ARRAY:
+		session_rng = ScriptedSeedRNGScript.new(session_rng_source)
+	var controller = _new_controller(
+		character,
+		session_rng,
+		loadout,
+		aggregator,
+		enhancement_state,
+	)
+	var wallet = ResourceWalletScript.new(_configs["resources"])
+	assert_true(
+		wallet.apply_delta(
+			{
+				"gold": 100000,
+				"materials": {"equipment_essence": 1000},
+			}
+		),
+		"%s enhancement Wallet fixture is funded atomically" % prefix,
+	)
+	var service = SlotEnhancementServiceScript.new(
+		{
+			"equipment_repository": _equipment_repository,
+			"feature_unlock_resolver": FeatureUnlockResolverScript.new(
+				_configs["progression"]
+			),
+			"character_state": character,
+			"slot_enhancement_state": enhancement_state,
+			"wallet": wallet,
+		}
+	)
+	return {
+		"character": character,
+		"loadout": loadout,
+		"state": enhancement_state,
+		"aggregator": aggregator,
+		"session_rng": session_rng,
+		"controller": controller,
+		"wallet": wallet,
+		"service": service,
+	}
+
+
 func _new_controller(
 	character,
 	session_rng,
 	equipment_loadout = null,
-	equipment_stat_aggregator = null
+	equipment_stat_aggregator = null,
+	slot_enhancement_state = null
 ):
 	var dependencies := {
 		"character_state": character,
@@ -514,6 +887,12 @@ func _new_controller(
 		dependencies["equipment_loadout"] = equipment_loadout
 	if equipment_stat_aggregator != null:
 		dependencies["equipment_stat_aggregator"] = equipment_stat_aggregator
+	if equipment_loadout != null:
+		dependencies["slot_enhancement_state"] = (
+			slot_enhancement_state
+			if slot_enhancement_state != null
+			else _slot_enhancement_state
+		)
 	return BattleSessionControllerScript.new(dependencies)
 
 
@@ -556,11 +935,15 @@ func _affix(affix_id: String, value: float) -> Dictionary:
 
 
 func _final_stats(character, loadout) -> Dictionary:
+	return _final_stats_with_aggregator(character, loadout, _aggregator)
+
+
+func _final_stats_with_aggregator(character, loadout, aggregator) -> Dictionary:
 	return StatCalculatorScript.calculate(
 		character,
 		_configs["core_stats"],
 		_configs["professions"],
-		_aggregator.aggregate(loadout)
+		aggregator.aggregate(loadout)
 	)
 
 

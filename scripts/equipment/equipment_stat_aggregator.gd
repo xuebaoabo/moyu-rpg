@@ -4,6 +4,9 @@ extends RefCounted
 const EquipmentInstanceScript = preload("res://scripts/equipment/equipment_instance.gd")
 const EquipmentRarityScript = preload("res://scripts/equipment/equipment_rarity.gd")
 const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
+const SlotEnhancementMathScript = preload(
+	"res://scripts/equipment/slot_enhancement_math.gd"
+)
 
 const MAIN_STAT_IDS := ["hp", "atk", "def"]
 const ORDINARY_AFFIX_IDS := [
@@ -50,17 +53,42 @@ var last_error: String = ""
 
 var _equipment_repository
 var _affix_repository
+var _slot_enhancement_state
+var _enhancement_math
 var _configuration_valid: bool = false
 
 
-func _init(equipment_repository = null, affix_repository = null) -> void:
+func _init(
+	equipment_repository = null,
+	affix_repository = null,
+	slot_enhancement_state = null
+) -> void:
 	_equipment_repository = equipment_repository
 	_affix_repository = affix_repository
+	_slot_enhancement_state = slot_enhancement_state
+	var enhancement_config: Dictionary = {}
+	if _object_has_methods(_equipment_repository, ["get_enhancement_config"]):
+		var config_value: Variant = _equipment_repository.call(
+			"get_enhancement_config"
+		)
+		if typeof(config_value) == TYPE_DICTIONARY:
+			enhancement_config = (config_value as Dictionary).duplicate(true)
+	_enhancement_math = SlotEnhancementMathScript.new(enhancement_config)
 	_configuration_valid = _validate_configuration()
 
 
 func is_valid() -> bool:
-	return _configuration_valid
+	return (
+		_configuration_valid
+		and not _validated_enhancement_snapshot(false).is_empty()
+	)
+
+
+func uses_slot_enhancement_state(slot_enhancement_state) -> bool:
+	return (
+		_slot_enhancement_state != null
+		and _slot_enhancement_state == slot_enhancement_state
+	)
 
 
 func _validate_configuration() -> bool:
@@ -71,6 +99,7 @@ func _validate_configuration() -> bool:
 			"get_template",
 			"get_minimum_item_level",
 			"get_quality",
+			"get_enhancement_config",
 		]
 	):
 		return false
@@ -103,13 +132,18 @@ func _validate_configuration() -> bool:
 			return false
 	if not _valid_mechanic_parameters():
 		return false
+	if _enhancement_math == null or not _enhancement_math.is_valid():
+		return false
 	return true
 
 
 func aggregate(loadout) -> Dictionary:
 	last_error = ""
-	if not is_valid():
+	if not _configuration_valid:
 		return _fail("equipment or affix repository is unavailable or invalid")
+	var enhancement_snapshot := _validated_enhancement_snapshot(true)
+	if enhancement_snapshot.is_empty():
+		return {}
 	if not _object_has_methods(loadout, ["get_items_by_slot"]):
 		return _fail("EquipmentLoadout is unavailable")
 	var items_value: Variant = loadout.call("get_items_by_slot")
@@ -132,7 +166,11 @@ func aggregate(loadout) -> Dictionary:
 		if item == null:
 			continue
 		if not _validate_and_add_item(
-			item, slot, equipped_instance_ids, contribution
+			item,
+			slot,
+			enhancement_snapshot,
+			equipped_instance_ids,
+			contribution,
 		):
 			return {}
 	return contribution
@@ -170,6 +208,7 @@ static func empty_contribution() -> Dictionary:
 func _validate_and_add_item(
 	item: Variant,
 	slot: int,
+	enhancement_snapshot: Dictionary,
 	equipped_instance_ids: Dictionary,
 	contribution: Dictionary
 ) -> bool:
@@ -246,10 +285,23 @@ func _validate_and_add_item(
 				"Equipment instance '%s' has invalid main stat '%s'"
 				% [instance_id, String(stat_id_value)]
 			)
+	var slot_id := EquipmentSlotScript.to_id(slot)
+	if not enhancement_snapshot.has(slot_id):
+		return _fail_bool(
+			"SlotEnhancementState is missing slot '%s'" % slot_id
+		)
+	var enhancement_level := int(enhancement_snapshot[slot_id])
+	var enhancement_multiplier := float(
+		_enhancement_math.multiplier_for_level(enhancement_level)
+	)
+	if not is_finite(enhancement_multiplier) or enhancement_multiplier < 0.0:
+		return _fail_bool(
+			"SlotEnhancementState has an invalid level for slot '%s'" % slot_id
+		)
 	for stat_id in MAIN_STAT_IDS:
 		contribution["flat_%s" % stat_id] = (
 			float(contribution["flat_%s" % stat_id])
-			+ float(main_stats.get(stat_id, 0.0))
+			+ float(main_stats.get(stat_id, 0.0)) * enhancement_multiplier
 		)
 
 	var affixes_value: Variant = item.affixes
@@ -369,6 +421,86 @@ func _valid_mechanic_parameters() -> bool:
 	return _is_finite_non_negative_number(
 		crit_heal.get("internal_cooldown_seconds")
 	)
+
+
+func _validated_enhancement_snapshot(report_error: bool) -> Dictionary:
+	if not _object_has_methods(
+		_slot_enhancement_state,
+		["is_valid", "get_level", "get_level_bounds", "levels_snapshot"],
+	):
+		return _enhancement_snapshot_failure(
+			"SlotEnhancementState is unavailable", report_error
+		)
+	if not bool(_slot_enhancement_state.call("is_valid")):
+		return _enhancement_snapshot_failure(
+			"SlotEnhancementState is invalid", report_error
+		)
+	if (
+		_enhancement_math == null
+		or not _enhancement_math.is_valid()
+		or _slot_enhancement_state.call("get_level_bounds")
+		!= _enhancement_math.get_level_bounds()
+	):
+		return _enhancement_snapshot_failure(
+			"SlotEnhancementState level bounds differ from EquipmentRepository",
+			report_error,
+		)
+	var snapshot_value: Variant = _slot_enhancement_state.call(
+		"levels_snapshot"
+	)
+	if typeof(snapshot_value) != TYPE_DICTIONARY:
+		return _enhancement_snapshot_failure(
+			"SlotEnhancementState returned an invalid snapshot", report_error
+		)
+	var snapshot: Dictionary = (snapshot_value as Dictionary).duplicate(true)
+	if snapshot.size() != EquipmentSlotScript.all_values().size():
+		return _enhancement_snapshot_failure(
+			"SlotEnhancementState snapshot is missing a formal slot", report_error
+		)
+	for slot_id_value in snapshot:
+		if (
+			typeof(slot_id_value) != TYPE_STRING
+			and typeof(slot_id_value) != TYPE_STRING_NAME
+		):
+			return _enhancement_snapshot_failure(
+				"SlotEnhancementState snapshot contains an invalid slot id",
+				report_error,
+			)
+		var slot := EquipmentSlotScript.from_id(String(slot_id_value))
+		var level_value: Variant = snapshot[slot_id_value]
+		if (
+			not EquipmentSlotScript.is_valid(slot)
+			or typeof(level_value) != TYPE_INT
+			or not _enhancement_math.is_level_valid(int(level_value))
+		):
+			return _enhancement_snapshot_failure(
+				"SlotEnhancementState snapshot contains an invalid slot level",
+				report_error,
+			)
+	for slot in EquipmentSlotScript.all_values():
+		var slot_id := EquipmentSlotScript.to_id(slot)
+		if not snapshot.has(slot_id):
+			return _enhancement_snapshot_failure(
+				"SlotEnhancementState snapshot is missing slot '%s'" % slot_id,
+				report_error,
+			)
+		if int(_slot_enhancement_state.call("get_level", slot)) != int(
+			snapshot[slot_id]
+		):
+			return _enhancement_snapshot_failure(
+				"SlotEnhancementState lookup differs from its snapshot for slot '%s'"
+				% slot_id,
+				report_error,
+			)
+	return snapshot
+
+
+func _enhancement_snapshot_failure(
+	message: String, report_error: bool
+) -> Dictionary:
+	if report_error:
+		last_error = message
+	return {}
 
 
 func _fail(message: String) -> Dictionary:

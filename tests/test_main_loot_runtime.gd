@@ -24,6 +24,9 @@ const LootRepositoryScript = preload("res://scripts/loot/loot_repository.gd")
 const ScriptedRNGScript = preload("res://tests/support/scripted_rng.gd")
 const ScriptedSeedRNGScript = preload("res://tests/support/scripted_seed_rng.gd")
 const SessionLootBridgeScript = preload("res://scripts/loot/session_loot_bridge.gd")
+const SlotEnhancementStateScript = preload(
+	"res://scripts/equipment/slot_enhancement_state.gd"
+)
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
 
 const MAIN_SCENE_PATH := "res://scenes/main/main.tscn"
@@ -162,6 +165,7 @@ func _test_formal_main_owns_m3_06_runtime() -> void:
 		"_equipment_loadout",
 		"_equipment_manager",
 		"_equipment_stat_aggregator",
+		"_slot_enhancement_state",
 		"_equipment_comparison_service",
 		"_loot_repository",
 		"_loot_generator",
@@ -177,6 +181,22 @@ func _test_formal_main_owns_m3_06_runtime() -> void:
 	assert_true(
 		bool(main.get("_equipment_comparison_service").is_valid()),
 		"formal comparison service is valid"
+	)
+	assert_true(
+		bool(
+			main.get("_equipment_stat_aggregator").uses_slot_enhancement_state(
+				main.get("_slot_enhancement_state")
+			)
+		),
+		"formal Main aggregator uses its single production enhancement state",
+	)
+	assert_true(
+		bool(
+			main.get("_equipment_comparison_service").uses_slot_enhancement_state(
+				main.get("_slot_enhancement_state")
+			)
+		),
+		"formal Main comparison uses the same production enhancement state",
 	)
 	assert_true(
 		bool(main.get("_equipment_panel").is_configured()),
@@ -318,8 +338,11 @@ func _new_main_fixture(fake: FakeRuntimeSession, root_seeds: Array) -> Dictionar
 	var affix_repository = AffixRepositoryScript.new(_configs["affixes"])
 	var loadout = EquipmentLoadoutScript.new()
 	var inventory = EquipmentInventoryScript.new()
+	var slot_enhancement_state = SlotEnhancementStateScript.new(
+		_configs["equipment_slots"]
+	)
 	var aggregator = EquipmentStatAggregatorScript.new(
-		equipment_repository, affix_repository
+		equipment_repository, affix_repository, slot_enhancement_state
 	)
 	var equipment_generator = EquipmentGeneratorScript.new(
 		equipment_repository, affix_repository
@@ -339,6 +362,7 @@ func _new_main_fixture(fake: FakeRuntimeSession, root_seeds: Array) -> Dictionar
 			"equipment_repository": equipment_repository,
 			"affix_repository": affix_repository,
 			"equipment_stat_aggregator": aggregator,
+			"slot_enhancement_state": slot_enhancement_state,
 			"core_stats": _configs["core_stats"],
 			"professions": _configs["professions"],
 			"combat_math": combat_math,
@@ -393,6 +417,7 @@ func _new_main_fixture(fake: FakeRuntimeSession, root_seeds: Array) -> Dictionar
 				"affix_repository": affix_repository,
 				"equipment_loadout": loadout,
 				"equipment_stat_aggregator": aggregator,
+				"slot_enhancement_state": slot_enhancement_state,
 				"equipment_generator": equipment_generator,
 				"equipment_inventory": inventory,
 				"equipment_manager": equipment_manager,

@@ -4,6 +4,25 @@
 
 ## M6 v0.1.0 — 2026-08-22
 
+### M6-04 implementation complete / awaiting Code Review
+
+- `EquipmentStatAggregator` 已正式绑定独立 `SlotEnhancementState`，每次聚合重新验证八槽 snapshot / lookup 与正式等级范围，并通过既有 `SlotEnhancementMath` + `EquipmentRepository.get_enhancement_config()` 计算倍率。
+- 每件已装备物品只对 `EquipmentInstance.main_stats` 应用当前 slot multiplier；ordinary Affix 继续按 M3 既有语义独立聚合，+0 与 M3 flat-stat 基线一致，空槽强化不产生虚构属性。
+- `EquipmentComparisonService` 的 current Loadout 与 detached preview Loadout 共用同一 SlotEnhancementState snapshot；Comparison 不修改真实 Loadout / enhancement state，也不消耗 RNG。
+- Main production runtime 只创建一份 `SlotEnhancementState`，并将同一对象接入 EquipmentStatAggregator、EquipmentComparisonService 与 BattleSessionController encounter preflight；未读取 `CharacterState.slot_enhancement_levels` legacy placeholder。
+- active battle 中正式 SlotEnhancementService 事务只提交长期 enhancement state；当前 CombatState / CombatEngine / battle result / combat event stream 不变，之后每场 encounter preflight 重新读取最新状态。
+- enhancement state 缺失、缺槽、越界或与 Aggregator 不一致时按既有 invalid equipment preflight 边界失败，并在 battle seed 分配前进入 technical stop。
+- D-024 高风险定向验证通过：16 suites / 3511 assertions / 0 failures，覆盖 M3 属性 / Comparison / Session、M4 Reward Session、M5 Breakthrough Session、10 / 30 / 60 FPS、same-seed、large-delta 与 Main initialization。
+- 未修改 CombatEngine、LootGenerator、Reward Settlement 或 RNG consumption；未提前实现 M6-05～M6-06。
+
+### M6-03 Code Review Approved / merged
+
+- M6-03 Slot Enhancement Transaction 已完成并通过 Code Review，checkpoint 为 `8f8fe69f1f42d3980d408018074f651991b04716`。
+- `SlotEnhancementMath`、`SlotEnhancementEvaluation`、`SlotEnhancementResult` 与 `SlotEnhancementService` 已建立；成本 / multiplier 数据驱动，Feature gate 使用 FeatureUnlockResolver + CharacterState.global_layer。
+- Gold + Equipment Essence 通过一次 Wallet atomic delta 与独立 SlotEnhancementState 完成 preflight / commit / final validation / rollback；允许空槽强化，全程 0 RNG。
+- D-024 风险匹配验证通过：5 suites / 364 assertions / 0 failures；`git diff --check` PASS。
+- M6 当前进入 M6-04 Stats / Comparison / Encounter Integration；M6-04 Review Approved 前不进入 M6-05。
+
 ### M6-02 Code Review Approved / merged
 
 - M6-02 Manual Salvage + Equipment Essence 已完成并通过 Code Review；主实现 checkpoint 为 `da99820a80e13e49b5bcebffca21c0f81e474c6a`，Review 修复 checkpoint 为 `3e624dc758eb2040a33c1074fa2138338b1a3449`。

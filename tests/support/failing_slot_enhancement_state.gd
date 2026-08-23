@@ -8,6 +8,14 @@ var advance_call_count: int = 0
 var restore_call_count: int = 0
 
 
+func inject_raw_level(slot: int, level: int) -> void:
+	_levels_by_slot[slot] = level
+
+
+func erase_raw_slot(slot: int) -> void:
+	_levels_by_slot.erase(slot)
+
+
 func advance_level(slot: int) -> bool:
 	advance_call_count += 1
 	if advance_call_count == fail_advance_on_call:
