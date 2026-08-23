@@ -166,6 +166,77 @@ func foundation_snapshot() -> Dictionary:
 	}
 
 
+func save_snapshot(profession_ids: Array[String]) -> Dictionary:
+	_store_active_profession_progress()
+	var saved_profession_progress: Dictionary = {}
+	for saved_profession_id in profession_ids:
+		if saved_profession_id.is_empty() or saved_profession_progress.has(saved_profession_id):
+			return {}
+		saved_profession_progress[saved_profession_id] = get_profession_progress(
+			saved_profession_id
+		)
+	return {
+		"level": level,
+		"current_exp": current_exp,
+		"global_layer": global_layer,
+		"cultivation": cultivation,
+		"foundation_hp": foundation_hp,
+		"foundation_atk": foundation_atk,
+		"foundation_def": foundation_def,
+		"profession_id": profession_id,
+		"profession_progress": saved_profession_progress.duplicate(true),
+	}
+
+
+func restore_save_snapshot(snapshot: Dictionary, realm_mapping: Dictionary) -> bool:
+	for field_id in ["level", "current_exp", "global_layer", "cultivation"]:
+		if typeof(snapshot.get(field_id)) != TYPE_INT:
+			return false
+	for field_id in ["foundation_hp", "foundation_atk", "foundation_def"]:
+		if not _is_number(snapshot.get(field_id)):
+			return false
+	var restored_profession_id_value: Variant = snapshot.get("profession_id")
+	var restored_progress_value: Variant = snapshot.get("profession_progress")
+	if (
+		typeof(restored_profession_id_value) != TYPE_STRING
+		or String(restored_profession_id_value).is_empty()
+		or typeof(restored_progress_value) != TYPE_DICTIONARY
+	):
+		return false
+	var restored_global_layer := int(snapshot["global_layer"])
+	if (
+		int(realm_mapping.get("global_layer", 0)) != restored_global_layer
+		or String(realm_mapping.get("major_realm_id", "")).is_empty()
+		or int(realm_mapping.get("minor_layer", 0)) < _minimum_minor_layer
+	):
+		return false
+	var restored_progress: Dictionary = restored_progress_value
+	var restored_profession_id := String(restored_profession_id_value)
+	if typeof(restored_progress.get(restored_profession_id)) != TYPE_DICTIONARY:
+		return false
+	var active_progress: Dictionary = restored_progress[restored_profession_id]
+	if (
+		typeof(active_progress.get("level")) != TYPE_INT
+		or typeof(active_progress.get("exp")) != TYPE_INT
+	):
+		return false
+
+	level = int(snapshot["level"])
+	current_exp = int(snapshot["current_exp"])
+	global_layer = restored_global_layer
+	major_realm = String(realm_mapping["major_realm_id"])
+	minor_layer = int(realm_mapping["minor_layer"])
+	cultivation = int(snapshot["cultivation"])
+	foundation_hp = float(snapshot["foundation_hp"])
+	foundation_atk = float(snapshot["foundation_atk"])
+	foundation_def = float(snapshot["foundation_def"])
+	profession_id = restored_profession_id
+	profession_progress = restored_progress.duplicate(true)
+	profession_level = int(active_progress["level"])
+	profession_exp = int(active_progress["exp"])
+	return true
+
+
 func to_dictionary() -> Dictionary:
 	_store_active_profession_progress()
 	return {
@@ -194,3 +265,7 @@ func _store_active_profession_progress() -> void:
 		"level": profession_level,
 		"exp": profession_exp,
 	}
+
+
+static func _is_number(value: Variant) -> bool:
+	return typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT

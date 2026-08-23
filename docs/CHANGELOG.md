@@ -2,6 +2,19 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M7 v0.1.0 — 2026-08-23
+
+### M7-01 implementation complete / awaiting Code Review
+
+- 建立明确的 Save v1 Dictionary / JSON 契约：`save_version = 1`、`saved_at_unix`、Character 长期事实、Stage progression、ResourceWallet、Equipment、八槽强化与 Safe Common setting；不保存 Combat / Session 运行现场或任何 RNG state。
+- Character 仅以 `global_layer` 与完整 `profession_progress` 为存档真相；Load 时派生 realm / minor layer 与当前职业缓存。`CharacterState.slot_enhancement_levels`、`equipped_items` 等 legacy / duplicate truth 不进入 v1。
+- Equipment 使用完整实例事实表 + Inventory 有序 ownership refs + 八槽 Loadout refs；validator 拒绝重复 instance fact、重复 ownership、悬空引用、错误槽位、无人持有实例与可能碰撞的 next serial。Load 直接重建已生成事实，不调用 EquipmentGenerator 或 gameplay RNG。
+- 新增独立长期单调 `EquipmentInstanceSerial`，Main production Loot ID 从 Session event / battle counter 解耦为 `equipment-N`；序号消耗不使用 RNG，并作为 Save v1 长期事实持久化。
+- 新增领域 snapshot / restore 边界与 Save 专用完整验证后提交 / 失败回滚；非法文档或中途 restore failure 不留下跨 Character / Wallet / Inventory / Loadout / SlotEnhancement / Settings 的半恢复状态。
+- 新增 `user://save.json` 临时文件验证写入、上一份有效 `save.json` → `save.bak` 轮换、主档 parse / validation failure backup fallback，以及中断 replacement 的旧主档恢复；主档不存在仍明确返回 new-game。
+- D-024 风险匹配验证：Godot 4.7.2 / 12 suites / 1156 assertions / 0 failures，覆盖 codec、validator、Save → decode → restore → encode、corrupt / incomplete / unsupported version、backup fallback、ownership / duplicate ID / illegal reference、restore rollback，以及直接受影响的 Character / Wallet / Equipment / Loot / Main ID 路径。
+- 未接入 Main startup Load、autosave、exit / periodic save；未实现 Offline、Offline UI、多存档、云存档、加密、防作弊、checksum、通用 migration 或 combat checkpoint。
+
 ## M6 v0.1.0 — 2026-08-23
 
 ### M6-07 implementation complete / awaiting Code Review

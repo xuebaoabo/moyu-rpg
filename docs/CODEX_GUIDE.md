@@ -68,7 +68,7 @@
 - M5-07：Review Approved / merged，checkpoint `2e18b4101145c7f6d2007324c02b3bfedf201c54`
 - M5 最终测试基线：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures
 - M5 38 / 38 acceptance：PASS
-- M6 装备精华、分解与槽位强化闭环：Design Review Approved / Final；implementation in progress
+- M6 装备精华、分解与槽位强化闭环：Completed / Approved / merged
 - M6 正式规格：`docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
 - M6 架构 / 产品决策：D-029～D-032
 - M6 跟踪：GitHub Issue #7，Open
@@ -80,9 +80,15 @@
 - M6-04：Code Review Approved / merged，checkpoint `32c75bb3ca3de965e3d051f7054285aafb6f8ebd`
 - M6-05：Code Review Approved / merged，checkpoint `37379ae9eb76da8fa0d1942ca2b3a62f70f10129`
 - M6-06：Code Review Approved / merged，主 checkpoint `5eae941b959a219f65d3301de45a544d89baee2e`，Review fix checkpoint `e5f7496ce2307ca151566c20a5be9287b090dceb`
-- 当前实施阶段：**M6-07 — Finalization（implementation complete / awaiting Code Review）**
+- M6 最终实现 checkpoint：`f1d604870d8f3b3e54a93bafab4d2bf2c32fc3f5`
 - M6 50 / 50 formal acceptance：PASS；rarity visual addendum：PASS
 - M6-07 当前完整基线：Godot 4.7.2 / 57 suites / 9240 assertions / 0 failures；10 / 30 / 60 FPS、same-seed、large-delta、RNG isolation、soak 与 Main production smoke PASS
+- M7 本地存档与离线收益闭环：Design Review Approved / Final；implementation in progress
+- M7 正式规格：`docs/M7_SAVE_OFFLINE_SPEC_V0.1.0.md`
+- M7 跟踪：GitHub Issue #8，Open
+- M7 设计基线 checkpoint：`705e43893b1e0978324dec94e517e2ba205aa7ce`
+- 当前实施阶段：**M7-01 — Save Data Contract + Local Persistence Core（implementation complete / awaiting Code Review）**
+- M7-01 风险匹配验证：Godot 4.7.2 / 12 suites / 1156 assertions / 0 failures
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -92,9 +98,8 @@
 4. `docs/BALANCE_V0.1.1.md`
 5. `docs/CODEX_GUIDE.md`
 6. `docs/CHANGELOG.md`
-7. `docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
-8. `docs/M6_RARITY_VISUAL_ADDENDUM_V0.1.0.md`
-9. GitHub Issue #7
+7. `docs/M7_SAVE_OFFLINE_SPEC_V0.1.0.md`
+8. GitHub Issue #8
 
 若当前任务需要核对已冻结前置边界，再按需读取：
 
@@ -214,6 +219,17 @@ docs/
 - Auto Salvage 失败时装备保留、Essence 不增加，不回滚已合法 battle reward / Loot / Stage progression。
 - realm-gated feature 统一使用数据驱动 Feature Unlock Resolver，`global_layer` 是权威；M6 首批为 `slot_enhancement` 与 `auto_salvage`，均炼体境一层解锁。
 
+### 5.3 M7 Save 硬规则
+
+- Save v1 只保存明确长期事实；不得 dump runtime、CombatState、Session phase / timer、pending intent、last result 或任何 RNG state。
+- Character 以 `global_layer` 和完整 `profession_progress` 为权威；realm / minor layer 与 active profession cache 在 Load 时派生。
+- `CharacterState.slot_enhancement_levels` 继续只是 legacy placeholder；Save v1 只恢复独立 `SlotEnhancementState`。
+- Equipment 保存完整已生成事实且 Load 不重新 roll；Inventory / Loadout ownership refs 全局唯一、无悬空、无重复 owner。
+- production Equipment identity 使用独立长期单调 serial，不使用 gameplay RNG，也不再依赖 Session event / battle counter。
+- Load 必须先完整 decode / validate，再应用 live domain；失败不得留下半恢复状态。
+- 本地文件使用 `user://save.json`、verified temp replacement 与上一份有效 `save.bak`；主档 parse / validation failure 才 fallback backup。
+- M7-01 不接 Main startup / autosave / exit / periodic save，不实现 Offline；分别留给 M7-02 / M7-03。
+
 ## 6. 数值实现规则
 
 以下必须配置化 / 数据化：
@@ -305,7 +321,7 @@ StageRepository 的 materialized Stage 数据是 runtime 关卡奖励真相源�
 - M6-04 已完成 EquipmentStatAggregator / Comparison / next encounter 接入并 Code Review Approved / merged。
 - M6-05 已完成 Safe Common policy、settings / feature gateway 与 Loot post-Inventory pipeline，并 Code Review Approved / merged。
 - M6-06 已完成 Main Equipment Essence / Manual Salvage / Slot Enhancement / Safe Auto Salvage / rarity name color UI 与 Debug fixtures，并已 Code Review Approved / merged。
-- M6-07 已完成 50 项最低 acceptance、rarity visual addendum、完整 M2～M6、deterministic / FPS / large-delta、RNG isolation、soak 与 Main production smoke，当前等待 Code Review。
+- M6-07 已完成 50 项最低 acceptance、rarity visual addendum、完整 M2～M6、deterministic / FPS / large-delta、RNG isolation、soak 与 Main production smoke，并已 Code Review Approved / merged。
 - 不得因为 M6 总规格已冻结就在 M6-01 提前实现后续阶段。
 
 ## 10. 开发调试入口
@@ -354,18 +370,12 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 
 当前：
 
-- M6 Design Review：Approved / Final
-- M6 Tracking：GitHub Issue #7 Open
-- M6-01～M6-07：正式拆分已冻结
-- M6-01：Code Review Approved / merged
-- M6-02：Code Review Approved / merged
-- M6-03：Code Review Approved / merged
-- M6-04：Code Review Approved / merged
-- M6-05：Code Review Approved / merged
-- M6-06：Code Review Approved / merged
-- 当前阶段：**M6-07 — Finalization（implementation complete / awaiting Code Review）**
-
-M6-07 Code Review 完成前不开始 M7；不提前实现 Save / Load 或 Offline。
+- M6：Completed / Approved / merged
+- M7 Design Review：Approved / Final
+- M7 Tracking：GitHub Issue #8 Open
+- M7-01：implementation complete / awaiting Code Review
+- 当前阶段：**M7-01 — Save Data Contract + Local Persistence Core**
+- M7-02 Main runtime integration、M7-03 Offline 与 M7-04 UI / Finalization 均未开始。
 
 ## 13. 每次代码改动前
 
@@ -402,7 +412,7 @@ BattleSessionController、encounter boundary、Reward settlement timing、Combat
 
 ### Milestone Finalization
 
-每个里程碑 Finalization 执行该里程碑正式 acceptance、跨系统回归、Main production smoke 与最终 Review。M5-07 已按此流程完成并通过 38 / 38 acceptance；M6-07 implementation 已通过冻结的 50 / 50 acceptance，当前等待 Code Review。
+每个里程碑 Finalization 执行该里程碑正式 acceptance、跨系统回归、Main production smoke 与最终 Review。M5-07 已按此流程完成并通过 38 / 38 acceptance；M6-07 已通过冻结的 50 / 50 acceptance 并完成 Code Review / merge。
 
 所有改动仍应检查 `git diff --check`、Schema、中文 ID 分离、数值与正式文档一致性；正式新规则需要同步 CHANGELOG / 状态文档。
 

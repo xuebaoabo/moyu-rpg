@@ -28,6 +28,9 @@ const EquipmentGeneratorScript = preload(
 const EquipmentInventoryScript = preload(
 	"res://scripts/equipment/equipment_inventory.gd"
 )
+const EquipmentInstanceSerialScript = preload(
+	"res://scripts/equipment/equipment_instance_serial.gd"
+)
 const EquipmentLoadoutScript = preload("res://scripts/equipment/equipment_loadout.gd")
 const EquipmentManagerScript = preload(
 	"res://scripts/equipment/equipment_manager.gd"
@@ -156,6 +159,7 @@ var _slot_enhancement_state
 var _slot_enhancement_service
 var _equipment_generator
 var _equipment_inventory
+var _equipment_instance_serial
 var _equipment_manager
 var _equipment_comparison_service
 var _auto_salvage_settings
@@ -428,6 +432,7 @@ func _initialize_runtime() -> bool:
 			_initialization_error += "\n" + loot_errors
 		return false
 	_root_loot_seed_stream = GameRNGScript.new(_create_loot_seed())
+	_equipment_instance_serial = EquipmentInstanceSerialScript.new()
 	_loot_generator = LootGeneratorScript.new(
 		{
 			"loot_repository": _loot_repository,
@@ -435,9 +440,7 @@ func _initialize_runtime() -> bool:
 			"equipment_generator": _equipment_generator,
 			"stage_repository": _stage_repository,
 			"root_loot_seed_stream": _root_loot_seed_stream,
-			"instance_id_factory": Callable(
-				self, "_create_equipment_instance_id"
-			),
+			"instance_id_factory": Callable(_equipment_instance_serial, "next_id"),
 		}
 	)
 	_session_loot_bridge = SessionLootBridgeScript.new(
@@ -1852,20 +1855,6 @@ func _create_session_seed() -> int:
 
 func _create_loot_seed() -> int:
 	return _create_session_seed() ^ 0x4C4F4F54
-
-
-func _create_equipment_instance_id(
-	source_session_event_sequence: int,
-	battle_serial: int,
-	stage_number: int,
-	drop_index: int
-) -> String:
-	return "loot-%d-%d-%d-%d" % [
-		source_session_event_sequence,
-		battle_serial,
-		stage_number,
-		drop_index,
-	]
 
 
 static func _dictionary_copy(value: Variant) -> Dictionary:

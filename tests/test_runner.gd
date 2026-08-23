@@ -1,6 +1,9 @@
 extends SceneTree
 
 const SUITE_SCRIPTS := [
+	preload("res://tests/test_save_v1.gd"),
+	preload("res://tests/test_save_file_persistence.gd"),
+	preload("res://tests/test_equipment_instance_serial.gd"),
 	preload("res://tests/test_balance_repository.gd"),
 	preload("res://tests/test_balance_validator.gd"),
 	preload("res://tests/test_reward_models.gd"),

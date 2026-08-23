@@ -236,10 +236,16 @@ func _test_formal_main_owns_m3_06_runtime() -> void:
 		"当前配置",
 		"Main labels BattlePower as the current configuration"
 	)
+	var instance_serial = main.get("_equipment_instance_serial")
 	assert_equal(
-		main.call("_create_equipment_instance_id", 11, 2, 9, 1),
-		"loot-11-2-9-1",
-		"production instance ID uses only stable event metadata"
+		instance_serial.next_id(11, 2, 9, 1),
+		"equipment-1",
+		"production Equipment ID uses the independent long-term serial",
+	)
+	assert_equal(
+		instance_serial.next_id(11, 2, 9, 1),
+		"equipment-2",
+		"repeated Session metadata cannot duplicate a production Equipment ID",
 	)
 	_free_main(main)
 

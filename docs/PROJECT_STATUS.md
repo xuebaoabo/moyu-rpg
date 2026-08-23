@@ -3,11 +3,10 @@
 ## 当前阶段
 
 - 项目：摸鱼修炼录 / Moyu RPG
-- 当前里程碑：M6 — 装备精华、分解与槽位强化闭环
-- 状态：M6 implementation in progress；M6-01～M6-06 Code Review Approved / merged；M6-07 implementation complete / awaiting Code Review
-- 正式规格：`docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
-- 品质视觉补充规格：`docs/M6_RARITY_VISUAL_ADDENDUM_V0.1.0.md`
-- GitHub Issue：#7 `M6: 装备精华、分解与槽位强化闭环` — Open
+- 当前里程碑：M7 — 本地存档与离线收益闭环
+- 状态：M7 Design Review Approved / Final；M7-01 implementation complete / awaiting Code Review；M7-02～M7-04 not started
+- 正式规格：`docs/M7_SAVE_OFFLINE_SPEC_V0.1.0.md`
+- GitHub Issue：#8 `M7: 本地存档与离线收益闭环` — Open
 - GDD 当前结构基线：v0.1.5
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M6 架构 / 产品决策：`docs/DECISIONS.md` D-029～D-032
@@ -28,6 +27,8 @@
 - M6-06 Review fix checkpoint：`e5f7496ce2307ca151566c20a5be9287b090dceb`
 - M6-07 Finalization 当前验证：Godot 4.7.2 / 57 suites / 9240 assertions / 0 failures；50 / 50 formal acceptance、rarity visual addendum、10 / 30 / 60 FPS、same-seed、large-delta、RNG isolation、1000-victory Loot soak + 200-batch / 600-item M6 Salvage ownership soak 与 Main production smoke 均 PASS
 - M6 正式最低 acceptance：基础规格 50 项 + rarity visual addendum 验证要求
+- M7 设计基线 checkpoint：`705e43893b1e0978324dec94e517e2ba205aa7ce`
+- M7-01 风险匹配验证：Godot 4.7.2 / 12 suites / 1156 assertions / 0 failures
 
 ## 已完成里程碑
 
@@ -37,7 +38,8 @@
 - M3：Completed / Approved / merged
 - M4：Completed / Approved / merged
 - M5：Completed / Approved / merged
-- M6：implementation in progress；M6-01～M6-06 Code Review Approved / merged；M6-07 implementation complete / awaiting Code Review
+- M6：Completed / Approved / merged
+- M7：Design Review Approved / Final；M7-01 implementation complete / awaiting Code Review
 
 ### M4 最终完成状态
 
@@ -200,7 +202,7 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
   - Inventory / Loadout / detail / high-quality confirmation 的装备身份色读取 EquipmentRepository `display_color`；属性与 Comparison delta 不使用 rarity color。
   - 既有 DebugPanel 已扩展 Equipment Essence、八槽 +9 / +10 / +49 / +50、feature locked / unlocked、四品质生成、safe / keep Common 与正式 Auto Salvage setting fixtures。
   - Review 修复正式接入 ItemList `multi_selected(index, selected)`，并让 Debug Safe / Keep Common fixture 通过 production AutoSalvageService 执行。
-- M6-07 — Finalization：**implementation complete / awaiting Code Review**
+- M6-07 — Finalization：**Code Review Approved / merged**
   - M6 正式 50 / 50 acceptance PASS；rarity visual addendum PASS。
   - 完整统一入口：Godot 4.7.2 / 57 suites / 9240 assertions / 0 failures。
   - 新增跨 battle → reward / loot → auto salvage → intermission → next encounter 的标准化 Finalization 回归；10 / 30 / 60 FPS、same-seed 与 single large-delta 均 PASS，并覆盖 active-battle enhancement 的 next-encounter snapshot。
@@ -210,12 +212,24 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
 
 完整范围、错误语义、事务规则与 50 项最低 acceptance 以 `docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md` 为准；rarity display color 与 M6-06 视觉要求以 `docs/M6_RARITY_VISUAL_ADDENDUM_V0.1.0.md` 为准。
 
+## M7 当前实施状态
+
+- M7-01 — Save Data Contract + Local Persistence Core：**implementation complete / awaiting Code Review**
+  - Save v1 codec / validator、明确长期事实契约与 JSON-safe integer 边界已建立。
+  - Character / progression / ResourceWallet / Inventory / Loadout / SlotEnhancement / AutoSalvage snapshot + restore 已建立。
+  - Equipment 完整实例事实只存一次，Inventory / Loadout 使用互斥 ownership refs；重复 ID、悬空 / 错槽 / 无 owner 引用均拒绝。
+  - production Equipment ID 已使用独立长期单调 serial，与 Session event / battle counter 解耦且 0 RNG。
+  - `user://save.json`、verified temp replacement、上一份有效 `save.bak`、primary invalid backup fallback 与中断 replacement 恢复已建立。
+  - restore 在完整 validation 后才应用，并对中途失败执行 Save 专用跨领域 rollback；未建设通用 transaction framework。
+  - 定向验证：12 suites / 1156 assertions / 0 failures。
+- M7-02 — Runtime Save / Load Integration：**not started**
+- M7-03 — Offline Base Reward Settlement：**not started**
+- M7-04 — UI + Finalization：**not started**
+
 ## 当前下一步
 
-M6-01～M6-06 已 Code Review Approved / merged。**M6-07 — Finalization** 已完成实现并等待 Code Review。
-
-M6-07 Code Review 完成前不开始 M7；Save / Load 与 Offline 仍未实现。
+对 M7-01 checkpoint 做真实 GitHub diff Code Review；Review Approved 后再开始 M7-02。当前实现没有 Main startup Load、autosave、exit / periodic save 或 Offline。
 
 ## 验证策略
 
-M2～M5 已冻结。M6 继续遵守 D-024 风险分级；M6-07 已执行完整 M2～M6 正式回归、deterministic / FPS / large-delta、RNG isolation、Loot / Inventory / Salvage soak 与 Main production smoke，当前等待 Code Review。
+M2～M6 已冻结。M7 继续遵守 D-024 风险分级；M7-01 只执行 Save codec / validator / round-trip / file fallback、ownership 与实际改动所需领域回归，不机械重跑 FPS、same-seed 全套、large-delta、Loot soak 或 M0～M6 全历史回归。

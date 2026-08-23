@@ -20,6 +20,12 @@ func is_safe_common_enabled() -> bool:
 	return safe_common_enabled
 
 
+func restore_snapshot(snapshot: Dictionary) -> bool:
+	if typeof(snapshot.get("safe_common_enabled")) != TYPE_BOOL:
+		return false
+	return _set_safe_common_enabled(bool(snapshot["safe_common_enabled"]))
+
+
 func _set_safe_common_enabled(enabled: bool) -> bool:
 	safe_common_enabled = enabled
 	return safe_common_enabled == enabled

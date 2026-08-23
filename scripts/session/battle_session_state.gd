@@ -58,6 +58,32 @@ func get_events_since(sequence_exclusive: int) -> Array[Dictionary]:
 	return copies
 
 
+func progression_snapshot() -> Dictionary:
+	return {
+		"current_stage_number": current_stage_number,
+		"highest_cleared_stage": highest_cleared_stage,
+		"highest_stable_normal_stage": highest_stable_normal_stage,
+		"progression_complete": progression_complete,
+	}
+
+
+func restore_progression_snapshot(snapshot: Dictionary) -> bool:
+	for field_id in [
+		"current_stage_number",
+		"highest_cleared_stage",
+		"highest_stable_normal_stage",
+	]:
+		if typeof(snapshot.get(field_id)) != TYPE_INT:
+			return false
+	if typeof(snapshot.get("progression_complete")) != TYPE_BOOL:
+		return false
+	current_stage_number = int(snapshot["current_stage_number"])
+	highest_cleared_stage = int(snapshot["highest_cleared_stage"])
+	highest_stable_normal_stage = int(snapshot["highest_stable_normal_stage"])
+	progression_complete = bool(snapshot["progression_complete"])
+	return true
+
+
 func to_dictionary() -> Dictionary:
 	return {
 		"phase": phase,

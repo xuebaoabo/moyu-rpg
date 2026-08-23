@@ -110,6 +110,50 @@ func to_dictionary() -> Dictionary:
 	}
 
 
+func restore_snapshot(snapshot: Dictionary) -> bool:
+	_last_error = ""
+	if not _resource_config_valid or typeof(snapshot.get("gold")) != TYPE_INT:
+		_last_error = ERROR_INVALID_DELTA
+		return false
+	var restored_gold := int(snapshot["gold"])
+	if restored_gold < 0 or restored_gold > MAX_BALANCE:
+		_last_error = ERROR_INVALID_GOLD_AMOUNT
+		return false
+	var materials_value: Variant = snapshot.get("materials")
+	if typeof(materials_value) != TYPE_DICTIONARY:
+		_last_error = ERROR_INVALID_MATERIAL_DELTA
+		return false
+	var restored_materials_value: Dictionary = materials_value
+	if restored_materials_value.size() != _known_resource_ids.size():
+		_last_error = ERROR_UNKNOWN_RESOURCE
+		return false
+	var restored_materials: Dictionary = {}
+	for resource_id_value in restored_materials_value:
+		if (
+			(typeof(resource_id_value) != TYPE_STRING
+			and typeof(resource_id_value) != TYPE_STRING_NAME)
+			or not _known_resource_ids.has(String(resource_id_value))
+		):
+			_last_error = ERROR_UNKNOWN_RESOURCE
+			return false
+		var amount_value: Variant = restored_materials_value[resource_id_value]
+		if typeof(amount_value) != TYPE_INT:
+			_last_error = ERROR_INVALID_MATERIAL_AMOUNT
+			return false
+		var amount := int(amount_value)
+		if amount < 0 or amount > MAX_BALANCE:
+			_last_error = ERROR_INVALID_MATERIAL_AMOUNT
+			return false
+		restored_materials[String(resource_id_value)] = amount
+	for resource_id in _known_resource_ids:
+		if not restored_materials.has(String(resource_id)):
+			_last_error = ERROR_UNKNOWN_RESOURCE
+			return false
+	_gold = restored_gold
+	_materials = restored_materials
+	return true
+
+
 func _configure_resources(resources_config: Dictionary) -> void:
 	if resources_config.is_empty():
 		return

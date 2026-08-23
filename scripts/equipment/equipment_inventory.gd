@@ -59,6 +59,10 @@ func get_last_error() -> String:
 	return last_error
 
 
+func restore_snapshot(items: Array) -> bool:
+	return _restore_items(items)
+
+
 func _take_item_for_transfer(instance_id: String):
 	last_error = ""
 	if instance_id.is_empty():

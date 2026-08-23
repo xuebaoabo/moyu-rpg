@@ -67,6 +67,10 @@ func get_last_error() -> String:
 	return last_error
 
 
+func restore_snapshot(items_by_slot: Dictionary) -> bool:
+	return _restore_items_by_slot(items_by_slot)
+
+
 func _set_item_for_transfer(slot: int, item) -> bool:
 	last_error = ""
 	if not EquipmentSlotScript.is_valid(slot):

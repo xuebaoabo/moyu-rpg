@@ -81,6 +81,10 @@ func get_last_error() -> String:
 	return _last_error
 
 
+func restore_snapshot(snapshot: Dictionary) -> bool:
+	return _restore_levels(snapshot)
+
+
 # Transaction services may use this after taking levels_snapshot(). The method
 # validates the complete replacement before changing any production state.
 func _restore_levels(snapshot: Dictionary) -> bool:
