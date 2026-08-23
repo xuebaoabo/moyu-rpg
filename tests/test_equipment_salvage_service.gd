@@ -54,6 +54,7 @@ func run() -> void:
 	_test_invalid_equipment_and_salvage_metadata_are_technical()
 	_test_wallet_overflow_preserves_ownership()
 	_test_inventory_commit_failures_rollback()
+	_test_stale_inventory_lookup_triggers_rollback()
 	_test_wallet_commit_failures_rollback()
 	_test_final_validation_failure_rolls_back()
 	_test_rollback_failure_is_explicit()
@@ -118,6 +119,15 @@ func _test_single_and_batch_share_rules_and_preserve_order() -> void:
 	assert_equal(context.wallet.get_material("equipment_essence"), 15, "batch grants aggregate yield once")
 	assert_equal(result.inventory_before, ["keep-a", "take-rare", "keep-b", "take-epic", "keep-c"], "result captures before order")
 	assert_equal(result.inventory_after, ["keep-a", "keep-b", "keep-c"], "result captures committed order")
+	for survivor_index in [0, 2, 4]:
+		var survivor = items[survivor_index]
+		var survivor_id := String(survivor.instance_id)
+		assert_true(context.inventory.has_item(survivor_id), "survivor remains in Inventory id lookup")
+		assert_true(context.inventory.get_item(survivor_id) == survivor, "survivor lookup keeps the ordered EquipmentInstance")
+	for removed_index in [1, 3]:
+		var removed_id := String(items[removed_index].instance_id)
+		assert_false(context.inventory.has_item(removed_id), "salvaged target is absent from Inventory id lookup")
+		assert_equal(context.inventory.get_item(removed_id), null, "salvaged target lookup returns null")
 
 	var single_context := _new_context()
 	single_context.inventory.add_item(_item("same-rule", EquipmentRarityScript.RARE))
@@ -291,6 +301,32 @@ func _test_wallet_commit_failures_rollback() -> void:
 	assert_equal(mutating_context.inventory.get_items(), mutating_inventory_before, "mutating Wallet failure restores Inventory")
 	assert_equal(mutating_wallet.to_dictionary(), mutating_wallet_before, "mutating Wallet failure restores Wallet")
 	assert_equal(mutating_wallet.apply_delta_call_count, 2, "mutated Wallet is restored with one inverse delta")
+
+
+func _test_stale_inventory_lookup_triggers_rollback() -> void:
+	var inventory = FailingEquipmentInventoryScript.new()
+	var wallet = FailingResourceWalletScript.new(_resources_config)
+	var context := _new_context(inventory, null, wallet)
+	var target = _item("stale-target", EquipmentRarityScript.RARE)
+	var survivor = _item("stale-survivor", EquipmentRarityScript.COMMON, "boots")
+	inventory.add_items([target, survivor])
+	var inventory_before: Array = inventory.get_items()
+	var wallet_before: Dictionary = wallet.to_dictionary()
+	inventory.leave_stale_lookup_on_take_call = 1
+
+	var result = context.service.salvage_one("stale-target")
+
+	assert_false(result.is_success(), "stale Inventory lookup never returns salvage success")
+	assert_true(result.is_technical_failure(), "stale Inventory lookup is a technical failure")
+	assert_equal(result.error, EquipmentSalvageServiceScript.ERROR_FINAL_STATE_MISMATCH, "stale lookup uses the stable final mismatch error")
+	assert_equal(wallet.apply_delta_call_count, 2, "stale lookup rolls back the committed Wallet grant")
+	assert_equal(wallet.to_dictionary(), wallet_before, "stale lookup restores the exact Wallet state")
+	assert_equal(inventory.restore_call_count, 1, "stale lookup invokes controlled Inventory rollback")
+	assert_equal(inventory.get_items(), inventory_before, "stale lookup restores Inventory objects and order")
+	assert_true(inventory.has_item("stale-target"), "rollback restores target ownership lookup")
+	assert_true(inventory.get_item("stale-target") == target, "rollback maps target id to the original EquipmentInstance")
+	assert_true(inventory.has_item("stale-survivor"), "rollback preserves survivor ownership lookup")
+	assert_true(inventory.get_item("stale-survivor") == survivor, "rollback maps survivor id to the original EquipmentInstance")
 
 
 func _test_final_validation_failure_rolls_back() -> void:

@@ -3,6 +3,7 @@ extends "res://scripts/equipment/equipment_inventory.gd"
 var fail_next_add: bool = false
 var fail_take_on_call: int = 0
 var return_without_take_on_call: int = 0
+var leave_stale_lookup_on_take_call: int = 0
 var fail_restore: bool = false
 var take_call_count: int = 0
 var restore_call_count: int = 0
@@ -24,7 +25,11 @@ func _take_item_for_transfer(instance_id: String):
 	if take_call_count == return_without_take_on_call:
 		last_error = "Injected Inventory commit validation failure"
 		return get_item(instance_id)
-	return super._take_item_for_transfer(instance_id)
+	var item = super._take_item_for_transfer(instance_id)
+	if take_call_count == leave_stale_lookup_on_take_call and item != null:
+		_items_by_id[instance_id] = item
+		last_error = "Injected stale Inventory id lookup"
+	return item
 
 
 func _restore_items(items: Array) -> bool:

@@ -176,7 +176,7 @@ func salvage_batch(instance_ids) -> EquipmentSalvageResultScript:
 	}
 	var wallet_preflight_accepted := bool(_wallet.call("can_apply_delta", wallet_delta))
 	if (
-		_snapshot_inventory() != inventory_before_items
+		not _inventory_matches_expected_state(inventory_before_items)
 		or _snapshot_loadout() != loadout_before_items
 		or _snapshot_wallet() != wallet_before
 	):
@@ -257,7 +257,7 @@ func salvage_batch(instance_ids) -> EquipmentSalvageResultScript:
 		)
 
 	if (
-		_snapshot_inventory() != expected_inventory_after
+		not _inventory_matches_expected_state(expected_inventory_after, requested_ids)
 		or _snapshot_loadout() != loadout_before_items
 		or _snapshot_wallet() != expected_wallet_after
 	):
@@ -373,29 +373,15 @@ func _validate_dependencies() -> Dictionary:
 
 
 func _build_ownership(inventory_items: Array, loadout_items: Dictionary) -> Dictionary:
+	if not _inventory_matches_expected_state(inventory_items):
+		return _ownership_error(
+			SOURCE_INVENTORY,
+			"EquipmentInventory ordered storage and id lookup are inconsistent",
+		)
+
 	var inventory_by_id: Dictionary = {}
 	for item in inventory_items:
-		if not EquipmentInventoryScript.is_equipment_instance(item):
-			return _ownership_error(
-				SOURCE_INVENTORY,
-				"EquipmentInventory contains a non-EquipmentInstance",
-			)
 		var instance_id := String(item.instance_id)
-		if instance_id.is_empty() or inventory_by_id.has(instance_id):
-			return _ownership_error(
-				SOURCE_INVENTORY,
-				"EquipmentInventory contains an empty or duplicate instance_id",
-				instance_id,
-			)
-		if (
-			not bool(_inventory.call("has_item", instance_id))
-			or _inventory.call("get_item", instance_id) != item
-		):
-			return _ownership_error(
-				SOURCE_INVENTORY,
-				"EquipmentInventory ordered storage and id lookup are inconsistent",
-				instance_id,
-			)
 		inventory_by_id[instance_id] = item
 
 	for slot_value in loadout_items:
@@ -549,12 +535,13 @@ func _rollback_failure_result(
 ) -> EquipmentSalvageResultScript:
 	var inventory_restored := bool(_inventory.call("_restore_items", inventory_before))
 	var wallet_restored := _restore_wallet(wallet_before)
+	var inventory_matches := _inventory_matches_expected_state(inventory_before)
 	var inventory_after: Variant = _snapshot_inventory()
 	var wallet_after: Dictionary = _snapshot_wallet()
 	var rollback_matches: bool = (
 		inventory_restored
 		and wallet_restored
-		and inventory_after == inventory_before
+		and inventory_matches
 		and wallet_after == wallet_before
 	)
 	var result_error := commit_error if rollback_matches else ERROR_ROLLBACK_FAILED
@@ -677,6 +664,38 @@ func _snapshot_inventory():
 	if typeof(value) != TYPE_ARRAY:
 		return null
 	return value
+
+
+func _inventory_matches_expected_state(
+	expected_items: Array, expected_absent_instance_ids: Array[String] = []
+) -> bool:
+	var current_items: Variant = _snapshot_inventory()
+	if current_items == null or current_items != expected_items:
+		return false
+
+	var expected_ids: Dictionary = {}
+	for item in expected_items:
+		if not EquipmentInventoryScript.is_equipment_instance(item):
+			return false
+		var instance_id := String(item.instance_id)
+		if instance_id.is_empty() or expected_ids.has(instance_id):
+			return false
+		if (
+			not bool(_inventory.call("has_item", instance_id))
+			or _inventory.call("get_item", instance_id) != item
+		):
+			return false
+		expected_ids[instance_id] = true
+
+	for instance_id in expected_absent_instance_ids:
+		if instance_id.is_empty() or expected_ids.has(instance_id):
+			return false
+		if (
+			bool(_inventory.call("has_item", instance_id))
+			or _inventory.call("get_item", instance_id) != null
+		):
+			return false
+	return true
 
 
 func _snapshot_loadout():
