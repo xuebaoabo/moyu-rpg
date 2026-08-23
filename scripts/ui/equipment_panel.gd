@@ -11,6 +11,12 @@ const EquipmentRarityScript = preload(
 const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 
 const NO_PENDING_BATTLE_SERIAL := -1
+const FEATURE_AUTO_SALVAGE := "auto_salvage"
+const EQUIPMENT_ESSENCE_ID := "equipment_essence"
+const HIGH_QUALITY_RARITIES := [
+	EquipmentRarityScript.EPIC,
+	EquipmentRarityScript.LEGENDARY,
+]
 
 const CORE_STAT_DISPLAY := {
 	"hp": "生命",
@@ -44,6 +50,17 @@ const MAIN_STAT_DISPLAY := {
 @onready var _comparison_text: RichTextLabel = %EquipmentComparisonText
 @onready var _equip_button: Button = %EquipButton
 @onready var _unequip_button: Button = %UnequipButton
+@onready var _salvage_one_button: Button = %SalvageOneButton
+@onready var _salvage_preview_label: Label = %SalvagePreviewLabel
+@onready var _batch_mode_toggle: CheckButton = %BatchSalvageModeToggle
+@onready var _batch_salvage_button: Button = %BatchSalvageButton
+@onready var _salvage_confirmation_dialog: ConfirmationDialog = %SalvageConfirmationDialog
+@onready var _salvage_confirmation_identity: RichTextLabel = %SalvageConfirmationIdentity
+@onready var _enhancement_detail: Label = %EnhancementDetail
+@onready var _enhance_button: Button = %EnhanceButton
+@onready var _auto_salvage_toggle: CheckButton = %SafeCommonAutoSalvageToggle
+@onready var _auto_salvage_unlock_label: Label = %AutoSalvageUnlockLabel
+@onready var _auto_salvage_feedback_label: Label = %AutoSalvageFeedbackLabel
 @onready var _close_button: Button = %CloseButton
 @onready var _operation_hint: Label = %EquipmentOperationHint
 @onready var _active_battle_hint: Label = %ActiveBattleHint
@@ -56,8 +73,18 @@ var _equipment_repository
 var _affix_repository
 var _comparison_service
 var _session_controller
+var _salvage_service
+var _slot_enhancement_service
+var _slot_enhancement_state
+var _resource_wallet
+var _auto_salvage_settings
+var _auto_salvage_service
+var _feature_unlock_resolver
+var _character_state
+var _auto_salvage_feedback_source
 
 var _configured: bool = false
+var _m6_configured: bool = false
 var _selected_kind: String = ""
 var _selected_instance_id: String = ""
 var _selected_slot: int = EquipmentSlotScript.INVALID
@@ -72,6 +99,11 @@ var _inventory_render_revision: int = 0
 var _loadout_render_revision: int = 0
 var _last_error: String = ""
 var _pending_next_encounter_battle_serial: int = NO_PENDING_BATTLE_SERIAL
+var _batch_mode_enabled: bool = false
+var _batch_selected_ids: Array[String] = []
+var _pending_salvage_ids: Array[String] = []
+var _pending_salvage_is_batch: bool = false
+var _auto_toggle_refreshing: bool = false
 
 
 func configure(dependencies: Dictionary) -> bool:
@@ -82,8 +114,38 @@ func configure(dependencies: Dictionary) -> bool:
 	_affix_repository = dependencies.get("affix_repository")
 	_comparison_service = dependencies.get("comparison_service")
 	_session_controller = dependencies.get("session_controller")
+	_salvage_service = dependencies.get("salvage_service")
+	_slot_enhancement_service = dependencies.get("slot_enhancement_service")
+	_slot_enhancement_state = dependencies.get("slot_enhancement_state")
+	_resource_wallet = dependencies.get("resource_wallet")
+	_auto_salvage_settings = dependencies.get("auto_salvage_settings")
+	_auto_salvage_service = dependencies.get("auto_salvage_service")
+	_feature_unlock_resolver = dependencies.get("feature_unlock_resolver")
+	_character_state = dependencies.get("character_state")
+	_auto_salvage_feedback_source = dependencies.get("auto_salvage_feedback_source")
 	_invalidate_render_cache()
-	_configured = _validate_dependencies()
+	var m6_dependencies := [
+		_salvage_service,
+		_slot_enhancement_service,
+		_slot_enhancement_state,
+		_resource_wallet,
+		_auto_salvage_settings,
+		_auto_salvage_service,
+		_feature_unlock_resolver,
+		_character_state,
+	]
+	var provided_m6_count := 0
+	for dependency in m6_dependencies:
+		if dependency != null:
+			provided_m6_count += 1
+	_m6_configured = (
+		provided_m6_count == m6_dependencies.size()
+		and _validate_m6_dependencies()
+	)
+	_configured = (
+		_validate_dependencies()
+		and (provided_m6_count == 0 or _m6_configured)
+	)
 	if not _configured:
 		_last_error = "装备面板依赖不完整"
 	if is_node_ready():
@@ -96,7 +158,15 @@ func _ready() -> void:
 	_loadout_list.item_selected.connect(_on_loadout_item_selected)
 	_equip_button.pressed.connect(_on_equip_pressed)
 	_unequip_button.pressed.connect(_on_unequip_pressed)
+	_salvage_one_button.pressed.connect(_on_salvage_one_pressed)
+	_batch_mode_toggle.toggled.connect(_on_batch_mode_toggled)
+	_batch_salvage_button.pressed.connect(_on_batch_salvage_pressed)
+	_salvage_confirmation_dialog.confirmed.connect(_on_salvage_confirmed)
+	_salvage_confirmation_dialog.canceled.connect(cancel_pending_salvage)
+	_enhance_button.pressed.connect(_on_enhance_pressed)
+	_auto_salvage_toggle.toggled.connect(_on_auto_salvage_toggled)
 	_close_button.pressed.connect(close_panel)
+	_apply_m6_visibility()
 	refresh_view()
 
 
@@ -128,6 +198,10 @@ func refresh_view() -> void:
 		_comparison_text.text = ""
 		_equip_button.disabled = true
 		_unequip_button.disabled = true
+		_salvage_one_button.disabled = true
+		_batch_salvage_button.disabled = true
+		_enhance_button.disabled = true
+		_auto_salvage_toggle.disabled = true
 		_refresh_error_label()
 		return
 	var items_value: Variant = _inventory.call("get_items")
@@ -158,6 +232,9 @@ func refresh_view() -> void:
 		_refresh_loadout_list(items_by_slot)
 	_sync_list_selections()
 	_refresh_detail()
+	if _m6_configured:
+		_refresh_enhancement()
+		_refresh_auto_salvage()
 	_refresh_operation_hint_lifecycle()
 	_refresh_battle_hint()
 	_refresh_error_label()
@@ -194,6 +271,65 @@ func unequip_selected() -> bool:
 	return _perform_unequip()
 
 
+func salvage_selected() -> bool:
+	if _selected_kind != "inventory" or _selected_instance_id.is_empty():
+		return false
+	return _request_manual_salvage([_selected_instance_id], false)
+
+
+func set_batch_salvage_selection(instance_ids: Array) -> bool:
+	if not _configured:
+		return false
+	var normalized: Array[String] = []
+	var seen: Dictionary = {}
+	for instance_id in instance_ids:
+		if instance_id.is_empty() or seen.has(instance_id) or not bool(
+			_inventory.call("has_item", instance_id)
+		):
+			return false
+		seen[instance_id] = true
+		normalized.append(instance_id)
+	_batch_mode_enabled = true
+	_batch_selected_ids = normalized
+	if is_node_ready():
+		_batch_mode_toggle.set_pressed_no_signal(true)
+		_inventory_list.select_mode = ItemList.SELECT_MULTI
+		_sync_batch_list_selection()
+		_batch_salvage_button.disabled = _batch_selected_ids.is_empty()
+	return true
+
+
+func salvage_batch_selected() -> bool:
+	if not _batch_mode_enabled or _batch_selected_ids.is_empty():
+		return false
+	return _request_manual_salvage(_batch_selected_ids, true)
+
+
+func has_pending_salvage_confirmation() -> bool:
+	return not _pending_salvage_ids.is_empty()
+
+
+func confirm_pending_salvage() -> bool:
+	if _pending_salvage_ids.is_empty():
+		return false
+	return _commit_pending_salvage()
+
+
+func cancel_pending_salvage() -> void:
+	_pending_salvage_ids.clear()
+	_pending_salvage_is_batch = false
+	if is_instance_valid(_salvage_confirmation_dialog):
+		_salvage_confirmation_dialog.hide()
+
+
+func enhance_selected_slot() -> bool:
+	return _perform_enhancement()
+
+
+func request_safe_common_enabled(enabled: bool) -> bool:
+	return _perform_auto_salvage_setting_request(enabled)
+
+
 func get_selected_instance_id() -> String:
 	return _selected_instance_id
 
@@ -212,6 +348,26 @@ func get_comparison_text() -> String:
 
 func get_operation_hint() -> String:
 	return _operation_hint.text if is_instance_valid(_operation_hint) else ""
+
+
+func get_enhancement_text() -> String:
+	return _enhancement_detail.text if is_instance_valid(_enhancement_detail) else ""
+
+
+func get_salvage_preview_text() -> String:
+	return _salvage_preview_label.text if is_instance_valid(_salvage_preview_label) else ""
+
+
+func get_salvage_confirmation_identity_text() -> String:
+	return (
+		_salvage_confirmation_identity.text
+		if is_instance_valid(_salvage_confirmation_identity)
+		else ""
+	)
+
+
+func get_auto_salvage_feedback_text() -> String:
+	return _auto_salvage_feedback_label.text if is_instance_valid(_auto_salvage_feedback_label) else ""
 
 
 func get_last_error() -> String:
@@ -235,9 +391,10 @@ func _normalize_selection(
 		_selected_slot
 	):
 		var selected_item: Variant = items_by_slot.get(_selected_slot)
-		if selected_item != null:
-			_selected_instance_id = String(selected_item.instance_id)
-			return
+		_selected_instance_id = (
+			"" if selected_item == null else String(selected_item.instance_id)
+		)
+		return
 	if not newest_first_items.is_empty():
 		_selected_kind = "inventory"
 		_selected_instance_id = String(newest_first_items[0].instance_id)
@@ -265,6 +422,10 @@ func _refresh_inventory_list(newest_first_items: Array) -> void:
 		var item_index := _inventory_list.item_count
 		_inventory_list.add_item(_list_entry_text(item))
 		_inventory_list.set_item_metadata(item_index, instance_id)
+		_inventory_list.set_item_tooltip(
+			item_index, "%s · Item Lv.%d" % [_compact_item_text(item), int(item.item_level)]
+		)
+		_apply_item_name_color(_inventory_list, item_index, item)
 		_inventory_view_instance_ids.append(instance_id)
 		_inventory_render_index_by_id[instance_id] = item_index
 	_inventory_empty_label.visible = newest_first_items.is_empty()
@@ -280,20 +441,30 @@ func _refresh_loadout_list(items_by_slot: Dictionary) -> void:
 		var entry_text := "%s：空" % slot_name
 		if item != null:
 			entry_text = "%s：%s" % [slot_name, _compact_item_text(item)]
+		if _m6_configured:
+			var evaluation = _slot_enhancement_service.call("evaluate", slot)
+			if _object_has_methods(evaluation, ["to_dictionary"]):
+				var evaluation_data: Dictionary = evaluation.call("to_dictionary")
+				entry_text += "  +%d" % int(evaluation_data.get("current_level", 0))
 		var item_index := _loadout_list.item_count
 		_loadout_list.add_item(entry_text)
 		_loadout_list.set_item_metadata(item_index, slot)
+		if item != null:
+			_apply_item_name_color(_loadout_list, item_index, item)
 		_loadout_render_index_by_slot[slot] = item_index
 	_loadout_render_revision += 1
 
 
 func _sync_list_selections() -> void:
-	var inventory_selection := -1
-	if _selected_kind == "inventory":
-		inventory_selection = int(
-			_inventory_render_index_by_id.get(_selected_instance_id, -1)
-		)
-	_sync_item_list_selection(_inventory_list, inventory_selection)
+	if _batch_mode_enabled:
+		_sync_batch_list_selection()
+	else:
+		var inventory_selection := -1
+		if _selected_kind == "inventory":
+			inventory_selection = int(
+				_inventory_render_index_by_id.get(_selected_instance_id, -1)
+			)
+		_sync_item_list_selection(_inventory_list, inventory_selection)
 
 	var loadout_selection := -1
 	if _selected_kind == "loadout":
@@ -314,7 +485,13 @@ func _loadout_signature(items_by_slot: Dictionary) -> Array[String]:
 	var signature: Array[String] = []
 	for slot in EquipmentSlotScript.all_values():
 		var item: Variant = items_by_slot.get(slot)
-		signature.append("" if item == null else String(item.instance_id))
+		var item_id := "" if item == null else String(item.instance_id)
+		var level := -1
+		if _m6_configured:
+			var evaluation = _slot_enhancement_service.call("evaluate", slot)
+			if _object_has_methods(evaluation, ["to_dictionary"]):
+				level = int((evaluation.call("to_dictionary") as Dictionary).get("current_level", -1))
+		signature.append("%s:%d" % [item_id, level])
 	return signature
 
 
@@ -343,8 +520,13 @@ func _refresh_detail() -> void:
 	var selected_item = _selected_item()
 	_equip_button.visible = _selected_kind == "inventory" and selected_item != null
 	_unequip_button.visible = _selected_kind == "loadout" and selected_item != null
+	_salvage_one_button.visible = (
+		_m6_configured and _selected_kind == "inventory" and selected_item != null
+	)
 	_equip_button.disabled = not _equip_button.visible
 	_unequip_button.disabled = not _unequip_button.visible
+	_salvage_one_button.disabled = not _salvage_one_button.visible
+	_batch_salvage_button.disabled = _batch_selected_ids.is_empty()
 	if selected_item == null:
 		_detail_text.text = (
 			"该槽位当前为空"
@@ -352,8 +534,19 @@ func _refresh_detail() -> void:
 			else "请选择一件装备"
 		)
 		_comparison_text.text = ""
+		_salvage_preview_label.text = ""
 		return
 	_detail_text.text = _equipment_detail_text(selected_item)
+	if _m6_configured:
+		var quality: Dictionary = _equipment_repository.call(
+			"get_quality", int(selected_item.rarity)
+		)
+		var salvage_yield := int(quality.get("salvage_essence", 0))
+		_salvage_preview_label.text = (
+			"分解该装备可获得：装备精华 × %d" % salvage_yield
+			if _selected_kind == "inventory"
+			else ""
+		)
 	if _selected_kind != "inventory":
 		_comparison_text.text = "当前已穿戴装备"
 		return
@@ -386,6 +579,9 @@ func _selected_item():
 func _on_inventory_item_selected(item_index: int) -> void:
 	if item_index < 0 or item_index >= _inventory_list.item_count:
 		return
+	if _batch_mode_enabled:
+		_update_batch_selection_from_list()
+		return
 	select_inventory_item(String(_inventory_list.get_item_metadata(item_index)))
 
 
@@ -401,6 +597,40 @@ func _on_equip_pressed() -> void:
 
 func _on_unequip_pressed() -> void:
 	_perform_unequip()
+
+
+func _on_salvage_one_pressed() -> void:
+	salvage_selected()
+
+
+func _on_batch_salvage_pressed() -> void:
+	salvage_batch_selected()
+
+
+func _on_salvage_confirmed() -> void:
+	_commit_pending_salvage()
+
+
+func _on_batch_mode_toggled(enabled: bool) -> void:
+	_batch_mode_enabled = enabled
+	_batch_selected_ids.clear()
+	_inventory_list.select_mode = (
+		ItemList.SELECT_MULTI if enabled else ItemList.SELECT_SINGLE
+	)
+	_inventory_list.deselect_all()
+	_batch_salvage_button.disabled = true
+	if not enabled:
+		_sync_list_selections()
+
+
+func _on_enhance_pressed() -> void:
+	_perform_enhancement()
+
+
+func _on_auto_salvage_toggled(enabled: bool) -> void:
+	if _auto_toggle_refreshing:
+		return
+	_perform_auto_salvage_setting_request(enabled)
 
 
 func _perform_equip() -> bool:
@@ -455,6 +685,274 @@ func _perform_unequip() -> bool:
 	return true
 
 
+func _request_manual_salvage(instance_ids: Array, as_batch: bool) -> bool:
+	if instance_ids.is_empty():
+		return false
+	var normalized: Array[String] = []
+	var requires_confirmation := false
+	var confirmation_identities: Array[String] = []
+	for id_value in instance_ids:
+		var instance_id := String(id_value)
+		var item = _inventory.call("get_item", instance_id)
+		if item == null:
+			_operation_hint.text = "分解请求已拒绝：选中装备已不在背包中。"
+			return false
+		normalized.append(instance_id)
+		if int(item.rarity) in HIGH_QUALITY_RARITIES:
+			requires_confirmation = true
+			var quality: Dictionary = _equipment_repository.call(
+				"get_quality", int(item.rarity)
+			)
+			var template = _equipment_repository.call(
+				"get_template", String(item.template_id)
+			)
+			confirmation_identities.append(
+				_colored_equipment_identity(
+					String(quality.get("display_name_zh", "未知品质")),
+					String(template.name) if template != null else String(item.template_id),
+					quality,
+				)
+			)
+	_pending_salvage_ids = normalized
+	_pending_salvage_is_batch = as_batch
+	if requires_confirmation:
+		_salvage_confirmation_identity.text = "\n".join(confirmation_identities)
+		_salvage_confirmation_dialog.dialog_text = (
+			"批量选择中包含高品质装备。分解后无法恢复，是否继续？"
+			if as_batch
+			else "该高品质装备分解后无法恢复，是否继续？"
+		)
+		_salvage_confirmation_dialog.popup_centered(Vector2i(520, 270))
+		return true
+	return _commit_pending_salvage()
+
+
+func _commit_pending_salvage() -> bool:
+	if _pending_salvage_ids.is_empty():
+		return false
+	var requested_ids := _pending_salvage_ids.duplicate()
+	var as_batch := _pending_salvage_is_batch
+	_pending_salvage_ids.clear()
+	_pending_salvage_is_batch = false
+	var result = (
+		_salvage_service.call("salvage_batch", requested_ids)
+		if as_batch
+		else _salvage_service.call("salvage_one", requested_ids[0])
+	)
+	if not _object_has_methods(
+		result,
+		["is_success", "is_gameplay_rejection", "is_technical_failure", "to_dictionary"],
+	):
+		_set_error("分解服务返回了无法识别的技术结果，请保留装备并联系开发者。")
+		return false
+	var data: Dictionary = result.call("to_dictionary")
+	if bool(result.call("is_success")):
+		_operation_hint.text = "分解成功：%d 件装备，获得装备精华 × %d。" % [
+			(data.get("salvaged_items", []) as Array).size(),
+			int(data.get("total_essence", 0)),
+		]
+		_batch_selected_ids.clear()
+		_batch_salvage_button.disabled = true
+		_selected_kind = ""
+		_selected_instance_id = ""
+		_selected_slot = EquipmentSlotScript.INVALID
+		_clear_error()
+		_invalidate_render_cache()
+		refresh_view()
+		equipment_changed.emit()
+		return true
+	if bool(result.call("is_gameplay_rejection")):
+		_operation_hint.text = "分解未执行：%s" % _salvage_rejection_message(
+			String(data.get("error", ""))
+		)
+		return false
+	var diagnostic := String(data.get("diagnostic", ""))
+	_set_error(
+		"分解事务发生技术故障，未按成功处理；请确认装备与资源状态。%s"
+		% (" 诊断：%s" % diagnostic if not diagnostic.is_empty() else "")
+	)
+	return false
+
+
+func _refresh_enhancement() -> void:
+	if not EquipmentSlotScript.is_valid(_selected_slot):
+		_enhancement_detail.text = "选择任意槽位查看强化；空槽也可强化。"
+		_enhance_button.disabled = true
+		return
+	var evaluation = _slot_enhancement_service.call("evaluate", _selected_slot)
+	if not _object_has_methods(evaluation, ["to_dictionary"]):
+		_enhancement_detail.text = "强化评估不可用"
+		_enhance_button.disabled = true
+		return
+	var data: Dictionary = evaluation.call("to_dictionary")
+	if not String(data.get("technical_error", "")).is_empty():
+		_enhancement_detail.text = "强化评估发生技术故障，请检查正式配置。"
+		_enhance_button.disabled = true
+		return
+	var current_multiplier := float(data.get("current_multiplier", 1.0))
+	var lines: Array[String] = [
+		"%s · 当前 +%d" % [
+			_slot_display_name(_selected_slot),
+			int(data.get("current_level", 0)),
+		],
+		"主属性倍率：×%.3f（增幅 %.1f%%）" % [
+			current_multiplier,
+			(current_multiplier - 1.0) * 100.0,
+		],
+	]
+	if bool(data.get("is_at_cap", false)):
+		lines.append("已达到 +%d 上限" % int(data.get("current_level", 0)))
+	else:
+		lines.append("下一等级：+%d · ×%.3f" % [
+			int(data.get("next_level", -1)),
+			float(data.get("next_multiplier", 0.0)),
+		])
+		lines.append("消耗：金币 %d（现有 %d，%s）" % [
+			int(data.get("gold_cost", 0)),
+			int(data.get("current_gold", 0)),
+			"充足" if bool(data.get("has_enough_gold", false)) else "不足",
+		])
+		lines.append("装备精华 %d（现有 %d，%s）" % [
+			int(data.get("equipment_essence_cost", 0)),
+			int(data.get("current_equipment_essence", 0)),
+			"充足" if bool(data.get("has_enough_equipment_essence", false)) else "不足",
+		])
+	if not bool(data.get("feature_unlocked", false)):
+		lines.append("未解锁：%s" % _feature_requirement_text("slot_enhancement"))
+	_enhancement_detail.text = "\n".join(lines)
+	_enhance_button.disabled = not bool(data.get("is_eligible", false))
+
+
+func _perform_enhancement() -> bool:
+	if not EquipmentSlotScript.is_valid(_selected_slot):
+		return false
+	var result = _slot_enhancement_service.call("enhance", _selected_slot)
+	if not _object_has_methods(
+		result,
+		["is_success", "is_gameplay_rejection", "is_technical_failure", "to_dictionary"],
+	):
+		_set_error("强化服务返回了无法识别的技术结果。")
+		return false
+	var data: Dictionary = result.call("to_dictionary")
+	if bool(result.call("is_success")):
+		_operation_hint.text = (
+			"强化已完成，将从下一场战斗开始生效。"
+			if _is_active_battle()
+			else "强化成功：%s 已提升至 +%d。" % [
+				_slot_display_name(_selected_slot),
+				int(data.get("level_after", -1)),
+			]
+		)
+		_clear_error()
+		_invalidate_render_cache()
+		refresh_view()
+		equipment_changed.emit()
+		return true
+	if bool(result.call("is_gameplay_rejection")):
+		_operation_hint.text = "强化未执行：%s" % _enhancement_rejection_message(
+			String(data.get("error", ""))
+		)
+		refresh_view()
+		return false
+	var diagnostic := String(data.get("diagnostic", ""))
+	_set_error(
+		"强化事务发生技术故障，未按成功处理。%s"
+		% (" 诊断：%s" % diagnostic if not diagnostic.is_empty() else "")
+	)
+	refresh_view()
+	return false
+
+
+func _refresh_auto_salvage() -> void:
+	var unlock: Dictionary = _feature_unlock_resolver.call(
+		"resolve", FEATURE_AUTO_SALVAGE, int(_character_state.get("global_layer"))
+	)
+	var unlocked := bool(unlock.get("is_unlocked", false))
+	var enabled := bool(_auto_salvage_settings.call("is_safe_common_enabled"))
+	_auto_toggle_refreshing = true
+	_auto_salvage_toggle.set_pressed_no_signal(enabled)
+	_auto_toggle_refreshing = false
+	_auto_salvage_toggle.disabled = not unlocked
+	_auto_salvage_unlock_label.text = (
+		"已解锁" if unlocked else "未解锁：%s" % _feature_requirement_text(FEATURE_AUTO_SALVAGE)
+	)
+	_refresh_auto_salvage_feedback()
+
+
+func _perform_auto_salvage_setting_request(enabled: bool) -> bool:
+	var result = _auto_salvage_service.call(
+		"request_safe_common_enabled", enabled
+	)
+	if not _object_has_methods(
+		result,
+		["is_success", "is_gameplay_rejection", "is_technical_failure", "to_dictionary"],
+	):
+		_set_error("自动分解设置服务返回了无法识别的技术结果。")
+		_refresh_auto_salvage()
+		return false
+	var data: Dictionary = result.call("to_dictionary")
+	if bool(result.call("is_success")):
+		_operation_hint.text = (
+			"安全自动分解普通装备已开启。"
+			if bool(data.get("enabled_after", false))
+			else "安全自动分解普通装备已关闭。"
+		)
+		_clear_error()
+		_refresh_auto_salvage()
+		return true
+	if bool(result.call("is_gameplay_rejection")):
+		_operation_hint.text = "自动分解设置未执行：%s" % (
+			_feature_requirement_text(FEATURE_AUTO_SALVAGE)
+			if String(data.get("error", "")) == "feature_locked"
+			else "请求无效"
+		)
+		_refresh_auto_salvage()
+		return false
+	var diagnostic := String(data.get("diagnostic", ""))
+	_set_error(
+		"自动分解设置发生技术故障，原设置未按成功处理。%s"
+		% (" 诊断：%s" % diagnostic if not diagnostic.is_empty() else "")
+	)
+	_refresh_auto_salvage()
+	return false
+
+
+func _refresh_auto_salvage_feedback() -> void:
+	_auto_salvage_feedback_label.text = "最近自动分解：暂无记录"
+	if not _object_has_methods(_auto_salvage_feedback_source, ["get_last_auto_salvage_feedback"]):
+		return
+	var feedback_value: Variant = _auto_salvage_feedback_source.call(
+		"get_last_auto_salvage_feedback"
+	)
+	if typeof(feedback_value) != TYPE_DICTIONARY or (feedback_value as Dictionary).is_empty():
+		return
+	var feedback: Dictionary = feedback_value
+	var entries_value: Variant = feedback.get("entries", [])
+	var salvaged_count := 0
+	var kept_failure_count := 0
+	if typeof(entries_value) == TYPE_ARRAY:
+		for entry_value in entries_value as Array:
+			if typeof(entry_value) != TYPE_DICTIONARY:
+				continue
+			var entry: Dictionary = entry_value
+			if String(entry.get("decision", "")) == "salvaged":
+				salvaged_count += 1
+			elif (
+				String(entry.get("decision", "")) == "salvage_failed"
+				and bool(entry.get("item_retained", false))
+			):
+				kept_failure_count += 1
+	var parts: Array[String] = [
+		"最近自动分解 %d 件，获得装备精华 × %d" % [
+			salvaged_count,
+			int(feedback.get("total_essence", 0)),
+		]
+	]
+	if kept_failure_count > 0:
+		parts.append("%d 件处理失败，对应装备已保留" % kept_failure_count)
+	_auto_salvage_feedback_label.text = "；".join(parts) + "。"
+
+
 func _equipment_detail_text(item) -> String:
 	var template = _equipment_repository.call(
 		"get_template", String(item.template_id)
@@ -470,7 +968,7 @@ func _equipment_detail_text(item) -> String:
 		_slot_display_name(int(template.slot)) if template != null else "未知槽位"
 	)
 	var lines: Array[String] = [
-		"[%s] %s" % [quality_name, template_name],
+		_colored_equipment_identity(quality_name, template_name, quality),
 		"槽位：%s" % slot_name,
 		"Item Lv.%d" % int(item.item_level),
 		"",
@@ -577,6 +1075,87 @@ func _compact_item_text(item) -> String:
 	return "[%s] %s" % [quality_name, template_name]
 
 
+func _colored_equipment_identity(
+	quality_name: String, template_name: String, quality: Dictionary
+) -> String:
+	var color_text := String(quality.get("display_color", "#FFFFFF"))
+	return "[color=%s][%s] %s[/color]" % [color_text, quality_name, template_name]
+
+
+func _apply_item_name_color(item_list: ItemList, item_index: int, item) -> void:
+	var quality: Dictionary = _equipment_repository.call(
+		"get_quality", int(item.rarity)
+	)
+	var color_text := String(quality.get("display_color", ""))
+	if color_text.is_empty():
+		return
+	item_list.set_item_custom_fg_color(
+		item_index, Color.from_string(color_text, Color.WHITE)
+	)
+
+
+func _sync_batch_list_selection() -> void:
+	_inventory_list.deselect_all()
+	var surviving_ids: Array[String] = []
+	for instance_id in _batch_selected_ids:
+		var item_index := int(_inventory_render_index_by_id.get(instance_id, -1))
+		if item_index < 0:
+			continue
+		_inventory_list.select(item_index, false)
+		surviving_ids.append(instance_id)
+	_batch_selected_ids = surviving_ids
+	_batch_salvage_button.disabled = surviving_ids.is_empty()
+
+
+func _update_batch_selection_from_list() -> void:
+	var selected_ids: Array[String] = []
+	for item_index in _inventory_list.get_selected_items():
+		selected_ids.append(String(_inventory_list.get_item_metadata(item_index)))
+	_batch_selected_ids = selected_ids
+	_batch_salvage_button.disabled = selected_ids.is_empty()
+
+
+func _feature_requirement_text(feature_id: String) -> String:
+	var requirement: Dictionary = _feature_unlock_resolver.call(
+		"get_requirement", feature_id
+	)
+	if requirement.is_empty():
+		return "正式解锁条件不可用"
+	return "%s第 %d 层（global_layer %d）" % [
+		String(requirement.get("minimum_major_realm_display_name_zh", "未知境界")),
+		int(requirement.get("minimum_minor_layer", 0)),
+		int(requirement.get("minimum_global_layer", 0)),
+	]
+
+
+static func _salvage_rejection_message(error: String) -> String:
+	match error:
+		"not_owned", "item_not_in_inventory":
+			return "装备不属于当前背包"
+		"equipped_item", "item_equipped":
+			return "已装备物品不能直接分解"
+		"duplicate_instance_id":
+			return "批量选择中包含重复装备"
+		"invalid_request", "empty_request":
+			return "分解请求无效"
+	return "装备当前不能分解"
+
+
+static func _enhancement_rejection_message(error: String) -> String:
+	match error:
+		"feature_locked":
+			return "槽位强化功能尚未解锁"
+		"invalid_slot":
+			return "槽位无效"
+		"at_maximum":
+			return "该槽位已达到强化上限"
+		"insufficient_gold":
+			return "金币不足"
+		"insufficient_equipment_essence":
+			return "装备精华不足"
+	return "当前条件不满足"
+
+
 func _slot_display_name(slot: int) -> String:
 	var template = _equipment_repository.call("get_template_for_slot", slot)
 	if template != null and not String(template.name).is_empty():
@@ -675,6 +1254,65 @@ func _validate_dependencies() -> bool:
 	)
 
 
+func _validate_m6_dependencies() -> bool:
+	return (
+		_object_has_methods(
+			_salvage_service,
+			["salvage_one", "salvage_batch"],
+		)
+		and _object_has_methods(
+			_slot_enhancement_service,
+			["evaluate", "enhance", "uses_runtime_dependencies"],
+		)
+		and bool(
+			_slot_enhancement_service.call(
+				"uses_runtime_dependencies",
+				_equipment_repository,
+				_feature_unlock_resolver,
+				_character_state,
+				_slot_enhancement_state,
+				_resource_wallet,
+			)
+		)
+		and _object_has_methods(
+			_slot_enhancement_state,
+			["is_valid", "levels_snapshot"],
+		)
+		and bool(_slot_enhancement_state.call("is_valid"))
+		and _object_has_methods(
+			_resource_wallet,
+			["get_gold", "get_material", "to_dictionary"],
+		)
+		and _object_has_methods(
+			_auto_salvage_settings,
+			["is_valid", "is_safe_common_enabled"],
+		)
+		and bool(_auto_salvage_settings.call("is_valid"))
+		and _object_has_methods(
+			_auto_salvage_service,
+			["request_safe_common_enabled"],
+		)
+		and _object_has_methods(
+			_feature_unlock_resolver,
+			["is_valid", "resolve", "get_requirement"],
+		)
+		and bool(_feature_unlock_resolver.call("is_valid"))
+		and _object_has_property(_character_state, "global_layer")
+	)
+
+
+func _apply_m6_visibility() -> void:
+	_batch_mode_toggle.visible = _m6_configured
+	_batch_salvage_button.visible = _m6_configured
+	_salvage_one_button.visible = false
+	_salvage_preview_label.visible = _m6_configured
+	_enhancement_detail.visible = _m6_configured
+	_enhance_button.visible = _m6_configured
+	_auto_salvage_toggle.get_parent().visible = _m6_configured
+	(%AutoSalvageRuleLabel as Label).visible = _m6_configured
+	_auto_salvage_feedback_label.visible = _m6_configured
+
+
 static func _format_affix_value(
 	affix: Dictionary, definition: Dictionary
 ) -> String:
@@ -724,3 +1362,12 @@ static func _object_has_methods(value: Variant, method_names: Array) -> bool:
 		if not value.has_method(String(method_name)):
 			return false
 	return true
+
+
+static func _object_has_property(value: Variant, property_name: String) -> bool:
+	if typeof(value) != TYPE_OBJECT or value == null:
+		return false
+	for property_data in value.get_property_list():
+		if String(property_data.get("name", "")) == property_name:
+			return true
+	return false

@@ -67,7 +67,7 @@ func _initialize() -> void:
 func _run_all_tests() -> void:
 	var total_assertions := 0
 	var total_failures := 0
-	print("Moyu RPG M0 through M5 + M6-05 test run")
+	print("Moyu RPG M0 through M5 + M6-06 test run")
 	for suite_script in SUITE_SCRIPTS:
 		if not suite_script.can_instantiate():
 			total_failures += 1

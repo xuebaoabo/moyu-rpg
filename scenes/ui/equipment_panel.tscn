@@ -22,7 +22,7 @@ layout_mode = 2
 
 [node name="EquipmentModalBody" type="PanelContainer" parent="ModalCenter"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(1040, 600)
+custom_minimum_size = Vector2(1180, 680)
 layout_mode = 2
 mouse_filter = 0
 theme_override_styles/panel = ExtResource("3_body")
@@ -92,6 +92,17 @@ layout_mode = 2
 size_flags_vertical = 3
 allow_reselect = true
 
+[node name="BatchSalvageModeToggle" type="CheckButton" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/InventoryPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "批量选择分解"
+
+[node name="BatchSalvageButton" type="Button" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/InventoryPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "分解已选装备"
+disabled = true
+
 [node name="DetailPanel" type="PanelContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns"]
 custom_minimum_size = Vector2(420, 0)
 layout_mode = 2
@@ -121,6 +132,7 @@ custom_minimum_size = Vector2(0, 150)
 layout_mode = 2
 size_flags_vertical = 3
 fit_content = false
+bbcode_enabled = true
 
 [node name="Separator" type="HSeparator" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
 layout_mode = 2
@@ -154,6 +166,18 @@ custom_minimum_size = Vector2(150, 42)
 layout_mode = 2
 text = "卸下"
 
+[node name="SalvageOneButton" type="Button" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 42)
+layout_mode = 2
+text = "分解"
+
+[node name="SalvagePreviewLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 2
+
 [node name="LoadoutPanel" type="PanelContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns"]
 custom_minimum_size = Vector2(250, 0)
 layout_mode = 2
@@ -182,6 +206,51 @@ layout_mode = 2
 size_flags_vertical = 3
 allow_reselect = true
 
+[node name="EnhancementSeparator" type="HSeparator" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/LoadoutPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="EnhancementDetail" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/LoadoutPanel/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+text = "选择任意槽位查看强化"
+autowrap_mode = 2
+
+[node name="EnhanceButton" type="Button" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/LoadoutPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "强化槽位"
+disabled = true
+
+[node name="AutoSalvageRow" type="HBoxContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 12
+
+[node name="SafeCommonAutoSalvageToggle" type="CheckButton" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/AutoSalvageRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "安全自动分解普通装备"
+
+[node name="AutoSalvageUnlockLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/AutoSalvageRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.72, 0.24, 1)
+
+[node name="AutoSalvageRuleLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "仅自动分解本次新掉落、且主属性不优于当前同槽装备的普通装备。"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="AutoSalvageFeedbackLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
+horizontal_alignment = 1
+autowrap_mode = 2
+
 [node name="EquipmentOperationHint" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -204,3 +273,20 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.38, 0.38, 1)
 horizontal_alignment = 1
 autowrap_mode = 2
+
+[node name="SalvageConfirmationDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "确认分解高品质装备"
+dialog_text = "高品质装备分解后无法恢复，是否继续？"
+ok_button_text = "确认分解"
+cancel_button_text = "取消"
+
+[node name="SalvageConfirmationIdentity" type="RichTextLabel" parent="SalvageConfirmationDialog"]
+unique_name_in_owner = true
+offset_left = 20.0
+offset_top = 82.0
+offset_right = 500.0
+offset_bottom = 170.0
+mouse_filter = 2
+bbcode_enabled = true
+fit_content = false

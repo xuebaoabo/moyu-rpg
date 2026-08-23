@@ -320,6 +320,105 @@ layout_mode = 2
 fit_content = true
 text = "尚未生成"
 
+[node name="M6Header" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "M6 装备进阶 live fixtures（0 Combat / Session / Loot RNG）"
+
+[node name="M6Grid" type="GridContainer" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+columns = 4
+
+[node name="M6EssenceLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6Grid"]
+layout_mode = 2
+text = "装备精华目标"
+
+[node name="M6EssenceSpin" type="SpinBox" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SetM6EssenceButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Set Essence"
+
+[node name="M6EssenceSpacer" type="Control" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6Grid"]
+layout_mode = 2
+
+[node name="M6SlotLabel" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6Grid"]
+layout_mode = 2
+text = "强化槽位"
+
+[node name="M6SlotOption" type="OptionButton" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="M6LevelSpin" type="SpinBox" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SetM6LevelButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Set Level"
+
+[node name="M6QuickLevels" type="HBoxContainer" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="M6Level9Button" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6QuickLevels"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+9"
+
+[node name="M6Level10Button" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6QuickLevels"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+10"
+
+[node name="M6Level49Button" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6QuickLevels"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+49"
+
+[node name="M6Level50Button" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6QuickLevels"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+50"
+
+[node name="M6LockFeatureButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6QuickLevels"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Feature Locked"
+
+[node name="M6UnlockFeatureButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6QuickLevels"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Feature Unlocked"
+
+[node name="M6SafeCommonButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6QuickLevels"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Safe Common"
+
+[node name="M6KeepCommonButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M6QuickLevels"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Keep Common"
+
+[node name="M6AutoSalvageToggle" type="CheckButton" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "正式 Safe Common Auto Salvage 设置"
+
+[node name="M6StateText" type="RichTextLabel" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+fit_content = false
+
 [node name="SimulationHeader" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18

@@ -4,6 +4,20 @@
 
 ## M6 v0.1.0 — 2026-08-23
 
+### M6-06 implementation complete / awaiting Code Review
+
+- Main 玩家资源区正式显示 `equipment_essence`，资源名读取 `resources` data，余额读取共享 `ResourceWallet`；分解与强化成功后同步刷新 Gold / Equipment Essence。
+- 现有 EquipmentPanel 已接入正式 Manual Salvage：单件调用 `EquipmentSalvageService.salvage_one()`，批量调用 `salvage_batch()` 并保持 all-or-nothing；Epic / Legendary 单件或任意高品质 batch 由 UI 二次确认，取消 0 mutation。
+- Main 新建并持有一份正式 `SlotEnhancementService`，复用 production EquipmentRepository、FeatureUnlockResolver、CharacterState、SlotEnhancementState 与 ResourceWallet；八槽含空槽均只展示 Evaluation 并只通过 `enhance(slot)` 提交。
+- Safe Common toggle 只调用 `AutoSalvageService.request_safe_common_enabled()`，通过 `global_layer` + FeatureUnlockResolver 展示炼体境解锁要求；开关不扫描历史 Inventory，最近 auto-salvage success / failure-kept-item feedback 与 Loot error / Session technical stop 分离。
+- Inventory、Loadout、detail 与高品质确认中的装备身份色读取 EquipmentRepository rarity `display_color`；四品质文本标识继续保留，ordinary stat / Affix / Comparison delta 不使用 rarity color。
+- 现有 DebugPanel 新增共享 live Equipment Essence、八槽强化 snapshot / legal level、+9 / +10 / +49 / +50、feature locked / unlocked、safe / keep Common 与正式 Auto Salvage setting fixtures；继续复用 production Wallet / State / Resolver / Service / Inventory / Loadout，0 Combat / Session / Loot RNG。
+- Godot 4.7.2 当前测试入口通过：56 suites / 8950 assertions / 0 failures；Main production headless smoke PASS。未开始 M6-07、Save / Load 或 Offline。
+
+### M6-05 Code Review Approved / merged
+
+- M6-05 Safe Auto Salvage V1 已完成并通过 Code Review，checkpoint 为 `37379ae9eb76da8fa0d1942ca2b3a62f70f10129`；M6 当前进入 M6-06 Main UI + Debug。
+
 ### M6-05 implementation complete / awaiting Code Review
 
 - 新增纯 deterministic `SafeCommonAutoSalvagePolicy`：只对本次新入库、Inventory ownership 确定的 Common 比较同槽已装备物品的 raw `main_stats`；所有正式主属性均不高于已装备物品才允许自动分解，空槽、任一更高属性、Rare+ 或任何不确定状态一律保留。

@@ -16,12 +16,21 @@ const EquipmentInventoryScript = preload(
 const EquipmentLoadoutScript = preload(
 	"res://scripts/equipment/equipment_loadout.gd"
 )
+const EquipmentManagerScript = preload("res://scripts/equipment/equipment_manager.gd")
 const EquipmentRarityScript = preload(
 	"res://scripts/equipment/equipment_rarity.gd"
 )
+const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 const EquipmentRepositoryScript = preload(
 	"res://scripts/equipment/equipment_repository.gd"
 )
+const EquipmentSalvageServiceScript = preload("res://scripts/equipment/equipment_salvage_service.gd")
+const AutoSalvageSettingsScript = preload("res://scripts/equipment/auto_salvage_settings.gd")
+const AutoSalvageServiceScript = preload("res://scripts/equipment/auto_salvage_service.gd")
+const FeatureUnlockResolverScript = preload("res://scripts/cultivation/feature_unlock_resolver.gd")
+const SafeCommonAutoSalvagePolicyScript = preload("res://scripts/equipment/safe_common_auto_salvage_policy.gd")
+const SlotEnhancementStateScript = preload("res://scripts/equipment/slot_enhancement_state.gd")
+const SlotEnhancementServiceScript = preload("res://scripts/equipment/slot_enhancement_service.gd")
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
 const ResourceWalletScript = preload("res://scripts/reward/resource_wallet.gd")
 const RewardRuntimeFactoryScript = preload(
@@ -177,6 +186,7 @@ func run() -> void:
 	_test_live_m5_progression_controls_and_safety_boundary()
 	_test_stage_boundary_and_batch_buttons_preserve_live_state()
 	_test_debug_equipment_failure_is_visible()
+	_test_m6_live_fixtures_use_formal_state()
 	_test_formal_main_debug_equipment_generation_smoke()
 
 
@@ -354,7 +364,9 @@ func _test_live_m5_progression_controls_and_safety_boundary() -> void:
 	assert_equal(live_character.level, 100, "Debug applies Lv.100")
 	assert_equal(live_character.current_exp, 456, "Debug applies exact current EXP")
 	assert_equal(live_character.cultivation, 1250000, "Debug applies exact Cultivation")
-	assert_equal(wallet.materials_snapshot(), targets, "Debug applies all Core targets through Wallet delta")
+	var expected_wallet_materials := targets.duplicate(true)
+	expected_wallet_materials["equipment_essence"] = 0
+	assert_equal(wallet.materials_snapshot(), expected_wallet_materials, "Debug applies Core targets while preserving Equipment Essence")
 	assert_equal(wallet.get_gold(), 77, "Debug material delta preserves Gold")
 	assert_equal(live_character.foundation_snapshot(), foundation_before, "Debug M5 mutation preserves foundation")
 	assert_equal(live_character.get_profession_progress("warrior"), profession_before, "Debug M5 mutation preserves profession progress")
@@ -491,6 +503,7 @@ func _test_formal_main_debug_equipment_generation_smoke() -> void:
 		_free_node(main)
 		return
 	assert_true(panel.is_debug_equipment_available(), "formal Main wires live equipment dependencies")
+	assert_true(panel.is_debug_m6_available(), "formal Main wires shared M6 live state and service dependencies")
 	assert_true(
 		panel.apply_live_m5_state(
 			{
@@ -558,6 +571,52 @@ func _test_formal_main_debug_equipment_generation_smoke() -> void:
 		"formal Loadout owns the equipped Debug item"
 	)
 	_free_node(main)
+
+
+func _test_m6_live_fixtures_use_formal_state() -> void:
+	var character = _new_character()
+	var legacy_before: Dictionary = character.slot_enhancement_levels.duplicate(true)
+	var fake = FakeLiveSession.new()
+	fake.character_state = character
+	var panel = _new_panel(true, character, fake)
+	assert_true(panel.is_debug_m6_available(), "Debug Panel receives complete formal M6 live dependencies")
+	var initial: Dictionary = panel.get_debug_m6_snapshot()
+	assert_equal((initial.get("slot_levels", {}) as Dictionary).size(), 8, "Debug snapshot exposes all eight formal slots")
+	assert_true(panel.set_debug_equipment_essence(321), "Debug sets Equipment Essence through formal Wallet delta")
+	assert_equal(panel.get_debug_m6_snapshot()["equipment_essence"], 321, "Debug snapshot reads shared Wallet Essence")
+	var slots := [
+		EquipmentSlotScript.WEAPON,
+		EquipmentSlotScript.HELMET,
+		EquipmentSlotScript.CHEST,
+		EquipmentSlotScript.GLOVES,
+	]
+	var levels := [9, 10, 49, 50]
+	for index in range(slots.size()):
+		assert_true(panel.set_debug_slot_level(slots[index], levels[index]), "Debug sets valuable +%d fixture" % levels[index])
+		assert_equal(
+			int((panel.get_debug_m6_snapshot()["slot_levels"] as Dictionary)[EquipmentSlotScript.to_id(slots[index])]),
+			levels[index],
+			"Debug level writes the formal SlotEnhancementState",
+		)
+	assert_equal(character.slot_enhancement_levels, legacy_before, "Debug M6 never reads or synchronizes CharacterState legacy enhancement")
+	assert_true(panel.set_debug_feature_unlocked(false), "Debug builds formal locked global_layer fixture")
+	assert_equal(character.global_layer, 9, "locked fixture derives global_layer below formal requirement")
+	assert_false(panel.request_debug_auto_salvage(true), "locked Debug toggle still uses production feature gate")
+	assert_false(panel.get_debug_m6_snapshot()["safe_common_enabled"], "locked gateway preserves formal setting")
+	assert_true(panel.set_debug_feature_unlocked(true), "Debug builds formal unlocked global_layer fixture")
+	assert_equal(character.global_layer, 10, "unlocked fixture uses formal resolver requirement")
+	assert_true(panel.request_debug_auto_salvage(true), "Debug toggles Safe Common through production gateway")
+	assert_true(panel.get_debug_m6_snapshot()["safe_common_enabled"], "Debug snapshot reads formal setting")
+	assert_true(panel.create_debug_common_fixture(true), "Debug constructs a deterministic safe Common fixture")
+	var safe: Dictionary = panel.get_last_generated_equipment_snapshot()
+	assert_equal(safe.get("rarity"), "common", "safe fixture is formal Common equipment")
+	assert_true(panel.create_debug_common_fixture(false), "Debug constructs a deterministic must-keep Common fixture")
+	var keep: Dictionary = panel.get_last_generated_equipment_snapshot()
+	assert_equal(keep.get("rarity"), "common", "keep fixture is formal Common equipment")
+	assert_true(float((keep["main_stats"] as Dictionary)["atk"]) > float((safe["main_stats"] as Dictionary)["atk"]), "must-keep fixture has a higher raw main stat")
+	assert_equal(fake.live_seed_consumption_count, 0, "all M6 Debug fixtures consume zero live Session RNG")
+	assert_contains((panel.get_node("%M6StateText") as RichTextLabel).text, "+50", "Debug UI displays valuable cap fixture")
+	_free_node(panel)
 
 
 func _test_debug_equipment_failure_is_visible() -> void:
@@ -644,6 +703,47 @@ func _new_panel(
 	var equipment_inventory = EquipmentInventoryScript.new()
 	var equipment_loadout = EquipmentLoadoutScript.new()
 	var resource_wallet = ResourceWalletScript.new(_configs["resources"])
+	var equipment_manager = EquipmentManagerScript.new(
+		{
+			"inventory": equipment_inventory,
+			"loadout": equipment_loadout,
+			"equipment_repository": equipment_repository,
+		}
+	)
+	var slot_enhancement_state = SlotEnhancementStateScript.new(
+		_configs["equipment_slots"]
+	)
+	var feature_resolver = FeatureUnlockResolverScript.new(_configs["progression"])
+	var slot_enhancement_service = SlotEnhancementServiceScript.new(
+		{
+			"equipment_repository": equipment_repository,
+			"feature_unlock_resolver": feature_resolver,
+			"character_state": live_character,
+			"slot_enhancement_state": slot_enhancement_state,
+			"wallet": resource_wallet,
+		}
+	)
+	var auto_settings = AutoSalvageSettingsScript.new()
+	var salvage_service = EquipmentSalvageServiceScript.new(
+		{
+			"inventory": equipment_inventory,
+			"loadout": equipment_loadout,
+			"wallet": resource_wallet,
+			"equipment_repository": equipment_repository,
+		}
+	)
+	var auto_service = AutoSalvageServiceScript.new(
+		{
+			"settings": auto_settings,
+			"feature_unlock_resolver": feature_resolver,
+			"character_state": live_character,
+			"inventory": equipment_inventory,
+			"loadout": equipment_loadout,
+			"equipment_repository": equipment_repository,
+			"policy": SafeCommonAutoSalvagePolicyScript.new(equipment_repository),
+			"salvage_service": salvage_service,
+		}
+	)
 	var panel = _debug_panel_scene.instantiate()
 	var dependencies := {
 		"debug_enabled": debug_enabled,
@@ -664,7 +764,13 @@ func _new_panel(
 		"equipment_generator": equipment_generator,
 		"equipment_inventory": equipment_inventory,
 		"equipment_loadout": equipment_loadout,
+		"equipment_manager": equipment_manager,
 		"resource_wallet": resource_wallet,
+		"slot_enhancement_state": slot_enhancement_state,
+		"slot_enhancement_service": slot_enhancement_service,
+		"feature_unlock_resolver": feature_resolver,
+		"auto_salvage_settings": auto_settings,
+		"auto_salvage_service": auto_service,
 	}
 	if debug_equipment_service != null:
 		dependencies["debug_equipment_service"] = debug_equipment_service

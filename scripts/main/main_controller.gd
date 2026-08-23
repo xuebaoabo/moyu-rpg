@@ -44,6 +44,9 @@ const EquipmentStatAggregatorScript = preload(
 const SlotEnhancementStateScript = preload(
 	"res://scripts/equipment/slot_enhancement_state.gd"
 )
+const SlotEnhancementServiceScript = preload(
+	"res://scripts/equipment/slot_enhancement_service.gd"
+)
 const SafeCommonAutoSalvagePolicyScript = preload(
 	"res://scripts/equipment/safe_common_auto_salvage_policy.gd"
 )
@@ -94,6 +97,8 @@ const MAX_VISIBLE_LOG_LINES := 100
 @onready var _cultivation_value: Label = %CultivationValue
 @onready var _profession_exp_value: Label = %ProfessionExpValue
 @onready var _gold_value: Label = %GoldValue
+@onready var _equipment_essence_label: Label = %EquipmentEssenceLabel
+@onready var _equipment_essence_value: Label = %EquipmentEssenceValue
 @onready var _last_reward_value: Label = %LastRewardValue
 @onready var _growth_feedback_value: Label = %GrowthFeedbackValue
 
@@ -148,6 +153,7 @@ var _affix_repository
 var _equipment_loadout
 var _equipment_stat_aggregator
 var _slot_enhancement_state
+var _slot_enhancement_service
 var _equipment_generator
 var _equipment_inventory
 var _equipment_manager
@@ -246,6 +252,10 @@ func get_runtime_error() -> String:
 
 func get_visible_log_lines() -> Array[String]:
 	return _visible_log_lines.duplicate()
+
+
+func get_last_auto_salvage_feedback() -> Dictionary:
+	return _last_auto_salvage_feedback.duplicate(true)
 
 
 func clear_visible_combat_log() -> void:
@@ -448,6 +458,15 @@ func _initialize_runtime() -> bool:
 	_feature_unlock_resolver = FeatureUnlockResolverScript.new(
 		_progression_config
 	)
+	_slot_enhancement_service = SlotEnhancementServiceScript.new(
+		{
+			"equipment_repository": _equipment_repository,
+			"feature_unlock_resolver": _feature_unlock_resolver,
+			"character_state": _character_state,
+			"slot_enhancement_state": _slot_enhancement_state,
+			"wallet": _resource_wallet,
+		}
+	)
 	_equipment_salvage_service = EquipmentSalvageServiceScript.new(
 		{
 			"inventory": _equipment_inventory,
@@ -526,6 +545,9 @@ func _initialize_from_overrides() -> bool:
 	_slot_enhancement_state = _dependency_overrides.get(
 		"slot_enhancement_state"
 	)
+	_slot_enhancement_service = _dependency_overrides.get(
+		"slot_enhancement_service"
+	)
 	_equipment_generator = _dependency_overrides.get("equipment_generator")
 	_equipment_inventory = _dependency_overrides.get("equipment_inventory")
 	_equipment_manager = _dependency_overrides.get("equipment_manager")
@@ -560,6 +582,23 @@ func _initialize_from_overrides() -> bool:
 		"safe_common_auto_salvage_policy"
 	)
 	_auto_salvage_service = _dependency_overrides.get("auto_salvage_service")
+	if (
+		_slot_enhancement_service == null
+		and _equipment_repository != null
+		and _feature_unlock_resolver != null
+		and _character_state != null
+		and _slot_enhancement_state != null
+		and _resource_wallet != null
+	):
+		_slot_enhancement_service = SlotEnhancementServiceScript.new(
+			{
+				"equipment_repository": _equipment_repository,
+				"feature_unlock_resolver": _feature_unlock_resolver,
+				"character_state": _character_state,
+				"slot_enhancement_state": _slot_enhancement_state,
+				"wallet": _resource_wallet,
+			}
+		)
 	_log_formatter = _dependency_overrides.get(
 		"log_formatter", CombatLogFormatterScript.new(_skills_config)
 	)
@@ -690,6 +729,7 @@ func _validate_runtime_dependencies() -> bool:
 		_equipment_salvage_service,
 		_safe_common_auto_salvage_policy,
 		_auto_salvage_service,
+		_slot_enhancement_service,
 	]
 	var provided_m6_05_dependency_count := 0
 	for dependency in m6_05_dependencies:
@@ -703,7 +743,7 @@ func _validate_runtime_dependencies() -> bool:
 			and provided_m6_05_dependency_count != m6_05_dependencies.size()
 		)
 	):
-		_initialization_error = "MainController M6-05 自动分解依赖必须完整提供"
+		_initialization_error = "MainController M6 装备进阶依赖必须完整提供"
 		return false
 	if provided_m6_05_dependency_count == m6_05_dependencies.size():
 		if not _validate_m6_05_runtime_dependencies():
@@ -810,6 +850,22 @@ func _validate_m6_05_runtime_dependencies() -> bool:
 		or not _object_has_method(_feature_unlock_resolver, "is_valid")
 		or not bool(_feature_unlock_resolver.call("is_valid"))
 		or not _object_has_method(_equipment_salvage_service, "salvage_one")
+		or not _object_has_method(_equipment_salvage_service, "salvage_batch")
+		or not _object_has_method(_slot_enhancement_service, "evaluate")
+		or not _object_has_method(_slot_enhancement_service, "enhance")
+		or not _object_has_method(
+			_slot_enhancement_service, "uses_runtime_dependencies"
+		)
+		or not bool(
+			_slot_enhancement_service.call(
+				"uses_runtime_dependencies",
+				_equipment_repository,
+				_feature_unlock_resolver,
+				_character_state,
+				_slot_enhancement_state,
+				_resource_wallet,
+			)
+		)
 		or not _object_has_method(_safe_common_auto_salvage_policy, "is_valid")
 		or not bool(_safe_common_auto_salvage_policy.call("is_valid"))
 		or not _object_has_method(
@@ -848,18 +904,33 @@ func _initialize_equipment_panel() -> bool:
 		_equipment_button.disabled = true
 		return true
 	_equipment_panel = EquipmentPanelScene.instantiate()
+	var panel_dependencies := {
+		"inventory": _equipment_inventory,
+		"loadout": _equipment_loadout,
+		"equipment_manager": _equipment_manager,
+		"equipment_repository": _equipment_repository,
+		"affix_repository": _affix_repository,
+		"comparison_service": _equipment_comparison_service,
+		"session_controller": _session_controller,
+	}
+	if _has_m6_05_runtime():
+		panel_dependencies.merge(
+			{
+				"salvage_service": _equipment_salvage_service,
+				"slot_enhancement_service": _slot_enhancement_service,
+				"slot_enhancement_state": _slot_enhancement_state,
+				"resource_wallet": _resource_wallet,
+				"auto_salvage_settings": _auto_salvage_settings,
+				"auto_salvage_service": _auto_salvage_service,
+				"feature_unlock_resolver": _feature_unlock_resolver,
+				"character_state": _character_state,
+				"auto_salvage_feedback_source": self,
+			}
+		)
 	if not bool(
 		_equipment_panel.call(
 			"configure",
-			{
-				"inventory": _equipment_inventory,
-				"loadout": _equipment_loadout,
-				"equipment_manager": _equipment_manager,
-				"equipment_repository": _equipment_repository,
-				"affix_repository": _affix_repository,
-				"comparison_service": _equipment_comparison_service,
-				"session_controller": _session_controller,
-			},
+			panel_dependencies,
 		)
 	):
 		_initialization_error = "装备面板初始化失败"
@@ -1006,6 +1077,7 @@ func _has_m6_05_runtime() -> bool:
 		and _equipment_salvage_service != null
 		and _safe_common_auto_salvage_policy != null
 		and _auto_salvage_service != null
+		and _slot_enhancement_service != null
 	)
 
 
@@ -1131,6 +1203,16 @@ func _refresh_growth_values(
 	_gold_value.text = "--"
 	if _object_has_method(_resource_wallet, "get_gold"):
 		_gold_value.text = str(int(_resource_wallet.call("get_gold")))
+	_equipment_essence_label.text = _find_display_name(
+		_resources_config.get("resources", []), "equipment_essence"
+	)
+	if _equipment_essence_label.text.is_empty():
+		_equipment_essence_label.text = "装备精华"
+	_equipment_essence_value.text = "--"
+	if _object_has_method(_resource_wallet, "get_material"):
+		_equipment_essence_value.text = str(
+			int(_resource_wallet.call("get_material", "equipment_essence"))
+		)
 
 
 func _refresh_reward_feedback(session_state: Dictionary) -> void:
@@ -1699,8 +1781,14 @@ func _initialize_debug_tools() -> void:
 				"equipment_generator": _equipment_generator,
 				"equipment_inventory": _equipment_inventory,
 				"equipment_loadout": _equipment_loadout,
+				"equipment_manager": _equipment_manager,
 				"resource_wallet": _resource_wallet,
 				"resources": _resources_config,
+				"slot_enhancement_state": _slot_enhancement_state,
+				"slot_enhancement_service": _slot_enhancement_service,
+				"feature_unlock_resolver": _feature_unlock_resolver,
+				"auto_salvage_settings": _auto_salvage_settings,
+				"auto_salvage_service": _auto_salvage_service,
 			},
 		)
 	):

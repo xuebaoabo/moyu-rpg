@@ -1,6 +1,8 @@
 extends "res://tests/support/test_suite.gd"
 
 const AffixRepositoryScript = preload("res://scripts/equipment/affix_repository.gd")
+const AutoSalvageServiceScript = preload("res://scripts/equipment/auto_salvage_service.gd")
+const AutoSalvageSettingsScript = preload("res://scripts/equipment/auto_salvage_settings.gd")
 const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.gd")
 const RewardRuntimeFactoryScript = preload(
 	"res://tests/support/reward_runtime_factory.gd"
@@ -23,6 +25,22 @@ const EquipmentRepositoryScript = preload("res://scripts/equipment/equipment_rep
 const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 const EquipmentStatAggregatorScript = preload(
 	"res://scripts/equipment/equipment_stat_aggregator.gd"
+)
+const EquipmentSalvageServiceScript = preload(
+	"res://scripts/equipment/equipment_salvage_service.gd"
+)
+const EquipmentSalvageResultScript = preload(
+	"res://scripts/equipment/equipment_salvage_result.gd"
+)
+const FeatureUnlockResolverScript = preload(
+	"res://scripts/cultivation/feature_unlock_resolver.gd"
+)
+const ResourceWalletScript = preload("res://scripts/reward/resource_wallet.gd")
+const SafeCommonAutoSalvagePolicyScript = preload(
+	"res://scripts/equipment/safe_common_auto_salvage_policy.gd"
+)
+const SlotEnhancementServiceScript = preload(
+	"res://scripts/equipment/slot_enhancement_service.gd"
 )
 const ScriptedSeedRNGScript = preload("res://tests/support/scripted_seed_rng.gd")
 const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd")
@@ -71,6 +89,49 @@ class DisplaySession:
 		return state.duplicate(true)
 
 
+class AutoFeedbackSource:
+	extends RefCounted
+
+	var feedback: Dictionary = {}
+
+	func get_last_auto_salvage_feedback() -> Dictionary:
+		return feedback.duplicate(true)
+
+
+class FixedSalvageService:
+	extends RefCounted
+
+	var result
+
+	func _init(p_result) -> void:
+		result = p_result
+
+	func salvage_one(_instance_id: String):
+		return result
+
+	func salvage_batch(_instance_ids: Array):
+		return result
+
+
+class CountingSalvageService:
+	extends RefCounted
+
+	var delegate
+	var one_calls: int = 0
+	var batch_calls: int = 0
+
+	func _init(p_delegate) -> void:
+		delegate = p_delegate
+
+	func salvage_one(instance_id: String):
+		one_calls += 1
+		return delegate.salvage_one(instance_id)
+
+	func salvage_batch(instance_ids: Array):
+		batch_calls += 1
+		return delegate.salvage_batch(instance_ids)
+
+
 func run() -> void:
 	var balance = BalanceRepositoryScript.new()
 	assert_true(balance.load_from_directory(), balance.get_error_report())
@@ -105,6 +166,8 @@ func run() -> void:
 	_test_equip_swap_and_unequip_use_domain_ownership()
 	_test_next_encounter_hint_tracks_battle_serial()
 	_test_active_battle_equip_only_changes_next_encounter()
+	_test_rarity_colors_and_manual_salvage_ui()
+	_test_slot_enhancement_and_auto_salvage_ui()
 
 
 func _test_overlay_structure_and_main_entry_do_not_pause() -> void:
@@ -132,7 +195,7 @@ func _test_overlay_structure_and_main_entry_do_not_pause() -> void:
 	assert_equal(panel.mouse_filter, Control.MOUSE_FILTER_STOP, "equipment backdrop blocks Main input")
 	assert_true(backdrop_style != null, "equipment backdrop uses an explicit flat style")
 	assert_approx(backdrop_style.bg_color.a, 0.42, "equipment backdrop remains translucent")
-	assert_equal(modal_body.custom_minimum_size, Vector2(1040, 600), "equipment body uses the playtest target size")
+	assert_equal(modal_body.custom_minimum_size, Vector2(1180, 680), "M6 equipment body uses the playtest target size")
 	assert_true(
 		modal_body.custom_minimum_size.x < 1280.0
 		and modal_body.custom_minimum_size.y < 720.0,
@@ -151,7 +214,7 @@ func _test_overlay_structure_and_main_entry_do_not_pause() -> void:
 	var runtime_inventory = main.get("_equipment_inventory")
 	assert_true(
 		runtime_inventory.add_item(
-			_common_item("main-ui-weapon", "weapon", {"atk": 25.0})
+			_quality_item("main-ui-weapon", EquipmentRarityScript.COMMON, 25.0)
 		),
 		"formal Main UI fixture receives one fixed equipment instance"
 	)
@@ -167,6 +230,38 @@ func _test_overlay_structure_and_main_entry_do_not_pause() -> void:
 		"formal Main immediately refreshes current-configuration BattlePower"
 	)
 	assert_contains(panel.get_operation_hint(), "下一场战斗", "formal Main active-battle equip shows timing notice")
+	assert_true(
+		main.get("_resource_wallet").apply_delta(
+			{"gold": 1000, "materials": {"equipment_essence": 20}}
+		),
+		"formal Main UI enhancement fixture funds the shared Wallet",
+	)
+	main.get("_character_state").global_layer = 10
+	var combat_before_enhancement: Dictionary = session.get_current_combat_state()
+	assert_true(panel.select_loadout_slot(EquipmentSlotScript.HELMET), "formal Main selects an empty enhancement slot")
+	assert_true(panel.enhance_selected_slot(), "formal Main UI routes enhancement through SlotEnhancementService")
+	assert_equal(session.get_current_combat_state(), combat_before_enhancement, "active-battle UI enhancement leaves current CombatState exact")
+	assert_contains(panel.get_operation_hint(), "下一场战斗", "formal Main enhancement reports next-encounter timing")
+	assert_equal(
+		(main.get_node("%EquipmentEssenceValue") as Label).text,
+		str(main.get("_resource_wallet").get_material("equipment_essence")),
+		"formal Main Equipment Essence display refreshes after enhancement",
+	)
+	assert_true(
+		runtime_inventory.add_item(
+			_quality_item("main-ui-salvage", EquipmentRarityScript.COMMON, 1.0)
+		),
+		"formal Main manual salvage fixture enters live Inventory",
+	)
+	panel.refresh_view()
+	assert_true(panel.select_inventory_item("main-ui-salvage"), "formal Main manual salvage fixture selects")
+	assert_true(panel.salvage_selected(), "formal Main manual salvage routes through production service")
+	assert_false(runtime_inventory.has_item("main-ui-salvage"), "formal Main manual salvage removes its target")
+	assert_equal(
+		(main.get_node("%EquipmentEssenceValue") as Label).text,
+		str(main.get("_resource_wallet").get_material("equipment_essence")),
+		"formal Main Equipment Essence display refreshes after salvage",
+	)
 	var inventory_revision_before := int(panel.get("_inventory_render_revision"))
 	var loadout_revision_before := int(panel.get("_loadout_render_revision"))
 	var session_time_before := float(session.get_state()["session_time"])
@@ -582,6 +677,243 @@ func _test_active_battle_equip_only_changes_next_encounter() -> void:
 	_free_node(panel)
 
 
+func _test_rarity_colors_and_manual_salvage_ui() -> void:
+	var fixture := _new_panel_fixture(DisplaySession.new())
+	var panel = fixture["panel"]
+	var inventory = fixture["inventory"]
+	var wallet = fixture["wallet"]
+	var counting_salvage = CountingSalvageService.new(fixture["salvage_service"])
+	panel.set("_salvage_service", counting_salvage)
+	var items := [
+		_quality_item("ui-common-salvage", EquipmentRarityScript.COMMON, 1.0),
+		_quality_item("ui-rare-salvage", EquipmentRarityScript.RARE, 2.0),
+		_quality_item("ui-rare-direct", EquipmentRarityScript.RARE, 2.5),
+		_quality_item("ui-epic-salvage", EquipmentRarityScript.EPIC, 3.0),
+		_quality_item("ui-legendary-salvage", EquipmentRarityScript.LEGENDARY, 4.0),
+		_quality_item("ui-legendary-direct", EquipmentRarityScript.LEGENDARY, 4.5),
+	]
+	assert_true(inventory.add_items(items), "four rarity UI fixtures enter Inventory")
+	assert_true(inventory.add_item(_quality_item("ui-equipped-rare", EquipmentRarityScript.RARE, 5.0)), "Loadout color fixture enters Inventory")
+	assert_true(fixture["manager"].equip("ui-equipped-rare"), "Loadout color fixture equips through EquipmentManager")
+	panel.open_panel()
+	var inventory_list := panel.get_node("%InventoryList") as ItemList
+	for rarity in EquipmentRarityScript.all_values():
+		var quality: Dictionary = _equipment_repository.get_quality(rarity)
+		var expected_color := Color.from_string(String(quality["display_color"]), Color.WHITE)
+		var found := false
+		for item_index in range(inventory_list.item_count):
+			var item = inventory.get_item(String(inventory_list.get_item_metadata(item_index)))
+			if item != null and int(item.rarity) == rarity:
+				found = true
+				assert_contains(
+					inventory_list.get_item_text(item_index),
+					"[%s]" % String(quality["display_name_zh"]),
+					"rarity identity keeps its textual label",
+				)
+				assert_equal(
+					inventory_list.get_item_custom_fg_color(item_index),
+					expected_color,
+					"Inventory name color comes from Repository display_color",
+				)
+				break
+		assert_true(found, "formal rarity appears in Inventory UI")
+	var loadout_list := panel.get_node("%LoadoutList") as ItemList
+	var weapon_index := int(panel.get("_loadout_render_index_by_slot")[EquipmentSlotScript.WEAPON])
+	assert_contains(loadout_list.get_item_text(weapon_index), "[稀有]", "Loadout identity keeps textual rarity")
+	assert_equal(
+		loadout_list.get_item_custom_fg_color(weapon_index),
+		Color.from_string("#4DA3FF", Color.WHITE),
+		"Loadout equipment identity reads Repository rarity color",
+	)
+	assert_true(panel.select_inventory_item("ui-epic-salvage"), "Epic detail selects")
+	assert_contains(panel.get_detail_text(), "#B56CFF", "detail identity embeds data-driven Epic display_color")
+	assert_contains(panel.get_detail_text(), "[史诗]", "detail keeps Epic text identity")
+	assert_false(panel.get_comparison_text().contains("[color"), "rarity color never enters comparison delta text")
+	assert_contains(panel.get_salvage_preview_text(), "装备精华 × 12", "manual preview reads formal Epic yield")
+
+	assert_true(panel.select_inventory_item("ui-common-salvage"), "Common salvage selects")
+	assert_true(panel.salvage_selected(), "Common single salvage needs no confirmation")
+	assert_equal(counting_salvage.one_calls, 1, "single UI calls salvage_one exactly once")
+	assert_equal(counting_salvage.batch_calls, 0, "single UI does not call salvage_batch")
+	assert_false(inventory.has_item("ui-common-salvage"), "single salvage removes only selected Common")
+	assert_equal(wallet.get_material("equipment_essence"), 1, "single Common salvage grants formal yield")
+	assert_true(panel.select_inventory_item("ui-rare-direct"), "Rare single salvage selects")
+	assert_true(panel.salvage_selected(), "Rare single salvage needs no high-quality confirmation")
+	assert_false(panel.has_pending_salvage_confirmation(), "Rare single salvage creates no confirmation")
+	assert_equal(wallet.get_material("equipment_essence"), 4, "single Rare grants formal +3")
+
+	assert_true(panel.select_inventory_item("ui-epic-salvage"), "Epic salvage selects")
+	var inventory_before_cancel: Array = inventory.get_items()
+	var wallet_before_cancel: Dictionary = wallet.to_dictionary()
+	assert_true(panel.salvage_selected(), "Epic salvage opens confirmation instead of rejecting domain request")
+	assert_true(panel.has_pending_salvage_confirmation(), "Epic single salvage requires UI confirmation")
+	assert_contains(panel.get_salvage_confirmation_identity_text(), "#B56CFF", "high-quality confirmation identity keeps data-driven color")
+	assert_contains(panel.get_salvage_confirmation_identity_text(), "[史诗]", "high-quality confirmation keeps textual rarity")
+	panel.cancel_pending_salvage()
+	assert_equal(inventory.get_items(), inventory_before_cancel, "cancelled Epic confirmation preserves Inventory")
+	assert_equal(wallet.to_dictionary(), wallet_before_cancel, "cancelled Epic confirmation preserves Wallet")
+	assert_true(panel.salvage_selected(), "Epic confirmation can be requested again")
+	assert_true(panel.confirm_pending_salvage(), "confirmed Epic routes through salvage_one")
+	assert_equal(wallet.get_material("equipment_essence"), 16, "confirmed Epic grants formal +12")
+	assert_true(panel.select_inventory_item("ui-legendary-direct"), "Legendary single salvage selects")
+	assert_true(panel.salvage_selected(), "Legendary single salvage opens confirmation")
+	assert_true(panel.has_pending_salvage_confirmation(), "Legendary single requires UI confirmation")
+	assert_contains(panel.get_salvage_confirmation_identity_text(), "#FFB347", "Legendary confirmation uses data-driven color")
+	assert_true(panel.confirm_pending_salvage(), "confirmed Legendary routes through salvage_one")
+	assert_equal(wallet.get_material("equipment_essence"), 66, "confirmed Legendary grants formal +50")
+
+	assert_true(
+		panel.set_batch_salvage_selection(["ui-rare-salvage", "ui-legendary-salvage"]),
+		"batch UI accepts stable Inventory instance IDs",
+	)
+	var batch_inventory_before: Array = inventory.get_items()
+	var batch_wallet_before: Dictionary = wallet.to_dictionary()
+	assert_true(panel.salvage_batch_selected(), "Rare plus Legendary batch opens one whole-batch confirmation")
+	assert_true(panel.has_pending_salvage_confirmation(), "Legendary in batch requires confirmation")
+	panel.cancel_pending_salvage()
+	assert_equal(inventory.get_items(), batch_inventory_before, "cancelled batch confirmation preserves ordered Inventory")
+	assert_equal(wallet.to_dictionary(), batch_wallet_before, "cancelled batch confirmation preserves Wallet")
+	assert_true(panel.salvage_batch_selected(), "batch confirmation can be requested again")
+	assert_true(panel.confirm_pending_salvage(), "confirmed batch routes through salvage_batch")
+	assert_equal(counting_salvage.batch_calls, 1, "batch UI calls salvage_batch exactly once")
+	assert_equal(wallet.get_material("equipment_essence"), 119, "Rare + Legendary batch grants exact +3 +50")
+	assert_true(inventory.is_empty(), "confirmed manual salvage leaves no unrelated fixture behind")
+	assert_contains(panel.get_operation_hint(), "分解成功：2 件", "manual batch success has Chinese count feedback")
+	_free_node(panel)
+
+	var rejection_fixture := _new_panel_fixture(DisplaySession.new())
+	var rejection_panel = rejection_fixture["panel"]
+	assert_true(rejection_fixture["inventory"].add_item(_quality_item("ui-rejection", EquipmentRarityScript.COMMON, 1.0)), "rejection UI fixture enters Inventory")
+	rejection_panel.set(
+		"_salvage_service",
+		FixedSalvageService.new(
+			EquipmentSalvageResultScript.new(
+				EquipmentSalvageResultScript.STATUS_GAMEPLAY_REJECTION,
+				"not_owned",
+			)
+		),
+	)
+	rejection_panel.open_panel()
+	assert_true(rejection_panel.select_inventory_item("ui-rejection"), "rejection UI fixture selects")
+	assert_false(rejection_panel.salvage_selected(), "salvage gameplay rejection is not reported as success")
+	assert_contains(rejection_panel.get_operation_hint(), "不属于当前背包", "gameplay rejection receives Chinese feedback")
+	assert_true(rejection_fixture["inventory"].has_item("ui-rejection"), "gameplay rejection preserves item")
+	rejection_panel.set(
+		"_salvage_service",
+		FixedSalvageService.new(
+			EquipmentSalvageResultScript.new(
+				EquipmentSalvageResultScript.STATUS_TECHNICAL_FAILURE,
+				"final_state_mismatch",
+				"transaction",
+				"Injected diagnostic",
+			)
+		),
+	)
+	assert_false(rejection_panel.salvage_selected(), "salvage technical failure is not reported as success")
+	assert_contains(rejection_panel.get_last_error(), "技术故障", "technical failure receives player-facing Chinese context")
+	assert_contains(rejection_panel.get_last_error(), "Injected diagnostic", "technical feedback retains diagnostic detail")
+	_free_node(rejection_panel)
+
+
+func _test_slot_enhancement_and_auto_salvage_ui() -> void:
+	var session = DisplaySession.new()
+	var fixture := _new_panel_fixture(session)
+	var panel = fixture["panel"]
+	var character = fixture["character"]
+	var wallet = fixture["wallet"]
+	var state = fixture["slot_enhancement_state"]
+	var service = fixture["slot_enhancement_service"]
+	character.global_layer = 10
+	assert_true(
+		wallet.apply_delta(
+			{"gold": 1000000, "materials": {"equipment_essence": 100000}}
+		),
+		"enhancement UI fixture funds formal Wallet",
+	)
+	panel.open_panel()
+	assert_equal((panel.get_node("%LoadoutList") as ItemList).item_count, 8, "all eight enhancement slot entries render")
+	for item_index in range(8):
+		assert_contains(
+			(panel.get_node("%LoadoutList") as ItemList).get_item_text(item_index),
+			"+0",
+			"every formal slot row displays its current enhancement level",
+		)
+	assert_true(panel.select_loadout_slot(EquipmentSlotScript.WEAPON), "empty weapon slot selects as enhancement target")
+	var evaluation: Dictionary = service.evaluate(EquipmentSlotScript.WEAPON).to_dictionary()
+	assert_contains(panel.get_enhancement_text(), "当前 +0", "empty slot shows formal current level")
+	assert_contains(panel.get_enhancement_text(), "×%.3f" % float(evaluation["current_multiplier"]), "UI multiplier matches Evaluation")
+	assert_contains(panel.get_enhancement_text(), "金币 %d" % int(evaluation["gold_cost"]), "UI Gold cost matches Evaluation")
+	assert_contains(panel.get_enhancement_text(), "装备精华 %d" % int(evaluation["equipment_essence_cost"]), "UI Essence cost matches Evaluation")
+	var wallet_before: Dictionary = wallet.to_dictionary()
+	assert_true(panel.enhance_selected_slot(), "empty slot enhancement calls formal service")
+	assert_equal(state.get_level(EquipmentSlotScript.WEAPON), 1, "formal SlotEnhancementState advances")
+	assert_equal(wallet.get_gold(), int(wallet_before["gold"]) - int(evaluation["gold_cost"]), "formal service spends exact Gold")
+	assert_equal(wallet.get_material("equipment_essence"), int(wallet_before["materials"]["equipment_essence"]) - int(evaluation["equipment_essence_cost"]), "formal service spends exact Essence")
+
+	session.state["phase"] = "battle"
+	assert_true(panel.select_loadout_slot(EquipmentSlotScript.HELMET), "second empty slot selects during active battle")
+	assert_true(panel.enhance_selected_slot(), "active battle allows long-lived slot enhancement")
+	assert_contains(panel.get_operation_hint(), "下一场战斗", "active-battle enhancement clearly defers combat effect")
+
+	var historical = _quality_item("ui-historical-common", EquipmentRarityScript.COMMON, 1.0)
+	assert_true(fixture["inventory"].add_item(historical), "historical Common enters before toggle")
+	character.global_layer = 1
+	panel.refresh_view()
+	assert_true((panel.get_node("%SafeCommonAutoSalvageToggle") as CheckButton).disabled, "locked auto salvage toggle cannot open")
+	assert_contains((panel.get_node("%AutoSalvageUnlockLabel") as Label).text, "炼体境", "locked UI requirement comes from formal resolver data")
+	assert_false(panel.request_safe_common_enabled(true), "locked setting request is gameplay rejection")
+	assert_false(fixture["auto_salvage_settings"].is_safe_common_enabled(), "locked setting leaves Settings unchanged")
+	character.global_layer = 10
+	panel.refresh_view()
+	assert_true(panel.request_safe_common_enabled(true), "炼体一层 enables setting through formal gateway")
+	assert_true(fixture["auto_salvage_settings"].is_safe_common_enabled(), "gateway updates formal Settings")
+	assert_true(fixture["inventory"].has_item("ui-historical-common"), "enabling toggle never scans historical Inventory")
+	assert_contains((panel.get_node("%AutoSalvageRuleLabel") as Label).text, "本次新掉落", "UI explains narrow newly-collected rule")
+	var feedback_source = AutoFeedbackSource.new()
+	panel.set("_auto_salvage_feedback_source", feedback_source)
+	feedback_source.feedback = {
+		"entries": [
+			{"decision": "salvaged", "item_retained": false},
+			{"decision": "salvaged", "item_retained": false},
+		],
+		"total_essence": 2,
+	}
+	panel.refresh_view()
+	assert_contains(panel.get_auto_salvage_feedback_text(), "自动分解 2 件", "latest auto salvage success count is visible")
+	assert_contains(panel.get_auto_salvage_feedback_text(), "装备精华 × 2", "latest auto salvage Essence is visible")
+	feedback_source.feedback = {
+		"entries": [
+			{"decision": "salvage_failed", "item_retained": true},
+		],
+		"total_essence": 0,
+		"technical_failure": true,
+	}
+	panel.refresh_view()
+	assert_contains(panel.get_auto_salvage_feedback_text(), "装备已保留", "auto salvage convenience failure is shown as retained item")
+	assert_false(panel.get_auto_salvage_feedback_text().contains("掉落失败"), "auto salvage failure is not mislabeled as Loot failure")
+
+	var cap_snapshot: Dictionary = state.levels_snapshot()
+	cap_snapshot["weapon"] = 50
+	assert_true(state._restore_levels(cap_snapshot), "cap UI fixture uses controlled formal state restore")
+	assert_true(panel.select_loadout_slot(EquipmentSlotScript.WEAPON), "capped slot reselects")
+	assert_contains(panel.get_enhancement_text(), "上限", "cap UI is explicit")
+	assert_true((panel.get_node("%EnhanceButton") as Button).disabled, "cap disables enhance action")
+	_free_node(panel)
+
+	var blockers_fixture := _new_panel_fixture(DisplaySession.new())
+	var blockers_panel = blockers_fixture["panel"]
+	blockers_panel.open_panel()
+	assert_true(blockers_panel.select_loadout_slot(EquipmentSlotScript.RING), "locked empty slot selects")
+	assert_contains(blockers_panel.get_enhancement_text(), "未解锁", "slot enhancement locked state is explicit")
+	assert_true((blockers_panel.get_node("%EnhanceButton") as Button).disabled, "locked enhancement action is disabled")
+	blockers_fixture["character"].global_layer = 10
+	blockers_panel.refresh_view()
+	assert_contains(blockers_panel.get_enhancement_text(), "金币 100（现有 0，不足）", "insufficient Gold state follows Evaluation")
+	assert_contains(blockers_panel.get_enhancement_text(), "装备精华 2（现有 0，不足）", "insufficient Essence state follows Evaluation")
+	assert_true((blockers_panel.get_node("%EnhanceButton") as Button).disabled, "insufficient resources disable enhancement")
+	_free_node(blockers_panel)
+
+
 func _new_panel_fixture(
 	session,
 	character = null,
@@ -618,6 +950,39 @@ func _new_panel_fixture(
 			"equipment_repository": _equipment_repository,
 		}
 	)
+	var wallet = ResourceWalletScript.new(_configs["resources"])
+	var feature_resolver = FeatureUnlockResolverScript.new(_configs["progression"])
+	var salvage_service = EquipmentSalvageServiceScript.new(
+		{
+			"inventory": inventory,
+			"loadout": loadout,
+			"wallet": wallet,
+			"equipment_repository": _equipment_repository,
+		}
+	)
+	var enhancement_service = SlotEnhancementServiceScript.new(
+		{
+			"equipment_repository": _equipment_repository,
+			"feature_unlock_resolver": feature_resolver,
+			"character_state": character,
+			"slot_enhancement_state": slot_enhancement_state,
+			"wallet": wallet,
+		}
+	)
+	var auto_settings = AutoSalvageSettingsScript.new()
+	var auto_policy = SafeCommonAutoSalvagePolicyScript.new(_equipment_repository)
+	var auto_service = AutoSalvageServiceScript.new(
+		{
+			"settings": auto_settings,
+			"feature_unlock_resolver": feature_resolver,
+			"character_state": character,
+			"inventory": inventory,
+			"loadout": loadout,
+			"equipment_repository": _equipment_repository,
+			"policy": auto_policy,
+			"salvage_service": salvage_service,
+		}
+	)
 	var comparison_service = EquipmentComparisonServiceScript.new(
 		{
 			"character_state": character,
@@ -643,6 +1008,14 @@ func _new_panel_fixture(
 				"affix_repository": _affix_repository,
 				"comparison_service": comparison_service,
 				"session_controller": session,
+				"salvage_service": salvage_service,
+				"slot_enhancement_service": enhancement_service,
+				"slot_enhancement_state": slot_enhancement_state,
+				"resource_wallet": wallet,
+				"auto_salvage_settings": auto_settings,
+				"auto_salvage_service": auto_service,
+				"feature_unlock_resolver": feature_resolver,
+				"character_state": character,
 			}
 		),
 		"equipment panel fixture configures before Ready"
@@ -656,6 +1029,11 @@ func _new_panel_fixture(
 		"manager": manager,
 		"comparison_service": comparison_service,
 		"slot_enhancement_state": slot_enhancement_state,
+		"slot_enhancement_service": enhancement_service,
+		"salvage_service": salvage_service,
+		"wallet": wallet,
+		"character": character,
+		"auto_salvage_settings": auto_settings,
 	}
 
 
@@ -729,6 +1107,17 @@ func _rare_item(instance_id: String, affix_id: String):
 		EquipmentRarityScript.RARE,
 		{},
 		affixes
+	)
+
+
+func _quality_item(instance_id: String, rarity: int, value: float):
+	return EquipmentInstanceScript.new(
+		instance_id,
+		"weapon",
+		1,
+		rarity,
+		{"hp": value, "atk": value, "def": value},
+		[],
 	)
 
 

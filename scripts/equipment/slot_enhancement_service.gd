@@ -67,6 +67,22 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_enhancement_math = SlotEnhancementMathScript.new(enhancement_config)
 
 
+func uses_runtime_dependencies(
+	equipment_repository,
+	feature_unlock_resolver,
+	character_state,
+	slot_enhancement_state,
+	wallet
+) -> bool:
+	return (
+		_equipment_repository == equipment_repository
+		and _feature_unlock_resolver == feature_unlock_resolver
+		and _character_state == character_state
+		and _enhancement_state == slot_enhancement_state
+		and _wallet == wallet
+	)
+
+
 func evaluate(slot: int) -> SlotEnhancementEvaluationScript:
 	var data := _empty_evaluation_data(slot)
 	var blockers: Array[String] = data["blockers"]

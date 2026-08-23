@@ -460,6 +460,7 @@ func _new_main_fixture(fake: FakeRuntimeSession, root_seeds: Array) -> Dictionar
 	)
 	_add_main(main)
 	assert_true(main.is_runtime_ready(), "M3-06 Main fixture initializes")
+	assert_equal(main.get_initialization_error(), "", "M3-06 Main fixture reports no initialization error")
 	return {
 		"main": main,
 		"inventory": inventory,

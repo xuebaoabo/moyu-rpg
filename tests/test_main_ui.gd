@@ -279,6 +279,10 @@ func _test_project_main_scene_and_scene_structure() -> void:
 		"M4-06 scene has Gold",
 	)
 	assert_true(
+		main.find_child("EquipmentEssenceValue", true, false) is Label,
+		"M6-06 scene has Equipment Essence",
+	)
+	assert_true(
 		main.find_child("LastRewardValue", true, false) is Label,
 		"M4-06 scene has Last Reward",
 	)
@@ -332,6 +336,19 @@ func _test_real_main_controller_initialization_smoke() -> void:
 	assert_equal(_label(main, "ProfessionValue").text, "战士 · Lv.1", "profession name and level come from config/state")
 	assert_equal(_label(main, "ProfessionExpValue").text, "0 / 80", "initial Profession EXP uses formal requirement")
 	assert_equal(_label(main, "GoldValue").text, "0", "initial Gold reads the formal wallet")
+	assert_equal(_label(main, "EquipmentEssenceLabel").text, "装备精华", "Equipment Essence display name comes from resources data")
+	assert_equal(_label(main, "EquipmentEssenceValue").text, "0", "initial Equipment Essence reads the formal wallet")
+	assert_true(main.get("_slot_enhancement_service") != null, "production Main owns formal SlotEnhancementService")
+	assert_true(
+		main.get("_slot_enhancement_service").uses_runtime_dependencies(
+			main.get("_equipment_repository"),
+			main.get("_feature_unlock_resolver"),
+			main.get("_character_state"),
+			main.get("_slot_enhancement_state"),
+			main.get("_resource_wallet"),
+		),
+		"production enhancement UI gateway shares one Repository, resolver, Character, State, and Wallet",
+	)
 	assert_equal(_label(main, "LastRewardValue").text, "--", "no settlement has no Last Reward")
 	assert_equal(_label(main, "GrowthFeedbackValue").text, "--", "no settlement has no growth feedback")
 	assert_equal(_label(main, "RealmValue").text, "凡体境 · 第 1 层", "realm display comes from config")

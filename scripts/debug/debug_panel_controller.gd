@@ -19,6 +19,7 @@ const DebugProgressionServiceScript = preload(
 const EquipmentRarityScript = preload(
 	"res://scripts/equipment/equipment_rarity.gd"
 )
+const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 const StatCalculatorScript = preload("res://scripts/character/stat_calculator.gd")
 
 const DEFAULT_DEBUG_SESSION_SEED := 12345
@@ -57,6 +58,21 @@ const DEFAULT_DEBUG_SESSION_SEED := 12345
 @onready var _equipment_seed_edit: LineEdit = %EquipmentSeedEdit
 @onready var _generate_equipment_button: Button = %GenerateEquipmentButton
 @onready var _equipment_result_text: RichTextLabel = %EquipmentGenerationResult
+@onready var _m6_essence_spin: SpinBox = %M6EssenceSpin
+@onready var _set_m6_essence_button: Button = %SetM6EssenceButton
+@onready var _m6_slot_option: OptionButton = %M6SlotOption
+@onready var _m6_level_spin: SpinBox = %M6LevelSpin
+@onready var _set_m6_level_button: Button = %SetM6LevelButton
+@onready var _m6_level_9_button: Button = %M6Level9Button
+@onready var _m6_level_10_button: Button = %M6Level10Button
+@onready var _m6_level_49_button: Button = %M6Level49Button
+@onready var _m6_level_50_button: Button = %M6Level50Button
+@onready var _m6_lock_feature_button: Button = %M6LockFeatureButton
+@onready var _m6_unlock_feature_button: Button = %M6UnlockFeatureButton
+@onready var _m6_safe_common_button: Button = %M6SafeCommonButton
+@onready var _m6_keep_common_button: Button = %M6KeepCommonButton
+@onready var _m6_auto_salvage_toggle: CheckButton = %M6AutoSalvageToggle
+@onready var _m6_state_text: RichTextLabel = %M6StateText
 @onready var _status_label: Label = %DebugStatusLabel
 
 var _dependency_overrides: Dictionary = {}
@@ -76,6 +92,12 @@ var _equipment_generator
 var _equipment_inventory
 var _equipment_loadout
 var _resource_wallet
+var _equipment_manager
+var _slot_enhancement_state
+var _slot_enhancement_service
+var _feature_unlock_resolver
+var _auto_salvage_settings
+var _auto_salvage_service
 
 var _core_stats_config: Dictionary = {}
 var _progression_config: Dictionary = {}
@@ -93,6 +115,8 @@ var _last_batch_result: Dictionary = {}
 var _final_stats: Dictionary = {}
 var _last_generated_equipment_snapshot: Dictionary = {}
 var _debug_equipment_ready: bool = false
+var _debug_m6_ready: bool = false
+var _m6_toggle_refreshing: bool = false
 var _material_target_spins: Dictionary = {}
 var _maximum_character_level: int = 1
 
@@ -117,6 +141,7 @@ func _ready() -> void:
 		return
 	_configure_controls()
 	_set_equipment_controls_disabled(not _debug_equipment_ready)
+	_set_m6_controls_disabled(not _debug_m6_ready)
 	_initialize_debug_state_from_live()
 
 
@@ -130,6 +155,10 @@ func is_runtime_ready() -> bool:
 
 func is_debug_equipment_available() -> bool:
 	return _debug_enabled and _runtime_ready and _debug_equipment_ready
+
+
+func is_debug_m6_available() -> bool:
+	return _debug_enabled and _runtime_ready and _debug_m6_ready
 
 
 func rebuild_debug_character(request: Dictionary) -> bool:
@@ -248,6 +277,103 @@ func get_last_generated_equipment_snapshot() -> Dictionary:
 	return _last_generated_equipment_snapshot.duplicate(true)
 
 
+func get_debug_m6_snapshot() -> Dictionary:
+	if not is_debug_m6_available():
+		return {}
+	var value: Variant = _debug_equipment_service.call("m6_snapshot")
+	if typeof(value) != TYPE_DICTIONARY:
+		return {}
+	return (value as Dictionary).duplicate(true)
+
+
+func set_debug_equipment_essence(target_amount: int) -> bool:
+	if not is_debug_m6_available():
+		return false
+	if not bool(_debug_equipment_service.call("set_equipment_essence", target_amount)):
+		_set_m6_error("装备精华设置失败")
+		return false
+	_refresh_m6_state()
+	live_progression_changed.emit()
+	_status_label.text = "live Equipment Essence 已通过正式 ResourceWallet 更新"
+	return true
+
+
+func set_debug_slot_level(slot: int, level: int) -> bool:
+	if not is_debug_m6_available():
+		return false
+	if not bool(_debug_equipment_service.call("set_slot_level", slot, level)):
+		_set_m6_error("槽位强化设置失败")
+		return false
+	_refresh_m6_state()
+	live_progression_changed.emit()
+	_status_label.text = "%s live 强化已设为 +%d" % [
+		_slot_debug_name(slot), level
+	]
+	return true
+
+
+func set_debug_feature_unlocked(unlocked: bool) -> bool:
+	if not is_debug_m6_available():
+		return false
+	var requirement: Dictionary = _feature_unlock_resolver.call(
+		"get_requirement", "slot_enhancement"
+	)
+	if requirement.is_empty():
+		_set_m6_error("正式 Feature Unlock 条件不可用")
+		return false
+	var target_layer := int(requirement["minimum_global_layer"])
+	if not unlocked:
+		target_layer = maxi(1, target_layer - 1)
+	var live_snapshot: Dictionary = _live_character_state.to_dictionary()
+	var succeeded := apply_live_m5_state(
+		{
+			"level": int(live_snapshot.get("level", 1)),
+			"global_layer": target_layer,
+			"current_exp": int(live_snapshot.get("current_exp", 0)),
+			"cultivation": int(live_snapshot.get("cultivation", 0)),
+		},
+		get_live_material_targets(),
+	)
+	if succeeded:
+		_refresh_m6_state()
+	return succeeded
+
+
+func create_debug_common_fixture(should_be_safe: bool) -> bool:
+	if not is_debug_m6_available():
+		return false
+	var item = _debug_equipment_service.call(
+		"create_safe_common_fixture" if should_be_safe else "create_keep_common_fixture"
+	)
+	if item == null:
+		_set_m6_error("Common policy fixture 构造失败")
+		return false
+	_last_generated_equipment_snapshot = item.to_dictionary().duplicate(true)
+	_refresh_equipment_generation_result(item)
+	_refresh_m6_state()
+	live_progression_changed.emit()
+	_status_label.text = (
+		"已构造可安全自动分解的 Common fixture"
+		if should_be_safe
+		else "已构造必须保留的 Common fixture"
+	)
+	return true
+
+
+func request_debug_auto_salvage(enabled: bool) -> bool:
+	if not is_debug_m6_available():
+		return false
+	if not bool(
+		_debug_equipment_service.call("request_safe_common_enabled", enabled)
+	):
+		_set_m6_error("Safe Common Auto Salvage 设置失败")
+		_refresh_m6_state()
+		return false
+	_refresh_m6_state()
+	_status_label.text = "正式 Safe Common Auto Salvage 设置已更新"
+	return true
+
+
 func apply_live_m5_state(
 	request: Dictionary,
 	material_targets: Dictionary
@@ -320,7 +446,13 @@ func _initialize_dependencies() -> bool:
 	_equipment_generator = _dependency_overrides.get("equipment_generator")
 	_equipment_inventory = _dependency_overrides.get("equipment_inventory")
 	_equipment_loadout = _dependency_overrides.get("equipment_loadout")
+	_equipment_manager = _dependency_overrides.get("equipment_manager")
 	_resource_wallet = _dependency_overrides.get("resource_wallet")
+	_slot_enhancement_state = _dependency_overrides.get("slot_enhancement_state")
+	_slot_enhancement_service = _dependency_overrides.get("slot_enhancement_service")
+	_feature_unlock_resolver = _dependency_overrides.get("feature_unlock_resolver")
+	_auto_salvage_settings = _dependency_overrides.get("auto_salvage_settings")
+	_auto_salvage_service = _dependency_overrides.get("auto_salvage_service")
 	_debug_progression_service = _dependency_overrides.get(
 		"debug_progression_service"
 	)
@@ -343,6 +475,14 @@ func _initialize_dependencies() -> bool:
 				"equipment_generator": _equipment_generator,
 				"equipment_inventory": _equipment_inventory,
 				"equipment_loadout": _equipment_loadout,
+				"equipment_manager": _equipment_manager,
+				"resource_wallet": _resource_wallet,
+				"slot_enhancement_state": _slot_enhancement_state,
+				"slot_enhancement_service": _slot_enhancement_service,
+				"feature_unlock_resolver": _feature_unlock_resolver,
+				"character_state": _live_character_state,
+				"auto_salvage_settings": _auto_salvage_settings,
+				"auto_salvage_service": _auto_salvage_service,
 			}
 		)
 	_debug_equipment_ready = (
@@ -354,6 +494,17 @@ func _initialize_dependencies() -> bool:
 		and _object_has_method(_equipment_repository, "get_template")
 		and _object_has_method(_equipment_repository, "get_quality")
 		and not _item_level_bounds().is_empty()
+	)
+	_debug_m6_ready = (
+		_debug_equipment_ready
+		and _object_has_method(_debug_equipment_service, "is_m6_valid")
+		and _object_has_method(_debug_equipment_service, "m6_snapshot")
+		and _object_has_method(_debug_equipment_service, "set_equipment_essence")
+		and _object_has_method(_debug_equipment_service, "set_slot_level")
+		and _object_has_method(_debug_equipment_service, "create_safe_common_fixture")
+		and _object_has_method(_debug_equipment_service, "create_keep_common_fixture")
+		and _object_has_method(_debug_equipment_service, "request_safe_common_enabled")
+		and bool(_debug_equipment_service.call("is_m6_valid"))
 	)
 	return (
 		_object_has_method(_live_character_state, "to_dictionary")
@@ -398,6 +549,17 @@ func _connect_controls() -> void:
 	_set_level_maximum_button.pressed.connect(_on_set_level_maximum_pressed)
 	_apply_live_m5_button.pressed.connect(_on_apply_live_m5_pressed)
 	_global_layer_spin.value_changed.connect(_on_global_layer_changed)
+	_set_m6_essence_button.pressed.connect(_on_set_m6_essence_pressed)
+	_set_m6_level_button.pressed.connect(_on_set_m6_level_pressed)
+	_m6_level_9_button.pressed.connect(func() -> void: _set_selected_m6_level(9))
+	_m6_level_10_button.pressed.connect(func() -> void: _set_selected_m6_level(10))
+	_m6_level_49_button.pressed.connect(func() -> void: _set_selected_m6_level(49))
+	_m6_level_50_button.pressed.connect(func() -> void: _set_selected_m6_level(50))
+	_m6_lock_feature_button.pressed.connect(func() -> void: set_debug_feature_unlocked(false))
+	_m6_unlock_feature_button.pressed.connect(func() -> void: set_debug_feature_unlocked(true))
+	_m6_safe_common_button.pressed.connect(func() -> void: create_debug_common_fixture(true))
+	_m6_keep_common_button.pressed.connect(func() -> void: create_debug_common_fixture(false))
+	_m6_auto_salvage_toggle.toggled.connect(_on_m6_auto_salvage_toggled)
 
 
 func _configure_controls() -> void:
@@ -451,6 +613,22 @@ func _configure_controls() -> void:
 	_seed_edit.text = str(_debug_session_seed)
 	_configure_m5_material_controls()
 	_configure_equipment_controls()
+	_configure_m6_controls()
+
+
+func _configure_m6_controls() -> void:
+	_m6_essence_spin.min_value = 0.0
+	_m6_essence_spin.max_value = 1000000000.0
+	_m6_essence_spin.step = 1.0
+	_m6_level_spin.min_value = 0.0
+	_m6_level_spin.max_value = 50.0
+	_m6_level_spin.step = 1.0
+	_m6_slot_option.clear()
+	for slot in EquipmentSlotScript.all_values():
+		var item_index := _m6_slot_option.item_count
+		_m6_slot_option.add_item(_slot_debug_name(slot))
+		_m6_slot_option.set_item_metadata(item_index, slot)
+	_m6_state_text.text = "M6 live fixtures 不可用" if not _debug_m6_ready else ""
 
 
 func _configure_equipment_controls() -> void:
@@ -569,6 +747,7 @@ func _initialize_debug_state_from_live() -> void:
 		}
 	)
 	_sync_live_m5_controls()
+	_refresh_m6_state()
 
 
 func _request_from_controls(
@@ -743,6 +922,77 @@ func _on_apply_live_m5_pressed() -> void:
 	)
 
 
+func _on_set_m6_essence_pressed() -> void:
+	set_debug_equipment_essence(int(_m6_essence_spin.value))
+
+
+func _on_set_m6_level_pressed() -> void:
+	_set_selected_m6_level(int(_m6_level_spin.value))
+
+
+func _set_selected_m6_level(level: int) -> void:
+	if _m6_slot_option.selected < 0:
+		return
+	set_debug_slot_level(
+		int(_m6_slot_option.get_item_metadata(_m6_slot_option.selected)), level
+	)
+
+
+func _on_m6_auto_salvage_toggled(enabled: bool) -> void:
+	if _m6_toggle_refreshing:
+		return
+	request_debug_auto_salvage(enabled)
+
+
+func _refresh_m6_state() -> void:
+	if not is_node_ready() or not _debug_m6_ready:
+		return
+	var snapshot := get_debug_m6_snapshot()
+	if snapshot.is_empty():
+		_m6_state_text.text = "M6 live state unavailable"
+		return
+	_m6_essence_spin.value = int(snapshot.get("equipment_essence", 0))
+	var slot_levels: Dictionary = snapshot.get("slot_levels", {})
+	var lines: Array[String] = [
+		"Equipment Essence：%d" % int(snapshot.get("equipment_essence", 0)),
+		"global_layer：%d" % int(snapshot.get("global_layer", 0)),
+	]
+	for slot in EquipmentSlotScript.all_values():
+		var slot_id := EquipmentSlotScript.to_id(slot)
+		lines.append("%s：+%d" % [
+			_slot_debug_name(slot), int(slot_levels.get(slot_id, -1))
+		])
+	_m6_state_text.text = "\n".join(lines)
+	_m6_toggle_refreshing = true
+	_m6_auto_salvage_toggle.set_pressed_no_signal(
+		bool(snapshot.get("safe_common_enabled", false))
+	)
+	_m6_toggle_refreshing = false
+	if _m6_slot_option.selected >= 0:
+		var selected_slot := int(
+			_m6_slot_option.get_item_metadata(_m6_slot_option.selected)
+		)
+		_m6_level_spin.value = int(
+			slot_levels.get(EquipmentSlotScript.to_id(selected_slot), 0)
+		)
+
+
+func _set_m6_error(prefix: String) -> void:
+	var diagnostic := String(_debug_equipment_service.call("get_last_error"))
+	_status_label.text = "%s：%s" % [
+		prefix, diagnostic if not diagnostic.is_empty() else "unknown"
+	]
+
+
+func _slot_debug_name(slot: int) -> String:
+	if not _object_has_method(_equipment_repository, "get_template_for_slot"):
+		return EquipmentSlotScript.to_id(slot)
+	var template = _equipment_repository.call("get_template_for_slot", slot)
+	if template != null and not String(template.name).is_empty():
+		return String(template.name)
+	return EquipmentSlotScript.to_id(slot)
+
+
 func _on_global_layer_changed(value: float) -> void:
 	if _runtime_ready:
 		_refresh_derived_realm(int(value))
@@ -779,6 +1029,7 @@ func _set_controls_disabled(disabled: bool) -> void:
 		var material_spin: SpinBox = _material_target_spins[resource_id]
 		material_spin.editable = not disabled
 	_set_equipment_controls_disabled(disabled or not _debug_equipment_ready)
+	_set_m6_controls_disabled(disabled or not _debug_m6_ready)
 
 
 func _set_equipment_controls_disabled(disabled: bool) -> void:
@@ -787,6 +1038,26 @@ func _set_equipment_controls_disabled(disabled: bool) -> void:
 	_equipment_rarity_option.disabled = disabled
 	_equipment_seed_edit.editable = not disabled
 	_generate_equipment_button.disabled = disabled
+
+
+func _set_m6_controls_disabled(disabled: bool) -> void:
+	_m6_essence_spin.editable = not disabled
+	_m6_slot_option.disabled = disabled
+	_m6_level_spin.editable = not disabled
+	for button in [
+		_set_m6_essence_button,
+		_set_m6_level_button,
+		_m6_level_9_button,
+		_m6_level_10_button,
+		_m6_level_49_button,
+		_m6_level_50_button,
+		_m6_lock_feature_button,
+		_m6_unlock_feature_button,
+		_m6_safe_common_button,
+		_m6_keep_common_button,
+	]:
+		button.disabled = disabled
+	_m6_auto_salvage_toggle.disabled = disabled
 
 
 func _item_level_bounds() -> Dictionary:
