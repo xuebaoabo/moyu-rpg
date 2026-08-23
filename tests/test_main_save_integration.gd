@@ -38,6 +38,7 @@ func run() -> void:
 	_test_no_save_new_game_and_normal_exit()
 	_test_valid_startup_restore_and_round_trip()
 	_test_backup_recovery_and_unusable_save_safety()
+	_test_boss_fallback_progression_restores_safe_challenge_runtime()
 	_test_active_battle_save_restarts_as_safe_idle()
 	_test_operation_autosaves_noops_coalescing_and_retry()
 	_test_victory_save_waits_for_complete_loot_pipeline()
@@ -94,6 +95,10 @@ func _test_valid_startup_restore_and_round_trip() -> void:
 		"Character, progression, Wallet, Equipment, enhancement and settings all restore",
 	)
 	_assert_safe_startup_session(main, "valid Save")
+	assert_false(
+		bool(main.get("_session_controller").get_state()["progression_blocked_by_boss"]),
+		"current next-uncleared Boss is not misread as fallback",
+	)
 
 	assert_true(main.call("_save_runtime_now", "round_trip"), "restored Main can save again")
 	var first_round_trip := _load_paths(paths)
@@ -167,6 +172,68 @@ func _test_backup_recovery_and_unusable_save_safety() -> void:
 	_free_main(unsupported_main, true)
 	assert_equal(_read_text(unsupported_paths["save_path"]), unsupported_before, "unsupported Save is not silently replaced")
 	_cleanup(unsupported_paths)
+
+
+func _test_boss_fallback_progression_restores_safe_challenge_runtime() -> void:
+	var paths := _new_paths("boss_fallback_restore")
+	var source := SaveRuntimeFactoryScript.new().create(false, paths)
+	assert_equal(source.get("error", "missing"), "", "Boss fallback fixture initializes")
+	if not String(source.get("error", "")).is_empty():
+		_cleanup(paths)
+		return
+	var source_state = source["runtime"]["session_state"]
+	source_state.current_stage_number = 8
+	source_state.highest_cleared_stage = 9
+	source_state.highest_stable_normal_stage = 8
+	source_state.progression_blocked_by_boss = true
+	source_state.boss_failure_stage = 10
+	source_state.consecutive_boss_failures = 3
+	source_state.phase = "battle"
+	source_state.is_paused = false
+	source_state.session_time = 321.0
+	source_state.battle_serial = 7
+	source_state.last_battle_seed = 12345
+	source_state.pending_challenge_stage = 0
+	source_state.last_combat_result = {"outcome": "defeat"}
+	source_state.append_event("boss_fallback_applied", {"stage_number": 8})
+	assert_true(
+		source["service"].save_runtime(source["runtime"], 3500).get("success", false),
+		"real Boss fallback progression saves through Save v1",
+	)
+
+	_clock_unix = 3600
+	var restarted = _new_production_main(paths)
+	assert_true(restarted.is_runtime_ready(), "Boss fallback Save restarts in production Main")
+	var controller = restarted.get("_session_controller")
+	var state: Dictionary = controller.get_state()
+	assert_equal(String(state["phase"]), "idle", "Boss fallback Load starts idle")
+	assert_true(bool(state["is_paused"]), "Boss fallback Load starts paused")
+	assert_equal(int(state["current_stage_number"]), 8, "Load remains on the stable normal Stage")
+	assert_equal(int(state["highest_cleared_stage"]), 9, "Load preserves highest cleared progression")
+	assert_equal(int(state["highest_stable_normal_stage"]), 8, "Load preserves stable normal progression")
+	assert_true(bool(state["progression_blocked_by_boss"]), "Load derives the Boss fallback runtime flag")
+	assert_equal(int(state["consecutive_boss_failures"]), 0, "Load does not restore Boss failure count")
+	assert_equal(int(state["boss_failure_stage"]), 0, "Load does not restore Boss failure Stage")
+	assert_equal(int(state["pending_challenge_stage"]), 0, "Load does not restore pending challenge")
+	assert_false(controller.has_active_battle(), "Boss fallback Load has no active CombatEngine")
+	assert_equal(controller.get_current_combat_state(), {}, "Boss fallback Load has no CombatState")
+	assert_equal(float(state["session_time"]), 0.0, "Boss fallback Load resets Session timer")
+	assert_equal(int(state["battle_serial"]), 0, "Boss fallback Load resets battle serial")
+	assert_equal(int(state["last_battle_seed"]), 0, "Boss fallback Load resets Session RNG fact")
+	assert_equal(int(state["session_event_sequence"]), 0, "Boss fallback Load restores no old Session events")
+	assert_equal(state["last_combat_result"], {}, "Boss fallback Load restores no old result")
+
+	assert_true(controller.continue_challenge(), "derived Boss fallback allows continue challenge")
+	var challenged_state: Dictionary = controller.get_state()
+	var challenge_target := int(challenged_state["pending_challenge_stage"])
+	assert_equal(challenge_target, 10, "challenge target is highest_cleared_stage + 1")
+	assert_equal(
+		String(restarted.get("_stage_repository").get_stage(challenge_target)["enemy_type_id"]),
+		"boss",
+		"continue challenge target is the formal next Boss",
+	)
+	_free_main(restarted, false)
+	_cleanup(paths)
 
 
 func _test_active_battle_save_restarts_as_safe_idle() -> void:

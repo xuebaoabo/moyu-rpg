@@ -195,7 +195,13 @@ func progression_snapshot() -> Dictionary:
 
 
 func restore_progression_snapshot(snapshot: Dictionary) -> bool:
-	return _state.restore_progression_snapshot(snapshot)
+	if not _state.restore_progression_snapshot(snapshot):
+		return false
+	_state.consecutive_boss_failures = 0
+	_state.boss_failure_stage = 0
+	_state.pending_challenge_stage = 0
+	_state.progression_blocked_by_boss = _is_restored_boss_fallback_progression()
+	return true
 
 
 func get_session_events() -> Array[Dictionary]:
@@ -1260,6 +1266,33 @@ func _get_final_stage_number() -> int:
 		if stage_number > final_stage_number:
 			final_stage_number = stage_number
 	return final_stage_number
+
+
+func _is_restored_boss_fallback_progression() -> bool:
+	if _state.progression_complete:
+		return false
+	var current_stage_number := int(_state.current_stage_number)
+	var highest_cleared_stage := int(_state.highest_cleared_stage)
+	var highest_stable_normal_stage := int(
+		_state.highest_stable_normal_stage
+	)
+	var next_uncleared_stage_number := highest_cleared_stage + 1
+	if (
+		highest_stable_normal_stage <= 0
+		or highest_stable_normal_stage > highest_cleared_stage
+		or current_stage_number != highest_stable_normal_stage
+		or current_stage_number == next_uncleared_stage_number
+	):
+		return false
+	var current_stage := _get_stage(current_stage_number)
+	var next_uncleared_stage := _get_stage(next_uncleared_stage_number)
+	return (
+		_valid_stage(current_stage, current_stage_number)
+		and String(current_stage.get("enemy_type_id", "")) == ENEMY_TYPE_NORMAL
+		and _valid_stage(next_uncleared_stage, next_uncleared_stage_number)
+		and String(next_uncleared_stage.get("enemy_type_id", ""))
+		== ENEMY_TYPE_BOSS
+	)
 
 
 func _is_debug_stage_progression_consistent(
