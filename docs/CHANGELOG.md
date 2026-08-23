@@ -4,6 +4,14 @@
 
 ## M7 v0.1.1 — 2026-08-23
 
+### M7 Final Code Review / Finalization Approved
+
+- M7-01～M7-04 已全部 Code Review Approved / merged；M7 正式状态更新为 Completed / Approved / merged。
+- 最终 checkpoint：M7-01 `5b5eb76e191d0fe1a6669c5310c5f6d6d7c061db`；M7-02 `67c06ac88e4ec36d99bfd53cf1acc0e78282f132`；M7-03 `7d765d3a6f4f59b145b50d01c8516bb3bd67fa35`；M7-04 implementation / Finalization `4e21b2d5612717ed30ff04b11edf35a5d0f8c708`。
+- 最终验证：M7 Save / Offline / UI acceptance 10 suites / 1529 assertions / 0 failures；M0～M6 筛选后的普通 functional / integration regression 44 suites / 5367 assertions / 0 failures；合计 54 suites / 6896 assertions / 0 failures；Production Main headless smoke PASS。
+- 按 D-024，M7 未修改 Combat / Session timing、production gameplay RNG consumption 或 online Loot algorithm，因此未重复 10/30/60 FPS 大型 audit、全套 same-seed、single large-delta audit、1000-victory Loot soak、M6 200-batch ownership soak 或额外 RNG audit。
+- GitHub Issue #8 已记录 M7 Final Code Review Approved；Issue 由项目流程在最终文档 commit push 后关闭。本次不定义或启动尚未 Design Review 的下一里程碑。
+
 ### M7-04 implementation complete / Final Code Review pending
 
 - 新增独立 `OfflineSummaryDialog`：只读取 Main 已结算的 startup Offline result 副本；`success && settled_offline_seconds > 0` 时在完整启动后显示一次。new game、zero elapsed 与 startup technical failure 不显示普通摘要。

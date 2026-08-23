@@ -2,13 +2,13 @@
 
 **版本：v0.1.1**
 
-**状态：Design Review Approved / Final**
+**状态：M7 Completed / Approved**
 
 **日期：2026-08-23**
 
 **技术基线：Godot 4.7.x + GDScript**
 
-**前置里程碑：M0～M6 Completed / Approved；M7-01～M7-03 Code Review Approved**
+**实现状态：M7-01～M7-04 Code Review Approved / merged**
 
 > 本规格自发布起取代 `M7_SAVE_OFFLINE_SPEC_V0.1.0.md`，成为 M7 当前正式规格。v0.1.0 保留为历史基线。v0.1.1 纠正 Offline Equipment Loot 范围，并把 M7-03 的 bounded settlement、RNG、时间锚点和失败回滚契约正式化；Save v1 数据契约不变。
 
@@ -306,5 +306,5 @@ M7-04 未修改 CombatEngine timing、Session timing、production gameplay RNG c
 - M7-01 — Save Data Contract + Local Persistence Core：Code Review Approved；
 - M7-02 — Runtime Save / Load Integration：Code Review Approved；
 - M7-03 — Offline Reward Settlement：Code Review Approved；
-- M7-04 — Offline Summary UI + Finalization：implementation complete / Final Code Review pending；
-- M7 当前为 Finalization candidate；不得在最终 GitHub diff Code Review 前标记 M7 Approved / Completed 或关闭 Issue #8。
+- M7-04 — Offline Summary UI + Finalization：Code Review Approved；
+- M7：Completed / Approved。

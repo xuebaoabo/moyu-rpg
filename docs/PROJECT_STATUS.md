@@ -3,8 +3,8 @@
 ## 当前阶段
 
 - 项目：摸鱼修炼录 / Moyu RPG
-- 当前里程碑：M7 — 本地存档与离线收益闭环
-- 状态：M7-01～M7-03 Code Review Approved / merged；M7-04 implementation complete / Final Code Review pending；M7 Finalization candidate
+- 当前里程碑：M7 — 本地存档与离线收益闭环（Completed）
+- 状态：M7 Completed / Approved / merged；M7-01～M7-04 Code Review Approved / merged
 - 正式规格：`docs/M7_SAVE_OFFLINE_SPEC_V0.1.1.md`（取代 v0.1.0；旧版保留为历史基线）
 - GitHub Issue：#8 `M7: 本地存档与离线收益闭环` — Open
 - GDD 当前结构基线：v0.1.6
@@ -37,7 +37,8 @@
 - M7-03 主实现 checkpoint：`89e0fb41316108df55d958d842c3278b2142bd48`
 - M7-03 Review 修复 / 最终 checkpoint：`7d765d3a6f4f59b145b50d01c8516bb3bd67fa35`
 - M7-03 最终风险匹配验证：Godot 4.7.2 / 5 suites / 1311 assertions / 0 failures
-- M7-04 Finalization candidate 验证：Godot 4.7.2 / 54 suites / 6896 assertions / 0 failures；M7 acceptance 10 / 1529、M0～M6 普通回归 44 / 5367，production Main headless smoke PASS
+- M7-04 implementation / Finalization checkpoint：`4e21b2d5612717ed30ff04b11edf35a5d0f8c708`
+- M7 Finalization 最终验证：Godot 4.7.2 / 54 suites / 6896 assertions / 0 failures；M7 Save / Offline / UI acceptance 10 / 1529、M0～M6 筛选后的普通 functional / integration regression 44 / 5367，Production Main headless smoke PASS
 
 ## 已完成里程碑
 
@@ -48,7 +49,7 @@
 - M4：Completed / Approved / merged
 - M5：Completed / Approved / merged
 - M6：Completed / Approved / merged
-- M7：M7-01～M7-03 Code Review Approved / merged；M7-04 implementation complete / Final Code Review pending；Finalization candidate
+- M7：Completed / Approved / merged
 
 ### M4 最终完成状态
 
@@ -221,7 +222,7 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
 
 完整范围、错误语义、事务规则与 50 项最低 acceptance 以 `docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md` 为准；rarity display color 与 M6-06 视觉要求以 `docs/M6_RARITY_VISUAL_ADDENDUM_V0.1.0.md` 为准。
 
-## M7 当前实施状态
+## M7 最终完成状态
 
 - M7-01 — Save Data Contract + Local Persistence Core：**Code Review Approved / merged**
   - 主实现 checkpoint：`dff2cc842d38ad296f8219181b9feb49a76d6390`
@@ -252,16 +253,18 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
   - 保留结构化 startup Offline result 供 M7-04 只读展示；该 result 不进入 Save truth。
   - 主实现 checkpoint：`89e0fb41316108df55d958d842c3278b2142bd48`；no-farming-stage review fix / final checkpoint：`7d765d3a6f4f59b145b50d01c8516bb3bd67fa35`。
   - 最终风险匹配验证：5 suites / 1311 assertions / 0 failures；包含 Balance、OfflineService、Main Offline integration 与既有 M7-02 Main Save integration 直接回归。
-- M7-04 — Offline Summary UI + Finalization：**implementation complete / Final Code Review pending**
+- M7-04 — Offline Summary UI + Finalization：**Code Review Approved / merged**
+  - implementation / Finalization checkpoint：`4e21b2d5612717ed30ff04b11edf35a5d0f8c708`。
   - 新增独立只读 Offline Summary：只消费 `get_startup_offline_result()` 的副本；正数 settled elapsed 显示一次，new game / zero elapsed / startup failure 不显示，no-farming-stage 与 7-day cap 显示明确说明。
   - 摘要显示离线时长、挂机普通关、Character EXP、Cultivation、Gold、active Profession EXP、装备生成 / 保留 / 自动分解数量与 Equipment Essence；不显示 chunks、estimated victories、Loot opportunities、RNG 或 Save anchor。
   - “继续修炼”只关闭窗口；不会调用 OfflineService、修改长期状态 / Session / ownership 或触发 Save，同一 Main 实例不重复展示。
   - Main 顶部 startup persistence feedback 区分“新游戏”“本地存档已加载”“主存档异常，已从备份存档恢复”和中性 clock rollback 说明；initialization / persistence failure 继续使用现有错误路径且不被普通摘要遮盖。
-  - Finalization：M7 acceptance 10 suites / 1529 assertions / 0 failures；筛选后的 M0～M6 普通 functional / integration regression 44 suites / 5367 assertions / 0 failures；总计 54 suites / 6896 assertions / 0 failures。production Main headless smoke 覆盖 no-save、exit Save、合法 Save restore、positive Offline、UI scene 与退出 anchor，PASS。
+  - Finalization：M7 Save / Offline / UI acceptance 10 suites / 1529 assertions / 0 failures；M0～M6 筛选后的普通 functional / integration regression 44 suites / 5367 assertions / 0 failures；总计 54 suites / 6896 assertions / 0 failures。Production Main headless smoke 覆盖 no-save、exit Save、合法 Save restore、positive Offline、UI scene 与退出 anchor，PASS。
+  - M7 Final Code Review Approved；M7 正式状态为 Completed / Approved / merged。
 
 ## 当前下一步
 
-对 M7-04 checkpoint 做真实 GitHub diff Final Code Review。Review 前不得写 M7 Approved / Completed，不关闭 GitHub Issue #8。
+M7 已完成并通过 Final Code Review。下一里程碑尚未进行 Design Review；不得自行定义或开始其范围。GitHub Issue #8 当前仍为 Open，由项目流程在最终文档 commit push 后关闭。
 
 ## 验证策略
 

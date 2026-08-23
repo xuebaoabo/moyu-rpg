@@ -84,7 +84,7 @@
 - M6 完成后独立 UI polish checkpoint：`f1d604870d8f3b3e54a93bafab4d2bf2c32fc3f5`
 - M6 50 / 50 formal acceptance：PASS；rarity visual addendum：PASS
 - M6-07 当前完整基线：Godot 4.7.2 / 57 suites / 9240 assertions / 0 failures；10 / 30 / 60 FPS、same-seed、large-delta、RNG isolation、soak 与 Main production smoke PASS
-- M7 本地存档与离线收益闭环：M7-01～M7-03 Code Review Approved；M7-04 implementation complete / Final Code Review pending；Finalization candidate
+- M7 本地存档与离线收益闭环：Completed / Approved / merged；M7-01～M7-04 Code Review Approved / merged
 - M7 正式规格：`docs/M7_SAVE_OFFLINE_SPEC_V0.1.1.md`（取代 v0.1.0；旧版保留为历史基线）
 - M7 跟踪：GitHub Issue #8，Open
 - M7 设计基线 checkpoint：`705e43893b1e0978324dec94e517e2ba205aa7ce`
@@ -93,8 +93,9 @@
 - M7-02：Code Review Approved / merged；主实现 checkpoint `f5b0ff98038e5eb176b5edf2c4f9e946296df118`，Review fix / final checkpoint `67c06ac88e4ec36d99bfd53cf1acc0e78282f132`
 - M7-02 最终定向验证：Godot 4.7.2 / 3 suites / 335 assertions / 0 failures
 - M7-03：Code Review Approved / merged；主实现 checkpoint `89e0fb41316108df55d958d842c3278b2142bd48`，Review fix / final checkpoint `7d765d3a6f4f59b145b50d01c8516bb3bd67fa35`；最终验证 Godot 4.7.2 / 5 suites / 1311 assertions / 0 failures
-- M7-04：implementation complete / Final Code Review pending；Finalization candidate 验证 Godot 4.7.2 / 54 suites / 6896 assertions / 0 failures，production Main headless smoke PASS
-- 当前实施阶段：**M7-04 — Offline Summary UI + Finalization（Final Code Review pending）**
+- M7-04：Code Review Approved / merged；implementation / Finalization checkpoint `4e21b2d5612717ed30ff04b11edf35a5d0f8c708`
+- M7 Finalization 最终验证：Godot 4.7.2 / 54 suites / 6896 assertions / 0 failures；M7 acceptance 10 / 1529、M0～M6 筛选后的普通回归 44 / 5367，Production Main headless smoke PASS
+- 当前项目状态：**M7 Completed / Approved / merged**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -115,7 +116,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M6 已完成 / Approved / merged。当前正式里程碑为 M7；M7-04 已形成 Finalization candidate，但最终 GitHub diff Review 前不得标记 M7 Approved / Completed、不得关闭 Issue #8，也不得借 M7 实现未来里程碑内容。
+M2 已冻结，M3～M7 已完成 / Approved / merged。下一里程碑尚未进行 Design Review；Codex 不得自行定义或开始其范围，也不得借最终文档收口修改已冻结的 M7 功能规则。
 
 ## 4. 目录约定
 
@@ -391,8 +392,9 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M7-01：Code Review Approved / merged
 - M7-02：Code Review Approved / merged
 - M7-03：Code Review Approved / merged
-- 当前阶段：**M7-04 — Offline Summary UI + Finalization**
-- M7-04 implementation complete / Final Code Review pending；M7 Finalization candidate。不得提前写 M7 Approved / Completed 或关闭 Issue #8。
+- M7-04：Code Review Approved / merged，checkpoint `4e21b2d5612717ed30ff04b11edf35a5d0f8c708`
+- M7：**Completed / Approved / merged**
+- 下一里程碑尚未进行 Design Review，不得自行写入其范围或开始实施。
 
 ## 13. 每次代码改动前
 
