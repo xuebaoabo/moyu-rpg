@@ -161,6 +161,7 @@ func run() -> void:
 	assert_true(_equipment_repository.is_valid(), "equipment UI Repository initializes")
 	assert_true(_affix_repository.is_valid(), "equipment UI Affix Repository initializes")
 	_test_overlay_structure_and_main_entry_do_not_pause()
+	_test_active_battle_rule_hint_is_permanent()
 	_test_empty_state_newest_first_and_selection_stability()
 	_test_noop_refresh_preserves_render_state()
 	_test_details_render_every_ordinary_affix()
@@ -171,6 +172,23 @@ func run() -> void:
 	_test_rarity_colors_and_manual_salvage_ui()
 	_test_batch_salvage_uses_formal_multi_selected_signal()
 	_test_slot_enhancement_and_auto_salvage_ui()
+
+
+func _test_active_battle_rule_hint_is_permanent() -> void:
+	var session = DisplaySession.new()
+	var fixture := _new_panel_fixture(session)
+	var panel = fixture["panel"]
+	var hint := panel.get_node("%ActiveBattleHint") as Label
+	const EXPECTED_TEXT := "战斗中换装仅影响下一场战斗"
+
+	assert_true(hint.visible, "idle EquipmentPanel permanently shows the battle timing rule")
+	assert_equal(hint.text, EXPECTED_TEXT, "idle EquipmentPanel shows the fixed battle timing rule")
+	for phase in ["battle", "intermission", "revive", "idle", "settlement"]:
+		session.state["phase"] = phase
+		panel.refresh_view()
+		assert_true(hint.visible, "%s refresh keeps the battle timing rule visible" % phase)
+		assert_equal(hint.text, EXPECTED_TEXT, "%s refresh preserves the fixed battle timing rule" % phase)
+	_free_node(panel)
 
 
 func _test_overlay_structure_and_main_entry_do_not_pause() -> void:

@@ -13,6 +13,7 @@ const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 const NO_PENDING_BATTLE_SERIAL := -1
 const FEATURE_AUTO_SALVAGE := "auto_salvage"
 const EQUIPMENT_ESSENCE_ID := "equipment_essence"
+const ACTIVE_BATTLE_HINT_TEXT := "战斗中换装仅影响下一场战斗"
 const HIGH_QUALITY_RARITIES := [
 	EquipmentRarityScript.EPIC,
 	EquipmentRarityScript.LEGENDARY,
@@ -1182,12 +1183,8 @@ func _slot_display_name(slot: int) -> String:
 
 
 func _refresh_battle_hint() -> void:
-	_active_battle_hint.visible = _is_active_battle()
-	_active_battle_hint.text = (
-		"战斗中换装仅影响下一场战斗"
-		if _active_battle_hint.visible
-		else ""
-	)
+	_active_battle_hint.visible = true
+	_active_battle_hint.text = ACTIVE_BATTLE_HINT_TEXT
 
 
 func _set_operation_hint_after_change() -> void:

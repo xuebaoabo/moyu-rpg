@@ -260,7 +260,7 @@ autowrap_mode = 2
 
 [node name="ActiveBattleHint" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
 unique_name_in_owner = true
-visible = false
+visible = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.72, 0.24, 1)
 text = "战斗中换装仅影响下一场战斗"
