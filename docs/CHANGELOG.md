@@ -4,6 +4,21 @@
 
 ## M7 v0.1.1 — 2026-08-23
 
+### M7-04 implementation complete / Final Code Review pending
+
+- 新增独立 `OfflineSummaryDialog`：只读取 Main 已结算的 startup Offline result 副本；`success && settled_offline_seconds > 0` 时在完整启动后显示一次。new game、zero elapsed 与 startup technical failure 不显示普通摘要。
+- 摘要显示人类可读离线时长、挂机普通关、Character EXP、Cultivation、Gold、active Profession EXP、装备生成 / 保留 / 自动分解数量与 Equipment Essence；7-day cap 与合法 no-farming-stage 使用明确玩家说明，不暴露 chunks、estimated victories、Loot opportunities、RNG 或 Save anchor。
+- “继续修炼”只关闭窗口；UI 不持有 OfflineService，不重新 settlement / 发奖 / Save，不修改 Character、Wallet、Equipment ownership 或 Session，同一 Main 不重复展示。
+- Main 顶部新增轻量 startup persistence feedback，明确区分 new game、正常 primary Load、backup recovery 与中性 clock rollback；既有 initialization / runtime persistence error 路径保持不变，失败不会被普通 Offline popup 遮盖。
+- M7 acceptance：Godot 4.7.2 / 10 suites / 1529 assertions / 0 failures；覆盖 Save contract / fallback / safe restore、Main save/offline integration、UI lifecycle 与 production Main smoke。
+- M0～M6 普通 functional / integration regression：44 suites / 5367 assertions / 0 failures；总计 54 suites / 6896 assertions / 0 failures。M7-04 未修改 Combat / Session timing、production gameplay RNG 或 online Loot algorithm，因此未重复 10/30/60 FPS、全套 same-seed、single large-delta、1000-victory Loot soak、M6 200-batch ownership soak 或额外 RNG audit。
+- 当前仅为 M7 Finalization candidate；最终 GitHub diff Code Review 前不得标记 M7 Approved / Completed，也不关闭 Issue #8。
+
+### M7-03 Code Review Approved / merged
+
+- M7-03 主实现 checkpoint 为 `89e0fb41316108df55d958d842c3278b2142bd48`，no-farming-stage Review fix / final checkpoint 为 `7d765d3a6f4f59b145b50d01c8516bb3bd67fa35`。
+- 最终风险匹配验证：Godot 4.7.2 / 5 suites / 1311 assertions / 0 failures。
+
 ### M7-03 Code Review follow-up — no-farming-stage startup fix
 
 - 修正合法初始 progression 的 Offline 启动语义：`highest_cleared_stage == 0 && highest_stable_normal_stage == 0` 现在表示尚无可刷取关卡，positive elapsed 成功返回 0 chunks / 0 rewards / 0 Loot，不创建代表战斗，也不默认刷取 Stage 1。

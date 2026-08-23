@@ -8,7 +8,7 @@
 
 **技术基线：Godot 4.7.x + GDScript**
 
-**前置里程碑：M0～M6 Completed / Approved；M7-01、M7-02 Code Review Approved**
+**前置里程碑：M0～M6 Completed / Approved；M7-01～M7-03 Code Review Approved**
 
 > 本规格自发布起取代 `M7_SAVE_OFFLINE_SPEC_V0.1.0.md`，成为 M7 当前正式规格。v0.1.0 保留为历史基线。v0.1.1 纠正 Offline Equipment Loot 范围，并把 M7-03 的 bounded settlement、RNG、时间锚点和失败回滚契约正式化；Save v1 数据契约不变。
 
@@ -283,15 +283,21 @@ success
 error
 ```
 
-M7-03 不实现 popup 或 summary UI；M7-04 只消费该结构化结果并完成最终验收。
+M7-03 不实现 popup 或 summary UI。M7-04 的独立 Offline Summary 只消费该结构化结果的副本，不持有 `OfflineService` 或领域服务引用，不重新结算、不发放奖励、不修改长期状态，也不把展示状态写入 Save v1。
+
+`success == true && settled_offline_seconds > 0` 时，Main 在完整启动成功后展示一次摘要；new game、zero elapsed 和 initialization / persistence failure 不展示普通摘要。合法 no-farming-stage 的正数 elapsed 仍展示零收益说明；clock rollback 且 settled 为 0 时只通过 startup persistence feedback 说明本次未结算。
+
+摘要只展示离线时长、挂机关卡、Character EXP、Cultivation、Gold、active Profession EXP、装备生成 / 保留 / 自动分解数量与 Equipment Essence。7-day cap 与 no-farming-stage 使用玩家可读说明；chunks、estimated victories、Loot opportunities、RNG 与 Save anchor 不进入普通玩家文案。关闭按钮只隐藏摘要，同一 Main 实例不重复展示。
 
 ---
 
 ## 13. 验证策略
 
-遵守 D-024，只运行风险匹配验证：Offline 时间边界、farming stage、bounded chunks、代表战斗、聚合成长、Loot opportunity、serial/ownership、Auto Salvage、RNG 隔离、Main immediate Save / restart 防重复、失败回滚、单调 anchor，以及直接相关 Balance 与 M7-02 Main Save 回归。
+遵守 D-024。M7-04 Finalization 已执行 Save / Offline / UI acceptance、直接相关 Balance / Main / ownership 回归、筛选后的 M0～M6 普通功能与 integration regression，以及 production Main headless smoke。
 
-本阶段不机械运行 M0～M6 全历史回归、10/30/60 FPS、全套 same-seed、large-delta、历史 Loot soak、M6 ownership soak 或无关 RNG audit。M7-03 不修改 CombatEngine timing、Session timing 或已有 gameplay RNG consumption。
+Godot 4.7.2 实际结果：M7 acceptance 10 suites / 1529 assertions / 0 failures；M0～M6 普通回归 44 suites / 5367 assertions / 0 failures；合计 54 suites / 6896 assertions / 0 failures，production Main smoke 包含于 acceptance 且通过。
+
+M7-04 未修改 CombatEngine timing、Session timing、production gameplay RNG consumption 或 online Loot algorithm，因此未机械重跑 10/30/60 FPS、全套 same-seed、single large-delta、历史 1000-victory Loot soak、M6 200-batch ownership soak 或额外 RNG audit。
 
 ---
 
@@ -299,5 +305,6 @@ M7-03 不实现 popup 或 summary UI；M7-04 只消费该结构化结果并完�
 
 - M7-01 — Save Data Contract + Local Persistence Core：Code Review Approved；
 - M7-02 — Runtime Save / Load Integration：Code Review Approved；
-- M7-03 — Offline Reward Settlement：implementation complete / awaiting Code Review；
-- M7-04 — Offline Summary UI + Finalization：未开始。
+- M7-03 — Offline Reward Settlement：Code Review Approved；
+- M7-04 — Offline Summary UI + Finalization：implementation complete / Final Code Review pending；
+- M7 当前为 Finalization candidate；不得在最终 GitHub diff Code Review 前标记 M7 Approved / Completed 或关闭 Issue #8。

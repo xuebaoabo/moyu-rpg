@@ -4,7 +4,7 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M7 — 本地存档与离线收益闭环
-- 状态：M7 Design Review Approved / Final；M7-01、M7-02 Code Review Approved / merged；M7-03 implementation complete / awaiting Code Review；M7-04 not started
+- 状态：M7-01～M7-03 Code Review Approved / merged；M7-04 implementation complete / Final Code Review pending；M7 Finalization candidate
 - 正式规格：`docs/M7_SAVE_OFFLINE_SPEC_V0.1.1.md`（取代 v0.1.0；旧版保留为历史基线）
 - GitHub Issue：#8 `M7: 本地存档与离线收益闭环` — Open
 - GDD 当前结构基线：v0.1.6
@@ -34,7 +34,10 @@
 - M7-02 主实现 checkpoint：`f5b0ff98038e5eb176b5edf2c4f9e946296df118`
 - M7-02 Review 修复 / 最终 checkpoint：`67c06ac88e4ec36d99bfd53cf1acc0e78282f132`
 - M7-02 最终定向验证：Godot 4.7.2 / 3 suites / 335 assertions / 0 failures
-- M7-03 当前风险匹配验证：Godot 4.7.2 / 5 suites / 1247 assertions / 0 failures
+- M7-03 主实现 checkpoint：`89e0fb41316108df55d958d842c3278b2142bd48`
+- M7-03 Review 修复 / 最终 checkpoint：`7d765d3a6f4f59b145b50d01c8516bb3bd67fa35`
+- M7-03 最终风险匹配验证：Godot 4.7.2 / 5 suites / 1311 assertions / 0 failures
+- M7-04 Finalization candidate 验证：Godot 4.7.2 / 54 suites / 6896 assertions / 0 failures；M7 acceptance 10 / 1529、M0～M6 普通回归 44 / 5367，production Main headless smoke PASS
 
 ## 已完成里程碑
 
@@ -45,7 +48,7 @@
 - M4：Completed / Approved / merged
 - M5：Completed / Approved / merged
 - M6：Completed / Approved / merged
-- M7：Design Review Approved / Final；M7-01、M7-02 Code Review Approved / merged；M7-03 implementation complete / awaiting Code Review
+- M7：M7-01～M7-03 Code Review Approved / merged；M7-04 implementation complete / Final Code Review pending；Finalization candidate
 
 ### M4 最终完成状态
 
@@ -238,7 +241,7 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
   - 正常退出执行最后保存；60 秒默认、可配置的低频周期保存提供兜底。磁盘失败不回滚 gameplay transaction，保留明确 persistence error 与 dirty 状态供后续操作 / 周期保存重试。
   - 主实现 checkpoint：`f5b0ff98038e5eb176b5edf2c4f9e946296df118`；Boss fallback review fix / final checkpoint：`67c06ac88e4ec36d99bfd53cf1acc0e78282f132`。
   - 最终定向验证：3 suites / 335 assertions / 0 failures，覆盖 new game、startup restore / backup / unsafe-save failure、跨领域 round-trip、active-battle safe restart、各 autosave trigger、no-op / rejection、coalescing、victory pipeline、failure retry、periodic、normal exit 与 Boss fallback Load 语义。
-- M7-03 — Offline Reward Settlement：**implementation complete / awaiting Code Review**
+- M7-03 — Offline Reward Settlement：**Code Review Approved / merged**
   - 新增数据驱动 `offline.json` 与 Balance validation：最多 604800 秒，固定 1800 秒 bounded chunks；7 天最多 336 场代表 CombatEngine 和 336 次 Loot opportunities，不按 estimated victories 逐场模拟。
   - 每个 chunk 使用恢复后的 Character / active Profession / Equipment / SlotEnhancement 最终属性和正式 Stage / Enemy / Skill / CombatEngine 数据；代表 victory 按 battle duration + encounter transition 估算胜场，聚合 Character EXP / Cultivation / Gold / active Profession EXP 后再进入下一 chunk。
   - Farming stage 只接受已持久化、已通关、存在于 StageRepository 且类型为 normal 的 `highest_stable_normal_stage`；Offline 不推进 Stage、不首杀 Boss、不发 Boss Core / first-clear reward、不自动突破。
@@ -246,14 +249,20 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
   - Offline Combat / Loot 使用从原 Save anchor 与 farming stage 派生的独立 deterministic streams，彼此隔离且不读取 / 推进 production Session / Combat / root Loot RNG。
   - Main startup 在 Load/restore 后、UI / 正常交互前执行 Offline；正数 elapsed 成功后立即 Save 并消费区间。aggregate / ownership / immediate Save 失败时用 SaveService snapshot 恢复全部长期状态、禁用 persistence 并阻止 gameplay startup。
   - `saved_at_unix` 使用最近成功 Save anchor 保证单调；clock rollback 结算 0，后续 deferred / periodic / exit Save 不会写回更小时间。
-  - 保留结构化 startup Offline result 供 M7-04 使用，但本阶段没有 Offline popup / summary UI。
-  - 风险匹配验证：5 suites / 1247 assertions / 0 failures；包含 Balance、OfflineService、Main Offline integration 与既有 M7-02 Main Save integration 直接回归。
-- M7-04 — UI + Finalization：**not started**
+  - 保留结构化 startup Offline result 供 M7-04 只读展示；该 result 不进入 Save truth。
+  - 主实现 checkpoint：`89e0fb41316108df55d958d842c3278b2142bd48`；no-farming-stage review fix / final checkpoint：`7d765d3a6f4f59b145b50d01c8516bb3bd67fa35`。
+  - 最终风险匹配验证：5 suites / 1311 assertions / 0 failures；包含 Balance、OfflineService、Main Offline integration 与既有 M7-02 Main Save integration 直接回归。
+- M7-04 — Offline Summary UI + Finalization：**implementation complete / Final Code Review pending**
+  - 新增独立只读 Offline Summary：只消费 `get_startup_offline_result()` 的副本；正数 settled elapsed 显示一次，new game / zero elapsed / startup failure 不显示，no-farming-stage 与 7-day cap 显示明确说明。
+  - 摘要显示离线时长、挂机普通关、Character EXP、Cultivation、Gold、active Profession EXP、装备生成 / 保留 / 自动分解数量与 Equipment Essence；不显示 chunks、estimated victories、Loot opportunities、RNG 或 Save anchor。
+  - “继续修炼”只关闭窗口；不会调用 OfflineService、修改长期状态 / Session / ownership 或触发 Save，同一 Main 实例不重复展示。
+  - Main 顶部 startup persistence feedback 区分“新游戏”“本地存档已加载”“主存档异常，已从备份存档恢复”和中性 clock rollback 说明；initialization / persistence failure 继续使用现有错误路径且不被普通摘要遮盖。
+  - Finalization：M7 acceptance 10 suites / 1529 assertions / 0 failures；筛选后的 M0～M6 普通 functional / integration regression 44 suites / 5367 assertions / 0 failures；总计 54 suites / 6896 assertions / 0 failures。production Main headless smoke 覆盖 no-save、exit Save、合法 Save restore、positive Offline、UI scene 与退出 anchor，PASS。
 
 ## 当前下一步
 
-对 M7-03 checkpoint 做真实 GitHub diff Code Review；Review Approved 后再进入 M7-04 Offline summary UI + Finalization。当前已保留结构化 startup result，但没有实现 Offline popup / summary UI。
+对 M7-04 checkpoint 做真实 GitHub diff Final Code Review。Review 前不得写 M7 Approved / Completed，不关闭 GitHub Issue #8。
 
 ## 验证策略
 
-M2～M6 已冻结。M7 继续遵守 D-024 风险分级；M7-03 只执行 Offline balance / service / startup integration 与既有 M7-02 Main Save integration 直接回归，并包含一个真实 7-day / 336-chunk bounded case。不机械重跑 FPS、全套 same-seed、large-delta、历史 Loot soak、M6 ownership soak、无关 RNG audit 或 M0～M6 全历史回归。CombatEngine / Session timing 与已有 gameplay RNG consumption 本阶段未修改。
+M2～M6 已冻结。M7-04 按 D-024 执行完整 M7 acceptance、筛选后的 M0～M6 普通功能 / integration regression、直接受影响的 Main / Balance / Equipment ownership 回归与 production Main smoke。M7-04 未修改 CombatEngine / Session timing、production gameplay RNG consumption 或 online Loot algorithm，因此未重复 10/30/60 FPS、全套 same-seed、single large-delta、历史 Loot soak、M6 ownership soak 或额外 RNG audit。

@@ -89,6 +89,9 @@ const BreakthroughUIFormatterScript = preload(
 	"res://scripts/ui/breakthrough_ui_formatter.gd"
 )
 const EquipmentPanelScene = preload("res://scenes/ui/equipment_panel.tscn")
+const OfflineSummaryDialogScene = preload(
+	"res://scenes/ui/offline_summary_dialog.tscn"
+)
 
 const MAX_VISIBLE_LOG_LINES := 100
 const DEFAULT_PERIODIC_SAVE_INTERVAL_SECONDS := 60.0
@@ -139,6 +142,7 @@ const DEFAULT_PERIODIC_SAVE_INTERVAL_SECONDS := 60.0
 @onready var _bottleneck_hint: Label = %BottleneckHint
 @onready var _technical_reason: Label = %TechnicalReason
 @onready var _runtime_error: Label = %RuntimeError
+@onready var _startup_persistence_status: Label = %StartupPersistenceStatus
 @onready var _profession_change_hint: Label = %ProfessionChangeHint
 @onready var _start_button: Button = %StartButton
 @onready var _pause_button: Button = %PauseButton
@@ -226,6 +230,8 @@ var _startup_recovered_from_backup: bool = false
 var _startup_saved_at_unix: int = 0
 var _last_successful_save_anchor: int = 0
 var _startup_offline_result: Dictionary = {}
+var _startup_offline_summary_presented: bool = false
+var _offline_summary_dialog
 var _last_save_result: Dictionary = {}
 var _persistence_error: String = ""
 var _exit_save_attempted: bool = false
@@ -255,6 +261,7 @@ func _ready() -> void:
 		_initialize_debug_tools()
 		_drain_and_display_combat_events()
 		refresh_from_session()
+		_initialize_startup_feedback()
 	else:
 		_show_initialization_error()
 
@@ -313,6 +320,12 @@ func get_last_successful_save_anchor() -> int:
 
 func get_startup_offline_result() -> Dictionary:
 	return _startup_offline_result.duplicate(true)
+
+
+func get_startup_persistence_feedback() -> String:
+	if not is_instance_valid(_startup_persistence_status):
+		return ""
+	return _startup_persistence_status.text
 
 
 func get_last_save_result() -> Dictionary:
@@ -1472,6 +1485,44 @@ static func _empty_startup_offline_result() -> Dictionary:
 		"error": "",
 		"message": "",
 	}
+
+
+func _initialize_startup_feedback() -> void:
+	_startup_persistence_status.text = _build_startup_persistence_feedback()
+	_startup_persistence_status.visible = not (
+		_startup_persistence_status.text.is_empty()
+	)
+	_show_startup_offline_summary()
+
+
+func _build_startup_persistence_feedback() -> String:
+	var messages: Array[String] = []
+	if _startup_recovered_from_backup:
+		messages.append("主存档异常，已从备份存档恢复")
+	elif _startup_save_status == SaveServiceScript.STATUS_NEW_GAME:
+		messages.append("新游戏")
+	elif _startup_save_status == SaveServiceScript.STATUS_LOADED:
+		messages.append("本地存档已加载")
+	if bool(_startup_offline_result.get("clock_rollback", false)):
+		messages.append("系统时间早于上次存档，本次未结算离线收益")
+	return "\n".join(messages)
+
+
+func _show_startup_offline_summary() -> bool:
+	if _startup_offline_summary_presented:
+		return false
+	if not bool(_startup_offline_result.get("success", false)):
+		return false
+	if int(_startup_offline_result.get("settled_offline_seconds", 0)) <= 0:
+		return false
+	_startup_offline_summary_presented = true
+	_offline_summary_dialog = OfflineSummaryDialogScene.instantiate()
+	add_child(_offline_summary_dialog)
+	return bool(
+		_offline_summary_dialog.call(
+			"present", _startup_offline_result.duplicate(true)
+		)
+	)
 
 
 func _record_persistence_error(result: Dictionary) -> void:

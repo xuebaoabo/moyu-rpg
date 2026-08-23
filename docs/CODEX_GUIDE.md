@@ -84,7 +84,7 @@
 - M6 完成后独立 UI polish checkpoint：`f1d604870d8f3b3e54a93bafab4d2bf2c32fc3f5`
 - M6 50 / 50 formal acceptance：PASS；rarity visual addendum：PASS
 - M6-07 当前完整基线：Godot 4.7.2 / 57 suites / 9240 assertions / 0 failures；10 / 30 / 60 FPS、same-seed、large-delta、RNG isolation、soak 与 Main production smoke PASS
-- M7 本地存档与离线收益闭环：Design Review Approved / Final；implementation in progress
+- M7 本地存档与离线收益闭环：M7-01～M7-03 Code Review Approved；M7-04 implementation complete / Final Code Review pending；Finalization candidate
 - M7 正式规格：`docs/M7_SAVE_OFFLINE_SPEC_V0.1.1.md`（取代 v0.1.0；旧版保留为历史基线）
 - M7 跟踪：GitHub Issue #8，Open
 - M7 设计基线 checkpoint：`705e43893b1e0978324dec94e517e2ba205aa7ce`
@@ -92,8 +92,9 @@
 - M7-01 最终风险匹配验证：Godot 4.7.2 / 12 suites / 1162 assertions / 0 failures
 - M7-02：Code Review Approved / merged；主实现 checkpoint `f5b0ff98038e5eb176b5edf2c4f9e946296df118`，Review fix / final checkpoint `67c06ac88e4ec36d99bfd53cf1acc0e78282f132`
 - M7-02 最终定向验证：Godot 4.7.2 / 3 suites / 335 assertions / 0 failures
-- M7-03：implementation complete / awaiting Code Review；风险匹配验证 Godot 4.7.2 / 5 suites / 1247 assertions / 0 failures
-- 当前实施阶段：**M7-03 — Offline Reward Settlement（awaiting Code Review）**
+- M7-03：Code Review Approved / merged；主实现 checkpoint `89e0fb41316108df55d958d842c3278b2142bd48`，Review fix / final checkpoint `7d765d3a6f4f59b145b50d01c8516bb3bd67fa35`；最终验证 Godot 4.7.2 / 5 suites / 1311 assertions / 0 failures
+- M7-04：implementation complete / Final Code Review pending；Finalization candidate 验证 Godot 4.7.2 / 54 suites / 6896 assertions / 0 failures，production Main headless smoke PASS
+- 当前实施阶段：**M7-04 — Offline Summary UI + Finalization（Final Code Review pending）**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -114,7 +115,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M6 已完成 / Approved / merged。当前正式里程碑为 M7；Codex 只能按当前已批准的 M7 子阶段逐步实现，不得提前实现 M7-04，也不得借 M7 重写已批准里程碑边界。
+M2 已冻结，M3～M6 已完成 / Approved / merged。当前正式里程碑为 M7；M7-04 已形成 Finalization candidate，但最终 GitHub diff Review 前不得标记 M7 Approved / Completed、不得关闭 Issue #8，也不得借 M7 实现未来里程碑内容。
 
 ## 4. 目录约定
 
@@ -242,6 +243,7 @@ docs/
 - Offline Combat / Loot RNG 从原 `saved_at_unix` + farming stage 派生且彼此 / production RNG 隔离；Equipment identity 继续使用持久化 serial。
 - loaded startup 在长期 restore 后、正常 UI / interaction 前执行 Offline；正数 elapsed 成功后立即 Save。Offline 或 immediate Save technical failure 必须通过现有 SaveService restore 回到结算前全部长期状态并阻止启动。
 - Main 的最近成功 Save anchor 单调；clock rollback 时 Offline=0，之后任何正式 Save 使用 `max(now, anchor)`。startup Offline result 只保留于内存供 M7-04 UI，不能进入 Save v1。
+- M7-04 Offline Summary 只能展示 `MainController.get_startup_offline_result()` 的副本；UI 不得持有 OfflineService、重新 settle、发奖、修改长期状态或触发关闭 Save。同一 Main 只展示一次，startup failure 继续走既有错误路径。
 
 ## 6. 数值实现规则
 
@@ -388,8 +390,9 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M7 Tracking：GitHub Issue #8 Open
 - M7-01：Code Review Approved / merged
 - M7-02：Code Review Approved / merged
-- 当前阶段：**M7-03 — Offline Reward Settlement**
-- M7-03 implementation complete / awaiting Code Review；M7-04 UI / Finalization 未开始。
+- M7-03：Code Review Approved / merged
+- 当前阶段：**M7-04 — Offline Summary UI + Finalization**
+- M7-04 implementation complete / Final Code Review pending；M7 Finalization candidate。不得提前写 M7 Approved / Completed 或关闭 Issue #8。
 
 ## 13. 每次代码改动前
 

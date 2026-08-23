@@ -33,6 +33,15 @@ theme_override_font_sizes/font_size = 28
 text = "摸鱼修炼录 · 自动战斗竖切"
 horizontal_alignment = 1
 
+[node name="StartupPersistenceStatus" type="Label" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 2
+
 [node name="Content" type="HBoxContainer" parent="MainMargin/RootVBox"]
 layout_mode = 2
 size_flags_vertical = 3

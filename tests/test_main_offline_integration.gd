@@ -27,6 +27,36 @@ class CountingOfflineService:
 		}
 
 
+class CountingSuccessfulOfflineService:
+	extends RefCounted
+
+	var call_count: int = 0
+
+	func settle(saved_at_unix: int, now_unix: int) -> Dictionary:
+		call_count += 1
+		return {
+			"success": true,
+			"error": "",
+			"message": "",
+			"raw_offline_seconds": maxi(0, now_unix - saved_at_unix),
+			"settled_offline_seconds": maxi(0, now_unix - saved_at_unix),
+			"capped_to_7_days": false,
+			"clock_rollback": false,
+			"farming_stage": 8,
+			"chunks_processed": 0,
+			"estimated_victories": 0,
+			"character_exp_gained": 0,
+			"cultivation_gained": 0,
+			"gold_gained": 0,
+			"profession_exp_gained": 0,
+			"loot_opportunities": 0,
+			"equipment_generated": 0,
+			"equipment_retained": 0,
+			"equipment_auto_salvaged": 0,
+			"equipment_essence_gained": 0,
+		}
+
+
 class FailingOfflineService:
 	extends RefCounted
 
@@ -82,6 +112,7 @@ func run() -> void:
 	_test_new_game_never_executes_offline()
 	_test_no_clear_exit_save_consumes_offline_without_rewards()
 	_test_zero_elapsed_and_successful_interval_are_consumed_once()
+	_test_summary_display_is_read_only_and_does_not_resettle()
 	_test_backup_recovery_runs_offline_before_runtime()
 	_test_clock_rollback_anchor_never_moves_backward()
 	_test_offline_failure_and_immediate_save_failure_are_safe()
@@ -96,6 +127,8 @@ func _test_new_game_never_executes_offline() -> void:
 	assert_equal(main.get_startup_save_status(), SaveServiceScript.STATUS_NEW_GAME, "new game keeps explicit startup status")
 	assert_equal(counting.call_count, 0, "new game does not invoke OfflineService")
 	assert_equal(main.get_startup_offline_result()["settled_offline_seconds"], 0, "new game exposes a zero startup summary")
+	assert_equal(main.get_startup_persistence_feedback(), "新游戏", "new game has explicit player feedback")
+	assert_true(_offline_dialog(main) == null, "new game does not create Offline Summary")
 	assert_false(FileAccess.file_exists(paths["save_path"]), "new game startup does not force a Save")
 	_free_main(main)
 	_cleanup(paths)
@@ -140,6 +173,10 @@ func _test_no_clear_exit_save_consumes_offline_without_rewards() -> void:
 		assert_equal(result[result_field], 0, "production no-farming-stage keeps %s at zero" % result_field)
 	assert_equal(resumed.get_last_save_result()["trigger"], "offline_settlement", "positive no-farming-stage performs immediate Save")
 	assert_equal(resumed.get_last_successful_save_anchor(), SAVED_AT + 3600, "immediate Save advances the no-farming-stage anchor")
+	var no_farming_dialog = _offline_dialog(resumed)
+	assert_true(no_farming_dialog != null and no_farming_dialog.visible, "positive no-farming elapsed displays Offline Summary")
+	if no_farming_dialog != null:
+		assert_true(no_farming_dialog.get_node("%OfflineNoFarmingNotice").visible, "no-farming Main displays the zero-reward explanation")
 	var committed_document: Dictionary = _load_paths(paths)["data"]
 	assert_equal(committed_document["saved_at_unix"], SAVED_AT + 3600, "immediate Save consumes no-farming-stage elapsed")
 	for domain_id in ["character", "progression", "wallet", "equipment", "gameplay_settings"]:
@@ -156,6 +193,7 @@ func _test_no_clear_exit_save_consumes_offline_without_rewards() -> void:
 	var restart_result: Dictionary = restarted.get_startup_offline_result()
 	assert_true(restart_result["success"], "no-farming-stage restart result succeeds")
 	assert_equal(restart_result["settled_offline_seconds"], 0, "no-farming-stage elapsed is not processed twice")
+	assert_true(_offline_dialog(restarted) == null, "zero elapsed restart does not repeat Offline Summary")
 	assert_equal(_read_text(paths["save_path"]), committed_text, "zero elapsed restart does not rewrite the immediate Save")
 	_assert_safe_session(restarted, "no-farming-stage restart")
 	_free_main(restarted)
@@ -181,6 +219,8 @@ func _test_zero_elapsed_and_successful_interval_are_consumed_once() -> void:
 	assert_equal(zero_result["chunks_processed"], 0, "zero elapsed runs no representative combat")
 	assert_equal(_read_text(zero_paths["save_path"]), zero_primary_before, "zero elapsed startup does not rewrite Save")
 	assert_equal(zero_main.get_last_successful_save_anchor(), SAVED_AT, "loaded anchor is retained")
+	assert_equal(zero_main.get_startup_persistence_feedback(), "本地存档已加载", "normal primary Load has player feedback")
+	assert_true(_offline_dialog(zero_main) == null, "zero elapsed primary Load has no Offline Summary")
 	_free_main(zero_main)
 	_cleanup(zero_paths)
 
@@ -217,6 +257,45 @@ func _test_zero_elapsed_and_successful_interval_are_consumed_once() -> void:
 	_cleanup(interval_paths)
 
 
+func _test_summary_display_is_read_only_and_does_not_resettle() -> void:
+	var paths := _new_paths("summary_read_only")
+	var source := _populated_source(paths)
+	if source.is_empty():
+		return
+	assert_true(
+		source["service"].save_runtime(source["runtime"], SAVED_AT)["success"],
+		"summary read-only fixture writes source Save",
+	)
+	var counting := CountingSuccessfulOfflineService.new()
+	_clock_unix = SAVED_AT + 60
+	var main = _new_main(paths, {"offline_service": counting})
+	assert_true(main.is_runtime_ready(), "summary read-only fixture starts")
+	assert_equal(counting.call_count, 1, "startup invokes Offline settlement exactly once")
+	var dialog = _offline_dialog(main)
+	assert_true(dialog != null and dialog.visible, "positive startup result displays one summary")
+	var state_before: Dictionary = main.get("_save_service").build_save_data(
+		main.get("_save_runtime"), main.get_last_successful_save_anchor()
+	)
+	var session_before: Dictionary = main.get("_session_controller").get_state()
+	var saved_before := _read_text(paths["save_path"])
+	if dialog != null:
+		(dialog.get_node("%OfflineContinueButton") as Button).emit_signal("pressed")
+		assert_false(dialog.visible, "continue button closes the startup summary")
+	assert_false(
+		bool(main.call("_show_startup_offline_summary")),
+		"same Main refuses a second startup summary",
+	)
+	assert_equal(counting.call_count, 1, "close and repeat request never call Offline settlement again")
+	var state_after: Dictionary = main.get("_save_service").build_save_data(
+		main.get("_save_runtime"), main.get_last_successful_save_anchor()
+	)
+	assert_equal(JSON.stringify(state_after), JSON.stringify(state_before), "summary close changes no long-term state")
+	assert_equal(main.get("_session_controller").get_state(), session_before, "summary close changes no Session state")
+	assert_equal(_read_text(paths["save_path"]), saved_before, "summary close does not Save")
+	_free_main(main)
+	_cleanup(paths)
+
+
 func _test_backup_recovery_runs_offline_before_runtime() -> void:
 	var paths := _new_paths("backup")
 	var source := _populated_source(paths)
@@ -231,6 +310,7 @@ func _test_backup_recovery_runs_offline_before_runtime() -> void:
 	assert_true(main.is_runtime_ready(), "valid backup restores and settles Offline")
 	assert_equal(main.get_startup_save_status(), SaveServiceScript.STATUS_RECOVERED_FROM_BACKUP, "Main retains backup recovery status")
 	assert_true(main.was_startup_recovered_from_backup(), "backup recovery remains explicit")
+	assert_contains(main.get_startup_persistence_feedback(), "主存档异常，已从备份存档恢复", "backup recovery is explicit to the player")
 	assert_equal(main.get_startup_saved_at_unix(), SAVED_AT, "Offline uses the recovered backup anchor")
 	assert_equal(main.get_startup_offline_result()["settled_offline_seconds"], 2, "backup recovery settles from the backup timestamp")
 	var loaded: Dictionary = _load_paths(paths)
@@ -254,6 +334,8 @@ func _test_clock_rollback_anchor_never_moves_backward() -> void:
 	var result: Dictionary = main.get_startup_offline_result()
 	assert_true(result["clock_rollback"], "startup result reports clock rollback")
 	assert_equal(result["settled_offline_seconds"], 0, "clock rollback grants no Offline time")
+	assert_contains(main.get_startup_persistence_feedback(), "系统时间早于上次存档，本次未结算离线收益", "clock rollback uses neutral player feedback")
+	assert_true(_offline_dialog(main) == null, "clock rollback with zero elapsed has no Offline Summary")
 	assert_equal(_read_text(paths["save_path"]), primary_before, "clock rollback startup does not force Save")
 	assert_true(main.call("_save_runtime_now", "clock_rollback_regression"), "later formal Save remains possible during clock rollback")
 	var saved: Dictionary = _load_paths(paths)["data"]
@@ -279,6 +361,7 @@ func _test_offline_failure_and_immediate_save_failure_are_safe() -> void:
 	)
 	assert_false(failed_offline.is_runtime_ready(), "Offline technical failure blocks normal gameplay startup")
 	assert_contains(failed_offline.get_initialization_error(), "injected_offline_failure", "Offline failure is explicit")
+	assert_true(_offline_dialog(failed_offline) == null, "Offline startup failure is not hidden by an ordinary summary")
 	assert_equal(_read_text(offline_failure_paths["save_path"]), offline_primary_before, "Offline technical failure preserves the original Save")
 	assert_false(bool(failed_offline.get("_persistence_enabled")), "Offline technical failure disables persistence")
 	var offline_rollback_build: Dictionary = offline_source["service"].build_save_data(
@@ -306,6 +389,7 @@ func _test_offline_failure_and_immediate_save_failure_are_safe() -> void:
 	assert_false(failed_save.is_runtime_ready(), "immediate post-Offline Save failure blocks gameplay startup")
 	assert_equal(failed_save.get_startup_offline_result()["error"], "post_offline_save_failed", "immediate Save failure has an explicit startup result")
 	assert_contains(failed_save.get_initialization_error(), "长期状态已恢复", "immediate Save failure reports successful rollback")
+	assert_true(_offline_dialog(failed_save) == null, "post-Offline Save failure creates no ordinary summary")
 	var restored_build: Dictionary = failing_save.build_save_data(
 		failed_save.get("_save_runtime"), SAVED_AT
 	)
@@ -371,6 +455,10 @@ func _assert_safe_session(main, label: String) -> void:
 
 func _current_test_unix() -> int:
 	return _clock_unix
+
+
+func _offline_dialog(main):
+	return main.find_child("OfflineSummaryDialog", true, false)
 
 
 func _new_paths(label: String) -> Dictionary:
