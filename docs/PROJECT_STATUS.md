@@ -4,10 +4,10 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M7 — 本地存档与离线收益闭环
-- 状态：M7 Design Review Approved / Final；M7-01 Code Review Approved / merged；M7-02 implementation complete / awaiting Code Review；M7-03～M7-04 not started
-- 正式规格：`docs/M7_SAVE_OFFLINE_SPEC_V0.1.0.md`
+- 状态：M7 Design Review Approved / Final；M7-01、M7-02 Code Review Approved / merged；M7-03 implementation complete / awaiting Code Review；M7-04 not started
+- 正式规格：`docs/M7_SAVE_OFFLINE_SPEC_V0.1.1.md`（取代 v0.1.0；旧版保留为历史基线）
 - GitHub Issue：#8 `M7: 本地存档与离线收益闭环` — Open
-- GDD 当前结构基线：v0.1.5
+- GDD 当前结构基线：v0.1.6
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M6 架构 / 产品决策：`docs/DECISIONS.md` D-029～D-032
 - M5 最终实现 checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`
@@ -31,7 +31,10 @@
 - M7-01 主实现 checkpoint：`dff2cc842d38ad296f8219181b9feb49a76d6390`
 - M7-01 Review 修复 / 最终 checkpoint：`5b5eb76e191d0fe1a6669c5310c5f6d6d7c061db`
 - M7-01 最终风险匹配验证：Godot 4.7.2 / 12 suites / 1162 assertions / 0 failures
-- M7-02 当前定向验证：Godot 4.7.2 / 3 suites / 311 assertions / 0 failures
+- M7-02 主实现 checkpoint：`f5b0ff98038e5eb176b5edf2c4f9e946296df118`
+- M7-02 Review 修复 / 最终 checkpoint：`67c06ac88e4ec36d99bfd53cf1acc0e78282f132`
+- M7-02 最终定向验证：Godot 4.7.2 / 3 suites / 335 assertions / 0 failures
+- M7-03 当前风险匹配验证：Godot 4.7.2 / 5 suites / 1247 assertions / 0 failures
 
 ## 已完成里程碑
 
@@ -42,7 +45,7 @@
 - M4：Completed / Approved / merged
 - M5：Completed / Approved / merged
 - M6：Completed / Approved / merged
-- M7：Design Review Approved / Final；M7-01 Code Review Approved / merged；M7-02 implementation complete / awaiting Code Review
+- M7：Design Review Approved / Final；M7-01、M7-02 Code Review Approved / merged；M7-03 implementation complete / awaiting Code Review
 
 ### M4 最终完成状态
 
@@ -227,20 +230,30 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
   - `user://save.json`、verified temp replacement、上一份有效 `save.bak`、primary invalid backup fallback 与中断 replacement 恢复已建立。
   - restore 在完整 validation 后才应用，并对中途失败执行 Save 专用跨领域 rollback；未建设通用 transaction framework。
   - 最终定向验证：12 suites / 1162 assertions / 0 failures。
-- M7-02 — Runtime Save / Load Integration：**implementation complete / awaiting Code Review**
+- M7-02 — Runtime Save / Load Integration：**Code Review Approved / merged**
   - production Main 在正式 balance / repository / domain runtime 就绪后调用既有 SaveService；无主档进入 new game，合法主档或有效 backup 恢复全部长期事实，Load 本身不重写文件或推进 `saved_at_unix`。
   - 主档与 backup 均不可用或版本不支持且无 fallback 时进入初始化安全失败，保持 persistence disabled；退出与周期路径不会把旧文件静默覆盖成新游戏。
   - BattleSessionController 仅公开 progression snapshot / restore delegation；启动 Session 始终为全新 idle / paused，无 active CombatEngine、CombatState、HP / CD、Boss streak、pending intent、last result 或旧 timer / event / RNG cursor。
   - 成功的 Reward settlement、Equip / Unequip、Manual / actual Auto Salvage、Slot Enhancement、Settings change、Profession change 与 Breakthrough commit 进入同一简单 dirty / deferred save；victory 一帧先完成 Reward → Loot → Inventory → Auto Salvage 再保存。
   - 正常退出执行最后保存；60 秒默认、可配置的低频周期保存提供兜底。磁盘失败不回滚 gameplay transaction，保留明确 persistence error 与 dirty 状态供后续操作 / 周期保存重试。
-  - 定向验证：3 suites / 311 assertions / 0 failures，覆盖 new game、startup restore / backup / unsafe-save failure、跨领域 round-trip、active-battle safe restart、各 autosave trigger、no-op / rejection、coalescing、victory pipeline、failure retry、periodic 与 normal exit。
-- M7-03 — Offline Base Reward Settlement：**not started**
+  - 主实现 checkpoint：`f5b0ff98038e5eb176b5edf2c4f9e946296df118`；Boss fallback review fix / final checkpoint：`67c06ac88e4ec36d99bfd53cf1acc0e78282f132`。
+  - 最终定向验证：3 suites / 335 assertions / 0 failures，覆盖 new game、startup restore / backup / unsafe-save failure、跨领域 round-trip、active-battle safe restart、各 autosave trigger、no-op / rejection、coalescing、victory pipeline、failure retry、periodic、normal exit 与 Boss fallback Load 语义。
+- M7-03 — Offline Reward Settlement：**implementation complete / awaiting Code Review**
+  - 新增数据驱动 `offline.json` 与 Balance validation：最多 604800 秒，固定 1800 秒 bounded chunks；7 天最多 336 场代表 CombatEngine 和 336 次 Loot opportunities，不按 estimated victories 逐场模拟。
+  - 每个 chunk 使用恢复后的 Character / active Profession / Equipment / SlotEnhancement 最终属性和正式 Stage / Enemy / Skill / CombatEngine 数据；代表 victory 按 battle duration + encounter transition 估算胜场，聚合 Character EXP / Cultivation / Gold / active Profession EXP 后再进入下一 chunk。
+  - Farming stage 只接受已持久化、已通关、存在于 StageRepository 且类型为 normal 的 `highest_stable_normal_stage`；Offline 不推进 Stage、不首杀 Boss、不发 Boss Core / first-clear reward、不自动突破。
+  - 完整有效 chunk 最多一次正式 normal Loot roll，复用 LootGenerator / EquipmentGenerator / persistent Equipment serial / InventoryCollector；生成后按保存的 Safe Common setting 走既有 AutoSalvageService，Equipment Essence 只来自真实成功分解。
+  - Offline Combat / Loot 使用从原 Save anchor 与 farming stage 派生的独立 deterministic streams，彼此隔离且不读取 / 推进 production Session / Combat / root Loot RNG。
+  - Main startup 在 Load/restore 后、UI / 正常交互前执行 Offline；正数 elapsed 成功后立即 Save 并消费区间。aggregate / ownership / immediate Save 失败时用 SaveService snapshot 恢复全部长期状态、禁用 persistence 并阻止 gameplay startup。
+  - `saved_at_unix` 使用最近成功 Save anchor 保证单调；clock rollback 结算 0，后续 deferred / periodic / exit Save 不会写回更小时间。
+  - 保留结构化 startup Offline result 供 M7-04 使用，但本阶段没有 Offline popup / summary UI。
+  - 风险匹配验证：5 suites / 1247 assertions / 0 failures；包含 Balance、OfflineService、Main Offline integration 与既有 M7-02 Main Save integration 直接回归。
 - M7-04 — UI + Finalization：**not started**
 
 ## 当前下一步
 
-对 M7-02 checkpoint 做真实 GitHub diff Code Review；Review Approved 后再开始 M7-03。当前实现没有 Offline elapsed / settlement、Offline Loot 或 Offline UI。
+对 M7-03 checkpoint 做真实 GitHub diff Code Review；Review Approved 后再进入 M7-04 Offline summary UI + Finalization。当前已保留结构化 startup result，但没有实现 Offline popup / summary UI。
 
 ## 验证策略
 
-M2～M6 已冻结。M7 继续遵守 D-024 风险分级；M7-02 只执行 Main Save / Load 定向集成、既有 Save codec / file fallback 与实际改动所需路径，不机械重跑 FPS、same-seed 全套、large-delta、Loot soak、RNG audit 或 M0～M6 全历史回归。Combat / Session timing 与 gameplay RNG consumption 本阶段未修改。
+M2～M6 已冻结。M7 继续遵守 D-024 风险分级；M7-03 只执行 Offline balance / service / startup integration 与既有 M7-02 Main Save integration 直接回归，并包含一个真实 7-day / 336-chunk bounded case。不机械重跑 FPS、全套 same-seed、large-delta、历史 Loot soak、M6 ownership soak、无关 RNG audit 或 M0～M6 全历史回归。CombatEngine / Session timing 与已有 gameplay RNG consumption 本阶段未修改。

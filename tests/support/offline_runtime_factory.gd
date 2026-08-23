@@ -1,0 +1,182 @@
+class_name OfflineRuntimeFactory
+extends RefCounted
+
+const AffixRepositoryScript = preload("res://scripts/equipment/affix_repository.gd")
+const AutoSalvageServiceScript = preload(
+	"res://scripts/equipment/auto_salvage_service.gd"
+)
+const AutoSalvageSettingsScript = preload(
+	"res://scripts/equipment/auto_salvage_settings.gd"
+)
+const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.gd")
+const BattleRewardResolverScript = preload(
+	"res://scripts/reward/battle_reward_resolver.gd"
+)
+const BattleSessionStateScript = preload(
+	"res://scripts/session/battle_session_state.gd"
+)
+const CharacterProgressionServiceScript = preload(
+	"res://scripts/reward/character_progression_service.gd"
+)
+const CharacterStateScript = preload("res://scripts/character/character_state.gd")
+const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
+const EquipmentGeneratorScript = preload(
+	"res://scripts/equipment/equipment_generator.gd"
+)
+const EquipmentInstanceSerialScript = preload(
+	"res://scripts/equipment/equipment_instance_serial.gd"
+)
+const EquipmentInventoryScript = preload(
+	"res://scripts/equipment/equipment_inventory.gd"
+)
+const EquipmentLoadoutScript = preload(
+	"res://scripts/equipment/equipment_loadout.gd"
+)
+const EquipmentRepositoryScript = preload(
+	"res://scripts/equipment/equipment_repository.gd"
+)
+const EquipmentSalvageServiceScript = preload(
+	"res://scripts/equipment/equipment_salvage_service.gd"
+)
+const EquipmentStatAggregatorScript = preload(
+	"res://scripts/equipment/equipment_stat_aggregator.gd"
+)
+const FeatureUnlockResolverScript = preload(
+	"res://scripts/cultivation/feature_unlock_resolver.gd"
+)
+const LootRepositoryScript = preload("res://scripts/loot/loot_repository.gd")
+const OfflineServiceScript = preload("res://scripts/offline/offline_service.gd")
+const ResourceWalletScript = preload("res://scripts/reward/resource_wallet.gd")
+const SafeCommonAutoSalvagePolicyScript = preload(
+	"res://scripts/equipment/safe_common_auto_salvage_policy.gd"
+)
+const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd")
+const SlotEnhancementStateScript = preload(
+	"res://scripts/equipment/slot_enhancement_state.gd"
+)
+const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
+
+
+func create(options: Dictionary = {}) -> Dictionary:
+	var balance = BalanceRepositoryScript.new()
+	if not balance.load_from_directory():
+		return {"error": balance.get_error_report()}
+	var configs: Dictionary = {}
+	for definition in BalanceRepositoryScript.CONFIG_FILES:
+		var config_id := String(definition["id"])
+		configs[config_id] = balance.get_config(config_id)
+	if bool(options.get("force_normal_drop", false)):
+		var drops: Dictionary = configs["loot"]["drops"]
+		(drops["normal"] as Dictionary)["equipment_drop_chance"] = 1.0
+	if bool(options.get("force_common_rarity", false)):
+		var weights: Dictionary = configs["loot"]["quality_weights"]
+		for rarity_id in weights:
+			weights[rarity_id] = 1.0 if String(rarity_id) == "common" else 0.0
+
+	var equipment_repository = EquipmentRepositoryScript.new(
+		configs["equipment"], configs["equipment_slots"]
+	)
+	var affix_repository = AffixRepositoryScript.new(configs["affixes"])
+	var character_state = CharacterStateScript.create_default(
+		configs["core_stats"],
+		configs["progression"],
+		configs["equipment_slots"],
+		"warrior",
+	)
+	var progression_state = BattleSessionStateScript.new()
+	progression_state.current_stage_number = 2
+	progression_state.highest_cleared_stage = 1
+	progression_state.highest_stable_normal_stage = 1
+	var inventory = EquipmentInventoryScript.new()
+	var loadout = EquipmentLoadoutScript.new()
+	var enhancement_state = SlotEnhancementStateScript.new(
+		configs["equipment_slots"]
+	)
+	var stat_aggregator = EquipmentStatAggregatorScript.new(
+		equipment_repository, affix_repository, enhancement_state
+	)
+	var wallet = ResourceWalletScript.new(configs["resources"])
+	var settings = AutoSalvageSettingsScript.new()
+	var feature_unlock = FeatureUnlockResolverScript.new(configs["progression"])
+	var salvage_service = EquipmentSalvageServiceScript.new(
+		{
+			"inventory": inventory,
+			"loadout": loadout,
+			"wallet": wallet,
+			"equipment_repository": equipment_repository,
+		}
+	)
+	var safe_policy = SafeCommonAutoSalvagePolicyScript.new(equipment_repository)
+	var auto_salvage_service = AutoSalvageServiceScript.new(
+		{
+			"settings": settings,
+			"feature_unlock_resolver": feature_unlock,
+			"character_state": character_state,
+			"inventory": inventory,
+			"loadout": loadout,
+			"equipment_repository": equipment_repository,
+			"policy": safe_policy,
+			"salvage_service": salvage_service,
+		}
+	)
+	var environment := {
+		"error": "",
+		"configs": configs,
+		"character_state": character_state,
+		"progression_state": progression_state,
+		"stage_repository": StageRepositoryScript.new(configs["stages"]),
+		"equipment_repository": equipment_repository,
+		"affix_repository": affix_repository,
+		"equipment_generator": EquipmentGeneratorScript.new(
+			equipment_repository, affix_repository
+		),
+		"inventory": inventory,
+		"loadout": loadout,
+		"slot_enhancement_state": enhancement_state,
+		"equipment_stat_aggregator": stat_aggregator,
+		"equipment_instance_serial": EquipmentInstanceSerialScript.new(),
+		"wallet": wallet,
+		"auto_salvage_settings": settings,
+		"auto_salvage_service": auto_salvage_service,
+		"loot_repository": LootRepositoryScript.new(configs["loot"]),
+		"reward_resolver": BattleRewardResolverScript.new(
+			configs["reward_policy"]
+		),
+		"character_progression_service": CharacterProgressionServiceScript.new(
+			configs["core_stats"], configs["progression"], configs["professions"]
+		),
+	}
+	environment["service"] = create_service(environment, options)
+	return environment
+
+
+func create_service(
+	environment: Dictionary, overrides: Dictionary = {}
+):
+	var configs: Dictionary = environment["configs"]
+	var dependencies := {
+		"offline_config": configs["offline"],
+		"core_stats": configs["core_stats"],
+		"professions": configs["professions"],
+		"combat_runtime": configs["combat_runtime"],
+		"session_runtime": configs["session_runtime"],
+		"character_state": environment["character_state"],
+		"progression_source": environment["progression_state"],
+		"stage_repository": environment["stage_repository"],
+		"enemy_factory": EnemyFactoryScript.new(configs["combat_runtime"]),
+		"skill_repository": SkillRepositoryScript.new(configs["skills"]),
+		"equipment_loadout": environment["loadout"],
+		"equipment_stat_aggregator": environment["equipment_stat_aggregator"],
+		"reward_resolver": environment["reward_resolver"],
+		"character_progression_service": environment["character_progression_service"],
+		"wallet": environment["wallet"],
+		"loot_repository": environment["loot_repository"],
+		"equipment_repository": environment["equipment_repository"],
+		"equipment_generator": environment["equipment_generator"],
+		"equipment_inventory": environment["inventory"],
+		"equipment_instance_serial": environment["equipment_instance_serial"],
+		"auto_salvage_service": environment["auto_salvage_service"],
+	}
+	for dependency_id in overrides:
+		dependencies[dependency_id] = overrides[dependency_id]
+	return OfflineServiceScript.new(dependencies)

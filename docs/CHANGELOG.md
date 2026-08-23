@@ -2,6 +2,30 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M7 v0.1.1 — 2026-08-23
+
+### M7-03 implementation complete / awaiting Code Review
+
+- 新增 `M7_SAVE_OFFLINE_SPEC_V0.1.1.md` 并取代 v0.1.0 成为 M7 当前正式规格；v0.1.0 保留为历史基线。v0.1.1 纠正旧规格中“Offline 不生成 Equipment Loot”的陈旧表述。
+- Offline 正式收益范围统一为 Character EXP、Cultivation、Gold、当前 active Profession EXP、bounded Equipment Loot，以及 Safe Auto Salvage 实际产生的 Equipment Essence；不发 Boss Core、不产生 first-clear reward、不推进 Stage、不首次击败 Boss、不自动突破。
+- GDD 升级为 v0.1.6：§26 补齐 Character EXP，并明确 M7 直接使用已持久化且经验证的 `highest_stable_normal_stage`；最近 30 场胜率 / 剩余 HP 算法保留为后续升级方向，不在 M7 建设历史统计系统。
+- 正式冻结 1800 秒 bounded chunk、7 天最多 336 chunks / Loot opportunities、独立 Offline Combat / Loot RNG、startup immediate Save / rollback、单调 `saved_at_unix` anchor 与结构化 Offline result 契约。
+- 新增数据驱动 `offline.json` 并接入 BalanceRepository / BalanceValidator：Offline 最多 604800 秒，按最多 1800 秒一个 chunk 处理；真实 7-day 定向用例只创建 336 场代表 CombatEngine。
+- 新增独立 OfflineService：每个 chunk 以当前长期 Character / active Profession / Equipment / SlotEnhancement 最终属性运行正式 Stage / Enemy / Skill / CombatEngine representative battle，按 battle duration + encounter transition 估算胜场，并通过 BattleRewardResolver、CharacterProgressionService 与 ResourceWallet 聚合提交基础成长。
+- 每个完整且 estimated victories > 0 的 chunk 最多执行一次正式 normal LootGenerator opportunity；Equipment 使用持久化 serial，先进入 Inventory ownership，再按保存的 Safe Common setting 调用 AutoSalvageService。Equipment Essence 只来自真实成功分解；安全保留装备的 Auto Salvage failure 不回滚整段 Offline。
+- Offline Combat seed stream、Offline root Loot seed stream 与 production Session / Combat / root Loot RNG 完全隔离；fixed snapshot + saved_at / now 的结果与 Equipment roll 可复现，不持久化 Offline RNG cursor。
+- production Main 在 Load/restore 后、正常 UI / interaction 前结算 Offline；正数 elapsed 即使 0 victories 也立即 Save 消费时间。aggregate / Loot ownership / immediate Save 失败时使用既有 SaveService snapshot 恢复全部长期状态并进入安全启动失败。
+- Main 新增最近成功 Save anchor 单调保护：clock rollback 时 Offline=0，deferred / periodic / exit Save 均使用 `max(now, last_successful_anchor)`；成功后才更新 anchor。
+- 保留结构化 startup Offline result 供 M7-04 展示；本阶段没有 Offline popup / summary UI。
+- D-024 风险匹配 runner：Godot 4.7.2 / 5 suites / 1247 assertions / 0 failures，覆盖 Offline time/chunk/cap、farming stage、aggregate growth、Lv cap overflow、Loot/serial/Auto Salvage、RNG isolation、startup immediate Save / restart、防重复、rollback、clock anchor、Balance contract 与既有 M7-02 Main Save integration。
+- 未运行 M0～M6 全历史回归、FPS、全套 same-seed、large-delta、历史 Loot soak、M6 ownership soak 或无关 RNG audit；M7-03 未修改 CombatEngine / Session timing 或已有 gameplay RNG consumption。
+
+### M7-02 Code Review Approved / merged
+
+- M7-02 主实现 checkpoint 为 `f5b0ff98038e5eb176b5edf2c4f9e946296df118`，Boss fallback Load review fix / final checkpoint 为 `67c06ac88e4ec36d99bfd53cf1acc0e78282f132`。
+- Load 后根据正式 StageRepository 与长期 progression snapshot 重建最小 Boss fallback runtime 语义；不持久化旧 failure count、pending challenge、Combat/Session state 或 RNG。
+- 最终 M7-02 定向验证：Godot 4.7.2 / 3 suites / 335 assertions / 0 failures。
+
 ## M7 v0.1.0 — 2026-08-23
 
 ### M7-02 implementation complete / awaiting Code Review

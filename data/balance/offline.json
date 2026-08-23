@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "max_offline_seconds": 604800,
+  "settlement_chunk_seconds": 1800
+}

@@ -29,6 +29,7 @@ func run() -> void:
 	_test_caps_and_probabilities()
 	_test_combat_runtime_and_skill_validation()
 	_test_session_runtime_validation()
+	_test_offline_validation()
 
 
 func _load_valid_configs() -> Dictionary:
@@ -977,6 +978,33 @@ func _test_session_runtime_validation() -> void:
 				"session_runtime.%s: expected an integer" % integer_key,
 				"session runtime %s must be an integer" % integer_key
 			)
+
+
+func _test_offline_validation() -> void:
+	for field_id in ["max_offline_seconds", "settlement_chunk_seconds"]:
+		for invalid_value in [0, -1]:
+			var non_positive := _copy_configs()
+			(non_positive["offline"] as Dictionary)[field_id] = invalid_value
+			_assert_invalid(
+				non_positive,
+				"offline.%s: expected a value of at least 1" % field_id,
+				"Offline %s must be positive" % field_id,
+			)
+		for invalid_value in [1.5, "invalid"]:
+			var non_integer := _copy_configs()
+			(non_integer["offline"] as Dictionary)[field_id] = invalid_value
+			_assert_invalid(
+				non_integer,
+				"offline.%s: expected an integer" % field_id,
+				"Offline %s must be an integer" % field_id,
+			)
+	var chunk_above_maximum := _copy_configs()
+	(chunk_above_maximum["offline"] as Dictionary)["settlement_chunk_seconds"] = 604801
+	_assert_invalid(
+		chunk_above_maximum,
+		"offline.settlement_chunk_seconds: must not exceed max_offline_seconds",
+		"Offline chunk duration cannot exceed the maximum interval",
+	)
 
 
 func _copy_configs() -> Dictionary:

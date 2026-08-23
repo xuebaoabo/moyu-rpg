@@ -78,7 +78,7 @@ func _test_valid_startup_restore_and_round_trip() -> void:
 	assert_true(source_save.get("success", false), "populated Save writes before Main startup")
 	var primary_before := _read_text(paths["save_path"])
 
-	_clock_unix = 1700000100
+	_clock_unix = 1700000000
 	var main = _new_production_main(paths)
 	assert_true(main.is_runtime_ready(), "production Main restores a valid Save")
 	assert_equal(main.get_startup_save_status(), SaveServiceScript.STATUS_LOADED, "primary Load status is retained")
@@ -100,6 +100,7 @@ func _test_valid_startup_restore_and_round_trip() -> void:
 		"current next-uncleared Boss is not misread as fallback",
 	)
 
+	_clock_unix = 1700000100
 	assert_true(main.call("_save_runtime_now", "round_trip"), "restored Main can save again")
 	var first_round_trip := _load_paths(paths)
 	assert_equal(first_round_trip.get("data", {}).get("saved_at_unix"), 1700000100, "first new Save advances anchor")
@@ -108,11 +109,12 @@ func _test_valid_startup_restore_and_round_trip() -> void:
 	_assert_json_equal(first_payload, source_save.get("data"), "Save -> Main Load -> Save preserves all long-term facts")
 
 	_free_main(main, false)
-	_clock_unix = 1700000200
+	_clock_unix = 1700000100
 	var restarted = _new_production_main(paths)
 	assert_true(restarted.is_runtime_ready(), "round-trip Save restarts successfully")
 	assert_equal(restarted.get_startup_saved_at_unix(), 1700000100, "restart reads the last successful anchor")
 	_assert_safe_startup_session(restarted, "round-trip restart")
+	_clock_unix = 1700000200
 	assert_true(restarted.call("_save_runtime_now", "round_trip_second"), "restarted runtime saves again")
 	var second_round_trip := _load_paths(paths)
 	var second_payload: Dictionary = second_round_trip.get("data", {}).duplicate(true)
@@ -133,7 +135,7 @@ func _test_backup_recovery_and_unusable_save_safety() -> void:
 	assert_true(source["runtime"]["wallet"].add_gold(1), "backup fixture mutates before second Save")
 	assert_true(source["service"].save_runtime(source["runtime"], 2001).get("success", false), "second Save creates backup")
 	_write_text(paths["save_path"], "{corrupt-primary")
-	_clock_unix = 2100
+	_clock_unix = 2000
 	var recovered = _new_production_main(paths)
 	assert_true(recovered.is_runtime_ready(), "Main starts from valid backup when primary is corrupt")
 	assert_equal(
@@ -201,7 +203,7 @@ func _test_boss_fallback_progression_restores_safe_challenge_runtime() -> void:
 		"real Boss fallback progression saves through Save v1",
 	)
 
-	_clock_unix = 3600
+	_clock_unix = 3500
 	var restarted = _new_production_main(paths)
 	assert_true(restarted.is_runtime_ready(), "Boss fallback Save restarts in production Main")
 	var controller = restarted.get("_session_controller")

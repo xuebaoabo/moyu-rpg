@@ -65,6 +65,7 @@ const CharacterProgressionServiceScript = preload(
 )
 const ResourceWalletScript = preload("res://scripts/reward/resource_wallet.gd")
 const SaveServiceScript = preload("res://scripts/save/save_service.gd")
+const OfflineServiceScript = preload("res://scripts/offline/offline_service.gd")
 const BreakthroughServiceScript = preload(
 	"res://scripts/cultivation/breakthrough_service.gd"
 )
@@ -188,6 +189,7 @@ var _session_loot_bridge
 var _loot_inventory_collector
 var _equipment_panel
 var _save_service
+var _offline_service
 
 var _core_stats_config: Dictionary = {}
 var _progression_config: Dictionary = {}
@@ -202,6 +204,7 @@ var _stages_config: Dictionary = {}
 var _combat_runtime_config: Dictionary = {}
 var _session_runtime_config: Dictionary = {}
 var _skills_config: Dictionary = {}
+var _offline_config: Dictionary = {}
 
 var _visible_log_lines: Array[String] = []
 var _pending_profession_hint_id: String = ""
@@ -221,6 +224,8 @@ var _save_event_cursor: int = 0
 var _startup_save_status: String = ""
 var _startup_recovered_from_backup: bool = false
 var _startup_saved_at_unix: int = 0
+var _last_successful_save_anchor: int = 0
+var _startup_offline_result: Dictionary = {}
 var _last_save_result: Dictionary = {}
 var _persistence_error: String = ""
 var _exit_save_attempted: bool = false
@@ -300,6 +305,14 @@ func was_startup_recovered_from_backup() -> bool:
 
 func get_startup_saved_at_unix() -> int:
 	return _startup_saved_at_unix
+
+
+func get_last_successful_save_anchor() -> int:
+	return _last_successful_save_anchor
+
+
+func get_startup_offline_result() -> Dictionary:
+	return _startup_offline_result.duplicate(true)
 
 
 func get_last_save_result() -> Dictionary:
@@ -401,6 +414,7 @@ func _initialize_runtime() -> bool:
 	_combat_runtime_config = balance_repository.get_config("combat_runtime")
 	_session_runtime_config = balance_repository.get_config("session_runtime")
 	_skills_config = balance_repository.get_config("skills")
+	_offline_config = balance_repository.get_config("offline")
 
 	var initial_profession_id := _first_profession_id()
 	if initial_profession_id.is_empty():
@@ -554,6 +568,33 @@ func _initialize_runtime() -> bool:
 			"salvage_service": _equipment_salvage_service,
 		}
 	)
+	_offline_service = _dependency_overrides.get("offline_service")
+	if _offline_service == null:
+		_offline_service = OfflineServiceScript.new(
+			{
+				"offline_config": _offline_config,
+				"core_stats": _core_stats_config,
+				"professions": _professions_config,
+				"combat_runtime": _combat_runtime_config,
+				"session_runtime": _session_runtime_config,
+				"character_state": _character_state,
+				"progression_source": _session_controller,
+				"stage_repository": _stage_repository,
+				"enemy_factory": EnemyFactoryScript.new(_combat_runtime_config),
+				"skill_repository": SkillRepositoryScript.new(_skills_config),
+				"equipment_loadout": _equipment_loadout,
+				"equipment_stat_aggregator": _equipment_stat_aggregator,
+				"reward_resolver": _battle_reward_resolver,
+				"character_progression_service": _character_progression_service,
+				"wallet": _resource_wallet,
+				"loot_repository": _loot_repository,
+				"equipment_repository": _equipment_repository,
+				"equipment_generator": _equipment_generator,
+				"equipment_inventory": _equipment_inventory,
+				"equipment_instance_serial": _equipment_instance_serial,
+				"auto_salvage_service": _auto_salvage_service,
+			}
+		)
 	_equipment_comparison_service = EquipmentComparisonServiceScript.new(
 		{
 			"character_state": _character_state,
@@ -605,6 +646,7 @@ func _initialize_from_overrides() -> bool:
 		_dependency_overrides.get("session_runtime")
 	)
 	_skills_config = _dictionary_copy(_dependency_overrides.get("skills"))
+	_offline_config = _dictionary_copy(_dependency_overrides.get("offline"))
 	_equipment_repository = _dependency_overrides.get("equipment_repository")
 	_affix_repository = _dependency_overrides.get("affix_repository")
 	_equipment_loadout = _dependency_overrides.get("equipment_loadout")
@@ -646,6 +688,7 @@ func _initialize_from_overrides() -> bool:
 		"loot_inventory_collector"
 	)
 	_save_service = _dependency_overrides.get("save_service")
+	_offline_service = _dependency_overrides.get("offline_service")
 	_auto_salvage_settings = _dependency_overrides.get("auto_salvage_settings")
 	_feature_unlock_resolver = _dependency_overrides.get("feature_unlock_resolver")
 	_equipment_salvage_service = _dependency_overrides.get(
@@ -727,7 +770,8 @@ func _save_service_dependencies() -> Dictionary:
 
 func _initialize_persistence() -> bool:
 	if not _object_has_methods(
-		_save_service, ["load_data", "restore_data", "save_runtime"]
+		_save_service,
+		["load_data", "build_save_data", "restore_data", "save_runtime"],
 	):
 		_initialization_error = "MainController SaveService 运行依赖无效"
 		return false
@@ -758,6 +802,8 @@ func _initialize_persistence() -> bool:
 		load_result.get("recovered_from_backup", false)
 	)
 	if _startup_save_status == SaveServiceScript.STATUS_NEW_GAME:
+		_startup_offline_result = _empty_startup_offline_result()
+		_last_successful_save_anchor = 0
 		_persistence_enabled = true
 		_save_event_cursor = _current_session_event_sequence()
 		return true
@@ -780,9 +826,64 @@ func _initialize_persistence() -> bool:
 		]
 		return false
 	_startup_saved_at_unix = int(document.get("saved_at_unix", 0))
+	_last_successful_save_anchor = _startup_saved_at_unix
+	if not _object_has_methods(_offline_service, ["settle"]):
+		_initialization_error = "OfflineService 运行依赖无效"
+		return false
+	var before_offline_value: Variant = _save_service.call(
+		"build_save_data", _save_runtime, _startup_saved_at_unix
+	)
+	if (
+		typeof(before_offline_value) != TYPE_DICTIONARY
+		or not bool((before_offline_value as Dictionary).get("success", false))
+	):
+		_initialization_error = "Offline 前长期状态快照失败"
+		return false
+	var before_offline: Dictionary = (
+		(before_offline_value as Dictionary).get("data", {}) as Dictionary
+	).duplicate(true)
+	var startup_now := _current_unix_time()
+	var offline_result_value: Variant = _offline_service.call(
+		"settle", _startup_saved_at_unix, startup_now
+	)
+	if typeof(offline_result_value) != TYPE_DICTIONARY:
+		_startup_offline_result = _empty_startup_offline_result()
+		_startup_offline_result["success"] = false
+		_startup_offline_result["error"] = "invalid_offline_result"
+		_startup_offline_result["message"] = "OfflineService 返回无效结果"
+		return _fail_offline_startup(before_offline)
+	_startup_offline_result = (offline_result_value as Dictionary).duplicate(true)
+	if not bool(_startup_offline_result.get("success", false)):
+		return _fail_offline_startup(before_offline)
 	_persistence_enabled = true
+	if int(_startup_offline_result.get("settled_offline_seconds", 0)) > 0:
+		if not _save_runtime_now("offline_settlement", startup_now):
+			_startup_offline_result["success"] = false
+			_startup_offline_result["error"] = "post_offline_save_failed"
+			_startup_offline_result["message"] = (
+				"Offline 已应用，但立即保存失败"
+			)
+			return _fail_offline_startup(before_offline)
 	_save_event_cursor = _current_session_event_sequence()
 	return true
+
+
+func _fail_offline_startup(before_offline: Dictionary) -> bool:
+	var rollback_value: Variant = _save_service.call(
+		"restore_data", before_offline, _save_runtime
+	)
+	var rollback_succeeded := (
+		typeof(rollback_value) == TYPE_DICTIONARY
+		and bool((rollback_value as Dictionary).get("success", false))
+	)
+	_persistence_enabled = false
+	_save_dirty = false
+	_save_flush_scheduled = false
+	_initialization_error = "Offline 启动结算失败：%s%s" % [
+		String(_startup_offline_result.get("error", "offline_failed")),
+		"；长期状态已恢复" if rollback_succeeded else "；长期状态回滚失败",
+	]
+	return false
 
 
 func _save_runtime_dependency_error() -> String:
@@ -1295,12 +1396,16 @@ func _process_periodic_save(delta: float) -> void:
 	_save_runtime_now("periodic")
 
 
-func _save_runtime_now(trigger: String) -> bool:
+func _save_runtime_now(trigger: String, requested_unix: int = -1) -> bool:
 	if not _persistence_enabled or _save_in_progress:
 		return false
+	var current_anchor := (
+		_current_unix_time() if requested_unix < 0 else maxi(0, requested_unix)
+	)
+	var effective_anchor := maxi(current_anchor, _last_successful_save_anchor)
 	_save_in_progress = true
 	var result_value: Variant = _save_service.call(
-		"save_runtime", _save_runtime, _current_unix_time()
+		"save_runtime", _save_runtime, effective_anchor
 	)
 	_save_in_progress = false
 	var result: Dictionary = (
@@ -1319,6 +1424,10 @@ func _save_runtime_now(trigger: String) -> bool:
 		_record_persistence_error(result)
 		return false
 	_save_dirty = false
+	_last_successful_save_anchor = maxi(
+		_last_successful_save_anchor,
+		int(result.get("saved_at_unix", effective_anchor)),
+	)
 	_persistence_error = ""
 	_refresh_runtime_error()
 	return true
@@ -1339,6 +1448,30 @@ func _current_session_event_sequence() -> int:
 	if typeof(state_value) != TYPE_DICTIONARY:
 		return 0
 	return int((state_value as Dictionary).get("session_event_sequence", 0))
+
+
+static func _empty_startup_offline_result() -> Dictionary:
+	return {
+		"raw_offline_seconds": 0,
+		"settled_offline_seconds": 0,
+		"capped_to_7_days": false,
+		"clock_rollback": false,
+		"farming_stage": 0,
+		"chunks_processed": 0,
+		"estimated_victories": 0,
+		"character_exp_gained": 0,
+		"cultivation_gained": 0,
+		"gold_gained": 0,
+		"profession_exp_gained": 0,
+		"loot_opportunities": 0,
+		"equipment_generated": 0,
+		"equipment_retained": 0,
+		"equipment_auto_salvaged": 0,
+		"equipment_essence_gained": 0,
+		"success": true,
+		"error": "",
+		"message": "",
+	}
 
 
 func _record_persistence_error(result: Dictionary) -> void:

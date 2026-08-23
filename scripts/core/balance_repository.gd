@@ -18,6 +18,7 @@ const CONFIG_FILES := [
 	{ "id": "combat_runtime", "file_name": "combat_runtime.json" },
 	{ "id": "skills", "file_name": "skills.json" },
 	{ "id": "session_runtime", "file_name": "session_runtime.json" },
+	{ "id": "offline", "file_name": "offline.json" },
 ]
 
 var errors: Array[String] = []

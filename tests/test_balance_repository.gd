@@ -20,6 +20,7 @@ func run() -> void:
 	var combat_runtime_config: Dictionary = repository.get_config("combat_runtime")
 	var skills_config: Dictionary = repository.get_config("skills")
 	var session_runtime_config: Dictionary = repository.get_config("session_runtime")
+	var offline_config: Dictionary = repository.get_config("offline")
 	assert_equal(stages_config.get("runtime_source"), "stages", "stages array is runtime source")
 	assert_equal(
 		resources_config.get("balance_version"),
@@ -112,6 +113,16 @@ func run() -> void:
 		int(session_runtime_config.get("max_session_transitions_per_advance", 0)),
 		10000,
 		"M2 session transition safety limit"
+	)
+	assert_equal(
+		int(offline_config.get("max_offline_seconds", 0)),
+		604800,
+		"M7 Offline settlement is capped to seven days",
+	)
+	assert_equal(
+		int(offline_config.get("settlement_chunk_seconds", 0)),
+		1800,
+		"M7 Offline settlement uses thirty-minute chunks",
 	)
 	var priority_ids: Array[String] = []
 	for priority_value in combat_runtime_config.get("same_timestamp_priorities", []):

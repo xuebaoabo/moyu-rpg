@@ -46,6 +46,7 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	var combat_runtime := _as_dictionary(configs.get("combat_runtime", {}))
 	var skills := _as_dictionary(configs.get("skills", {}))
 	var session_runtime := _as_dictionary(configs.get("session_runtime", {}))
+	var offline := _as_dictionary(configs.get("offline", {}))
 	var resource_ids := _validate_resources(resources, errors)
 	_validate_core_stats(core_stats, errors)
 	_validate_progression(progression, resource_ids, errors)
@@ -59,6 +60,7 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	_validate_combat_runtime(combat_runtime, errors)
 	_validate_skills(skills, professions, errors)
 	_validate_session_runtime(session_runtime, errors)
+	_validate_offline(offline, errors)
 	_validate_cross_config(
 		stages, equipment, affixes, loot, progression, resource_ids, errors
 	)
@@ -865,6 +867,24 @@ static func _validate_session_runtime(
 		"max_session_transitions_per_advance",
 	]:
 		_require_integer_at_least(config, key, "session_runtime", 1, errors)
+
+
+static func _validate_offline(config: Dictionary, errors: Array[String]) -> void:
+	_require_integer_at_least(
+		config, "max_offline_seconds", "offline", 1, errors
+	)
+	_require_integer_at_least(
+		config, "settlement_chunk_seconds", "offline", 1, errors
+	)
+	if (
+		_is_integer_value(config.get("max_offline_seconds"))
+		and _is_integer_value(config.get("settlement_chunk_seconds"))
+		and int(config["settlement_chunk_seconds"])
+		> int(config["max_offline_seconds"])
+	):
+		errors.append(
+			"offline.settlement_chunk_seconds: must not exceed max_offline_seconds"
+		)
 
 
 static func _validate_skills(
