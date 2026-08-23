@@ -12,7 +12,7 @@
 
 **跟踪：GitHub Issue #9 `M8: 挂机控制与办公模式闭环`**
 
-**实现状态：M8-00 Completed / Approved；M8-01 Implementation Complete / Review Pending；M8-02 尚未开始**
+**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02 Not Started**
 
 ---
 
@@ -758,7 +758,7 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ### M8-01 — Farming / Progression State Contract + Save v2
 
-- **Implementation Complete / Review Pending**；
+- **Completed / Approved**；
 - derived progression target；
 - selected farming state；
 - online activity mode；
@@ -851,4 +851,4 @@ M8-01 的文档门槛已由 M8-00 完成：
 4. pending breakthrough / farming / progression routing boundary 顺序冻结；
 5. 架构 Review 通过。
 
-当前执行状态为：**M8-01 Implementation Complete / Review Pending**。本次工作在 M8-01 停止；Code Review Approved 前不把 M8-01 标记为 Completed / Approved，不勾选 Issue #9 checkbox，也不开始 M8-02。
+当前执行状态为：**M8-01 Completed / Approved**。M8-01 Code Review 已 Approved，Issue #9 的 M8-01 checkbox 已勾选且 Issue 保持 Open；本次工作在状态收口后停止，**M8-02 Not Started**。

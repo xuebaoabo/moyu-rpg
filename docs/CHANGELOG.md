@@ -4,7 +4,7 @@
 
 ## M8 v0.1.0 — 2026-08-23
 
-### M8-01 Farming / Progression State Contract + Save v2 — Implementation Complete / Review Pending
+### M8-01 Farming / Progression State Contract + Save v2 — Completed / Approved
 
 - `BattleSessionState` 新增长期 `selected_farming_stage_number` / `online_activity_mode`；正式 progression snapshot 移除 `current_stage_number`，Load 通过长期事实重建全新安全 runtime Stage。
 - 新增纯 `FarmingStageResolver`，严格验证显式 / 自动 Normal farming source，并统一派生 new game、progression、farming 与 Stage 50 terminal repeat 的 restore target；未接入 M8-02 在线选关或 M8-03 Offline override。
@@ -15,8 +15,9 @@
 - Restore 继续执行 normalized v2 restore plan → live snapshot → apply → final build / commit mismatch → rollback；Session rollback 面扩展到 current Stage、phase / timer、Boss / pending 状态、event stream 与 Controller transient references，避免跨领域 apply failure 留下半恢复。
 - 旧 v1 Boss fallback migration 恢复到 resolved stable Normal，并保留现有 `continue_challenge()` 兼容；本阶段未实现 manual farming request、pending route、general continue progression、challenge-failure restore 或新 routing precedence。
 - `OfflineService`、UI、Client Settings、Office / FPS / static presentation 均未修改；M8-02 尚未开始。
-- 验证：M8-01 targeted 4 suites / 149 assertions / 0 failures；M7 Save / Offline / UI acceptance 10 / 1532 / 0；M0～M6 普通 functional / integration regression 44 / 5368 / 0；合计 58 suites / 7049 assertions / 0 failures。按 D-024 未提前执行 M8-07 长时间 soak / FPS matrix。
-- 当前状态：**M8-01 Implementation Complete / Review Pending**；GitHub Issue #9 保持 Open，M8-01 checkbox 暂不勾选。
+- Code Review：Approved；implementation checkpoint：`8cc9d74f652232726d463ab872af67664ee680bb`。
+- 最终验证基线：M8-01 targeted 4 suites / 149 assertions / 0 failures；M7 Save / Offline / UI acceptance 10 suites / 1532 assertions / 0 failures；M0～M6 functional / integration 44 suites / 5368 assertions / 0 failures；总计 58 suites / 7049 assertions / 0 failures。按 D-024，本次纯状态同步不重新运行 Godot regression，也未提前执行 M8-07 长时间 soak / FPS matrix。
+- 当前状态：**M8-01 Completed / Approved**；GitHub Issue #9 保持 Open，M8-01 checkbox 已勾选；M8-02 Not Started。
 
 ### M8-00 Truth Source Sync + Architecture Review Completed / Approved
 

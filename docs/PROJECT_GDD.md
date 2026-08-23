@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-23**
 
-**状态：M8-01 Implementation Complete / Review Pending；M8-02 尚未开始**
+**状态：M8-01 Completed / Approved；M8-02 Not Started**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
