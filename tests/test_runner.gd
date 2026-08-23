@@ -57,6 +57,7 @@ const SUITE_SCRIPTS := [
 	preload("res://tests/test_main_loot_runtime.gd"),
 	preload("res://tests/test_equipment_ui.gd"),
 	preload("res://tests/test_equipment_loot_soak.gd"),
+	preload("res://tests/test_m6_finalization.gd"),
 ]
 
 
@@ -67,7 +68,7 @@ func _initialize() -> void:
 func _run_all_tests() -> void:
 	var total_assertions := 0
 	var total_failures := 0
-	print("Moyu RPG M0 through M5 + M6-06 test run")
+	print("Moyu RPG M0 through M6-07 Finalization test run")
 	for suite_script in SUITE_SCRIPTS:
 		if not suite_script.can_instantiate():
 			total_failures += 1

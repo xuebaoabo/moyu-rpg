@@ -79,7 +79,10 @@
 - M6-03：Code Review Approved / merged，checkpoint `8f8fe69f1f42d3980d408018074f651991b04716`
 - M6-04：Code Review Approved / merged，checkpoint `32c75bb3ca3de965e3d051f7054285aafb6f8ebd`
 - M6-05：Code Review Approved / merged，checkpoint `37379ae9eb76da8fa0d1942ca2b3a62f70f10129`
-- 当前实施阶段：**M6-06 — Main UI + Debug（implementation complete / awaiting Code Review）**
+- M6-06：Code Review Approved / merged，主 checkpoint `5eae941b959a219f65d3301de45a544d89baee2e`，Review fix checkpoint `e5f7496ce2307ca151566c20a5be9287b090dceb`
+- 当前实施阶段：**M6-07 — Finalization（implementation complete / awaiting Code Review）**
+- M6 50 / 50 formal acceptance：PASS；rarity visual addendum：PASS
+- M6-07 当前完整基线：Godot 4.7.2 / 57 suites / 9240 assertions / 0 failures；10 / 30 / 60 FPS、same-seed、large-delta、RNG isolation、soak 与 Main production smoke PASS
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -301,8 +304,8 @@ StageRepository 的 materialized Stage 数据是 runtime 关卡奖励真相源�
 - M6-03 已完成 Slot Enhancement transaction 并 Code Review Approved / merged。
 - M6-04 已完成 EquipmentStatAggregator / Comparison / next encounter 接入并 Code Review Approved / merged。
 - M6-05 已完成 Safe Common policy、settings / feature gateway 与 Loot post-Inventory pipeline，并 Code Review Approved / merged。
-- M6-06 已完成 Main Equipment Essence / Manual Salvage / Slot Enhancement / Safe Auto Salvage / rarity name color UI 与 Debug fixtures，当前等待 Code Review。
-- M6-07 执行 50 项最低 acceptance 与完整跨系统回归。
+- M6-06 已完成 Main Equipment Essence / Manual Salvage / Slot Enhancement / Safe Auto Salvage / rarity name color UI 与 Debug fixtures，并已 Code Review Approved / merged。
+- M6-07 已完成 50 项最低 acceptance、rarity visual addendum、完整 M2～M6、deterministic / FPS / large-delta、RNG isolation、soak 与 Main production smoke，当前等待 Code Review。
 - 不得因为 M6 总规格已冻结就在 M6-01 提前实现后续阶段。
 
 ## 10. 开发调试入口
@@ -359,9 +362,10 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M6-03：Code Review Approved / merged
 - M6-04：Code Review Approved / merged
 - M6-05：Code Review Approved / merged
-- 当前阶段：**M6-06 — Main UI + Debug（implementation complete / awaiting Code Review）**
+- M6-06：Code Review Approved / merged
+- 当前阶段：**M6-07 — Finalization（implementation complete / awaiting Code Review）**
 
-M6-06 Code Review Approved 前不进入 M6-07 Finalization；不提前实现 Save / Load 或 Offline。
+M6-07 Code Review 完成前不开始 M7；不提前实现 Save / Load 或 Offline。
 
 ## 13. 每次代码改动前
 
@@ -398,7 +402,7 @@ BattleSessionController、encounter boundary、Reward settlement timing、Combat
 
 ### Milestone Finalization
 
-每个里程碑 Finalization 执行该里程碑正式 acceptance、跨系统回归、Main production smoke 与最终 Review。M5-07 已按此流程完成并通过 38 / 38 acceptance；M6-07 将按冻结的 50 项最低 acceptance 收口。
+每个里程碑 Finalization 执行该里程碑正式 acceptance、跨系统回归、Main production smoke 与最终 Review。M5-07 已按此流程完成并通过 38 / 38 acceptance；M6-07 implementation 已通过冻结的 50 / 50 acceptance，当前等待 Code Review。
 
 所有改动仍应检查 `git diff --check`、Schema、中文 ID 分离、数值与正式文档一致性；正式新规则需要同步 CHANGELOG / 状态文档。
 

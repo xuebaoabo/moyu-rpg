@@ -4,6 +4,19 @@
 
 ## M6 v0.1.0 — 2026-08-23
 
+### M6-07 implementation complete / awaiting Code Review
+
+- M6 正式 Acceptance Matrix 逐项验证 1～50，结果 50 / 50 PASS；rarity visual addendum 的四品质 data contract、UI 名称色、文字身份与 Comparison delta 隔离全部 PASS。
+- 新增 M6 Finalization 整链回归，覆盖 battle → reward / loot → auto salvage → intermission → next encounter 以及 active-battle slot enhancement 边界；标准化 Combat / Session / Character / Wallet / Inventory / Loadout / SlotEnhancement / Stage 与 RNG 记录在 10 / 30 / 60 FPS、same-seed、single large-delta 下保持一致。
+- 扩展既有 Loot soak：保留 1000-victory 基线，并新增 200 个 guaranteed multi-drop batches / 600 generated items 的 M6 ownership 验证；newly-collected handoff、Auto / Manual Salvage、stale lookup、survivor order、Inventory / Loadout 互斥、formal Essence yield 与 deterministic replay 均 PASS。
+- RNG final audit PASS：Manual / Auto Salvage、Slot Enhancement、Evaluation / Comparison 与 Debug M6 fixtures 不消费正式 Combat / Session / Loot RNG；Auto Salvage ON / OFF 不改变 EquipmentInstance 或 Loot RNG consumption；M6 不改变 Combat / Session seed sequence。
+- Godot 4.7.2 完整统一入口：57 suites / 9240 assertions / 0 failures；Main production headless smoke PASS。未发现需要修改 production 的 M6 缺陷；未开始 M7、Save / Load 或 Offline。
+
+### M6-06 Code Review Approved / merged
+
+- M6-06 Main UI + Debug 已完成并通过 Code Review；主 checkpoint 为 `5eae941b959a219f65d3301de45a544d89baee2e`，Review fix checkpoint 为 `e5f7496ce2307ca151566c20a5be9287b090dceb`。
+- Review fix 正式接入 EquipmentPanel ItemList `multi_selected(index, selected)`，并让 Debug Safe / Keep Common fixture 通过 production AutoSalvageService 执行；M6 当前进入 M6-07 Finalization。
+
 ### M6-06 implementation complete / awaiting Code Review
 
 - Main 玩家资源区正式显示 `equipment_essence`，资源名读取 `resources` data，余额读取共享 `ResourceWallet`；分解与强化成功后同步刷新 Gold / Equipment Essence。

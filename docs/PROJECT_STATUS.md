@@ -4,7 +4,7 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M6 — 装备精华、分解与槽位强化闭环
-- 状态：M6 implementation in progress；M6-01～M6-05 Code Review Approved / merged；M6-06 implementation complete / awaiting Code Review
+- 状态：M6 implementation in progress；M6-01～M6-06 Code Review Approved / merged；M6-07 implementation complete / awaiting Code Review
 - 正式规格：`docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md`
 - 品质视觉补充规格：`docs/M6_RARITY_VISUAL_ADDENDUM_V0.1.0.md`
 - GitHub Issue：#7 `M6: 装备精华、分解与槽位强化闭环` — Open
@@ -24,6 +24,9 @@
 - M6-04 风险匹配验证：16 suites / 3511 assertions / 0 failures；10 / 30 / 60 FPS、same-seed、large-delta、M4 Reward / M5 Breakthrough Session 与 Main initialization PASS
 - M6-05 checkpoint：`37379ae9eb76da8fa0d1942ca2b3a62f70f10129`
 - M6-05 风险匹配验证：14 suites / 1502 assertions / 0 failures；Safe Common policy、settings / feature gate、newly-collected pipeline、Salvage failure、same-seed / Loot / Session RNG isolation 与 Main production smoke PASS
+- M6-06 主 checkpoint：`5eae941b959a219f65d3301de45a544d89baee2e`
+- M6-06 Review fix checkpoint：`e5f7496ce2307ca151566c20a5be9287b090dceb`
+- M6-07 Finalization 当前验证：Godot 4.7.2 / 57 suites / 9240 assertions / 0 failures；50 / 50 formal acceptance、rarity visual addendum、10 / 30 / 60 FPS、same-seed、large-delta、RNG isolation、1000-victory Loot soak + 200-batch / 600-item M6 Salvage ownership soak 与 Main production smoke 均 PASS
 - M6 正式最低 acceptance：基础规格 50 项 + rarity visual addendum 验证要求
 
 ## 已完成里程碑
@@ -34,7 +37,7 @@
 - M3：Completed / Approved / merged
 - M4：Completed / Approved / merged
 - M5：Completed / Approved / merged
-- M6：implementation in progress；M6-01～M6-05 Code Review Approved / merged；M6-06 implementation complete / awaiting Code Review
+- M6：implementation in progress；M6-01～M6-06 Code Review Approved / merged；M6-07 implementation complete / awaiting Code Review
 
 ### M4 最终完成状态
 
@@ -188,23 +191,31 @@ M6 正式主题：**装备精华、分解与槽位强化闭环**。
   - Auto Salvage feedback 与原 Loot collection error 分离；`rollback_failed` technical diagnostic 保留给上层，不触发 Session technical stop。
   - 风险匹配回归：14 suites / 1502 assertions / 0 failures；same-seed EquipmentInstance 序列、Loot / Session / Combat RNG isolation、ownership / Salvage 与 Main production smoke PASS。
   - Code Review 未发现阻塞问题；未修改 CombatEngine、LootGenerator / EquipmentGenerator RNG 算法；未提前实现 M6-06。
-- M6-06 — Main UI + Debug：**implementation complete / awaiting Code Review**
+- M6-06 — Main UI + Debug：**Code Review Approved / merged**
+  - 主 checkpoint：`5eae941b959a219f65d3301de45a544d89baee2e`
+  - Review fix checkpoint：`e5f7496ce2307ca151566c20a5be9287b090dceb`
   - Main 正式显示 data-driven `equipment_essence`；EquipmentPanel 单件 / batch 手动分解分别复用 `salvage_one()` / `salvage_batch()`，Epic / Legendary 由 UI 执行二次确认。
   - Main 创建一份正式 `SlotEnhancementService`，与 Aggregator / Comparison / Session 共用同一 `SlotEnhancementState`；八槽（含空槽）通过 Evaluation 展示并由正式 Service 强化。
   - Safe Common toggle 复用 `AutoSalvageService` + FeatureUnlockResolver；最近 success / failure-kept-item feedback 与 Loot failure / Session stop 分离。
   - Inventory / Loadout / detail / high-quality confirmation 的装备身份色读取 EquipmentRepository `display_color`；属性与 Comparison delta 不使用 rarity color。
   - 既有 DebugPanel 已扩展 Equipment Essence、八槽 +9 / +10 / +49 / +50、feature locked / unlocked、四品质生成、safe / keep Common 与正式 Auto Salvage setting fixtures。
-  - Godot 4.7.2 当前测试入口：56 suites / 8950 assertions / 0 failures；Main production headless smoke 与 `git diff --check` PASS。
-- M6-07 — Finalization：未开始
+  - Review 修复正式接入 ItemList `multi_selected(index, selected)`，并让 Debug Safe / Keep Common fixture 通过 production AutoSalvageService 执行。
+- M6-07 — Finalization：**implementation complete / awaiting Code Review**
+  - M6 正式 50 / 50 acceptance PASS；rarity visual addendum PASS。
+  - 完整统一入口：Godot 4.7.2 / 57 suites / 9240 assertions / 0 failures。
+  - 新增跨 battle → reward / loot → auto salvage → intermission → next encounter 的标准化 Finalization 回归；10 / 30 / 60 FPS、same-seed 与 single large-delta 均 PASS，并覆盖 active-battle enhancement 的 next-encounter snapshot。
+  - RNG final audit PASS：Manual / Auto Salvage、Enhancement、Evaluation / Comparison、Debug M6 fixtures 均 0 正式 RNG；Auto Salvage ON / OFF EquipmentInstance 与 Loot consumption 一致；Combat / Session seed sequence 保持。
+  - 既有 1000-victory Loot soak PASS；扩展 200 个 guaranteed multi-drop batches / 600 generated items 的 M6 ownership soak，覆盖 newly-collected one-shot handoff、manual / auto salvage、stale lookup、survivor order、Inventory / Loadout 互斥、formal yield 累计与 deterministic replay。
+  - Main production headless smoke PASS；无脚本解析、scene/node path 或 runtime initialization error。
 
 完整范围、错误语义、事务规则与 50 项最低 acceptance 以 `docs/M6_EQUIPMENT_PROGRESSION_SPEC_V0.1.0.md` 为准；rarity display color 与 M6-06 视觉要求以 `docs/M6_RARITY_VISUAL_ADDENDUM_V0.1.0.md` 为准。
 
 ## 当前下一步
 
-M6-01～M6-05 已 Code Review Approved / merged。**M6-06 — Main UI + Debug** 已完成实现并等待 Code Review。
+M6-01～M6-06 已 Code Review Approved / merged。**M6-07 — Finalization** 已完成实现并等待 Code Review。
 
-M6-06 Code Review Approved 前不进入 M6-07 Finalization；Save / Load 与 Offline 仍不在 M6 范围内。
+M6-07 Code Review 完成前不开始 M7；Save / Load 与 Offline 仍未实现。
 
 ## 验证策略
 
-M2～M5 已冻结。M6 继续遵守 D-024 风险分级：低风险 UI 改动针对性验证；中风险领域逻辑执行 unit / integration；Inventory ownership、Wallet + SlotEnhancement 原子事务、Stat Aggregator、next-encounter snapshot 与 Loot RNG isolation 等高风险边界执行对应跨系统回归；M6-07 Finalization 再执行完整 M2～M6 正式回归。
+M2～M5 已冻结。M6 继续遵守 D-024 风险分级；M6-07 已执行完整 M2～M6 正式回归、deterministic / FPS / large-delta、RNG isolation、Loot / Inventory / Salvage soak 与 Main production smoke，当前等待 Code Review。
