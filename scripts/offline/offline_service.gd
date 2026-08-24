@@ -5,6 +5,9 @@ const AutoSalvageResultScript = preload(
 	"res://scripts/equipment/auto_salvage_result.gd"
 )
 const CombatEngineScript = preload("res://scripts/combat/combat_engine.gd")
+const FarmingStageResolverScript = preload(
+	"res://scripts/session/farming_stage_resolver.gd"
+)
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
 const LootGeneratorScript = preload("res://scripts/loot/loot_generator.gd")
 const LootInventoryCollectorScript = preload(
@@ -547,43 +550,31 @@ func _resolve_farming_stage() -> Dictionary:
 	)
 	if typeof(progression_value) != TYPE_DICTIONARY:
 		return {"success": false, "message": "Progression snapshot is invalid"}
-	var progression: Dictionary = progression_value
-	var farming_stage_number := int(
-		progression.get("highest_stable_normal_stage", 0)
+	var resolved: Dictionary = FarmingStageResolverScript.new().resolve(
+		progression_value, _stage_repository
 	)
-	var highest_cleared_stage := int(
-		progression.get("highest_cleared_stage", 0)
-	)
-	if (
-		progression.has("highest_stable_normal_stage")
-		and progression.has("highest_cleared_stage")
-		and farming_stage_number == 0
-		and highest_cleared_stage == 0
-	):
-		return {"success": true, "has_farming_stage": false}
-	if farming_stage_number <= 0 or farming_stage_number > highest_cleared_stage:
+	if not bool(resolved.get("success", false)):
 		return {
 			"success": false,
-			"message": "highest_stable_normal_stage must be positive and already cleared",
+			"message": String(
+				resolved.get("message", "Offline farming stage is invalid")
+			),
 		}
+	if not bool(resolved.get("has_stage", false)):
+		return {"success": true, "has_farming_stage": false}
+	var farming_stage_number := int(resolved["stage_number"])
 	var stage_value: Variant = _stage_repository.call(
 		"get_stage", farming_stage_number
 	)
-	if typeof(stage_value) != TYPE_DICTIONARY:
-		return {"success": false, "message": "Farming stage is unavailable"}
-	var stage: Dictionary = stage_value
 	if (
-		int(stage.get("number", 0)) != farming_stage_number
-		or String(stage.get("enemy_type_id", "")) != "normal"
+		typeof(stage_value) != TYPE_DICTIONARY
+		or int((stage_value as Dictionary).get("number", 0)) != farming_stage_number
 	):
-		return {
-			"success": false,
-			"message": "highest_stable_normal_stage is not a formal normal stage",
-		}
+		return {"success": false, "message": "Farming stage is unavailable"}
 	return {
 		"success": true,
 		"has_farming_stage": true,
-		"stage": stage.duplicate(true),
+		"stage": (stage_value as Dictionary).duplicate(true),
 	}
 
 
@@ -610,7 +601,7 @@ func _configuration_error() -> String:
 func _runtime_error() -> String:
 	var requirements := [
 		[_progression_source, ["progression_snapshot"]],
-		[_stage_repository, ["get_stage"]],
+		[_stage_repository, ["get_stage", "get_stage_numbers"]],
 		[_enemy_factory, ["create_from_stage"]],
 		[_skill_repository, ["get_primary_skill"]],
 		[_equipment_loadout, ["get_items_by_slot"]],

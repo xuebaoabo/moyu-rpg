@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-24**
 
-**状态：M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Not Started**
+**状态：M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Implementation Complete / Review Pending；M8-04 Not Started**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -787,6 +787,8 @@ M1 运行时由 StageRepository 直接读取 `stages.json`，再由 EnemyFactory
 M8 使用 Online / Offline 共用的 resolved farming selection：`selected_farming_stage_number > 0` 时必须严格验证其存在、已通关且为 Normal 并优先使用；字段为 0 时使用 `highest_stable_normal_stage`。非法 positive selection 属于 persistence consistency failure，不能静默回退；尚无任何 clear 且 stable / selection 均为 0 时仍合法结算为 no-farming-stage。
 
 M8 只修改 farming-stage source。M7 已 Approved 的 7-day cap、1800 秒 bounded chunks、representative Combat、estimated victories、Character EXP / Cultivation / Gold / active Profession EXP、bounded Equipment Loot、Safe Auto Salvage / Equipment Essence、不推进 Stage、不首次击败 Boss、不发 Boss Core / first-clear reward、不自动突破、Offline RNG isolation、startup immediate Save / duplicate prevention / rollback 与 monotonic `saved_at_unix` anchor 全部保持冻结。
+
+M8-03 已把 Offline farming-stage source 接入正式 `FarmingStageResolver`：解析只读取完整 progression snapshot，不读取或改变当前 online activity mode；非法 positive selection 在 Offline seed stream、representative Combat 与 Loot RNG 创建前以 `invalid_farming_stage` 失败。Production Main 继续沿用既有 Load → restore → Offline settlement → positive elapsed immediate Save 顺序，selection 与 online mode 在 settlement / Save / restart 中保持不变，已消费 elapsed 不重复结算。
 
 “最近在线模拟 30 场胜率 ≥ 95% 且平均剩余 HP ≥ 20%”保留为后续稳定性判定升级方向，不属于 M7 / M8 当前范围；M8 不新增 30 场历史统计系统。
 

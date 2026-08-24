@@ -4,6 +4,15 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-03 Offline Farming Selection Integration — Implementation Complete / Review Pending
+
+- `OfflineService` 的 farming-stage source 改为复用正式 `FarmingStageResolver` 与完整 progression snapshot：合法 positive selection 优先于 highest stable 且与 online mode 无关；selection 0 保持 M7 automatic highest stable 行为；合法 new-game no-clear state 以正 elapsed、零收益、零 representative Combat 完成。
+- 非法未通关 / Elite / Boss positive selection 继续统一返回 `invalid_farming_stage`，不 fallback、不修改 selection / progression，并在 Offline RNG、representative Combat 与 Loot RNG 创建前失败。
+- M7 Offline 的 7-day cap、bounded chunks、Reward / Loot / Safe Auto Salvage、RNG isolation、no progression、startup immediate Save / rollback / duplicate prevention 与 monotonic anchor 契约保持不变；Save v2 schema 与 v1→v2 migration 未修改。
+- Production Main 已经向 OfflineService 提供完整 progression snapshot，既有 startup 顺序满足 M8-03，因此未修改 Main；定向验证覆盖显式 selection 与 stable 不同、immediate Save 保留 selection / online mode、同时间重启不重复结算。
+- 验证：M8-03 targeted 1 suite / 74 assertions / 0 failures；OfflineService、Main Offline startup / rollback / duplicate prevention、v1→v2 selected=0 migration related regression 3 suites / 359 assertions / 0 failures。未发现跨系统影响，因此未运行 ordinary full regression；未运行 M8-07 soak 或 FPS matrix。
+- 正式状态：**M8-03 Implementation Complete / Review Pending**；**M8-04 Not Started**。Issue #9 保持 Open 且本次不修改；等待人工 Review，不开始 M8-04。
+
 ### M8-02 Code Review Approved
 
 - 正式状态：**M8-02A Completed / Approved**；**M8-02B Completed / Approved**；**M8-02 Completed / Approved**；**M8-03 Not Started**。

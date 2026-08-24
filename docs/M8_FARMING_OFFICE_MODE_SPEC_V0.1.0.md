@@ -12,7 +12,7 @@
 
 **跟踪：GitHub Issue #9 `M8: 挂机控制与办公模式闭环`**
 
-**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Not Started**
+**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Implementation Complete / Review Pending；M8-04 Not Started**
 
 ---
 
@@ -785,10 +785,13 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ### M8-03 — Offline Farming Selection Integration
 
-- explicit selection overrides Offline farming source；
-- automatic mode preserves highest stable normal；
-- M7 settlement / RNG / reward contract unchanged；
-- startup Save / duplicate prevention / rollback regression。
+- **Implementation Complete / Review Pending**；
+- `OfflineService` 复用正式 `FarmingStageResolver`，positive explicit selection 优先于 highest stable normal，且与当前 online activity mode 无关；
+- selection 0 保持 M7 automatic highest stable normal；no-clear / stable 0 / selection 0 是合法 positive elapsed、零收益、零 representative Combat；
+- 非法未通关 / Elite / Boss positive selection 以 `invalid_farming_stage` 硬失败，不 fallback、不修改长期状态，并在 Offline RNG / Combat 创建前失败；
+- M7 settlement / RNG / reward / no-progression contract 与 Save v2 schema / migration 保持不变；
+- Production Main 既有完整 progression snapshot 与 Load → restore → Offline → immediate Save 顺序无需修改；selection / online mode 经 immediate Save 与 restart 保持，已消费 elapsed 不重复结算；
+- targeted 1 suite / 74 assertions / 0 failures；related regression 3 suites / 359 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-07 soak 或 FPS matrix。
 
 ### M8-04 — Minimal Farming UI
 
@@ -858,4 +861,4 @@ M8-01 的文档门槛已由 M8-00 完成：
 4. pending breakthrough / farming / progression routing boundary 顺序冻结；
 5. 架构 Review 通过。
 
-当前执行状态为：**M8-02B Completed / Approved；M8-02 Completed / Approved**。implementation checkpoint 为 `84c0bfd01f0108c37a01990d4a3d48e6e38e3836`，Code Review Fix checkpoint 为 `6589c503e9b88026f70fc315ea8e8f0ec33303f3`；Code Review 最终结论为 Approved。Issue #9 保持 Open，M8-02 checkbox 待人工同步为已勾选；**M8-03 Not Started**。
+当前执行状态为：**M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Implementation Complete / Review Pending；M8-04 Not Started**。M8-03 已完成正式 Offline farming selection resolver 接入与定向 / 相关回归验证；Issue #9 保持 Open 且本次不修改。等待 M8-03 Code Review，不开始 M8-04。
