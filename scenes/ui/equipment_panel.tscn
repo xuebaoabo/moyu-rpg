@@ -17,10 +17,6 @@ mouse_filter = 0
 theme_override_styles/panel = ExtResource("2_backdrop")
 script = ExtResource("1_panel")
 
-[node name="FeedbackOverlay" type="Control" parent="."]
-layout_mode = 2
-mouse_filter = 2
-
 [node name="ModalCenter" type="CenterContainer" parent="."]
 layout_mode = 2
 
@@ -47,9 +43,17 @@ layout_mode = 2
 
 [node name="Title" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Header"]
 layout_mode = 2
-size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 26
 text = "装备"
+
+[node name="EquipmentFeedbackLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true
 
 [node name="CloseButton" type="Button" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Header"]
 unique_name_in_owner = true
@@ -247,64 +251,9 @@ visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.72, 0.24, 1)
 
-[node name="EquipmentFeedbackRegion" type="ScrollContainer" parent="FeedbackOverlay"]
-unique_name_in_owner = true
-z_index = 1
-layout_mode = 1
-anchors_preset = 12
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 16.0
-offset_top = -72.0
-offset_right = -16.0
-offset_bottom = -12.0
-grow_horizontal = 2
-grow_vertical = 0
-mouse_filter = 2
-horizontal_scroll_mode = 0
-vertical_scroll_mode = 1
-
-[node name="FeedbackVBox" type="VBoxContainer" parent="FeedbackOverlay/EquipmentFeedbackRegion"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 2
-
-[node name="AutoSalvageFeedbackLabel" type="Label" parent="FeedbackOverlay/EquipmentFeedbackRegion/FeedbackVBox"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
-horizontal_alignment = 1
-autowrap_mode = 2
-
-[node name="EquipmentOperationHint" type="Label" parent="FeedbackOverlay/EquipmentFeedbackRegion/FeedbackVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
-horizontal_alignment = 1
-autowrap_mode = 2
-
-[node name="EquipmentErrorLabel" type="Label" parent="FeedbackOverlay/EquipmentFeedbackRegion/FeedbackVBox"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.38, 0.38, 1)
-horizontal_alignment = 1
-autowrap_mode = 2
-
 [node name="SalvageConfirmationDialog" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
 title = "确认分解高品质装备"
-dialog_text = "高品质装备分解后无法恢复，是否继续？"
+dialog_text = "分解后无法恢复，是否继续？"
 ok_button_text = "确认分解"
 cancel_button_text = "取消"
-
-[node name="SalvageConfirmationIdentity" type="RichTextLabel" parent="SalvageConfirmationDialog"]
-unique_name_in_owner = true
-offset_left = 20.0
-offset_top = 82.0
-offset_right = 500.0
-offset_bottom = 170.0
-mouse_filter = 2
-bbcode_enabled = true
-fit_content = false

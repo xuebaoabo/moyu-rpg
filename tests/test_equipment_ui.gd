@@ -212,6 +212,20 @@ func _test_overlay_structure_and_main_entry_do_not_pause() -> void:
 	assert_true(panel.get_node("%InventoryList") is ItemList, "overlay has an Inventory column")
 	assert_true(panel.get_node("%EquipmentDetailText") is RichTextLabel, "overlay has a detail/comparison column")
 	assert_true(panel.get_node("%LoadoutList") is ItemList, "overlay has a Loadout column")
+	var feedback_label := panel.get_node("%EquipmentFeedbackLabel") as Label
+	assert_true(feedback_label != null, "equipment feedback uses one shared Header label")
+	assert_true(
+		feedback_label.get_parent().name == "Header",
+		"shared feedback reuses the existing Header height",
+	)
+	assert_true(
+		panel.find_child("FeedbackOverlay", true, false) == null,
+		"equipment footer has no multi-label feedback overlay",
+	)
+	assert_true(
+		panel.find_child("SalvageConfirmationIdentity", true, false) == null,
+		"salvage confirmation has no absolute-position identity overlay",
+	)
 	assert_false(panel.visible, "equipment overlay starts closed")
 	var session = main.get("_session_controller")
 	var state_before: Dictionary = session.get_state()
@@ -556,15 +570,18 @@ func _test_equip_swap_and_unequip_use_domain_ownership() -> void:
 	panel.open_panel()
 	assert_true(panel.select_inventory_item("ui-swap-old"), "old weapon is selected")
 	assert_true(panel.equip_selected(), "UI equips through EquipmentManager")
+	assert_equal(panel.get_operation_hint(), "", "ordinary non-battle equip emits no low-value feedback")
 	assert_true(loadout.get_item(EquipmentSlotScript.WEAPON) == old_item, "old weapon enters Loadout")
 	assert_false(inventory.has_item("ui-swap-old"), "equipped item leaves Inventory ownership")
 	assert_true(panel.select_inventory_item("ui-swap-new"), "replacement weapon is selected")
 	assert_true(panel.equip_selected(), "UI swaps through EquipmentManager")
+	assert_equal(panel.get_operation_hint(), "", "ordinary non-battle swap emits no low-value feedback")
 	assert_true(loadout.get_item(EquipmentSlotScript.WEAPON) == new_item, "replacement enters Loadout atomically")
 	assert_true(inventory.has_item("ui-swap-old"), "replaced item returns to Inventory")
 	assert_false(inventory.has_item("ui-swap-new"), "replacement has only Loadout ownership")
 	assert_true(panel.select_loadout_slot(EquipmentSlotScript.WEAPON), "equipped slot can be selected")
 	assert_true(panel.unequip_selected(), "UI unequips through EquipmentManager")
+	assert_equal(panel.get_operation_hint(), "", "ordinary non-battle unequip emits no low-value feedback")
 	assert_true(loadout.is_empty(), "unequip clears the Loadout slot")
 	assert_true(inventory.has_item("ui-swap-new"), "unequipped item returns to Inventory")
 	assert_equal(inventory.get_count(), 2, "equip/swap/unequip preserves total ownership")
@@ -785,8 +802,9 @@ func _test_rarity_colors_and_manual_salvage_ui() -> void:
 	var wallet_before_cancel: Dictionary = wallet.to_dictionary()
 	assert_true(panel.salvage_selected(), "Epic salvage opens confirmation instead of rejecting domain request")
 	assert_true(panel.has_pending_salvage_confirmation(), "Epic single salvage requires UI confirmation")
-	assert_contains(panel.get_salvage_confirmation_identity_text(), "#B56CFF", "high-quality confirmation identity keeps data-driven color")
-	assert_contains(panel.get_salvage_confirmation_identity_text(), "[史诗]", "high-quality confirmation keeps textual rarity")
+	assert_contains(panel.get_salvage_confirmation_identity_text(), "[史诗] 武器", "high-quality confirmation keeps a stable plain-text identity")
+	assert_contains(panel.get_salvage_confirmation_identity_text(), "分解后无法恢复", "single confirmation warning shares the dialog body")
+	assert_false(panel.get_salvage_confirmation_identity_text().contains("[color"), "confirmation body does not depend on RichText positioning")
 	panel.cancel_pending_salvage()
 	assert_equal(inventory.get_items(), inventory_before_cancel, "cancelled Epic confirmation preserves Inventory")
 	assert_equal(wallet.to_dictionary(), wallet_before_cancel, "cancelled Epic confirmation preserves Wallet")
@@ -796,7 +814,7 @@ func _test_rarity_colors_and_manual_salvage_ui() -> void:
 	assert_true(panel.select_inventory_item("ui-legendary-direct"), "Legendary single salvage selects")
 	assert_true(panel.salvage_selected(), "Legendary single salvage opens confirmation")
 	assert_true(panel.has_pending_salvage_confirmation(), "Legendary single requires UI confirmation")
-	assert_contains(panel.get_salvage_confirmation_identity_text(), "#FFB347", "Legendary confirmation uses data-driven color")
+	assert_contains(panel.get_salvage_confirmation_identity_text(), "[传奇] 武器", "Legendary confirmation uses a stable plain-text identity")
 	assert_true(panel.confirm_pending_salvage(), "confirmed Legendary routes through salvage_one")
 	assert_equal(wallet.get_material("equipment_essence"), 66, "confirmed Legendary grants formal +50")
 
@@ -808,6 +826,9 @@ func _test_rarity_colors_and_manual_salvage_ui() -> void:
 	var batch_wallet_before: Dictionary = wallet.to_dictionary()
 	assert_true(panel.salvage_batch_selected(), "Rare plus Legendary batch opens one whole-batch confirmation")
 	assert_true(panel.has_pending_salvage_confirmation(), "Legendary in batch requires confirmation")
+	assert_contains(panel.get_salvage_confirmation_identity_text(), "以下高品质装备将被分解", "batch confirmation identifies its high-quality list")
+	assert_contains(panel.get_salvage_confirmation_identity_text(), "[传奇] 武器", "batch confirmation includes the high-quality equipment identity")
+	assert_contains(panel.get_salvage_confirmation_identity_text(), "分解后无法恢复", "batch warning remains in the same flow layout")
 	panel.cancel_pending_salvage()
 	assert_equal(inventory.get_items(), batch_inventory_before, "cancelled batch confirmation preserves ordered Inventory")
 	assert_equal(wallet.to_dictionary(), batch_wallet_before, "cancelled batch confirmation preserves Wallet")
@@ -1107,8 +1128,8 @@ func _test_slot_enhancement_and_auto_salvage_ui() -> void:
 		"technical_failure": true,
 	}
 	panel.refresh_view()
-	assert_contains(panel.get_auto_salvage_feedback_text(), "装备已保留", "auto salvage convenience failure is shown as retained item")
-	assert_false(panel.get_auto_salvage_feedback_text().contains("掉落失败"), "auto salvage failure is not mislabeled as Loot failure")
+	assert_equal(panel.get_auto_salvage_feedback_text(), "", "zero actual auto salvage produces no empty-state feedback")
+	assert_equal((panel.get_node("%EquipmentFeedbackLabel") as Label).text, "", "zero auto salvage leaves the shared Header feedback empty")
 
 	var cap_snapshot: Dictionary = state.levels_snapshot()
 	cap_snapshot["weapon"] = 50
