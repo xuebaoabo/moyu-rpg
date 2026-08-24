@@ -4,11 +4,11 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M9 — Equipment Evaluation / Build Candidate
-- 当前阶段：M9-02 Build Candidate Classification（Implementation Complete / Review Pending）
-- 状态：M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00～M9-01 Completed / Approved；M9-02 Implementation Complete / Review Pending；M9-03～M9-04 Not Started
+- 当前阶段：M9-03 Equipment Decision UI（Implementation Complete / Review Pending）
+- 状态：M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00～M9-02 Completed / Approved；M9-03 Implementation Complete / Review Pending；M9-04 Not Started
 - 正式规格：`docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.0.md` + v0.1.1～v0.1.3 增量修订（冲突时以 v0.1.3 为准）
 - GitHub Issue：#11 `M9: 装备评估与 Build 候选闭环`；Issue #8 / #9 / #10 Closed / Completed
-- 完成状态：M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00～M9-01 Completed / Approved；M9-02 等待 Independent Review
+- 完成状态：M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00～M9-02 Completed / Approved；M9-03 等待 Independent Review
 - GDD 当前结构基线：v0.1.7
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M8 架构 / 产品决策：`docs/DECISIONS.md` D-033～D-037
@@ -339,8 +339,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 
 ## 当前下一步
 
-M0～M8 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M9-00～M9-01 为 **Completed / Approved**；M9-02 为 **Implementation Complete / Review Pending**，等待 Independent Review。M9-03～M9-04 尚未开始，不提前实施 UI / 一键分解或 Final Validation。
+M0～M8 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M9-00～M9-02 为 **Completed / Approved**；M9-03 为 **Implementation Complete / Review Pending**，等待 Independent Review。M9-04 尚未开始，不提前实施 Final Validation。M9-02 final approved checkpoint 为 `c55d34f48a0dcdf8e1b5268436962633008d1695`。
 
 ## 验证策略
 
-M9-02 按 D-024 运行 `tests/m9_02_test_runner.gd`（1 suite / 117 assertions / 0 failures）与直接相关 `tests/m9_01_test_runner.gd`（3 suites / 971 assertions / 0 failures）。改动未触及 Session / encounter lifecycle、Reward、Loot generation、Save、UI 或 ownership mutation，因此未扩大到 M8 Finalization、historical soak、完整 FPS matrix 或 ordinary full regression。M2～M8、Post-M8 UI Hotfix 与已 Approved 的 M9-01 基线保持冻结。
+M9-03 按 D-024 运行 targeted（1 suite / 259 assertions / 0 failures）、Equipment UI regression（1 suite / 504 assertions / 0 failures）、SalvageService / Manager / Comparison / Enhancement directly-related regression（4 suites / 453 assertions / 0 failures）、M9-02 classifier regression（1 suite / 149 assertions / 0 failures）与 M9-01 evaluation regression（3 suites / 971 assertions / 0 failures）。未运行 M8 Finalization、historical soak、完整 FPS matrix 或无关 ordinary full regression。M9-03 不修改 Save schema、Loot、RNG 或 Auto Salvage policy。

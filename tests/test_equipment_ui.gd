@@ -16,6 +16,12 @@ const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
 const EquipmentComparisonServiceScript = preload(
 	"res://scripts/equipment/equipment_comparison_service.gd"
 )
+const EquipmentEvaluationServiceScript = preload(
+	"res://scripts/equipment/equipment_evaluation_service.gd"
+)
+const EquipmentRecommendationClassifierScript = preload(
+	"res://scripts/equipment/equipment_recommendation_classifier.gd"
+)
 const EquipmentInstanceScript = preload("res://scripts/equipment/equipment_instance.gd")
 const EquipmentInventoryScript = preload("res://scripts/equipment/equipment_inventory.gd")
 const EquipmentLoadoutScript = preload("res://scripts/equipment/equipment_loadout.gd")
@@ -152,6 +158,7 @@ func run() -> void:
 		"combat_runtime",
 		"session_runtime",
 		"skills",
+		"equipment_evaluation",
 	]:
 		_configs[config_id] = balance.get_config(config_id)
 	_equipment_repository = EquipmentRepositoryScript.new(
@@ -206,9 +213,13 @@ func _test_overlay_structure_and_main_entry_do_not_pause() -> void:
 	)
 	_add_node(main)
 	assert_true(main.is_runtime_ready(), "formal Main UI initializes headlessly")
+	assert_true(main.get("_equipment_evaluation_service").is_valid(), "Main owns the formal EquipmentEvaluationService")
+	assert_true(main.get("_equipment_recommendation_classifier").is_valid(), "Main owns the formal EquipmentRecommendationClassifier")
 	var panel = main.get("_equipment_panel")
 	assert_true(panel is PanelContainer, "equipment UI is an independent overlay PanelContainer")
 	assert_true(panel.get_parent() == main, "equipment overlay is attached directly to Main")
+	assert_true(panel.get("_evaluation_service") == main.get("_equipment_evaluation_service"), "Main injects its EvaluationService into EquipmentPanel")
+	assert_true(panel.get("_recommendation_classifier") == main.get("_equipment_recommendation_classifier"), "Main injects its classifier into EquipmentPanel")
 	assert_true(panel.get_node("%InventoryList") is ItemList, "overlay has an Inventory column")
 	assert_true(panel.get_node("%EquipmentDetailText") is RichTextLabel, "overlay has a detail/comparison column")
 	assert_true(panel.get_node("%LoadoutList") is ItemList, "overlay has a Loadout column")
@@ -1235,6 +1246,19 @@ func _new_panel_fixture(
 			"combat_math": CombatMathScript.new(_configs["core_stats"]),
 		}
 	)
+	var combat_math = CombatMathScript.new(_configs["core_stats"])
+	var evaluation_service = EquipmentEvaluationServiceScript.new(
+		{
+			"character_state": character,
+			"equipment_comparison_service": comparison_service,
+			"combat_math": combat_math,
+			"skill_repository": SkillRepositoryScript.new(_configs["skills"]),
+			"equipment_evaluation": _configs["equipment_evaluation"],
+		}
+	)
+	var recommendation_classifier = EquipmentRecommendationClassifierScript.new(
+		_configs["equipment_evaluation"]
+	)
 	var panel_scene: PackedScene = load(PANEL_SCENE_PATH)
 	var panel = panel_scene.instantiate()
 	assert_true(
@@ -1246,6 +1270,8 @@ func _new_panel_fixture(
 				"equipment_repository": _equipment_repository,
 				"affix_repository": _affix_repository,
 				"comparison_service": comparison_service,
+				"evaluation_service": evaluation_service,
+				"recommendation_classifier": recommendation_classifier,
 				"session_controller": session,
 				"salvage_service": salvage_service,
 				"slot_enhancement_service": enhancement_service,
@@ -1267,6 +1293,8 @@ func _new_panel_fixture(
 		"loadout": loadout,
 		"manager": manager,
 		"comparison_service": comparison_service,
+		"evaluation_service": evaluation_service,
+		"recommendation_classifier": recommendation_classifier,
 		"slot_enhancement_state": slot_enhancement_state,
 		"slot_enhancement_service": enhancement_service,
 		"salvage_service": salvage_service,

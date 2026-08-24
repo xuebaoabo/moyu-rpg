@@ -16,6 +16,12 @@ const AffixRepositoryScript = preload("res://scripts/equipment/affix_repository.
 const EquipmentComparisonServiceScript = preload(
 	"res://scripts/equipment/equipment_comparison_service.gd"
 )
+const EquipmentEvaluationServiceScript = preload(
+	"res://scripts/equipment/equipment_evaluation_service.gd"
+)
+const EquipmentRecommendationClassifierScript = preload(
+	"res://scripts/equipment/equipment_recommendation_classifier.gd"
+)
 const AutoSalvageServiceScript = preload(
 	"res://scripts/equipment/auto_salvage_service.gd"
 )
@@ -211,6 +217,9 @@ var _equipment_inventory
 var _equipment_instance_serial
 var _equipment_manager
 var _equipment_comparison_service
+var _equipment_evaluation_service
+var _equipment_recommendation_classifier
+var _skill_repository
 var _auto_salvage_settings
 var _feature_unlock_resolver
 var _equipment_salvage_service
@@ -249,6 +258,7 @@ var _combat_runtime_config: Dictionary = {}
 var _session_runtime_config: Dictionary = {}
 var _skills_config: Dictionary = {}
 var _offline_config: Dictionary = {}
+var _equipment_evaluation_config: Dictionary = {}
 
 var _visible_log_lines: Array[String] = []
 var _combat_log_visual_dirty: bool = false
@@ -884,6 +894,9 @@ func _initialize_runtime() -> bool:
 	_session_runtime_config = balance_repository.get_config("session_runtime")
 	_skills_config = balance_repository.get_config("skills")
 	_offline_config = balance_repository.get_config("offline")
+	_equipment_evaluation_config = balance_repository.get_config(
+		"equipment_evaluation"
+	)
 
 	var initial_profession_id := _first_profession_id()
 	if initial_profession_id.is_empty():
@@ -930,6 +943,7 @@ func _initialize_runtime() -> bool:
 	)
 	_stage_repository = StageRepositoryScript.new(_stages_config)
 	_combat_math = CombatMathScript.new(_core_stats_config)
+	_skill_repository = SkillRepositoryScript.new(_skills_config)
 	_session_rng = GameRNGScript.new(_create_session_seed())
 	_resource_wallet = ResourceWalletScript.new(_resources_config)
 	_character_progression_service = CharacterProgressionServiceScript.new(
@@ -955,7 +969,7 @@ func _initialize_runtime() -> bool:
 			"session_runtime": _session_runtime_config,
 			"stage_repository": _stage_repository,
 			"enemy_factory": EnemyFactoryScript.new(_combat_runtime_config),
-			"skill_repository": SkillRepositoryScript.new(_skills_config),
+			"skill_repository": _skill_repository,
 			"session_rng": _session_rng,
 			"equipment_loadout": _equipment_loadout,
 			"equipment_stat_aggregator": _equipment_stat_aggregator,
@@ -1050,7 +1064,7 @@ func _initialize_runtime() -> bool:
 				"progression_source": _session_controller,
 				"stage_repository": _stage_repository,
 				"enemy_factory": EnemyFactoryScript.new(_combat_runtime_config),
-				"skill_repository": SkillRepositoryScript.new(_skills_config),
+				"skill_repository": _skill_repository,
 				"equipment_loadout": _equipment_loadout,
 				"equipment_stat_aggregator": _equipment_stat_aggregator,
 				"reward_resolver": _battle_reward_resolver,
@@ -1076,6 +1090,20 @@ func _initialize_runtime() -> bool:
 			"professions": _professions_config,
 			"combat_math": _combat_math,
 		}
+	)
+	_equipment_evaluation_service = EquipmentEvaluationServiceScript.new(
+		{
+			"character_state": _character_state,
+			"equipment_comparison_service": _equipment_comparison_service,
+			"combat_math": _combat_math,
+			"skill_repository": _skill_repository,
+			"equipment_evaluation": _equipment_evaluation_config,
+		}
+	)
+	_equipment_recommendation_classifier = (
+		EquipmentRecommendationClassifierScript.new(
+			_equipment_evaluation_config
+		)
 	)
 	_log_formatter = CombatLogFormatterScript.new(_skills_config)
 	_progression_math = ProgressionMathScript.new(_progression_config)
@@ -1116,6 +1144,9 @@ func _initialize_from_overrides() -> bool:
 	)
 	_skills_config = _dictionary_copy(_dependency_overrides.get("skills"))
 	_offline_config = _dictionary_copy(_dependency_overrides.get("offline"))
+	_equipment_evaluation_config = _dictionary_copy(
+		_dependency_overrides.get("equipment_evaluation")
+	)
 	_equipment_repository = _dependency_overrides.get("equipment_repository")
 	_affix_repository = _dependency_overrides.get("affix_repository")
 	_equipment_loadout = _dependency_overrides.get("equipment_loadout")
@@ -1137,6 +1168,13 @@ func _initialize_from_overrides() -> bool:
 	_equipment_comparison_service = _dependency_overrides.get(
 		"equipment_comparison_service"
 	)
+	_equipment_evaluation_service = _dependency_overrides.get(
+		"equipment_evaluation_service"
+	)
+	_equipment_recommendation_classifier = _dependency_overrides.get(
+		"equipment_recommendation_classifier"
+	)
+	_skill_repository = _dependency_overrides.get("skill_repository")
 	_session_rng = _dependency_overrides.get("session_rng")
 	_resource_wallet = _dependency_overrides.get("resource_wallet")
 	_character_progression_service = _dependency_overrides.get(
@@ -1190,6 +1228,33 @@ func _initialize_from_overrides() -> bool:
 	_combat_math = _dependency_overrides.get(
 		"combat_math", CombatMathScript.new(_core_stats_config)
 	)
+	if _skill_repository == null and not _skills_config.is_empty():
+		_skill_repository = SkillRepositoryScript.new(_skills_config)
+	if (
+		_equipment_evaluation_service == null
+		and _character_state != null
+		and _equipment_comparison_service != null
+		and _skill_repository != null
+		and not _equipment_evaluation_config.is_empty()
+	):
+		_equipment_evaluation_service = EquipmentEvaluationServiceScript.new(
+			{
+				"character_state": _character_state,
+				"equipment_comparison_service": _equipment_comparison_service,
+				"combat_math": _combat_math,
+				"skill_repository": _skill_repository,
+				"equipment_evaluation": _equipment_evaluation_config,
+			}
+		)
+	if (
+		_equipment_recommendation_classifier == null
+		and not _equipment_evaluation_config.is_empty()
+	):
+		_equipment_recommendation_classifier = (
+			EquipmentRecommendationClassifierScript.new(
+				_equipment_evaluation_config
+			)
+		)
 	_progression_math = ProgressionMathScript.new(_progression_config)
 	_breakthrough_ui_formatter = BreakthroughUIFormatterScript.new(
 		_progression_config, _resources_config
@@ -1509,6 +1574,27 @@ func _validate_runtime_dependencies() -> bool:
 	if provided_m3_06_dependency_count == m3_06_dependencies.size():
 		if not _validate_m3_06_runtime_dependencies():
 			return false
+	var m9_dependencies := [
+		_equipment_evaluation_service,
+		_equipment_recommendation_classifier,
+	]
+	var provided_m9_dependency_count := 0
+	for dependency in m9_dependencies:
+		if dependency != null:
+			provided_m9_dependency_count += 1
+	var requires_m9_runtime := _dependency_overrides.is_empty()
+	if (
+		(requires_m9_runtime and provided_m9_dependency_count != m9_dependencies.size())
+		or (
+			provided_m9_dependency_count > 0
+			and provided_m9_dependency_count != m9_dependencies.size()
+		)
+	):
+		_initialization_error = "MainController M9 装备评估依赖必须完整提供"
+		return false
+	if provided_m9_dependency_count == m9_dependencies.size():
+		if not _validate_m9_runtime_dependencies():
+			return false
 	var m6_05_dependencies := [
 		_auto_salvage_settings,
 		_feature_unlock_resolver,
@@ -1688,6 +1774,27 @@ func _validate_m6_05_runtime_dependencies() -> bool:
 	return true
 
 
+func _validate_m9_runtime_dependencies() -> bool:
+	if not _has_m3_06_runtime():
+		_initialization_error = "MainController M9 需要完整装备比较 runtime"
+		return false
+	if (
+		not _object_has_method(_equipment_evaluation_service, "is_valid")
+		or not bool(_equipment_evaluation_service.call("is_valid"))
+		or not _object_has_method(_equipment_evaluation_service, "evaluate")
+		or not _object_has_method(
+			_equipment_recommendation_classifier, "is_valid"
+		)
+		or not bool(_equipment_recommendation_classifier.call("is_valid"))
+		or not _object_has_method(
+			_equipment_recommendation_classifier, "classify"
+		)
+	):
+		_initialization_error = "MainController M9 装备评估 runtime 无效"
+		return false
+	return true
+
+
 func _initialize_equipment_panel() -> bool:
 	if not _has_m3_06_runtime():
 		_equipment_button.disabled = true
@@ -1702,6 +1809,13 @@ func _initialize_equipment_panel() -> bool:
 		"comparison_service": _equipment_comparison_service,
 		"session_controller": _session_controller,
 	}
+	if _has_m9_runtime():
+		panel_dependencies.merge(
+			{
+				"evaluation_service": _equipment_evaluation_service,
+				"recommendation_classifier": _equipment_recommendation_classifier,
+			}
+		)
 	if _has_m6_05_runtime():
 		panel_dependencies.merge(
 			{
@@ -2088,6 +2202,14 @@ func _has_m6_05_runtime() -> bool:
 		and _safe_common_auto_salvage_policy != null
 		and _auto_salvage_service != null
 		and _slot_enhancement_service != null
+	)
+
+
+func _has_m9_runtime() -> bool:
+	return (
+		_has_m3_06_runtime()
+		and _equipment_evaluation_service != null
+		and _equipment_recommendation_classifier != null
 	)
 
 

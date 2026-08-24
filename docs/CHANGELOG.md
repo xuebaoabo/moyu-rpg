@@ -4,12 +4,22 @@
 
 ## M9 v0.1.3 — 2026-08-24
 
-### M9-02 Independent Review Fix — Implementation Complete / Review Pending
+### M9-03 Equipment Decision UI — Implementation Complete / Review Pending
+
+- `MainController` 正式创建并注入 `EquipmentEvaluationService` 与 `EquipmentRecommendationClassifier`；`EquipmentPanel` 每次 refresh 以当前 Character / profession / Loadout / Slot Enhancement / Inventory 上下文短生命周期派生 recommendation，不持久化结果。Inventory 四档 badge、invalid 状态、只看 Strong + Build 的“值得关注”筛选以及候选详情中的 BattlePower / 通用输出 / 生存 ratio 与前 2 个 classifier reason 已接入。
+- 新增常驻 Common / Rare / Epic / Legendary 一键分解 selector，runtime 初值固定为 true / false / false / false；refresh、开关面板、换装、强化、职业切换与分解后均不重置，也不进入 Save 或 Client Settings。按钮只在至少一个选中品质且完整 Inventory 存在匹配项时启用。
+- 一键分解严格从完整 `EquipmentInventory.get_items()` 构造 `selected rarity × Inventory` 的 frozen instance IDs，并只调用一次 `EquipmentSalvageService.salvage_batch(ids)`；不读取 visible rows、值得关注 filter、selection 或 recommendation，不扫描 Loadout，不复用 `_pending_salvage_ids` / ConfirmationDialog。Epic / Legendary 一键分解立即执行；原单件 / 手选批量高品质确认与 Safe Common Auto Salvage 保持原语义。
+- M9-03 targeted：1 suite / 259 assertions / 0 failures；Equipment UI regression（含正式 Main composition、原单件 / 手选批量确认、强化与 Safe Common Auto Salvage）：1 suite / 504 assertions / 0 failures；SalvageService / EquipmentManager / Comparison / SlotEnhancement directly-related regression：4 suites / 453 assertions / 0 failures。1280×720 正式 scene 中 1180×680 modal 与全部关键控件可见、无新增区域重叠或裁切。
+- M9-02 classifier regression：1 suite / 149 assertions / 0 failures；M9-01 evaluation regression：3 suites / 971 assertions / 0 failures。按 D-024 未运行 M8 Finalization、historical soak、完整 FPS matrix 或无关普通全量回归。
+- 正式状态：**M9-00～M9-02 Completed / Approved**；**M9-03 Implementation Complete / Review Pending**；M9-04 Not Started。M9-02 final approved checkpoint：`c55d34f48a0dcdf8e1b5268436962633008d1695`；GitHub Issue #11 保持 Open，本次不提前开始 M9-04。
+
+### M9-02 Independent Review Fix — Completed / Approved
 
 - 修复 Classifier 在真实 `preview / current - 1` 派生值上可能漏判数学精确边界的问题。所有 Noise、Meaningful、Downgrade Major、Strong、Direct / Conditional Build 与 Crit Heal 分类比较统一经过 `1e-9` implementation-only numerical tolerance helper；正式 balance threshold 不变，`0.14999` 仍不满足 15%。
 - 新增正式 EquipmentComparison → EquipmentEvaluation → RecommendationClassifier 集成回归：同核心能力的 candidate 增加 `full_hp_damage = 0.15`，M9-01 实际派生值虽因 IEEE-754 略低于 0.15，仍稳定得到 `build_candidate` + `full_hp_build`。M9-02 targeted 更新为 1 suite / 149 assertions / 0 failures；M9-01 targeted regression 保持 3 suites / 971 assertions / 0 failures。
+- Independent re-review 已完成且无 blocker；final approved checkpoint：`c55d34f48a0dcdf8e1b5268436962633008d1695`。
 
-### M9-02 Build Candidate Classification — Implementation Complete / Review Pending
+### M9-02 Build Candidate Classification — Completed / Approved
 
 - 新增纯 `EquipmentRecommendationClassifier`，形成 `EquipmentEvaluationResult → EquipmentRecommendationClassifier → EquipmentRecommendationResult` 单向链路。Classifier 不重新计算 FinalCombatStats、BattlePower、GeneralOutputIndex 或 EHP，不读取 UI，不执行真实换装，不修改 Inventory / Loadout / Character / Combat / Save / Session state，也不消费 RNG。
 - 四档策略固定按空槽 → `strong_recommendation` → `build_candidate` → `clear_downgrade` → `sidegrade` 判断。invalid evaluation 返回无效 recommendation、空 classification、`evaluation_unavailable` 与上游 error / diagnostic；空槽优先返回 Strong + `fills_empty_slot`，允许 core percent sentinel 为 null。
@@ -18,7 +28,7 @@
 - `EquipmentRecommendationResult` 只保存 recommendation validity、classification、稳定去重 reason codes、上游 evaluation 诊断和 candidate / current / slot / profession identity，不复制整套 evaluation metrics，不包含 auto-equip、auto-salvage、safe-to-salvage 或 Boss Score 字段。
 - 新增 `tests/m9_02_test_runner.gd`：1 suite / 117 assertions / 0 failures，覆盖四档顺序、精确阈值、relevance、Crit Heal preview gate、reason priority / noise / 去重、determinism、EvaluationResult / Character / Inventory / Loadout / CombatState no mutation、Session / Combat / Loot 0 RNG 与超范围字段隔离。真实 Comparison → Evaluation → Classification 用例确认 BattlePower 下降但职业相关 Basic Attack trait +13% 时仍为 Build Candidate，而非 Clear Downgrade。
 - 直接相关 `tests/m9_01_test_runner.gd`：3 suites / 971 assertions / 0 failures，覆盖 M9-01 Evaluation Core、equipment evaluation config repository 与 validator。按 D-024 未运行 M8 Finalization、historical soak、完整 FPS matrix 或普通全量回归。
-- 正式状态：**M9-00～M9-01 Completed / Approved**；**M9-02 Implementation Complete / Review Pending**；M9-03～M9-04 Not Started。GitHub Issue #11 已存在；本次不修改 Issue，不提前开始 M9-03。
+- implementation checkpoint：`dc6ab0ca750fdf503eae3452fab7b3107b15210c`；最终 Independent re-review 已 Approved，正式状态为 **Completed / Approved**。
 
 ### M9-01 Equipment Evaluation Core — Completed / Approved
 

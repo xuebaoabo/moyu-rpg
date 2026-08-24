@@ -19,6 +19,35 @@ const HIGH_QUALITY_RARITIES := [
 	EquipmentRarityScript.EPIC,
 	EquipmentRarityScript.LEGENDARY,
 ]
+const RECOMMENDATION_BADGES := {
+	"strong_recommendation": "【强推】",
+	"build_candidate": "【Build】",
+	"sidegrade": "【侧向】",
+	"clear_downgrade": "【降级】",
+}
+const RECOMMENDATION_DISPLAY_NAMES := {
+	"strong_recommendation": "强烈推荐",
+	"build_candidate": "Build 候选",
+	"sidegrade": "侧向选择",
+	"clear_downgrade": "明显降级",
+}
+const RECOMMENDATION_REASON_DISPLAY := {
+	"fills_empty_slot": "填补空槽",
+	"battle_power_up": "战斗力提升",
+	"output_up": "通用输出提升",
+	"survivability_up": "生存能力提升",
+	"output_tradeoff": "输出提升，但存在属性取舍",
+	"survivability_tradeoff": "生存提升，但存在属性取舍",
+	"basic_attack_build": "普攻构筑候选",
+	"skill_build": "技能构筑候选",
+	"burn_build": "灼烧构筑候选",
+	"boss_build": "Boss 向候选",
+	"full_hp_build": "满生命增伤候选",
+	"low_hp_build": "低生命增伤候选",
+	"crit_heal_build": "暴击回血候选",
+	"multi_core_down": "多项核心指标明显下降",
+	"evaluation_unavailable": "当前无法完成装备评估",
+}
 
 const CORE_STAT_DISPLAY := {
 	"hp": "生命",
@@ -47,6 +76,7 @@ const MAIN_STAT_DISPLAY := {
 
 @onready var _inventory_list: ItemList = %InventoryList
 @onready var _inventory_empty_label: Label = %InventoryEmptyLabel
+@onready var _attention_filter_toggle: CheckButton = %AttentionFilterToggle
 @onready var _loadout_list: ItemList = %LoadoutList
 @onready var _detail_text: RichTextLabel = %EquipmentDetailText
 @onready var _comparison_text: RichTextLabel = %EquipmentComparisonText
@@ -60,6 +90,12 @@ const MAIN_STAT_DISPLAY := {
 @onready var _enhance_button: Button = %EnhanceButton
 @onready var _auto_salvage_toggle: CheckButton = %SafeCommonAutoSalvageToggle
 @onready var _auto_salvage_unlock_label: Label = %AutoSalvageUnlockLabel
+@onready var _one_click_salvage_row: HBoxContainer = %OneClickSalvageRow
+@onready var _one_click_common_toggle: CheckButton = %OneClickCommonToggle
+@onready var _one_click_rare_toggle: CheckButton = %OneClickRareToggle
+@onready var _one_click_epic_toggle: CheckButton = %OneClickEpicToggle
+@onready var _one_click_legendary_toggle: CheckButton = %OneClickLegendaryToggle
+@onready var _one_click_salvage_button: Button = %OneClickSalvageButton
 @onready var _feedback_label: Label = %EquipmentFeedbackLabel
 @onready var _close_button: Button = %CloseButton
 
@@ -69,6 +105,8 @@ var _manager
 var _equipment_repository
 var _affix_repository
 var _comparison_service
+var _evaluation_service
+var _recommendation_classifier
 var _session_controller
 var _salvage_service
 var _slot_enhancement_service
@@ -87,6 +125,7 @@ var _feedback_revision: int = 0
 
 var _configured: bool = false
 var _m6_configured: bool = false
+var _m9_configured: bool = false
 var _selected_kind: String = ""
 var _selected_instance_id: String = ""
 var _selected_slot: int = EquipmentSlotScript.INVALID
@@ -106,6 +145,16 @@ var _batch_selected_ids: Array[String] = []
 var _pending_salvage_ids: Array[String] = []
 var _pending_salvage_is_batch: bool = false
 var _auto_toggle_refreshing: bool = false
+var _attention_filter_enabled: bool = false
+var _inventory_has_items: bool = false
+var _evaluation_by_instance_id: Dictionary = {}
+var _recommendation_by_instance_id: Dictionary = {}
+var _one_click_rarity_selected: Dictionary = {
+	EquipmentRarityScript.COMMON: true,
+	EquipmentRarityScript.RARE: false,
+	EquipmentRarityScript.EPIC: false,
+	EquipmentRarityScript.LEGENDARY: false,
+}
 
 
 func configure(dependencies: Dictionary) -> bool:
@@ -115,6 +164,8 @@ func configure(dependencies: Dictionary) -> bool:
 	_equipment_repository = dependencies.get("equipment_repository")
 	_affix_repository = dependencies.get("affix_repository")
 	_comparison_service = dependencies.get("comparison_service")
+	_evaluation_service = dependencies.get("evaluation_service")
+	_recommendation_classifier = dependencies.get("recommendation_classifier")
 	_session_controller = dependencies.get("session_controller")
 	_salvage_service = dependencies.get("salvage_service")
 	_slot_enhancement_service = dependencies.get("slot_enhancement_service")
@@ -144,9 +195,19 @@ func configure(dependencies: Dictionary) -> bool:
 		provided_m6_count == m6_dependencies.size()
 		and _validate_m6_dependencies()
 	)
+	var m9_dependencies := [_evaluation_service, _recommendation_classifier]
+	var provided_m9_count := 0
+	for dependency in m9_dependencies:
+		if dependency != null:
+			provided_m9_count += 1
+	_m9_configured = (
+		provided_m9_count == m9_dependencies.size()
+		and _validate_m9_dependencies()
+	)
 	_configured = (
 		_validate_dependencies()
 		and (provided_m6_count == 0 or _m6_configured)
+		and (provided_m9_count == 0 or _m9_configured)
 	)
 	if not _configured:
 		_last_error = "装备面板依赖不完整"
@@ -158,6 +219,7 @@ func configure(dependencies: Dictionary) -> bool:
 func _ready() -> void:
 	_inventory_list.item_selected.connect(_on_inventory_item_selected)
 	_inventory_list.multi_selected.connect(_on_inventory_multi_selected)
+	_attention_filter_toggle.toggled.connect(_on_attention_filter_toggled)
 	_loadout_list.item_selected.connect(_on_loadout_item_selected)
 	_equip_button.pressed.connect(_on_equip_pressed)
 	_unequip_button.pressed.connect(_on_unequip_pressed)
@@ -168,8 +230,22 @@ func _ready() -> void:
 	_salvage_confirmation_dialog.canceled.connect(cancel_pending_salvage)
 	_enhance_button.pressed.connect(_on_enhance_pressed)
 	_auto_salvage_toggle.toggled.connect(_on_auto_salvage_toggled)
+	_one_click_common_toggle.toggled.connect(
+		_on_one_click_rarity_toggled.bind(EquipmentRarityScript.COMMON)
+	)
+	_one_click_rare_toggle.toggled.connect(
+		_on_one_click_rarity_toggled.bind(EquipmentRarityScript.RARE)
+	)
+	_one_click_epic_toggle.toggled.connect(
+		_on_one_click_rarity_toggled.bind(EquipmentRarityScript.EPIC)
+	)
+	_one_click_legendary_toggle.toggled.connect(
+		_on_one_click_rarity_toggled.bind(EquipmentRarityScript.LEGENDARY)
+	)
+	_one_click_salvage_button.pressed.connect(_on_one_click_salvage_pressed)
 	_close_button.pressed.connect(close_panel)
 	_apply_m6_visibility()
+	_sync_one_click_rarity_controls()
 	refresh_view()
 
 
@@ -203,6 +279,7 @@ func refresh_view() -> void:
 		_unequip_button.disabled = true
 		_salvage_one_button.disabled = true
 		_batch_salvage_button.disabled = true
+		_one_click_salvage_button.disabled = true
 		_enhance_button.disabled = true
 		_auto_salvage_toggle.disabled = true
 		_refresh_error_label()
@@ -214,10 +291,13 @@ func refresh_view() -> void:
 		return
 	var inventory_items: Array = items_value
 	var items_by_slot: Dictionary = loadout_value
+	_inventory_has_items = not inventory_items.is_empty()
+	_refresh_recommendation_snapshot(inventory_items)
 	var newest_first_items: Array = inventory_items.duplicate()
 	newest_first_items.reverse()
-	_normalize_selection(newest_first_items, items_by_slot)
-	var inventory_signature := _inventory_signature(inventory_items)
+	var visible_items := _filtered_inventory_items(newest_first_items)
+	_normalize_selection(visible_items, items_by_slot)
+	var inventory_signature := _inventory_signature(visible_items)
 	var loadout_signature := _loadout_signature(items_by_slot)
 	if (
 		not _inventory_render_initialized
@@ -225,7 +305,7 @@ func refresh_view() -> void:
 	):
 		_inventory_render_signature = inventory_signature
 		_inventory_render_initialized = true
-		_refresh_inventory_list(newest_first_items)
+		_refresh_inventory_list(visible_items)
 	if (
 		not _loadout_render_initialized
 		or loadout_signature != _loadout_render_signature
@@ -238,6 +318,7 @@ func refresh_view() -> void:
 	if _m6_configured:
 		_refresh_enhancement()
 		_refresh_auto_salvage()
+		_refresh_one_click_salvage_state(inventory_items)
 	_refresh_operation_hint_lifecycle()
 	_refresh_error_label()
 
@@ -334,6 +415,40 @@ func request_safe_common_enabled(enabled: bool) -> bool:
 	return _perform_auto_salvage_setting_request(enabled)
 
 
+func set_attention_filter_enabled(enabled: bool) -> void:
+	_attention_filter_enabled = enabled
+	if is_node_ready():
+		_attention_filter_toggle.set_pressed_no_signal(enabled)
+		_invalidate_render_cache()
+		refresh_view()
+
+
+func is_attention_filter_enabled() -> bool:
+	return _attention_filter_enabled
+
+
+func set_one_click_rarity_selected(rarity: int, selected: bool) -> bool:
+	if not EquipmentRarityScript.is_valid(rarity):
+		return false
+	_one_click_rarity_selected[rarity] = selected
+	if is_node_ready():
+		_sync_one_click_rarity_controls()
+		_refresh_one_click_salvage_state_from_inventory()
+	return true
+
+
+func is_one_click_rarity_selected(rarity: int) -> bool:
+	return bool(_one_click_rarity_selected.get(rarity, false))
+
+
+func get_one_click_salvage_target_ids() -> Array[String]:
+	return _one_click_target_ids()
+
+
+func one_click_salvage() -> bool:
+	return _perform_one_click_salvage()
+
+
 func get_selected_instance_id() -> String:
 	return _selected_instance_id
 
@@ -385,11 +500,62 @@ func set_runtime_error(message: String) -> void:
 	_refresh_error_label()
 
 
+func _refresh_recommendation_snapshot(inventory_items: Array) -> void:
+	_evaluation_by_instance_id.clear()
+	_recommendation_by_instance_id.clear()
+	if not _m9_configured:
+		return
+	for item in inventory_items:
+		var instance_id := String(item.instance_id)
+		var evaluation = _evaluation_service.call("evaluate", item)
+		var recommendation = _recommendation_classifier.call(
+			"classify", evaluation
+		)
+		_evaluation_by_instance_id[instance_id] = evaluation
+		_recommendation_by_instance_id[instance_id] = recommendation
+
+
+func _filtered_inventory_items(newest_first_items: Array) -> Array:
+	if not _attention_filter_enabled:
+		return newest_first_items
+	var filtered: Array = []
+	for item in newest_first_items:
+		var instance_id := String(item.instance_id)
+		var recommendation := _result_dictionary(
+			_recommendation_by_instance_id.get(instance_id)
+		)
+		if not bool(recommendation.get("recommendation_valid", false)):
+			continue
+		var classification := String(recommendation.get("classification", ""))
+		if classification in ["strong_recommendation", "build_candidate"]:
+			filtered.append(item)
+	return filtered
+
+
+static func _array_has_instance_id(items: Array, instance_id: String) -> bool:
+	for item in items:
+		if String(item.instance_id) == instance_id:
+			return true
+	return false
+
+
 func _normalize_selection(
 	newest_first_items: Array, items_by_slot: Dictionary
 ) -> void:
 	if _selected_kind == "inventory":
-		if bool(_inventory.call("has_item", _selected_instance_id)):
+		if (
+			bool(_inventory.call("has_item", _selected_instance_id))
+			and _array_has_instance_id(newest_first_items, _selected_instance_id)
+		):
+			return
+		if not newest_first_items.is_empty():
+			_selected_instance_id = String(newest_first_items[0].instance_id)
+			_selected_slot = EquipmentSlotScript.INVALID
+			return
+		if _attention_filter_enabled:
+			_selected_kind = ""
+			_selected_instance_id = ""
+			_selected_slot = EquipmentSlotScript.INVALID
 			return
 	elif _selected_kind == "loadout" and EquipmentSlotScript.is_valid(
 		_selected_slot
@@ -424,7 +590,7 @@ func _refresh_inventory_list(newest_first_items: Array) -> void:
 	for item in newest_first_items:
 		var instance_id := String(item.instance_id)
 		var item_index := _inventory_list.item_count
-		_inventory_list.add_item(_list_entry_text(item))
+		_inventory_list.add_item(_list_entry_text(item, instance_id))
 		_inventory_list.set_item_metadata(item_index, instance_id)
 		_inventory_list.set_item_tooltip(
 			item_index, "%s · Item Lv.%d" % [_compact_item_text(item), int(item.item_level)]
@@ -433,6 +599,11 @@ func _refresh_inventory_list(newest_first_items: Array) -> void:
 		_inventory_view_instance_ids.append(instance_id)
 		_inventory_render_index_by_id[instance_id] = item_index
 	_inventory_empty_label.visible = newest_first_items.is_empty()
+	_inventory_empty_label.text = (
+		"当前筛选下暂无值得关注装备"
+		if _attention_filter_enabled and _inventory_has_items
+		else "暂无装备"
+	)
 	_inventory_render_revision += 1
 
 
@@ -479,9 +650,21 @@ func _sync_list_selections() -> void:
 
 
 func _inventory_signature(inventory_items: Array) -> Array[String]:
-	var signature: Array[String] = []
+	var signature: Array[String] = [
+		"attention:%s" % str(_attention_filter_enabled),
+	]
 	for item in inventory_items:
-		signature.append(String(item.instance_id))
+		var instance_id := String(item.instance_id)
+		var recommendation := _result_dictionary(
+			_recommendation_by_instance_id.get(instance_id)
+		)
+		signature.append(
+			"%s:%s:%s" % [
+				instance_id,
+				str(bool(recommendation.get("recommendation_valid", false))),
+				String(recommendation.get("classification", "")),
+			]
+		)
 	return signature
 
 
@@ -536,7 +719,11 @@ func _refresh_detail() -> void:
 		_detail_text.text = (
 			"该槽位当前为空"
 			if _selected_kind == "loadout"
-			else "请选择一件装备"
+			else (
+				"当前筛选下暂无值得关注装备"
+				if _attention_filter_enabled and _inventory_has_items
+				else "请选择一件装备"
+			)
 		)
 		_comparison_text.text = ""
 		_salvage_preview_text = ""
@@ -557,6 +744,15 @@ func _refresh_detail() -> void:
 	if _selected_kind != "inventory":
 		_comparison_text.text = "当前已穿戴装备"
 		return
+	var evaluation = _evaluation_by_instance_id.get(
+		String(selected_item.instance_id)
+	)
+	var recommendation = _recommendation_by_instance_id.get(
+		String(selected_item.instance_id)
+	)
+	var recommendation_text := _recommendation_result_text(
+		evaluation, recommendation
+	)
 	var comparison_value: Variant = _comparison_service.call(
 		"preview", selected_item
 	)
@@ -567,10 +763,15 @@ func _refresh_detail() -> void:
 		var message := String(_comparison_service.call("get_last_error"))
 		if message.is_empty():
 			message = "装备比较失败"
-		_comparison_text.text = message
+		_comparison_text.text = recommendation_text
+		if not message.is_empty():
+			_comparison_text.text += "\n\n" + message
 		_set_error(message)
 		return
-	_comparison_text.text = _comparison_result_text(comparison_value)
+	_comparison_text.text = "%s\n\n%s" % [
+		recommendation_text,
+		_comparison_result_text(comparison_value),
+	]
 
 
 func _selected_item():
@@ -595,6 +796,10 @@ func _on_inventory_multi_selected(_item_index: int, _selected: bool) -> void:
 	if not _batch_mode_enabled:
 		return
 	_update_batch_selection_from_list()
+
+
+func _on_attention_filter_toggled(enabled: bool) -> void:
+	set_attention_filter_enabled(enabled)
 
 
 func _on_loadout_item_selected(item_index: int) -> void:
@@ -645,6 +850,15 @@ func _on_auto_salvage_toggled(enabled: bool) -> void:
 	_perform_auto_salvage_setting_request(enabled)
 
 
+func _on_one_click_rarity_toggled(enabled: bool, rarity: int) -> void:
+	_one_click_rarity_selected[rarity] = enabled
+	_refresh_one_click_salvage_state_from_inventory()
+
+
+func _on_one_click_salvage_pressed() -> void:
+	_perform_one_click_salvage()
+
+
 func _perform_equip() -> bool:
 	if _selected_kind != "inventory":
 		return false
@@ -668,6 +882,7 @@ func _perform_equip() -> bool:
 	_selected_instance_id = String(candidate.instance_id)
 	_clear_error()
 	_set_operation_hint_after_change()
+	_invalidate_render_cache()
 	refresh_view()
 	equipment_changed.emit()
 	return true
@@ -692,6 +907,7 @@ func _perform_unequip() -> bool:
 	_selected_instance_id = instance_id
 	_clear_error()
 	_set_operation_hint_after_change()
+	_invalidate_render_cache()
 	refresh_view()
 	equipment_changed.emit()
 	return true
@@ -751,6 +967,36 @@ func _commit_pending_salvage() -> bool:
 		if as_batch
 		else _salvage_service.call("salvage_one", requested_ids[0])
 	)
+	return _handle_salvage_result(result, false)
+
+
+func _perform_one_click_salvage() -> bool:
+	if not _m6_configured:
+		return false
+	var target_ids := _one_click_target_ids()
+	if target_ids.is_empty():
+		_refresh_one_click_salvage_state_from_inventory()
+		return false
+	# The persistent rarity selectors are the complete destructive scope. This
+	# path intentionally bypasses the manual Epic/Legendary confirmation state.
+	var result = _salvage_service.call("salvage_batch", target_ids)
+	return _handle_salvage_result(result, true)
+
+
+func _one_click_target_ids() -> Array[String]:
+	var target_ids: Array[String] = []
+	if not _m6_configured or not _object_has_methods(_inventory, ["get_items"]):
+		return target_ids
+	var items_value: Variant = _inventory.call("get_items")
+	if typeof(items_value) != TYPE_ARRAY:
+		return target_ids
+	for item in items_value as Array:
+		if bool(_one_click_rarity_selected.get(int(item.rarity), false)):
+			target_ids.append(String(item.instance_id))
+	return target_ids
+
+
+func _handle_salvage_result(result, one_click: bool) -> bool:
 	if not _object_has_methods(
 		result,
 		["is_success", "is_gameplay_rejection", "is_technical_failure", "to_dictionary"],
@@ -760,7 +1006,11 @@ func _commit_pending_salvage() -> bool:
 	var data: Dictionary = result.call("to_dictionary")
 	if bool(result.call("is_success")):
 		_clear_error()
-		_show_feedback("分解成功：%d 件装备，获得装备精华 × %d。" % [
+		_show_feedback((
+			"已分解 %d 件装备，获得装备精华 × %d。"
+			if one_click
+			else "分解成功：%d 件装备，获得装备精华 × %d。"
+		) % [
 			(data.get("salvaged_items", []) as Array).size(),
 			int(data.get("total_essence", 0)),
 		], "operation")
@@ -897,6 +1147,50 @@ func _refresh_auto_salvage() -> void:
 		"" if unlocked else "未解锁：%s" % _feature_requirement_text(FEATURE_AUTO_SALVAGE)
 	)
 	_refresh_auto_salvage_feedback()
+
+
+func _sync_one_click_rarity_controls() -> void:
+	if not is_node_ready():
+		return
+	_one_click_common_toggle.set_pressed_no_signal(
+		is_one_click_rarity_selected(EquipmentRarityScript.COMMON)
+	)
+	_one_click_rare_toggle.set_pressed_no_signal(
+		is_one_click_rarity_selected(EquipmentRarityScript.RARE)
+	)
+	_one_click_epic_toggle.set_pressed_no_signal(
+		is_one_click_rarity_selected(EquipmentRarityScript.EPIC)
+	)
+	_one_click_legendary_toggle.set_pressed_no_signal(
+		is_one_click_rarity_selected(EquipmentRarityScript.LEGENDARY)
+	)
+
+
+func _refresh_one_click_salvage_state(inventory_items: Array) -> void:
+	_sync_one_click_rarity_controls()
+	var has_selected_rarity := false
+	var has_matching_item := false
+	for rarity in EquipmentRarityScript.all_values():
+		if is_one_click_rarity_selected(rarity):
+			has_selected_rarity = true
+			break
+	if has_selected_rarity:
+		for item in inventory_items:
+			if is_one_click_rarity_selected(int(item.rarity)):
+				has_matching_item = true
+				break
+	_one_click_salvage_button.disabled = not (
+		has_selected_rarity and has_matching_item
+	)
+
+
+func _refresh_one_click_salvage_state_from_inventory() -> void:
+	if not is_node_ready() or not _m6_configured:
+		return
+	var items_value: Variant = _inventory.call("get_items")
+	_refresh_one_click_salvage_state(
+		items_value if typeof(items_value) == TYPE_ARRAY else []
+	)
 
 
 func _perform_auto_salvage_setting_request(enabled: bool) -> bool:
@@ -1090,8 +1384,64 @@ func _comparison_result_text(comparison: Dictionary) -> String:
 	return "\n".join(lines)
 
 
-func _list_entry_text(item) -> String:
-	return "%s\nItem Lv.%d" % [_compact_item_text(item), int(item.item_level)]
+func _recommendation_result_text(evaluation, recommendation) -> String:
+	var evaluation_data := _result_dictionary(evaluation)
+	var recommendation_data := _result_dictionary(recommendation)
+	var recommendation_valid := bool(
+		recommendation_data.get("recommendation_valid", false)
+	)
+	var classification := String(recommendation_data.get("classification", ""))
+	var classification_text := String(
+		RECOMMENDATION_DISPLAY_NAMES.get(classification, "无法评估")
+	)
+	var lines: Array[String] = ["分类：%s" % classification_text, "", "核心变化："]
+	for metric in [
+		{"label": "战斗力", "field": "battle_power_delta_percent"},
+		{"label": "通用输出", "field": "output_delta_percent"},
+		{"label": "生存", "field": "ehp_delta_percent"},
+	]:
+		lines.append(
+			"%s：%s" % [
+				metric["label"],
+				_format_metric_delta(
+					evaluation_data.get(metric["field"])
+					if recommendation_valid
+					else null
+				),
+			]
+		)
+	var reason_codes: Array = recommendation_data.get("reason_codes", [])
+	var reason_lines: Array[String] = []
+	for index in range(mini(2, reason_codes.size())):
+		var reason_code := String(reason_codes[index])
+		reason_lines.append(
+			String(RECOMMENDATION_REASON_DISPLAY.get(reason_code, reason_code))
+		)
+	if not reason_lines.is_empty():
+		lines.append("")
+		lines.append("主要理由：")
+		for reason_text in reason_lines:
+			lines.append("• %s" % reason_text)
+	return "\n".join(lines)
+
+
+func _list_entry_text(item, instance_id: String) -> String:
+	var recommendation := _result_dictionary(
+		_recommendation_by_instance_id.get(instance_id)
+	)
+	var badge := "【无法评估】"
+	if bool(recommendation.get("recommendation_valid", false)):
+		badge = String(
+			RECOMMENDATION_BADGES.get(
+				String(recommendation.get("classification", "")),
+				"【无法评估】",
+			)
+		)
+	return "%s %s\nItem Lv.%d" % [
+		badge,
+		_compact_item_text(item),
+		int(item.item_level),
+	]
 
 
 func _compact_item_text(item) -> String:
@@ -1368,6 +1718,17 @@ func _validate_m6_dependencies() -> bool:
 	)
 
 
+func _validate_m9_dependencies() -> bool:
+	return (
+		_object_has_methods(_evaluation_service, ["is_valid", "evaluate"])
+		and bool(_evaluation_service.call("is_valid"))
+		and _object_has_methods(
+			_recommendation_classifier, ["is_valid", "classify"]
+		)
+		and bool(_recommendation_classifier.call("is_valid"))
+	)
+
+
 func _apply_m6_visibility() -> void:
 	_batch_mode_toggle.visible = _m6_configured
 	_batch_salvage_button.visible = _m6_configured
@@ -1375,6 +1736,7 @@ func _apply_m6_visibility() -> void:
 	_enhancement_detail.visible = _m6_configured
 	_enhance_button.visible = _m6_configured
 	_auto_salvage_toggle.get_parent().visible = _m6_configured
+	_one_click_salvage_row.visible = _m6_configured
 
 
 static func _format_affix_value(
@@ -1403,6 +1765,27 @@ static func _format_core_stat_value(field_id: String, value: float) -> String:
 
 static func _format_percentage_delta(delta: float) -> String:
 	return "%s%.2f%%" % ["+" if delta >= 0.0 else "", delta * 100.0]
+
+
+static func _format_metric_delta(value: Variant) -> String:
+	if typeof(value) not in [TYPE_INT, TYPE_FLOAT]:
+		return "—"
+	var ratio := float(value)
+	if not is_finite(ratio):
+		return "—"
+	if absf(ratio) < 0.0000000005:
+		ratio = 0.0
+	return "%s%.1f%%" % ["+" if ratio > 0.0 else "", ratio * 100.0]
+
+
+static func _result_dictionary(value: Variant) -> Dictionary:
+	if typeof(value) == TYPE_DICTIONARY:
+		return (value as Dictionary).duplicate(true)
+	if _object_has_methods(value, ["to_dictionary"]):
+		var data_value: Variant = value.call("to_dictionary")
+		if typeof(data_value) == TYPE_DICTIONARY:
+			return (data_value as Dictionary).duplicate(true)
+	return {}
 
 
 static func _signed_number(value: float) -> String:
