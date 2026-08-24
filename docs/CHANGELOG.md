@@ -4,7 +4,18 @@
 
 ## M9 v0.1.3 — 2026-08-24
 
-### M9-01 Equipment Evaluation Core — Implementation Complete / Review Pending
+### M9-02 Build Candidate Classification — Implementation Complete / Review Pending
+
+- 新增纯 `EquipmentRecommendationClassifier`，形成 `EquipmentEvaluationResult → EquipmentRecommendationClassifier → EquipmentRecommendationResult` 单向链路。Classifier 不重新计算 FinalCombatStats、BattlePower、GeneralOutputIndex 或 EHP，不读取 UI，不执行真实换装，不修改 Inventory / Loadout / Character / Combat / Save / Session state，也不消费 RNG。
+- 四档策略固定按空槽 → `strong_recommendation` → `build_candidate` → `clear_downgrade` → `sidegrade` 判断。invalid evaluation 返回无效 recommendation、空 classification、`evaluation_unavailable` 与上游 error / diagnostic；空槽优先返回 Strong + `fills_empty_slot`，允许 core percent sentinel 为 null。
+- 全部阈值直接读取 `data/balance/equipment_evaluation.json` 的 fractional ratio。Strong、core tradeoff、保守 clear downgrade 与 exact-threshold 边界均按正式 `>=` / `<=` 实现，没有 UI 或 classifier 内第二套 2 / 5 / 8 / 10 / 15 数值。
+- Build trait 分类只消费 M9-01 的 preview relevance：Basic Attack / Skill / Burn 达 10%，Boss / Full HP / Low HP 达 15%，Crit Heal preview relevant 且 absolute delta 达 0.0025。Warrior / Ranger 的 preview-irrelevant burn 与 preview CRIT 为 0 的 Crit Heal 不触发 Build reason。
+- `EquipmentRecommendationResult` 只保存 recommendation validity、classification、稳定去重 reason codes、上游 evaluation 诊断和 candidate / current / slot / profession identity，不复制整套 evaluation metrics，不包含 auto-equip、auto-salvage、safe-to-salvage 或 Boss Score 字段。
+- 新增 `tests/m9_02_test_runner.gd`：1 suite / 117 assertions / 0 failures，覆盖四档顺序、精确阈值、relevance、Crit Heal preview gate、reason priority / noise / 去重、determinism、EvaluationResult / Character / Inventory / Loadout / CombatState no mutation、Session / Combat / Loot 0 RNG 与超范围字段隔离。真实 Comparison → Evaluation → Classification 用例确认 BattlePower 下降但职业相关 Basic Attack trait +13% 时仍为 Build Candidate，而非 Clear Downgrade。
+- 直接相关 `tests/m9_01_test_runner.gd`：3 suites / 971 assertions / 0 failures，覆盖 M9-01 Evaluation Core、equipment evaluation config repository 与 validator。按 D-024 未运行 M8 Finalization、historical soak、完整 FPS matrix 或普通全量回归。
+- 正式状态：**M9-00～M9-01 Completed / Approved**；**M9-02 Implementation Complete / Review Pending**；M9-03～M9-04 Not Started。GitHub Issue #11 已存在；本次不修改 Issue，不提前开始 M9-03。
+
+### M9-01 Equipment Evaluation Core — Completed / Approved
 
 - 新增 UI 无关、只读的 `EquipmentEvaluationService` 与结构化 `EquipmentEvaluationResult`。正式入口消费 `EquipmentComparisonService.preview()` 的 detached current / preview FinalCombatStats 与 BattlePower，不真实 equip / unequip，不修改 Inventory、Loadout、CharacterState、现有 CombatState、Wallet、Save 或 Session state。
 - GeneralOutputIndex 按正式 BasicPerSecond + DirectSkillPerSecond + BurnPerSecond 后乘 PenetrationFactor 实现，并返回 component breakdown。APS / CRIT cap、HASTE cooldown、PEN scale、BattlePower 与 EHP 均复用 `CombatMath`；`CombatMath` 仅新增可复用 `capped_crit_rate()` / `penetration_factor()` 入口，既有 offense / BattlePower 语义不变。
@@ -13,7 +24,7 @@
 - 新增最小 `data/balance/equipment_evaluation.json`，集中保存 metric epsilon、2 / 5 / 8 / 10 / 15% 与 Crit Heal 0.0025；接入 BalanceRepository / BalanceValidator。M9-01 不读取这些阈值执行四档推荐分类，未新增 reason priority、UI、Save schema 或玩家长期状态。
 - 新增 `tests/m9_01_test_runner.gd`：3 suites / 971 assertions / 0 failures；覆盖确定性、no mutation、0 RNG、三职业 primary skill、Ranger hit_count、Mage burn、HASTE / APS / CRIT cap、PEN scale、Build modifier / relevance、conditional trait 隔离、BattlePower / EHP 一致性、finite output、零基线 sentinel 与无 classification 输出。
 - 直接相关 `tests/m9_01_related_test_runner.gd`：7 suites / 464 assertions / 0 failures，覆盖 EquipmentComparison、EquipmentStatAggregator、Equipment StatCalculator、StatCalculator、CombatMath、SkillRepository 与 Equipment combat effects。按 D-024 未运行 M8 Finalization、historical heavy soak、完整 FPS matrix 或普通全量回归。
-- 正式状态：**M9-00 Completed / Approved**；**M9-01 Implementation Complete / Review Pending**；M9-02～M9-04 Not Started。未修改 GitHub Issue，等待 Independent Review，不提前标记 Approved。
+- Independent Review 已完成且无 blocker；implementation checkpoint：`a9412b2c627d7bbb858a982fd1e7482f0b7999a7`。正式状态：**M9-00～M9-01 Completed / Approved**。
 
 ## Post-M8 UI Hotfix — 2026-08-24
 

@@ -4,11 +4,11 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M9 — Equipment Evaluation / Build Candidate
-- 当前阶段：M9-01 Equipment Evaluation Core（Implementation Complete / Review Pending）
-- 状态：M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00 Completed / Approved；M9-01 Implementation Complete / Review Pending；M9-02～M9-04 Not Started
+- 当前阶段：M9-02 Build Candidate Classification（Implementation Complete / Review Pending）
+- 状态：M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00～M9-01 Completed / Approved；M9-02 Implementation Complete / Review Pending；M9-03～M9-04 Not Started
 - 正式规格：`docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.0.md` + v0.1.1～v0.1.3 增量修订（冲突时以 v0.1.3 为准）
 - GitHub Issue：#11 `M9: 装备评估与 Build 候选闭环`；Issue #8 / #9 / #10 Closed / Completed
-- 完成状态：M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00 Completed / Approved；M9-01 等待 Independent Review
+- 完成状态：M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00～M9-01 Completed / Approved；M9-02 等待 Independent Review
 - GDD 当前结构基线：v0.1.7
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M8 架构 / 产品决策：`docs/DECISIONS.md` D-033～D-037
@@ -71,6 +71,9 @@
 - M9-01 Build trait 输出 current / preview、absolute delta、multiplier relative delta 与 runtime relevance；Crit Heal 保留独立 absolute delta。Boss / Full HP / Low HP / Crit Heal 不进入 GeneralOutputIndex，Crit Heal 不进入 EHP。异常非空槽零基线返回 null percent sentinel + stable error；空槽保留 sentinel 与填槽 metadata 供 M9-02 优先处理。
 - M9-01 新增最小 `equipment_evaluation.json` policy 数据与 BalanceRepository / BalanceValidator 接线；2 / 5 / 8 / 10 / 15% 与 Crit Heal 0.0025 只集中保存，M9-01 不执行四档分类。
 - M9-01 验证：targeted 3 suites / 971 assertions / 0 failures；Equipment Comparison / Aggregator / StatCalculator / CombatMath / SkillRepository / combat effects directly related regression 7 suites / 464 assertions / 0 failures。未运行 M8 Finalization、historical soak、完整 FPS matrix 或普通全量回归。
+- M9-02 新增纯 `EquipmentRecommendationClassifier` / `EquipmentRecommendationResult`，只消费 M9-01 `EquipmentEvaluationResult` 与正式 `equipment_evaluation` policy。固定按空槽 → Strong → Build Candidate → Clear Downgrade → Sidegrade 分类，并返回稳定、去重的结构化 reason codes；invalid evaluation 不伪造四档结论。
+- M9-02 Build trait 只使用 M9-01 的 `preview_relevant`：Basic / Skill / Burn 使用 Strong 阈值，Boss / Full HP / Low HP 使用 Conditional Build 阈值，Crit Heal 使用 absolute delta。Classifier 不重算 FinalCombatStats、BattlePower、GeneralOutputIndex 或 EHP，不接触 UI、Save、ownership mutation 或 RNG。
+- M9-02 验证：targeted 1 suite / 117 assertions / 0 failures；M9-01 Evaluation + equipment evaluation balance config / validator 直接回归 3 suites / 971 assertions / 0 failures。真实 Comparison → Evaluation → Classification 用例确认 BattlePower 下降但职业相关 Basic Attack trait +13% 时仍为 Build Candidate。按 D-024 未扩大到 M8 Finalization、historical soak、完整 FPS matrix 或普通全量回归。
 
 ## 已完成里程碑
 
@@ -336,8 +339,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 
 ## 当前下一步
 
-M0～M8 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M9-00 为 **Completed / Approved**；M9-01 为 **Implementation Complete / Review Pending**，等待 Independent Review。M9-02～M9-04 尚未开始，不提前实施分类、UI / 一键分解或 Final Validation。
+M0～M8 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M9-00～M9-01 为 **Completed / Approved**；M9-02 为 **Implementation Complete / Review Pending**，等待 Independent Review。M9-03～M9-04 尚未开始，不提前实施 UI / 一键分解或 Final Validation。
 
 ## 验证策略
 
-M9-01 按 D-024 运行 `tests/m9_01_test_runner.gd`（3 suites / 971 assertions / 0 failures）与 `tests/m9_01_related_test_runner.gd`（7 suites / 464 assertions / 0 failures）。改动未触及 Session / encounter lifecycle、Reward、Loot generation、Save、UI 或 ownership mutation，因此未扩大到 M8 Finalization、historical soak、完整 FPS matrix 或 ordinary full regression。M2～M8 与 Post-M8 UI Hotfix 既有 Approved 基线保持冻结。
+M9-02 按 D-024 运行 `tests/m9_02_test_runner.gd`（1 suite / 117 assertions / 0 failures）与直接相关 `tests/m9_01_test_runner.gd`（3 suites / 971 assertions / 0 failures）。改动未触及 Session / encounter lifecycle、Reward、Loot generation、Save、UI 或 ownership mutation，因此未扩大到 M8 Finalization、historical soak、完整 FPS matrix 或 ordinary full regression。M2～M8、Post-M8 UI Hotfix 与已 Approved 的 M9-01 基线保持冻结。

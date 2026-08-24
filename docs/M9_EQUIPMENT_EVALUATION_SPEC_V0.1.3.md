@@ -2,8 +2,8 @@
 
 版本：v0.1.3  
 基线日期：2026-08-24  
-状态：M9-00 Design Frozen / Approved；M9-01 Implementation Complete / Review Pending；M9-02～M9-04 Implementation Pending
-GitHub Issue：尚未创建
+状态：M9-00～M9-01 Completed / Approved；M9-02 Implementation Complete / Review Pending；M9-03～M9-04 Not Started
+GitHub Issue：#11 — M9: 装备评估与 Build 候选闭环
 
 > 本版本为 `docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.2.md` 的正式增量修订。v0.1.0～v0.1.2 中未被本文件修改的条款继续有效；如有冲突，以 v0.1.3 为准。
 
@@ -293,9 +293,9 @@ Equipment Panel 中必须常驻显示：
 # 12. 当前状态
 
 - M9-00：Completed / Approved
-- M9-01：Implementation Complete / Review Pending
-- M9-02：Implementation Pending
-- M9-03：Implementation Pending（含“常驻品质选择 + 直接一键分解”）
-- M9-04：Implementation Pending（含直接 one-click salvage integration validation）
-- M9 overall：In Progress / Independent Review Pending for M9-01
-- M9 GitHub Issue：Not Created
+- M9-01：Completed / Approved
+- M9-02：Implementation Complete / Review Pending
+- M9-03：Not Started（含“常驻品质选择 + 直接一键分解”）
+- M9-04：Not Started（含直接 one-click salvage integration validation）
+- M9 overall：In Progress / Independent Review Pending for M9-02
+- M9 GitHub Issue：#11

@@ -115,9 +115,10 @@
 - M9 正式规格：`docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.0.md` + v0.1.1～v0.1.3 增量修订（冲突时以 v0.1.3 为准）
 - M9 跟踪：GitHub Issue #11
 - M9-00：Completed / Approved
-- M9-01：Implementation Complete / Review Pending
-- M9-02～M9-04：Not Started
-- 当前项目状态：**M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00 Completed / Approved；M9-01 Implementation Complete / Review Pending**
+- M9-01：Completed / Approved；implementation checkpoint `a9412b2c627d7bbb858a982fd1e7482f0b7999a7`
+- M9-02：Implementation Complete / Review Pending
+- M9-03～M9-04：Not Started
+- 当前项目状态：**M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00～M9-01 Completed / Approved；M9-02 Implementation Complete / Review Pending**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -141,7 +142,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M8 已 Completed / Approved，M8-00～M8-07 与 M8 overall 均已正式收口，Issue #9 已 Closed / Completed；M7 Offline settlement 规则继续冻结。Post-M8 UI Hotfix 已 Completed / Approved，Issue #10 Closed / Completed。M9-00 已 Completed / Approved；M9-01 已完成实现并等待 Independent Review；M9-02～M9-04 未开始。
+M2 已冻结，M3～M8 已 Completed / Approved，M8-00～M8-07 与 M8 overall 均已正式收口，Issue #9 已 Closed / Completed；M7 Offline settlement 规则继续冻结。Post-M8 UI Hotfix 已 Completed / Approved，Issue #10 Closed / Completed。M9-00～M9-01 已 Completed / Approved；M9-02 已完成实现并等待 Independent Review；M9-03～M9-04 未开始。
 
 M8-07 正式入口为：
 
@@ -465,8 +466,9 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 
 当前：
 
-- M9-01：**Implementation Complete / Review Pending**
-- M9-02～M9-04：**Not Started**
+- M9-01：**Completed / Approved**
+- M9-02：**Implementation Complete / Review Pending**
+- M9-03～M9-04：**Not Started**
 
 M8-06B implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37` 验证为 targeted 1 suite / 115 assertions / 0 failures 与 directly related regression 7 suites / 1925 assertions / 0 failures；Code Review Fix checkpoint `f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648` 验证为 targeted 1 suite / 143 assertions / 0 failures、Main UI / M8-06A Office UI directly related regression 2 suites / 398 assertions / 0 failures。该记录为历史子阶段验证；最终 M8 状态以上述 Completed / Approved 为准。
 - M8-06A 历史 checkpoint 最终验证：targeted 1 suite / 138 assertions / 0 failures；Main UI、M8-05 Client Settings / Main integration、M8-04 Farming UI directly related regression 4 suites / 499 assertions / 0 failures。当时未运行 ordinary full regression、M8-06B scheduler tests、M8-07 final FPS matrix 或 soak；该记录不覆盖当前 M8-06B 状态。
