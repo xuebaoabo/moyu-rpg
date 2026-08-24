@@ -2,6 +2,17 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## Post-M8 UI Hotfix — 2026-08-24
+
+### 1280×720 Main layout clipping — Implementation Complete / Review Pending
+
+- GitHub Issue #10；Design Frozen；当前 **Implementation Complete / Review Pending**。M0～M8 保持 Completed / Approved，Issue #9 Closed / Completed；M9 Not Started。
+- 根因是正式 1280×720 下 Normal RootVBox combined minimum `1090×876`、含 MainMargin `1126×904`，超过 viewport；顶部被挤压，Farming / Controls 与底部操作越界。未通过提高 `project.godot` 默认窗口尺寸、隐藏正式信息、缩小字体或按钮解决。
+- Scene hotfix 删除冗余 Main Title；MainMargin top/bottom 14→8、RootVBox separation 10→6；CombatLog minimum 250→120 且保留 vertical expand/fill；推进目标与当前挂机合并到一行 `FarmingSummary`；另仅将 PlayerMargin top/bottom 12→8、PlayerVBox / PlayerGrid separation 5→3、StatsVBox separation 8→6、FarmingMargin top/bottom 8→6。
+- 修复后 representative Fake Main RootVBox 为 `1090×667`、MainMargin 为 `1126×683`。正式 Production Main 在 1280×720 为 RootVBox `1090×696`、MainMargin `1126×712`，ControlsPanel bottom 712；1280×800 / 1920×1080 的 Content / CombatLog 分别扩展到 549 / 222 与 829 / 502，保留自然 expand 行为。
+- 新增 `tests/post_m8_ui_hotfix_test_runner.gd` 与 `test_main_ui.gd` 的 Post-M8 geometry acceptance：targeted 1 suite / 126 assertions / 0 failures。Main UI full regression + M8-06A Office UI directly related regression 2 suites / 398 assertions / 0 failures；isolated Production Main runtime layout check PASS。
+- 未修改 `scripts/main/main_controller.gd` 或任何 gameplay/runtime semantics；未修改或提交 `project.godot`。按 D-024 未扩大到 M8 final acceptance、49-suite ordinary regression、Production Main final smoke、BattleSession / Offline / Save 或 historical heavy soak。Issue #10 保持 Open / Review Pending，等待 independent review；Codex 不修改 Issue。
+
 ## M8 v0.1.0 — 2026-08-24
 
 ### M8-07 Final Review Approved / M8 Completed / Approved

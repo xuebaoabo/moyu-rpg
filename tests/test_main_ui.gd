@@ -849,6 +849,222 @@ func prepare_m8_presentation_scheduler_tests() -> bool:
 	return prepare_m8_office_ui_tests()
 
 
+func prepare_post_m8_layout_hotfix_tests() -> bool:
+	return prepare_m8_office_ui_tests()
+
+
+func test_post_m8_layout_scene_contract_is_compact_and_expandable() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	assert_true(
+		main.get_node_or_null("MainMargin/RootVBox/Title") == null,
+		"Post-M8 layout removes the redundant Main page title",
+	)
+	var main_margin := main.get_node("MainMargin") as MarginContainer
+	var root_vbox := main.get_node("MainMargin/RootVBox") as VBoxContainer
+	assert_equal(
+		main_margin.get_theme_constant("margin_top"),
+		8,
+		"formal Main top margin is compact",
+	)
+	assert_equal(
+		main_margin.get_theme_constant("margin_bottom"),
+		8,
+		"formal Main bottom margin is compact",
+	)
+	assert_equal(
+		root_vbox.get_theme_constant("separation"),
+		6,
+		"formal RootVBox separation is compact",
+	)
+
+	var combat_log := main.get_node("%CombatLog") as RichTextLabel
+	assert_approx(
+		combat_log.custom_minimum_size.y,
+		120.0,
+		"CombatLog freezes the 720p minimum at 120 pixels",
+	)
+	assert_true(
+		combat_log.get_combined_minimum_size().y < 250.0,
+		"CombatLog minimum is materially below the historical 250 pixels",
+	)
+	assert_true(
+		(combat_log.size_flags_vertical & Control.SIZE_FILL) != 0,
+		"CombatLog retains vertical fill",
+	)
+	assert_true(
+		(combat_log.size_flags_vertical & Control.SIZE_EXPAND) != 0,
+		"CombatLog retains vertical expand",
+	)
+
+	var farming_summary := main.get_node(
+		"MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingSummary"
+	) as HBoxContainer
+	assert_true(
+		farming_summary is HBoxContainer,
+		"farming targets share one compact summary row",
+	)
+	for node_name in [
+		"ProgressionTargetValue",
+		"CurrentFarmingValue",
+		"FarmingStageOption",
+		"GoFarmingButton",
+		"ContinueChallengeButton",
+	]:
+		assert_true(
+			main.find_child(node_name, true, false) != null,
+			"Post-M8 layout retains %s" % node_name,
+		)
+	assert_equal(
+		_label(main, "ProgressionTargetValue").get_parent(),
+		farming_summary,
+		"progression target remains unique truth in FarmingSummary",
+	)
+	assert_equal(
+		_label(main, "CurrentFarmingValue").get_parent(),
+		farming_summary,
+		"current farming target remains unique truth in FarmingSummary",
+	)
+	_free_main(main)
+
+
+func test_post_m8_normal_layout_fits_formal_1280x720() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"] as Control
+	var fake = fixture["fake"]
+	_set_fake_farming_state(fake, 10, 8, 7, "progression", false, 11)
+	fake.state["phase"] = "battle"
+	fake.state["is_paused"] = false
+	fake.combat_state = FakeSessionController._sample_combat_state()
+	fake.combat_state["enemy"]["stage_number"] = 11
+	main.refresh_from_session()
+	await _settle_post_m8_layout(main, Vector2(1280, 720))
+
+	assert_contains(
+		_label(main, "ProgressionTargetValue").text,
+		"第 11 关",
+		"representative layout has a non-empty progression target",
+	)
+	assert_contains(
+		_label(main, "CurrentFarmingValue").text,
+		"第 7 关",
+		"representative layout has a non-empty explicit farming target",
+	)
+	assert_false(
+		_label(main, "BreakthroughBlockersValue").text.is_empty(),
+		"representative layout includes breakthrough blocker text",
+	)
+
+	var main_margin := main.get_node("MainMargin") as MarginContainer
+	var root_vbox := main.get_node("MainMargin/RootVBox") as VBoxContainer
+	var root_minimum := root_vbox.get_combined_minimum_size()
+	var vertical_margins := (
+		main_margin.get_theme_constant("margin_top")
+		+ main_margin.get_theme_constant("margin_bottom")
+	)
+	var horizontal_margins := (
+		main_margin.get_theme_constant("margin_left")
+		+ main_margin.get_theme_constant("margin_right")
+	)
+	assert_true(
+		root_minimum.y + vertical_margins <= 720.0,
+		"Normal RootVBox combined minimum plus formal margins fits 720p",
+	)
+	assert_true(
+		root_minimum.x + horizontal_margins <= 1280.0,
+		"Normal RootVBox combined minimum plus formal margins fits 1280 width",
+	)
+	assert_true(
+		main_margin.get_combined_minimum_size().y <= 720.0,
+		"Normal MainMargin combined minimum fits formal viewport height",
+	)
+	assert_true(
+		main_margin.get_combined_minimum_size().x <= 1280.0,
+		"Normal MainMargin combined minimum fits formal viewport width",
+	)
+
+	for node_name in [
+		"PresentationPanel",
+		"Content",
+		"FarmingPanel",
+		"FarmingStageOption",
+		"GoFarmingButton",
+		"ContinueChallengeButton",
+		"ControlsPanel",
+		"StartButton",
+		"PauseButton",
+		"EquipmentButton",
+		"ProfessionOption",
+	]:
+		_assert_post_m8_control_inside(main, node_name)
+	_free_main(main)
+
+
+func test_post_m8_office_layout_fits_formal_1280x720() -> void:
+	var fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{"office_mode_enabled": true}
+			),
+		}
+	)
+	var main = fixture["main"] as Control
+	await _settle_post_m8_layout(main, Vector2(1280, 720))
+	assert_true(
+		(main.find_child("OfficePanel", true, false) as Control).visible,
+		"Office layout keeps OfficePanel visible",
+	)
+	for node_name in ["Content", "FarmingPanel", "ControlsPanel"]:
+		assert_false(
+			(main.find_child(node_name, true, false) as Control).visible,
+			"Office layout keeps %s hidden" % node_name,
+		)
+	var main_margin := main.get_node("MainMargin") as MarginContainer
+	assert_true(
+		main_margin.get_combined_minimum_size().y <= 720.0,
+		"Office MainMargin combined minimum fits formal viewport height",
+	)
+	assert_true(
+		main_margin.get_combined_minimum_size().x <= 1280.0,
+		"Office MainMargin combined minimum fits formal viewport width",
+	)
+	_assert_post_m8_control_inside(main, "PresentationPanel")
+	_assert_post_m8_control_inside(main, "OfficePanel")
+	_free_main(main)
+
+
+func test_post_m8_taller_viewports_expand_content_and_combat_log() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"] as Control
+	var content := main.find_child("Content", true, false) as Control
+	var combat_log := main.get_node("%CombatLog") as RichTextLabel
+	await _settle_post_m8_layout(main, Vector2(1280, 720))
+	var content_height_720 := content.size.y
+	var combat_log_height_720 := combat_log.size.y
+	await _settle_post_m8_layout(main, Vector2(1280, 800))
+	assert_true(
+		content.size.y > content_height_720,
+		"1280x800 gives extra height to Content",
+	)
+	assert_true(
+		combat_log.size.y > combat_log_height_720,
+		"1280x800 gives extra height to CombatLog",
+	)
+	var content_height_800 := content.size.y
+	var combat_log_height_800 := combat_log.size.y
+	await _settle_post_m8_layout(main, Vector2(1920, 1080))
+	assert_true(
+		content.size.y > content_height_800,
+		"1920x1080 continues expanding Content",
+	)
+	assert_true(
+		combat_log.size.y > combat_log_height_800,
+		"1920x1080 continues expanding CombatLog",
+	)
+	_assert_post_m8_control_inside(main, "ControlsPanel")
+	_free_main(main)
+
+
 func test_m8_presentation_scheduler_intervals_and_gameplay_pipeline() -> void:
 	var normal_fixture := _new_fake_main()
 	var normal_main = normal_fixture["main"]
@@ -2513,6 +2729,46 @@ func _sample_reward_settlement() -> Dictionary:
 		"gold_after": 8,
 		"gold_gained": 8,
 	}
+
+
+func _settle_post_m8_layout(main: Control, viewport_size: Vector2) -> void:
+	main.anchor_left = 0.0
+	main.anchor_top = 0.0
+	main.anchor_right = 0.0
+	main.anchor_bottom = 0.0
+	main.position = Vector2.ZERO
+	main.size = viewport_size
+	var tree := Engine.get_main_loop() as SceneTree
+	await tree.process_frame
+	await tree.process_frame
+
+
+func _assert_post_m8_control_inside(main: Control, node_name: String) -> void:
+	var control := main.find_child(node_name, true, false) as Control
+	assert_true(control != null, "%s exists for geometry acceptance" % node_name)
+	if control == null:
+		return
+	assert_true(control.visible, "%s is visible for geometry acceptance" % node_name)
+	var main_top_left := main.global_position
+	var main_bottom_right := main.global_position + main.size
+	var control_top_left := control.global_position
+	var control_bottom_right := control.global_position + control.size
+	assert_true(
+		control_top_left.x >= main_top_left.x - 0.01,
+		"%s does not cross the left viewport edge" % node_name,
+	)
+	assert_true(
+		control_top_left.y >= main_top_left.y - 0.01,
+		"%s does not cross the top viewport edge" % node_name,
+	)
+	assert_true(
+		control_bottom_right.x <= main_bottom_right.x + 0.01,
+		"%s does not cross the right viewport edge" % node_name,
+	)
+	assert_true(
+		control_bottom_right.y <= main_bottom_right.y + 0.01,
+		"%s does not cross the bottom viewport edge" % node_name,
+	)
 
 
 func _new_fake_main(extra_dependencies: Dictionary = {}) -> Dictionary:

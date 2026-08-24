@@ -3,11 +3,11 @@
 ## 当前阶段
 
 - 项目：摸鱼修炼录 / Moyu RPG
-- 当前里程碑：M8 — 挂机控制与办公模式闭环
-- 当前阶段：M8-07 — Finalization（Completed / Approved）
-- 状态：M8 Design Review Approved / Final；M8-00～M8-07 Completed / Approved；M8 overall Completed / Approved；M9 Not Started
+- 当前里程碑：Post-M8 UI Hotfix — 修复正式 1280×720 Main 主界面裁切
+- 当前阶段：Post-M8 UI Hotfix（Implementation Complete / Review Pending）
+- 状态：M0～M8 Completed / Approved；M8 Issue #9 Closed / Completed；Post-M8 UI Hotfix Design Frozen / Implementation Complete / Review Pending；M9 Not Started
 - 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
-- GitHub Issue：#9 `M8: 挂机控制与办公模式闭环` — Open
+- GitHub Issue：#10 `Post-M8 Hotfix: 修复 1280×720 Main 主界面裁切` — Open / Review Pending；#9 Closed / Completed
 - 完成状态：M0～M8 Completed / Approved；Issue #8 Closed / Completed
 - GDD 当前结构基线：v0.1.7
 - 数值基线：`docs/BALANCE_V0.1.1.md`
@@ -57,6 +57,10 @@
 - M8-06B Code Review Fix 验证：targeted 1 suite / 143 assertions / 0 failures；Main UI 与 M8-06A Office UI directly related regression 2 suites / 398 assertions / 0 failures；未发现跨系统影响，未扩大到 BattleSession determinism、M6 Auto Salvage、M8-05、ordinary full regression 或任何 M8-07 验证
 - M8-07 Finalization 验证：Godot 4.7.2；M8 final acceptance 13 suites / 2696 assertions / 0 failures；M8 ordinary functional / integration regression 49 suites / 6360 assertions / 0 failures；Production Main final smoke PASS（35 assertions / 0 failures）
 - M8-07 Finalization checkpoint：`410cf159e6c130e1f44e08939ef664dfa7918c31`；Independent Final Review：Approved；未要求 production runtime fix、第二次 Finalization Fix、additional ordinary regression 或 historical heavy soak
+- Post-M8 UI Hotfix 根因：正式 1280×720 下 Normal RootVBox combined minimum 为 `1090×876`，含 MainMargin 后为 `1126×904`，超过 viewport；FarmingPanel / ControlsPanel 与底部操作因此越界
+- Post-M8 UI Hotfix 布局结果：删除冗余 Main Title；MainMargin 上下 14→8、RootVBox separation 10→6；CombatLog minimum 250→120 且保留 vertical expand/fill；Farming targets 合并为一行 `FarmingSummary`；仅小幅压缩 Player / Stats / Farming 纯 spacing
+- Post-M8 UI Hotfix 最终测量：representative Fake Main RootVBox `1090×667`、MainMargin `1126×683`；正式 Production Main 在 1280×720 为 RootVBox `1090×696`、MainMargin `1126×712`，ControlsPanel bottom 712；1280×800 / 1920×1080 的 Content / CombatLog 继续自然扩展
+- Post-M8 UI Hotfix 验证：targeted 1 suite / 126 assertions / 0 failures；Main UI full regression + M8-06A Office UI directly related regression 2 suites / 398 assertions / 0 failures；正式 Main isolated runtime layout check PASS。未扩大到 M8 final acceptance、ordinary regression、Production Main final smoke、Save / Offline / determinism 或 historical soak
 
 ## 已完成里程碑
 
@@ -322,8 +326,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 
 ## 当前下一步
 
-M8-00～M8-07 与 M8 overall 均为 **Completed / Approved**；M0～M8 当前正式状态为 **Completed / Approved**；**M9 Not Started**。GitHub Issue #9 在本次 final status-close push 后应勾选 M8-07、完成全部 checklist 并关闭为 Completed；Codex 不修改 Issue，用户 Push 后由 ChatGPT 核对远端并同步。
+M0～M8 均为 **Completed / Approved**，Issue #9 已 Closed / Completed。Post-M8 UI Hotfix 为 **Implementation Complete / Review Pending**，Issue #10 保持 Open / Review Pending；等待用户 Push 后由 ChatGPT independent review。**M9 Not Started**。
 
 ## 验证策略
 
-M2～M8 已冻结。M8-07 按 D-024 使用独立正式入口：`tests/m8_07_test_runner.gd` 为 13-suite acceptance，`tests/m8_07_regression_runner.gd` 为 49-suite ordinary functional / integration regression，`tests/test_m8_07_production_smoke.gd` 为真实 Main 两阶段 smoke。最终结果分别为 2696 / 0、6360 / 0 与 PASS（35 / 0）。Independent Final Review 已 Approved，本次 docs-only 状态收口不重复测试；最终验证未运行历史 equipment Loot soak 或 M6 finalization，也未新增 generic long soak。
+M2～M8 已冻结。Post-M8 UI Hotfix 按 D-024 只运行 `tests/post_m8_ui_hotfix_test_runner.gd` 与 `tests/m8_06b_review_fix_related_test_runner.gd`，结果分别为 1 / 126 / 0 与 2 / 398 / 0；另以隔离 persistence 路径实例化正式 Main，完成 1280×720、1280×800、1920×1080 运行态布局检查。未发现跨系统影响，因此未扩大验证范围；未修改 `main_controller.gd` 或任何 gameplay/runtime semantics。
