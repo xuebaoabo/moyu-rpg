@@ -30,6 +30,11 @@ const ERROR_EVALUATION_UNAVAILABLE := "evaluation_unavailable"
 const ERROR_INVALID_CLASSIFICATION_POLICY := "invalid_classification_policy"
 const ERROR_INVALID_EVALUATION_RESULT := "invalid_evaluation_result"
 
+# Classification thresholds are gameplay ratios loaded from balance data. This
+# implementation-only tolerance absorbs IEEE-754 representation noise at exact
+# boundaries without creating a second set of gameplay thresholds.
+const _THRESHOLD_COMPARISON_EPSILON := 0.000000001
+
 const _CORE_METRICS := [
 	{
 		"field": "battle_power_delta_percent",
@@ -193,11 +198,11 @@ func _is_strong(core_metrics: Array, thresholds: Dictionary) -> bool:
 	var has_strong_improvement := false
 	for metric in core_metrics:
 		var delta := float((metric as Dictionary)["delta"])
-		if delta <= -meaningful:
+		if _meets_at_most(delta, -meaningful):
 			return false
-		if delta >= meaningful:
+		if _meets_at_least(delta, meaningful):
 			meaningful_improvements += 1
-		if delta >= strong:
+		if _meets_at_least(delta, strong):
 			has_strong_improvement = true
 	return meaningful_improvements >= 2 or has_strong_improvement
 
@@ -209,7 +214,9 @@ func _core_tradeoff_reason(
 	var meaningful := float(thresholds["meaningful_percent"])
 	var has_meaningful_decline := false
 	for metric in core_metrics:
-		if float((metric as Dictionary)["delta"]) <= -meaningful:
+		if _meets_at_most(
+			float((metric as Dictionary)["delta"]), -meaningful
+		):
 			has_meaningful_decline = true
 			break
 	if not has_meaningful_decline:
@@ -217,7 +224,7 @@ func _core_tradeoff_reason(
 	var improvements: Array[Dictionary] = []
 	for metric in core_metrics:
 		var metric_data: Dictionary = metric
-		if float(metric_data["delta"]) >= strong:
+		if _meets_at_least(float(metric_data["delta"]), strong):
 			improvements.append(metric_data)
 	if improvements.is_empty():
 		return ""
@@ -253,8 +260,10 @@ func _build_trait_reasons(
 		if (
 			bool(crit_heal.get("preview_relevant", false))
 			and _is_finite_number(crit_heal.get("absolute_delta"))
-			and float(crit_heal["absolute_delta"])
-			>= float(thresholds["crit_heal_absolute"])
+			and _meets_at_least(
+				float(crit_heal["absolute_delta"]),
+				float(thresholds["crit_heal_absolute"]),
+			)
 		):
 			reasons.append(REASON_CRIT_HEAL_BUILD)
 	return reasons
@@ -270,7 +279,9 @@ static func _multiplier_trait_reaches(
 	return (
 		bool(trait_data.get("preview_relevant", false))
 		and _is_finite_number(trait_data.get("relative_delta_percent"))
-		and float(trait_data["relative_delta_percent"]) >= threshold
+		and _meets_at_least(
+			float(trait_data["relative_delta_percent"]), threshold
+		)
 	)
 
 
@@ -282,9 +293,9 @@ static func _is_clear_downgrade(
 	var major_declines := 0
 	for metric in core_metrics:
 		var delta := float((metric as Dictionary)["delta"])
-		if delta >= meaningful:
+		if _meets_at_least(delta, meaningful):
 			return false
-		if delta <= -major:
+		if _meets_at_most(delta, -major):
 			major_declines += 1
 	return major_declines >= 2
 
@@ -312,7 +323,7 @@ static func _core_improvement_reasons(
 	var improvements: Array[Dictionary] = []
 	for metric in core_metrics:
 		var metric_data: Dictionary = metric
-		if float(metric_data["delta"]) >= minimum_delta:
+		if _meets_at_least(float(metric_data["delta"]), minimum_delta):
 			improvements.append(metric_data)
 	_sort_core_metrics(improvements)
 	var reasons: Array[String] = []
@@ -426,3 +437,11 @@ static func _is_finite_number(value: Variant) -> bool:
 		typeof(value) in [TYPE_INT, TYPE_FLOAT]
 		and is_finite(float(value))
 	)
+
+
+static func _meets_at_least(value: float, threshold: float) -> bool:
+	return value + _THRESHOLD_COMPARISON_EPSILON >= threshold
+
+
+static func _meets_at_most(value: float, threshold: float) -> bool:
+	return value - _THRESHOLD_COMPARISON_EPSILON <= threshold

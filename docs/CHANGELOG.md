@@ -4,6 +4,11 @@
 
 ## M9 v0.1.3 — 2026-08-24
 
+### M9-02 Independent Review Fix — Implementation Complete / Review Pending
+
+- 修复 Classifier 在真实 `preview / current - 1` 派生值上可能漏判数学精确边界的问题。所有 Noise、Meaningful、Downgrade Major、Strong、Direct / Conditional Build 与 Crit Heal 分类比较统一经过 `1e-9` implementation-only numerical tolerance helper；正式 balance threshold 不变，`0.14999` 仍不满足 15%。
+- 新增正式 EquipmentComparison → EquipmentEvaluation → RecommendationClassifier 集成回归：同核心能力的 candidate 增加 `full_hp_damage = 0.15`，M9-01 实际派生值虽因 IEEE-754 略低于 0.15，仍稳定得到 `build_candidate` + `full_hp_build`。M9-02 targeted 更新为 1 suite / 149 assertions / 0 failures；M9-01 targeted regression 保持 3 suites / 971 assertions / 0 failures。
+
 ### M9-02 Build Candidate Classification — Implementation Complete / Review Pending
 
 - 新增纯 `EquipmentRecommendationClassifier`，形成 `EquipmentEvaluationResult → EquipmentRecommendationClassifier → EquipmentRecommendationResult` 单向链路。Classifier 不重新计算 FinalCombatStats、BattlePower、GeneralOutputIndex 或 EHP，不读取 UI，不执行真实换装，不修改 Inventory / Loadout / Character / Combat / Save / Session state，也不消费 RNG。

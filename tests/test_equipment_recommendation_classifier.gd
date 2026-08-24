@@ -59,6 +59,8 @@ func run() -> void:
 	_test_clear_downgrade_and_sidegrade()
 	_test_reason_order_noise_and_determinism()
 	_test_policy_is_data_driven()
+	_test_tolerance_aware_numeric_boundaries()
+	_test_real_full_hp_exact_boundary()
 	_test_real_evaluation_build_overrides_battle_power_decline()
 
 
@@ -314,6 +316,166 @@ func _test_policy_is_data_driven() -> void:
 	assert_equal(invalid_result.reason_codes, ["evaluation_unavailable"], "invalid policy uses explicit unavailable sentinel")
 
 
+func _test_tolerance_aware_numeric_boundaries() -> void:
+	var representation_noise := 0.0000000005
+	var conditional_near_boundary = _classify_trait(
+		"full_hp_damage", 0.15 - representation_noise, true
+	)
+	_assert_classification(
+		conditional_near_boundary,
+		"build_candidate",
+		"representation noise below 15% still meets the exact boundary",
+	)
+	assert_true(
+		conditional_near_boundary.reason_codes.has("full_hp_build"),
+		"tolerance-aware conditional boundary keeps full_hp_build",
+	)
+	var conditional_below = _classify_trait("full_hp_damage", 0.14999, true)
+	_assert_classification(
+		conditional_below,
+		"sidegrade",
+		"0.14999 remains materially below Conditional Build",
+	)
+
+	var strong_near_boundary = _classify_core(
+		0.0, 0.10 - representation_noise, 0.0
+	)
+	_assert_classification(
+		strong_near_boundary,
+		"strong_recommendation",
+		"representation noise below exact +10% still meets Strong",
+	)
+	var direct_near_boundary = _classify_trait(
+		"skill_damage", 0.10 - representation_noise, true
+	)
+	_assert_classification(
+		direct_near_boundary,
+		"build_candidate",
+		"representation noise below exact +10% still meets direct Build",
+	)
+	var meaningful_near_boundary = _classify_core(
+		0.05 - representation_noise,
+		0.05 - representation_noise,
+		0.0,
+	)
+	_assert_classification(
+		meaningful_near_boundary,
+		"strong_recommendation",
+		"representation noise below two exact +5% improvements still meets Strong",
+	)
+
+	var decline_near_boundary = _classify_core(
+		0.10 - representation_noise,
+		0.0,
+		-0.05 + representation_noise,
+	)
+	_assert_classification(
+		decline_near_boundary,
+		"build_candidate",
+		"representation noise above exact -5% still blocks Strong",
+	)
+	var downgrade_near_boundary = _classify_core(
+		-0.08 + representation_noise,
+		-0.08 + representation_noise,
+		0.0,
+	)
+	_assert_classification(
+		downgrade_near_boundary,
+		"clear_downgrade",
+		"representation noise above exact -8% still counts as major decline",
+	)
+	var compensation_near_boundary = _classify_core(
+		-0.08,
+		-0.08,
+		0.05 - representation_noise,
+	)
+	_assert_classification(
+		compensation_near_boundary,
+		"sidegrade",
+		"representation noise below exact +5% compensation blocks clear downgrade",
+	)
+
+	var noise_near_boundary = _classify_core(
+		0.02 - representation_noise, 0.0, 0.0
+	)
+	assert_equal(
+		noise_near_boundary.reason_codes,
+		["battle_power_up"],
+		"representation noise below exact 2% still emits a reason",
+	)
+	var noise_below = _classify_core(0.01999, 0.0, 0.0)
+	assert_equal(noise_below.reason_codes, [], "0.01999 remains below Noise")
+
+	var crit_heal_near_boundary = _classifier.classify(
+		_evaluation(
+			{
+				"build_traits": _traits(
+					{
+						"crit_heal": _crit_heal_trait(
+							0.0025 - representation_noise, true
+						)
+					}
+				),
+			}
+		)
+	)
+	_assert_classification(
+		crit_heal_near_boundary,
+		"build_candidate",
+		"representation noise below exact Crit Heal threshold still meets Build",
+	)
+	assert_true(
+		crit_heal_near_boundary.reason_codes.has("crit_heal_build"),
+		"tolerance-aware Crit Heal boundary keeps its reason",
+	)
+
+
+func _test_real_full_hp_exact_boundary() -> void:
+	var current = EquipmentInstanceScript.new(
+		"current-full-hp-control",
+		"weapon",
+		11,
+		EquipmentRarityScript.COMMON,
+		{"atk": 20.0},
+		[],
+	)
+	var candidate = EquipmentInstanceScript.new(
+		"candidate-full-hp-exact",
+		"weapon",
+		11,
+		EquipmentRarityScript.RARE,
+		{"atk": 20.0},
+		[
+			{
+				"affix_id": "full_hp_damage",
+				"tier_id": "t2",
+				"value_kind": "ratio",
+				"value": 0.15,
+			}
+		],
+	)
+	var evaluation = _real_replacement_evaluation(current, candidate)
+	assert_true(evaluation.evaluation_valid, evaluation.diagnostic)
+	assert_approx(float(evaluation.battle_power_delta_percent), 0.0, "full HP affix leaves real BattlePower unchanged")
+	assert_approx(float(evaluation.output_delta_percent), 0.0, "full HP affix leaves real GeneralOutputIndex unchanged")
+	assert_approx(float(evaluation.ehp_delta_percent), 0.0, "full HP affix leaves real EHP unchanged")
+	var relative_delta := float(
+		evaluation.build_traits["full_hp_damage"]["relative_delta_percent"]
+	)
+	assert_approx(relative_delta, 0.15, "M9-01 derives mathematical +15% full HP delta", 0.000000000001)
+	assert_true(relative_delta < 0.15, "real preview/current division exposes the IEEE-754 underflow case")
+	var recommendation = _classifier.classify(evaluation)
+	_assert_classification(
+		recommendation,
+		"build_candidate",
+		"real exact +15% full HP affix is Build Candidate",
+	)
+	assert_true(
+		recommendation.reason_codes.has("full_hp_build"),
+		"real exact +15% full HP affix keeps full_hp_build",
+	)
+
+
 func _test_real_evaluation_build_overrides_battle_power_decline() -> void:
 	var equipment_repository = EquipmentRepositoryScript.new(
 		_configs["equipment"], _configs["equipment_slots"]
@@ -420,6 +582,55 @@ func _test_real_evaluation_build_overrides_battle_power_decline() -> void:
 	assert_equal(session_rng.call_count, session_rng_before, "classifier consumes no Session RNG")
 	assert_equal(combat_rng.call_count, combat_rng_before, "classifier consumes no Combat RNG")
 	assert_equal(loot_rng.call_count, loot_rng_before, "classifier consumes no Loot RNG")
+
+
+func _real_replacement_evaluation(current, candidate):
+	var equipment_repository = EquipmentRepositoryScript.new(
+		_configs["equipment"], _configs["equipment_slots"]
+	)
+	var affix_repository = AffixRepositoryScript.new(_configs["affixes"])
+	var enhancement_state = SlotEnhancementStateScript.new(
+		_configs["equipment_slots"]
+	)
+	var aggregator = EquipmentStatAggregatorScript.new(
+		equipment_repository, affix_repository, enhancement_state
+	)
+	var combat_math = CombatMathScript.new(_configs["core_stats"])
+	var skill_repository = SkillRepositoryScript.new(_configs["skills"])
+	var character = CharacterStateScript.create_default(
+		_configs["core_stats"],
+		_configs["progression"],
+		_configs["equipment_slots"],
+		"warrior",
+	)
+	var loadout = EquipmentLoadoutScript.new()
+	var loadout_snapshot: Dictionary = {}
+	for slot in EquipmentSlotScript.all_values():
+		loadout_snapshot[slot] = current if slot == EquipmentSlotScript.WEAPON else null
+	assert_true(loadout.restore_snapshot(loadout_snapshot), loadout.get_last_error())
+	var comparison = EquipmentComparisonServiceScript.new(
+		{
+			"character_state": character,
+			"equipment_loadout": loadout,
+			"equipment_repository": equipment_repository,
+			"affix_repository": affix_repository,
+			"equipment_stat_aggregator": aggregator,
+			"slot_enhancement_state": enhancement_state,
+			"core_stats": _configs["core_stats"],
+			"professions": _configs["professions"],
+			"combat_math": combat_math,
+		}
+	)
+	var evaluation_service = EquipmentEvaluationServiceScript.new(
+		{
+			"character_state": character,
+			"equipment_comparison_service": comparison,
+			"combat_math": combat_math,
+			"skill_repository": skill_repository,
+			"equipment_evaluation": _configs["equipment_evaluation"],
+		}
+	)
+	return evaluation_service.evaluate(candidate)
 
 
 func _classify_core(battle_power: float, output: float, ehp: float):
