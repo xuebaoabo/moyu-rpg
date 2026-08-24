@@ -27,7 +27,19 @@ theme_override_constants/margin_bottom = 8
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="StartupPersistenceStatus" type="Label" parent="MainMargin/RootVBox"]
+[node name="MainFeedbackRegion" type="ScrollContainer" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="FeedbackVBox" type="VBoxContainer" parent="MainMargin/RootVBox/MainFeedbackRegion"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="StartupPersistenceStatus" type="Label" parent="MainMargin/RootVBox/MainFeedbackRegion/FeedbackVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -88,7 +100,7 @@ theme_override_colors/font_color = Color(0.55, 0.72, 0.9, 1)
 text = "F10 切换办公模式"
 vertical_alignment = 1
 
-[node name="StaticMajorEventValue" type="Label" parent="MainMargin/RootVBox"]
+[node name="StaticMajorEventValue" type="Label" parent="MainMargin/RootVBox/MainFeedbackRegion/FeedbackVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -729,16 +741,24 @@ layout_mode = 2
 disabled = true
 text = "继续推进"
 
-[node name="FarmingHint" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox"]
+[node name="FarmingHintRegion" type="ScrollContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="FarmingHint" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingHintRegion"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
 text = ""
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="BottleneckHint" type="Label" parent="MainMargin/RootVBox"]
+[node name="BottleneckHint" type="Label" parent="MainMargin/RootVBox/MainFeedbackRegion/FeedbackVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -746,7 +766,7 @@ theme_override_colors/font_color = Color(1, 0.72, 0.24, 1)
 text = "当前构筑可能遇到输出瓶颈"
 horizontal_alignment = 1
 
-[node name="TechnicalReason" type="Label" parent="MainMargin/RootVBox"]
+[node name="TechnicalReason" type="Label" parent="MainMargin/RootVBox/MainFeedbackRegion/FeedbackVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -755,7 +775,7 @@ text = "技术停止"
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="RuntimeError" type="Label" parent="MainMargin/RootVBox"]
+[node name="RuntimeError" type="Label" parent="MainMargin/RootVBox/MainFeedbackRegion/FeedbackVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -763,7 +783,7 @@ theme_override_colors/font_color = Color(1, 0.38, 0.38, 1)
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="ProfessionChangeHint" type="Label" parent="MainMargin/RootVBox"]
+[node name="ProfessionChangeHint" type="Label" parent="MainMargin/RootVBox/MainFeedbackRegion/FeedbackVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2

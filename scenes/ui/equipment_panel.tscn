@@ -126,25 +126,36 @@ theme_override_font_sizes/font_size = 19
 text = "装备详情与比较"
 horizontal_alignment = 1
 
-[node name="EquipmentDetailText" type="RichTextLabel" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
+[node name="DetailScroll" type="ScrollContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 150)
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
-fit_content = false
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="DetailContent" type="VBoxContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/DetailScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="EquipmentDetailText" type="RichTextLabel" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/DetailScroll/DetailContent"]
+unique_name_in_owner = true
+layout_mode = 2
+fit_content = true
+scroll_active = false
 bbcode_enabled = true
 
-[node name="Separator" type="HSeparator" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
+[node name="Separator" type="HSeparator" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/DetailScroll/DetailContent"]
 layout_mode = 2
 
-[node name="EquipmentComparisonText" type="RichTextLabel" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
+[node name="EquipmentComparisonText" type="RichTextLabel" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/DetailScroll/DetailContent"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 150)
 layout_mode = 2
-size_flags_vertical = 3
-fit_content = false
+fit_content = true
+scroll_active = false
 
-[node name="BattlePowerNote" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
+[node name="BattlePowerNote" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/DetailScroll/DetailContent"]
 layout_mode = 2
 text = "战斗力仅供参考，部分构筑词条不计入战斗力。"
 autowrap_mode = 2
@@ -244,14 +255,26 @@ text = "仅自动分解本次新掉落、且主属性不优于当前同槽装备
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="AutoSalvageFeedbackLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
+[node name="EquipmentFeedbackRegion" type="ScrollContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="FeedbackVBox" type="VBoxContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/EquipmentFeedbackRegion"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="AutoSalvageFeedbackLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/EquipmentFeedbackRegion/FeedbackVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="EquipmentOperationHint" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
+[node name="EquipmentOperationHint" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/EquipmentFeedbackRegion/FeedbackVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
@@ -266,7 +289,7 @@ theme_override_colors/font_color = Color(1, 0.72, 0.24, 1)
 text = "战斗中换装仅影响下一场战斗"
 horizontal_alignment = 1
 
-[node name="EquipmentErrorLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
+[node name="EquipmentErrorLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/EquipmentFeedbackRegion/FeedbackVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
