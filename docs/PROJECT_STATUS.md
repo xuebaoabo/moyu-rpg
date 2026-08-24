@@ -3,12 +3,12 @@
 ## 当前阶段
 
 - 项目：摸鱼修炼录 / Moyu RPG
-- 当前里程碑：Post-M8 UI Hotfix — 修复正式 1280×720 Main 主界面裁切
-- 当前阶段：Post-M8 UI Hotfix（Code Review Fix Complete / Review Pending）
-- 状态：M0～M8 Completed / Approved；M8 Issue #9 Closed / Completed；Post-M8 UI Hotfix Design Frozen / Code Review Fix Complete / Review Pending；M9 Not Started
+- 当前里程碑：M9 — Not Started（Post-M8 UI Hotfix 已完成）
+- 当前阶段：Post-M8 UI Hotfix（Completed / Approved）
+- 状态：M0～M8 Completed / Approved；M8 Issue #9 Closed / Completed；Post-M8 UI Hotfix Completed / Approved；M9 Not Started
 - 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
-- GitHub Issue：#10 `Post-M8 Hotfix: 修复 1280×720 Main 主界面裁切` — Open / Review Pending；#9 Closed / Completed
-- 完成状态：M0～M8 Completed / Approved；Issue #8 Closed / Completed
+- GitHub Issue：#10 `Post-M8 Hotfix: 修复 1280×720 Main 主界面裁切` — Closed / Completed；#9 Closed / Completed
+- 完成状态：M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；Issue #8 / #9 / #10 Closed / Completed
 - GDD 当前结构基线：v0.1.7
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M8 架构 / 产品决策：`docs/DECISIONS.md` D-033～D-037
@@ -65,6 +65,7 @@
 - Code Review Fix 仅继续压缩纯 spacing：PresentationMargin top/bottom 7→4、ControlsMargin 8→5、PlayerVBox / PlayerGrid separation 3→2、BattleMargin top/bottom 12→8、StatsGrid v_separation 8→7；CombatLog minimum 保持 120 并保留 vertical expand/fill，第一版 Hotfix 结构与全部 feedback 语义不变
 - Code Review Fix 动态几何：FarmingHint RootVBox/MainMargin `1090×702 / 1126×718`；ProfessionChangeHint、BottleneckHint、Normal Static major event、RuntimeError 均为 `1090×703 / 1126×719`；ControlsPanel bottom 均为 712。正式 Production Main steady-state 为 `1090×674 / 1126×690`，正式职业切换提示为 `1090×703 / 1126×719`
 - Code Review Fix 验证：targeted 1 suite / 353 assertions / 0 failures；directly related regression 2 suites / 398 assertions / 0 failures；正式 Production Main 1280×720 default / profession hint 与 1280×800 / 1920×1080 expand isolated runtime check PASS。未修改 `main_controller.gd` 或 gameplay/runtime semantics，未扩大验证范围
+- Post-M8 UI Hotfix final：implementation checkpoint `1c0b41f28a077ab86ea575c4a0b67375b212f26a`；Code Review Fix checkpoint `a87a5e2a3d9b37ce3852f1be6277bac68777d2a9`；Independent re-review **Approved**；Issue #10 Closed / Completed。
 
 ## 已完成里程碑
 
@@ -330,8 +331,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 
 ## 当前下一步
 
-M0～M8 均为 **Completed / Approved**，Issue #9 已 Closed / Completed。Post-M8 UI Hotfix 为 **Code Review Fix Complete / Review Pending**，Issue #10 保持 Open / Review Pending；等待用户 Push 后由 ChatGPT independent review。**M9 Not Started**。
+M0～M8 均为 **Completed / Approved**，Issue #9 已 Closed / Completed。Post-M8 UI Hotfix 为 **Completed / Approved**，Issue #10 已 Closed / Completed。**M9 Not Started**。
 
 ## 验证策略
 
-M2～M8 已冻结。Post-M8 UI Hotfix Review Fix 按 D-024 只运行更新后的 `tests/post_m8_ui_hotfix_test_runner.gd` 与 `tests/m8_06b_review_fix_related_test_runner.gd`，结果分别为 1 / 353 / 0 与 2 / 398 / 0；另以隔离 persistence 路径实例化正式 Main，完成 1280×720 default / profession feedback 及 1280×800、1920×1080 expand 运行态检查。未发现跨系统影响，因此未扩大验证范围；未修改 `main_controller.gd` 或任何 gameplay/runtime semantics。
+M2～M8 已冻结。Post-M8 UI Hotfix Review Fix 按 D-024 只运行更新后的 `tests/post_m8_ui_hotfix_test_runner.gd` 与 `tests/m8_06b_review_fix_related_test_runner.gd`，结果分别为 1 / 353 / 0 与 2 / 398 / 0；另以隔离 persistence 路径实例化正式 Main，完成 1280×720 default / profession feedback 及 1280×800、1920×1080 expand 运行态检查。Independent re-review 已 Approved。最终状态同步为 docs-only，不重复运行 Godot tests；未修改 `main_controller.gd` 或任何 gameplay/runtime semantics。

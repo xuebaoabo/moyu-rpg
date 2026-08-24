@@ -95,7 +95,7 @@
 - M7-03：Code Review Approved / merged；主实现 checkpoint `89e0fb41316108df55d958d842c3278b2142bd48`，Review fix / final checkpoint `7d765d3a6f4f59b145b50d01c8516bb3bd67fa35`；最终验证 Godot 4.7.2 / 5 suites / 1311 assertions / 0 failures
 - M7-04：Code Review Approved / merged；implementation / Finalization checkpoint `4e21b2d5612717ed30ff04b11edf35a5d0f8c708`
 - M7 Finalization 最终验证：Godot 4.7.2 / 54 suites / 6896 assertions / 0 failures；M7 acceptance 10 / 1529、M0～M6 筛选后的普通回归 44 / 5367，Production Main headless smoke PASS
-- M8 挂机控制与办公模式闭环：Design Review Approved / Final
+- M8 挂机控制与办公模式闭环：Completed / Approved
 - M8 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
 - M8 跟踪：GitHub Issue #9，Closed / Completed
 - M8 正式规格基线 checkpoint：`1cbf9237a237cb785f1ead83ecd4b232c041c82c`
@@ -111,8 +111,8 @@
 - M8-06B：Completed / Approved；implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37`；Code Review Fix checkpoint `f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648`；M8-06 overall：Completed / Approved
 - M8-07：Completed / Approved；M8 overall：Completed / Approved；Finalization checkpoint `410cf159e6c130e1f44e08939ef664dfa7918c31`；Independent Final Review Approved
 - M8-07 正式验证：Godot 4.7.2；final acceptance 13 suites / 2696 assertions / 0 failures；ordinary functional / integration regression 49 suites / 6360 assertions / 0 failures；Production Main final smoke PASS（35 assertions / 0 failures）
-- Post-M8 UI Hotfix 跟踪：GitHub Issue #10，Open / Review Pending；Design Frozen；Code Review Fix Complete / Review Pending
-- 当前项目状态：**M0～M8 Completed / Approved；M8 Issue #9 Closed / Completed；Post-M8 UI Hotfix Code Review Fix Complete / Review Pending；M9 Not Started**
+- Post-M8 UI Hotfix：Completed / Approved；Issue #10 Closed / Completed；implementation checkpoint `1c0b41f28a077ab86ea575c4a0b67375b212f26a`；Code Review Fix checkpoint `a87a5e2a3d9b37ce3852f1be6277bac68777d2a9`；Independent re-review Approved
+- 当前项目状态：**M0～M8 Completed / Approved；M8 Issue #9 Closed / Completed；Post-M8 UI Hotfix Completed / Approved；M9 Not Started**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -126,7 +126,7 @@
 8. `docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
 9. GitHub Issue #8
 10. GitHub Issue #9
-11. GitHub Issue #10（仅在处理 Post-M8 UI Hotfix 时）
+11. GitHub Issue #10（已关闭；仅按需查看 Post-M8 Hotfix 与流程纠偏历史）
 
 若当前任务需要核对已冻结前置边界，再按需读取：
 
@@ -136,7 +136,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M8 已 Completed / Approved，M8-00～M8-07 与 M8 overall 均已正式收口，Issue #9 已 Closed / Completed；M7 Offline settlement 规则继续冻结。Post-M8 UI Hotfix 当前为 Code Review Fix Complete / Review Pending，Issue #10 Open / Review Pending。M9 Not Started。
+M2 已冻结，M3～M8 已 Completed / Approved，M8-00～M8-07 与 M8 overall 均已正式收口，Issue #9 已 Closed / Completed；M7 Offline settlement 规则继续冻结。Post-M8 UI Hotfix 已 Completed / Approved，Issue #10 Closed / Completed。M9 Not Started。
 
 M8-07 正式入口为：
 
@@ -157,7 +157,7 @@ Independent Review 指出第一版 geometry acceptance 未覆盖动态 feedback 
 
 Review Fix 后，1280×720 的动态 acceptance 为：FarmingHint RootVBox `1090×702` / MainMargin `1126×718`；ProfessionChangeHint、BottleneckHint、Normal + Static major event 与 RuntimeError 均为 `1090×703` / `1126×719`；所有场景 ControlsPanel bottom 均为 712，底部核心控件完整位于 viewport。isolated Production Main runtime check 的 steady-state 为 `1090×674` / `1126×690`，实际职业切换提示为 `1090×703` / `1126×719`；1280×800 与 1920×1080 下 Content / CombatLog 继续自然扩展。
 
-Hotfix targeted 正式入口为 `tests/post_m8_ui_hotfix_test_runner.gd`，Review Fix 结果 1 suite / 353 assertions / 0 failures；直接相关 `tests/m8_06b_review_fix_related_test_runner.gd` 为 2 suites / 398 assertions / 0 failures。未修改 `scripts/main/main_controller.gd`、`project.godot`、gameplay / Session / Save / presentation scheduler semantics，也未扩大到 M8 final acceptance、ordinary regression、Production Main final smoke、Save / Offline / determinism 或 historical soak。
+Hotfix targeted 正式入口为 `tests/post_m8_ui_hotfix_test_runner.gd`，Review Fix 结果 1 suite / 353 assertions / 0 failures；直接相关 `tests/m8_06b_review_fix_related_test_runner.gd` 为 2 suites / 398 assertions / 0 failures。未修改 `scripts/main/main_controller.gd`、`project.godot`、gameplay / Session / Save / presentation scheduler semantics，也未扩大到 M8 final acceptance、ordinary regression、Production Main final smoke、Save / Offline / determinism 或 historical soak。Independent re-review 已 Approved，Issue #10 已 Closed / Completed。
 
 ## 4. 目录约定
 
@@ -453,33 +453,19 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M3：Equipment Loot → Inventory → Comparison → Equip / Swap / Unequip → next encounter，Completed
 - M4：Reward / Character & Profession Growth / ResourceWallet / atomic settlement / Session integration / UI，Completed
 - M5：Realm / Breakthrough / Boss Core / ResourceWallet materials / Session boundary / Main UI / Debug，Completed
+- M6：Completed / Approved / merged
+- M7：Completed / Approved / merged；GitHub Issue #8 Closed / Completed
+- M8：Completed / Approved；GitHub Issue #9 Closed / Completed；Finalization checkpoint `410cf159e6c130e1f44e08939ef664dfa7918c31`
+- Post-M8 UI Hotfix：Completed / Approved；Issue #10 Closed / Completed；implementation checkpoint `1c0b41f28a077ab86ea575c4a0b67375b212f26a`；Code Review Fix checkpoint `a87a5e2a3d9b37ce3852f1be6277bac68777d2a9`
 
 当前：
 
-- M6：Completed / Approved / merged
-- M7 Design Review：Approved / Final
-- M7 Tracking：GitHub Issue #8 Closed / Completed
-- M7-01：Code Review Approved / merged
-- M7-02：Code Review Approved / merged
-- M7-03：Code Review Approved / merged
-- M7-04：Code Review Approved / merged，checkpoint `4e21b2d5612717ed30ff04b11edf35a5d0f8c708`
-- M7：**Completed / Approved / merged**
-- M8 Design Review：**Approved / Final**
-- M8 Tracking：GitHub Issue #9 Open
-- M8-00 Truth Source Sync + Architecture Review：**Completed / Approved**
-- M8-01：**Completed / Approved**
-- M8-02A：**Completed / Approved**
-- M8-02B：**Completed / Approved**
-- M8-02：**Completed / Approved**
-- M8-03：**Completed / Approved**；implementation checkpoint `700c30ed4ec8ab259664a03cdc4a8d3953808bb7`
-- M8-04：**Completed / Approved**；implementation checkpoint `b1d1f286f5361889ce5f59a45ac15826c5a06cf5`；Code Review Fix checkpoint `4a32173122aab1b718854459b2fb77cc43295d99`
-- M8-05：**Completed / Approved**；implementation checkpoint `a79cc36d878b297b9e03b39d7aa389fb653a1fce`
-- M8-06A：**Completed / Approved**；implementation checkpoint `3b4dbbb133267c698a29e9311b06ff19e6044c79`；status-close checkpoint `f5aaad4404bd4a75c198d7bc07a141ec7d64f79c`
-- M8-06B：**Completed / Approved**；M8-06 overall：**Completed / Approved**；M8-07：**Not Started**
-- M8-06B implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37` 验证为 targeted 1 suite / 115 assertions / 0 failures 与 directly related regression 7 suites / 1925 assertions / 0 failures；Code Review Fix checkpoint `f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648` 验证为 targeted 1 suite / 143 assertions / 0 failures、Main UI / M8-06A Office UI directly related regression 2 suites / 398 assertions / 0 failures。Review Fix 未发现跨系统影响；按 D-024 未机械重复 BattleSession determinism、M6 Auto Salvage、M8-05 或 ordinary full regression，也未运行任何 M8-07 matrix / soak / final smoke。Issue #9 保持 Open；用户 Push status-close commit 后由 ChatGPT 勾选 M8-06，M8-07 保持未勾选。
+- M9：**Not Started**
+
+M8-06B implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37` 验证为 targeted 1 suite / 115 assertions / 0 failures 与 directly related regression 7 suites / 1925 assertions / 0 failures；Code Review Fix checkpoint `f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648` 验证为 targeted 1 suite / 143 assertions / 0 failures、Main UI / M8-06A Office UI directly related regression 2 suites / 398 assertions / 0 failures。该记录为历史子阶段验证；最终 M8 状态以上述 Completed / Approved 为准。
 - M8-06A 历史 checkpoint 最终验证：targeted 1 suite / 138 assertions / 0 failures；Main UI、M8-05 Client Settings / Main integration、M8-04 Farming UI directly related regression 4 suites / 499 assertions / 0 failures。当时未运行 ordinary full regression、M8-06B scheduler tests、M8-07 final FPS matrix 或 soak；该记录不覆盖当前 M8-06B 状态。
 - M8-05 Code Review 确认：独立 Client Settings、strict whole-group fallback、explicit-save / nonfatal save-failure、`Engine.max_fps` adapter、unchanged `Session.advance(delta)` pipeline、static runtime-only flag、F10 non-echo press 与 Save v2 / gameplay state / RNG 隔离均符合正式契约；M8-06 可视 UI / low-refresh presentation 未实现。
-- M8-05 最终验证：Client Settings + Main integration targeted 2 suites / 143 assertions / 0 failures；Main UI / process、BattleSession determinism 10 / 30 / 60、Save v2 schema directly related regression 3 suites / 1587 assertions / 0 failures。未发现跨系统影响，未运行 ordinary full regression、M8-07 final FPS matrix 或 soak。Issue #9 保持 Open 且本次不修改；M8-05 checkbox 应勾选，M8-06～M8-07 保持未勾选，待用户 Push 后由 ChatGPT 同步；不开始 M8-06。
+- M8-05 最终验证：Client Settings + Main integration targeted 2 suites / 143 assertions / 0 failures；Main UI / process、BattleSession determinism 10 / 30 / 60、Save v2 schema directly related regression 3 suites / 1587 assertions / 0 failures。未发现跨系统影响，未运行 ordinary full regression、M8-07 final FPS matrix 或 soak。该记录为 M8-05 当时的历史验证状态，不覆盖最终 M8 Completed / Approved。
 
 ## 13. 每次代码改动前
 
@@ -572,7 +558,7 @@ ChatGPT 先把正式需求、边界、关键约束、风险和验收分析清楚
 
 典型：数据模型、Repository、Validator、Service、局部 UI、常规测试、方案明确的跨文件实现。
 
-后续 M8 子阶段继续根据实际跨系统风险选择，不固定套用一个档位。
+后续里程碑继续根据实际跨系统风险选择，不固定套用一个档位。
 
 ### 16.3 xhigh
 
@@ -589,3 +575,15 @@ max 只用于 xhigh 仍无法稳定解决的复杂跨系统根因、仓库级重
 ### 16.5 档位选择责任
 
 用户无需每次询问。ChatGPT 给实现提示词时自行判断：默认 high；需要 xhigh / max 时在可复制提示词外说明原因。不要把 reasoning effort 写进提示词正文并假装能配置模型。
+
+### 16.6 任务规模分级与重复调用门槛
+
+后续开发不得把所有任务机械套用完整里程碑流程。
+
+- **小 Hotfix / 小 UI / 小 Bug**：默认流程为“ChatGPT 一次性分析并冻结完整验收 → 1 次 Codex 实现 / 测试 / 必要文档 → 用户 Push origin → ChatGPT independent review → 完成”。只有 Review 发现真实 blocker，才允许第二次 Codex Review Fix。
+- **普通子里程碑**：默认“设计冻结 → 1 次 Codex → Push → Review → 必要 Fix → Approved”。Review 过程状态优先放 Issue，不要求每一步同步到多份正式 docs；文档只记录长期有效的设计、行为、契约和最终结果。
+- **正式大里程碑 / 跨系统高风险任务**：只有涉及正式规格、Save / Load、Session ownership、跨系统事务、复杂时序或 Finalization 时，才使用完整严格流程；整个大里程碑最终结束时最多做一次正式状态收口，不对子里程碑机械重复 docs-only 收口。
+- **禁止纯状态 Codex**：不得仅为了把 `Review Pending` 改成 `Approved`、更新无产品价值的流程文字或制造审计轨迹而再次调用 Codex。状态必须保持正确，但可由 ChatGPT 在 Review 后直接同步 Issue / 必要文档，不额外制造实现轮次。
+- **再次调用前硬检查**：每次准备再次调用 Codex 前，ChatGPT 必须先判断“这次是否会产生代码、测试或长期有效的项目文档价值？”如果答案是否定的，则不得调用 Codex。
+- **停止条件**：每一步先判断当前是否还有实际工作需要完成；若没有，直接结束，不制造下一步。
+- Post-M8 UI Hotfix 的第二次 Codex 源于第一轮验收遗漏动态 feedback 高度，这是前置分析漏项，不作为正常流程成本模板；原计划的第三次 docs-only Codex 已取消，后续不得重复。

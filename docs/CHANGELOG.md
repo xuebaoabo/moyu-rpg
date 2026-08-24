@@ -4,13 +4,15 @@
 
 ## Post-M8 UI Hotfix — 2026-08-24
 
-### Dynamic feedback layout Code Review Fix — Complete / Review Pending
+### Dynamic feedback layout Code Review Fix — Final Review Approved / Completed
 
 - Independent Review 确认第一版 steady-state Production Main 虽已降至 RootVBox `1090×696` / MainMargin `1126×712`，但正式 720 px viewport 只剩 8 px；原 targeted 未覆盖动态 feedback rows。旧布局在 FarmingHint 显示时为 `1090×724` / `1126×740`，其余代表性 ProfessionChangeHint、BottleneckHint、StaticMajorEventValue 或 RuntimeError 状态为 `1090×725` / `1126×741`，ControlsPanel bottom 达到 722～722.5。
 - Review Fix 只继续压缩 Scene 的纯视觉空间：PresentationMargin top/bottom 7→4、ControlsMargin top/bottom 8→5、PlayerVBox / PlayerGrid separation 3→2、BattleMargin top/bottom 12→8、StatsGrid v_separation 8→7。BattleVBox / BattleGrid 与 StatsMargin 未修改；CombatLog minimum 保持 120，vertical expand/fill contract 保持。
 - 新增真实 controller pathway 的 dynamic geometry acceptance。1280×720 下 FarmingHint 为 RootVBox `1090×702` / MainMargin `1126×718`；ProfessionChangeHint、BottleneckHint、Normal + Static major event 与 RuntimeError 均为 `1090×703` / `1126×719`；所有代表状态的 ControlsPanel bottom 均为 712，Farming 与底部核心 controls 完整位于 viewport。
 - 更新后的 targeted 为 1 suite / 353 assertions / 0 failures；Main UI full regression + M8-06A Office UI directly related regression 为 2 suites / 398 assertions / 0 failures。isolated Production Main runtime check：steady-state `1090×674` / `1126×690`，实际职业切换提示 `1090×703` / `1126×719`；1280×800 与 1920×1080 下 Content / CombatLog 继续 expand。
-- 未修改 `scripts/main/main_controller.gd`、`project.godot` 或 gameplay/runtime semantics；按 D-024 未扩大至 M8 final acceptance、49-suite ordinary regression、Production Main final smoke、BattleSession / Offline / Save 或 historical heavy soak。Issue #10 保持 Open / Review Pending，Codex 不修改 Issue；状态为 **Post-M8 UI Hotfix Code Review Fix Complete / Review Pending**，M8 保持 Completed / Approved，M9 Not Started。
+- 未修改 `scripts/main/main_controller.gd`、`project.godot` 或 gameplay/runtime semantics；按 D-024 未扩大至 M8 final acceptance、49-suite ordinary regression、Production Main final smoke、BattleSession / Offline / Save 或 historical heavy soak。
+- 最终 checkpoint：implementation `1c0b41f28a077ab86ea575c4a0b67375b212f26a`；Code Review Fix `a87a5e2a3d9b37ce3852f1be6277bac68777d2a9`；Independent re-review **Approved**；GitHub Issue #10 **Closed / Completed**。Post-M8 UI Hotfix 正式状态为 **Completed / Approved**；M8 保持 Completed / Approved；M9 Not Started。
+- 流程纠偏：小 Hotfix / 小 UI / 小 Bug 默认只进行“一次完整分析冻结 → 1 次 Codex 实现/测试/必要文档 → Push → independent review”；只有 Review 发现真实 blocker 才允许第二次 Codex。不得仅为了 `Review Pending → Approved` 再调用 Codex或制造额外实现轮次；本 Hotfix 第二次 Codex 是第一轮验收遗漏 dynamic feedback 高度导致的前置分析漏项，不作为正常流程模板。
 
 ### 1280×720 Main layout clipping — Implementation Complete / Review Pending
 
@@ -594,7 +596,7 @@
 - 明确火球直接伤害可暴击；灼烧不可暴击，每秒 25% 快照 ATK、持续 4 秒，并使用技能/灼烧倍率。
 - 确定同源灼烧重复施加时刷新持续时间并更新来源快照，但不重置已有下一次 Tick 节奏。
 - 确定同时间戳优先级：DOT Tick → 玩家技能 → 玩家普攻 → 敌人普攻 → 状态过期。
-- 确定每个伤害 packet 后立即检查死亡；死亡后同时间戳未执行事件取消，不做双方同时死亡批量结算。
+- 确定每个 damage packet 后立即检查死亡；死亡后同时间戳未执行事件取消，不做双方同时死亡批量结算。
 - 确定伤害与 HP 运行时使用浮点，DPS 使用 effective damage，不计 overkill。
 - 明确 `duration_seconds <= time_epsilon` 的瞬杀场景使用 `average_dps = 0.0` 作为平均 DPS 无可定义的 sentinel；未来 UI 应显示“瞬杀”，而不是把它解释为真实的 0 DPS。
 - 确定 CombatEvent / CombatResult 的最低字段与统计口径。
