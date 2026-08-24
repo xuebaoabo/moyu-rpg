@@ -12,7 +12,7 @@
 
 **跟踪：GitHub Issue #9 `M8: 挂机控制与办公模式闭环`**
 
-**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Completed / Approved；M8-06 Not Started**
+**实现状态：M8-00～M8-05 Completed / Approved；M8-06 overall In Progress；M8-06A Implementation Complete / Review Pending；M8-06B Not Started；M8-07 Not Started**
 
 ---
 
@@ -816,13 +816,22 @@ Farming routing 只能改变 encounter target，不能绕过：
 - targeted Client Settings + Main integration 2 suites / 143 assertions / 0 failures；Main UI / process、BattleSession determinism 10 / 30 / 60、Save v2 schema related regression 3 suites / 1587 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-07 final FPS matrix 或 soak。
 - Code Review 已确认 Client Settings 不进入 Save v2、不触发 gameplay Save dirty，不影响 Character / progression / wallet / equipment / gameplay RNG；M8-06 office 可视 UI / low-refresh presentation 尚未实现。Issue #9 保持 Open；M8-05 checkbox 待用户 Push 后由 ChatGPT 同步勾选，M8-06～M8-07 保持未勾选。
 
-### M8-06 — Office Mode UI + Low-Refresh Presentation
+### M8-06A — Office Mode UI + Presentation Controls
 
-- compact low-interruption view；
-- progress / farming state；
-- resource / growth summary；
-- major-event visibility；
-- bounded transient statistics only。
+- **Implementation Complete / Review Pending**；M8-06 overall **In Progress**；
+- 始终可见的 PresentationPanel 提供 office toggle、FPS metadata option、static toggle、nonfatal feedback 与 F10 hint；F10 / visible toggle 共用正式 Client Settings truth；
+- OfficePanel 在 office=true 时显示并隐藏 Normal Content / FarmingPanel / ControlsPanel；critical persistence / technical / runtime errors 仍可见；
+- compact summary 使用正式 online activity mode、actual current Stage / region、derived progression helper、`FarmingStageResolver`、Character / Wallet、last combat result / reward settlement / growth feedback；
+- major event 使用独立 runtime-only cursor，只保留最近一条中文摘要；突破可用保持可见，不新增长期 statistics / history / Save 字段；
+- static 在本阶段仍只更新 runtime flag；`_process()` cadence、`Session.advance(delta)`、CombatLog refresh 均未修改；
+- targeted 1 suite / 138 assertions / 0 failures；Main UI、M8-05 Client Settings / Main integration、M8-04 Farming UI related regression 4 suites / 499 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-06B scheduler tests、M8-07 final FPS matrix 或 soak。
+
+### M8-06B — Low-Refresh / Static Presentation Scheduler
+
+- **Not Started**；
+- low-refresh scheduler / UI refresh interval；
+- CombatLog redraw throttling / static visual policy；
+- non-essential animation suppression / major-event presentation cadence。
 
 ### M8-07 — Finalization
 
@@ -869,4 +878,4 @@ M8-01 的文档门槛已由 M8-00 完成：
 4. pending breakthrough / farming / progression routing boundary 顺序冻结；
 5. 架构 Review 通过。
 
-当前执行状态为：**M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Completed / Approved；M8-06 Not Started**。M8-05 Code Review 已确认独立 Client Settings、60 / 30 / 10 FPS adapter、static runtime flag、F10 toggle 与 gameplay Save / RNG / simulation 隔离；Issue #9 保持 Open 且本次不修改，M8-05 checkbox 应勾选，M8-06～M8-07 保持未勾选，待用户 Push 后由 ChatGPT 同步；不开始 M8-06。
+当前执行状态为：**M8-00～M8-05 Completed / Approved；M8-06 overall In Progress；M8-06A Implementation Complete / Review Pending；M8-06B Not Started；M8-07 Not Started**。Issue #9 保持 Open 且本次不修改；M8-06 checkbox 因 M8-06B 尚未完成而保持未勾选。不开始 M8-06B 或 M8-07。

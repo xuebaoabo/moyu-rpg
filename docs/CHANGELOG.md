@@ -4,6 +4,15 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-06A Office Mode UI + Presentation Controls — Implementation Complete / Review Pending
+
+- M8-06 正式拆分为 M8-06A Office Mode UI + Presentation Controls 与 M8-06B Low-Refresh / Static Presentation Scheduler；当前 M8-06 overall In Progress，M8-06B / M8-07 Not Started。
+- Main 新增始终可见的 PresentationPanel：办公模式 toggle、使用 int metadata 的 60 / 30 / 10 FPS Option、静态显示 toggle、非致命保存 feedback 与 F10 hint。Visible toggle 与 F10 共用 `office_mode_enabled`，程序同步有 refresh guard；FPS / static 继续只调用 M8-05 正式 Client Settings/Main 入口。
+- 新增紧凑 OfficePanel：推进 / 挂机状态、当前实际区域 / Stage、derived progression target、resolved farming target、角色 / 资源、最近战斗效率 / settlement / growth 与突破可用。Normal / Office 只切 presentation layout，关键 persistence / technical / runtime error 保持可见。
+- 重大事件只保存独立 runtime-only event cursor + 最近一条中文摘要，覆盖 defeat、stage clear、progression complete、level / milestone、breakthrough、Boss fallback、challenge return、mode change 与 technical stop；不新增长期 statistics / history / Save 字段。
+- M8-06A 保持现有逐帧 presentation refresh 与 `_process()` pipeline；未实现 refresh accumulator、CombatLog throttling、animation scheduler 或 static bypass。验证：targeted 1 suite / 138 assertions / 0 failures；directly related regression 4 suites / 499 assertions / 0 failures。未运行 ordinary full regression、M8-06B scheduler tests、M8-07 final FPS matrix 或 soak。
+- 正式状态：**M8-06A Implementation Complete / Review Pending**；**M8-06B Not Started**；**M8-06 overall In Progress**；**M8-07 Not Started**。Issue #9 保持 Open 且本次不修改，M8-06 checkbox 仍未勾选；不开始 M8-06B。
+
 ### M8-05 Code Review Approved
 
 - 正式状态：**M8-05 Completed / Approved**；**M8-06 Not Started**。Implementation checkpoint：`a79cc36d878b297b9e03b39d7aa389fb653a1fce`。

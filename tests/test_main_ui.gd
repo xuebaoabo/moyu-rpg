@@ -803,6 +803,390 @@ func test_m8_client_settings_runtime_controls_and_save_failure() -> void:
 	_remove_m8_client_settings_file(failing_path)
 
 
+func prepare_m8_office_ui_tests() -> bool:
+	var balance = BalanceRepositoryScript.new()
+	assert_true(balance.load_from_directory(), balance.get_error_report())
+	if not balance.errors.is_empty():
+		return false
+	for config_id in [
+		"core_stats",
+		"progression",
+		"reward_policy",
+		"resources",
+		"equipment_slots",
+		"professions",
+		"stages",
+		"combat_runtime",
+		"session_runtime",
+		"skills",
+	]:
+		_configs[config_id] = balance.get_config(config_id)
+	_main_scene = load(MAIN_SCENE_PATH)
+	return _main_scene != null
+
+
+func test_m8_office_scene_defaults_and_persisted_layout() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var client_settings = fixture["client_settings"]
+	for node_name in [
+		"PresentationPanel",
+		"OfficeModeToggle",
+		"PresentationFpsOption",
+		"StaticPresentationToggle",
+		"PresentationSettingsFeedback",
+		"OfficePanel",
+		"OfficeActivityValue",
+		"OfficeLocationValue",
+		"OfficeProgressionTargetValue",
+		"OfficeFarmingValue",
+		"OfficeCharacterValue",
+		"OfficeResourcesValue",
+		"OfficeEfficiencyValue",
+		"OfficeRewardValue",
+		"OfficeGrowthValue",
+		"OfficeMajorEventValue",
+	]:
+		assert_true(
+			main.find_child(node_name, true, false) != null,
+			"M8-06A scene has %s" % node_name,
+		)
+	assert_true(
+		(main.find_child("PresentationPanel", true, false) as Control).visible,
+		"Presentation panel is visible in Normal mode",
+	)
+	assert_false(
+		(main.find_child("OfficePanel", true, false) as Control).visible,
+		"Office panel is hidden by default",
+	)
+	for node_name in ["Content", "FarmingPanel", "ControlsPanel"]:
+		assert_true(
+			(main.find_child(node_name, true, false) as Control).visible,
+			"Normal mode keeps %s visible" % node_name,
+		)
+	assert_false(
+		_check_button(main, "OfficeModeToggle").button_pressed,
+		"default Office toggle reflects false",
+	)
+	assert_false(
+		_check_button(main, "StaticPresentationToggle").button_pressed,
+		"default Static toggle reflects false",
+	)
+	var fps_option := _option(main, "PresentationFpsOption")
+	assert_equal(
+		_option_stage_numbers(fps_option),
+		[60, 30, 10],
+		"FPS options store formal integer metadata",
+	)
+	assert_equal(
+		int(fps_option.get_item_metadata(fps_option.selected)),
+		60,
+		"default FPS control reflects 60",
+	)
+	assert_equal(client_settings.change_calls, 0, "startup control sync writes no settings")
+	main.refresh_from_session()
+	main.refresh_from_session()
+	assert_equal(
+		client_settings.change_calls,
+		0,
+		"programmatic presentation refresh creates no signal feedback loop",
+	)
+	_free_main(main)
+
+	var persisted_settings := FakeClientSettingsService.new(
+		{
+			"office_mode_enabled": true,
+			"target_presentation_fps": 10,
+			"static_presentation_enabled": true,
+		}
+	)
+	var persisted_fixture := _new_fake_main(
+		{"client_settings_service": persisted_settings}
+	)
+	var persisted_main = persisted_fixture["main"]
+	assert_true(persisted_main.is_runtime_ready(), "persisted Office settings keep gameplay ready")
+	assert_true(
+		(persisted_main.find_child("OfficePanel", true, false) as Control).visible,
+		"persisted Office mode shows compact panel at startup",
+	)
+	for node_name in ["Content", "FarmingPanel", "ControlsPanel"]:
+		assert_false(
+			(persisted_main.find_child(node_name, true, false) as Control).visible,
+			"persisted Office mode hides %s" % node_name,
+		)
+	assert_true(
+		(persisted_main.find_child("PresentationPanel", true, false) as Control).visible,
+		"Presentation panel stays visible in Office mode",
+	)
+	assert_true(
+		_check_button(persisted_main, "OfficeModeToggle").button_pressed,
+		"persisted Office toggle reflects runtime truth",
+	)
+	assert_true(
+		_check_button(persisted_main, "StaticPresentationToggle").button_pressed,
+		"persisted Static toggle reflects runtime truth",
+	)
+	var persisted_fps := _option(persisted_main, "PresentationFpsOption")
+	assert_equal(
+		int(persisted_fps.get_item_metadata(persisted_fps.selected)),
+		10,
+		"persisted FPS control reflects 10",
+	)
+	assert_equal(persisted_settings.change_calls, 0, "persisted control sync performs no duplicate save")
+	_free_main(persisted_main)
+
+
+func test_m8_office_controls_share_truth_and_preserve_gameplay() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake = fixture["fake"]
+	var character = fixture["character"]
+	var client_settings = fixture["client_settings"]
+	var presentation_runtime = fixture["presentation_runtime"]
+	fake.state["phase"] = "battle"
+	fake.state["is_paused"] = false
+	fake.combat_state = FakeSessionController._sample_combat_state()
+	main.refresh_from_session()
+	var session_before: Dictionary = fake.get_state()
+	var combat_before: Dictionary = fake.get_current_combat_state()
+	var character_before: Dictionary = character.to_dictionary()
+	var wallet_before: Variant = main.get("_resource_wallet")
+	var inventory_before: Variant = main.get("_equipment_inventory")
+	var loadout_before: Variant = main.get("_equipment_loadout")
+	var dirty_before: bool = main.is_save_dirty()
+
+	_check_button(main, "OfficeModeToggle").emit_signal("toggled", true)
+	assert_true(
+		bool(main.get_client_settings_snapshot()["office_mode_enabled"]),
+		"visible Office toggle updates formal Client Settings truth",
+	)
+	assert_true(
+		(main.find_child("OfficePanel", true, false) as Control).visible,
+		"visible Office toggle changes layout immediately",
+	)
+	main._unhandled_key_input(_f10_event(true, false))
+	assert_false(
+		bool(main.get_client_settings_snapshot()["office_mode_enabled"]),
+		"F10 toggles the same Office truth back off",
+	)
+	assert_false(
+		(main.find_child("OfficePanel", true, false) as Control).visible,
+		"F10 updates the same layout immediately",
+	)
+	_check_button(main, "OfficeModeToggle").emit_signal("toggled", true)
+	assert_true(
+		_check_button(main, "OfficeModeToggle").button_pressed,
+		"visible toggle resynchronizes from the shared snapshot",
+	)
+
+	var fps_option := _option(main, "PresentationFpsOption")
+	for target_fps in [30, 10, 60]:
+		var item_index := _option_index_for_stage(fps_option, target_fps)
+		assert_true(item_index >= 0, "%d FPS exists as metadata" % target_fps)
+		fps_option.select(item_index)
+		fps_option.emit_signal("item_selected", item_index)
+		assert_equal(
+			main.get_client_settings_snapshot()["target_presentation_fps"],
+			target_fps,
+			"FPS control forwards formal %d value" % target_fps,
+		)
+	assert_equal(
+		presentation_runtime.applied_fps,
+		[60, 30, 10, 60],
+		"FPS UI continues through the formal runtime adapter",
+	)
+	_check_button(main, "StaticPresentationToggle").emit_signal("toggled", true)
+	assert_true(
+		bool(main.get_client_settings_snapshot()["static_presentation_enabled"]),
+		"Static toggle updates the formal runtime flag",
+	)
+	assert_true(client_settings.change_calls >= 1, "visible controls use Client Settings setters")
+
+	main._process(0.125)
+	assert_equal(fake.advance_calls, 1, "Office + Static still run Session.advance")
+	assert_approx(fake.last_advance_delta, 0.125, "presentation controls preserve exact frame delta")
+	assert_equal(fake.get_state(), session_before, "presentation controls preserve Session progression state")
+	assert_equal(fake.get_current_combat_state(), combat_before, "presentation controls preserve active Combat snapshot")
+	assert_equal(character.to_dictionary(), character_before, "presentation controls preserve Character")
+	assert_true(main.get("_resource_wallet") == wallet_before, "presentation controls preserve wallet runtime")
+	assert_true(main.get("_equipment_inventory") == inventory_before, "presentation controls preserve Inventory runtime")
+	assert_true(main.get("_equipment_loadout") == loadout_before, "presentation controls preserve equipment loadout runtime")
+	assert_equal(main.is_save_dirty(), dirty_before, "presentation controls do not dirty gameplay Save")
+	assert_equal(fake.pause_calls, 0, "presentation controls never pause Session")
+	assert_equal(fake.go_farming_calls, 0, "presentation controls never route farming")
+	assert_equal(fake.continue_progression_calls, 0, "presentation controls never route progression")
+	_free_main(main)
+
+
+func test_m8_office_save_failure_feedback_is_nonfatal() -> void:
+	var failing_path := "%s/missing_parent/settings.cfg" % _m8_client_settings_path(
+		"m8_06a_failure"
+	)
+	var fixture := _new_fake_main(
+		{
+			"client_settings_service": ClientSettingsServiceScript.new(
+				failing_path
+			),
+		}
+	)
+	var main = fixture["main"]
+	var fake = fixture["fake"]
+	var persistence_before: bool = bool(main.get("_persistence_enabled"))
+	var dirty_before: bool = main.is_save_dirty()
+	_check_button(main, "OfficeModeToggle").emit_signal("toggled", true)
+	assert_true(
+		bool(main.get_client_settings_snapshot()["office_mode_enabled"]),
+		"save failure keeps current-process Office truth",
+	)
+	assert_true(
+		_check_button(main, "OfficeModeToggle").button_pressed,
+		"save failure control reflects runtime snapshot",
+	)
+	assert_true(
+		(main.find_child("OfficePanel", true, false) as Control).visible,
+		"save failure still applies Office layout",
+	)
+	assert_contains(
+		_label(main, "PresentationSettingsFeedback").text,
+		"未保存",
+		"save failure shows concise non-fatal user feedback",
+	)
+	assert_false(
+		_label(main, "PresentationSettingsFeedback").text.contains("settings_save_failed"),
+		"save failure does not expose internal error identifiers",
+	)
+	assert_true(main.is_runtime_ready(), "Client Settings save failure keeps gameplay ready")
+	assert_equal(bool(main.get("_persistence_enabled")), persistence_before, "save failure preserves gameplay persistence")
+	assert_equal(main.is_save_dirty(), dirty_before, "save failure does not dirty gameplay Save")
+	main._process(0.2)
+	assert_equal(fake.advance_calls, 1, "simulation continues after Client Settings save failure")
+	assert_approx(fake.last_advance_delta, 0.2, "save failure preserves Session delta")
+	_free_main(main)
+	_remove_m8_client_settings_file(failing_path)
+
+
+func test_m8_office_runtime_summaries_are_formal_and_bounded() -> void:
+	var fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{"office_mode_enabled": true}
+			),
+		}
+	)
+	var main = fixture["main"]
+	var fake = fixture["fake"]
+	var character = fixture["character"]
+	_set_fake_farming_state(fake, 10, 8, 0, "progression", false, 11)
+	fake.state["phase"] = "battle"
+	fake.state["is_paused"] = false
+	main.refresh_from_session()
+	assert_contains(_label(main, "OfficeActivityValue").text, "推进", "Office activity uses progression mode truth")
+	assert_contains(_label(main, "OfficeLocationValue").text, "第 11 关", "Office location uses actual current Stage")
+	assert_contains(_label(main, "OfficeProgressionTargetValue").text, "第 11 关", "Office progression target uses highest clear plus one")
+	assert_contains(_label(main, "OfficeFarmingValue").text, "第 8 关", "Office farming target uses automatic resolver")
+
+	_set_fake_farming_state(fake, 10, 8, 7, "farming", false, 7)
+	main.refresh_from_session()
+	assert_contains(_label(main, "OfficeActivityValue").text, "挂机", "Office activity uses farming mode truth")
+	assert_contains(_label(main, "OfficeLocationValue").text, "第 7 关", "Office location follows actual farming encounter")
+	assert_contains(_label(main, "OfficeFarmingValue").text, "第 7 关", "Office farming summary honors explicit selection")
+	assert_contains(_label(main, "OfficeProgressionTargetValue").text, "第 11 关", "farming mode keeps independent progression target")
+
+	character.level = 23
+	character.minor_layer = 4
+	character.profession_level = 12
+	character.cultivation = 4200
+	fake.evaluation = _breakthrough_evaluation(
+		character, "minor", 5, "mortal_body", 5, 4200, [], {}, []
+	)
+	fake.state["last_combat_result"] = {
+		"outcome": "victory",
+		"duration_seconds": 8.42,
+		"average_dps": 123.4,
+	}
+	fake.state["last_reward_settlement"] = _sample_reward_settlement()
+	main.refresh_from_session()
+	var character_text := _label(main, "OfficeCharacterValue").text
+	assert_contains(character_text, "Lv.23", "Office character reads formal character level")
+	assert_contains(character_text, "第 4 层", "Office character reads formal realm layer")
+	assert_contains(character_text, "Lv.12", "Office character reads formal profession level")
+	var resources_text := _label(main, "OfficeResourcesValue").text
+	assert_contains(resources_text, "金币 --", "Office resources do not invent Gold when the test wallet is absent")
+	assert_contains(resources_text, "修为 4200", "Office resources read Character cultivation")
+	assert_contains(resources_text, "装备精华 --", "Office resources do not invent Essence when the test wallet is absent")
+	var efficiency_text := _label(main, "OfficeEfficiencyValue").text
+	assert_contains(efficiency_text, "胜利", "Office efficiency displays last outcome")
+	assert_contains(efficiency_text, "8.42 秒", "Office efficiency displays last duration")
+	assert_contains(efficiency_text, "DPS 123.4", "Office efficiency displays last DPS")
+	assert_contains(_label(main, "OfficeRewardValue").text, "经验 +120", "Office reward reuses last settlement summary")
+	assert_contains(_label(main, "OfficeGrowthValue").text, "角色升级", "Office growth reuses bounded growth feedback")
+	assert_contains(_label(main, "OfficeGrowthValue").text, "突破已可用", "Office view exposes breakthrough availability")
+
+	fake.state["last_combat_result"] = {
+		"outcome": "victory",
+		"duration_seconds": 0.0,
+		"average_dps": 0.0,
+	}
+	main.refresh_from_session()
+	assert_contains(_label(main, "OfficeEfficiencyValue").text, "瞬杀", "instant result uses formal sentinel")
+	assert_false(_label(main, "OfficeEfficiencyValue").text.contains("DPS 0"), "instant result avoids misleading zero DPS")
+
+	_set_fake_farming_state(fake, 50, 48, 0, "progression", true, 50)
+	main.refresh_from_session()
+	assert_contains(_label(main, "OfficeProgressionTargetValue").text, "已完成（第 50 关）", "Office completion is explicit")
+	assert_false(_label(main, "OfficeProgressionTargetValue").text.contains("51"), "Office completion never creates Stage 51")
+	assert_true(main.get("_office_major_event_text") is String, "major-event state is one bounded runtime string")
+	_free_main(main)
+
+
+func test_m8_office_major_events_are_localized_and_runtime_only() -> void:
+	var fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{"office_mode_enabled": true}
+			),
+		}
+	)
+	var main = fixture["main"]
+	var fake = fixture["fake"]
+	var dirty_before: bool = main.is_save_dirty()
+	var event_cases := [
+		["battle_finished", {"outcome": "defeat"}, "本场战斗失败"],
+		["stage_cleared", {"stage_number": 11}, "已通关第 11 关"],
+		["progression_completed", {}, "主线推进已完成"],
+		["character_level_changed", {"level_after": 24}, "角色升级至 Lv.24"],
+		["profession_level_changed", {"level_after": 13}, "职业升级至 Lv.13"],
+		["profession_milestone_reached", {"milestone_level": 30}, "职业里程碑 Lv.30"],
+		["breakthrough_succeeded", {"result": {}}, "突破成功"],
+		["breakthrough_rejected", {"result": {}}, "突破条件尚未满足"],
+		["boss_fallback_applied", {}, "Boss 连续失败，已返回挂机"],
+		["progression_challenge_return_applied", {}, "推进失败，已返回挂机"],
+		["online_activity_mode_changed", {"online_activity_mode": "farming"}, "已切换为挂机"],
+		["technical_stop", {}, "运行遇到技术问题"],
+	]
+	var sequence := 0
+	for event_case in event_cases:
+		sequence += 1
+		fake.session_events.append(
+			_session_event(sequence, String(event_case[0]), event_case[1])
+		)
+		fake.state["session_event_sequence"] = sequence
+		main.refresh_from_session()
+		assert_contains(
+			_label(main, "OfficeMajorEventValue").text,
+			String(event_case[2]),
+			"Office localizes high-value event %s" % event_case[0],
+		)
+		assert_false(
+			_label(main, "OfficeMajorEventValue").text.contains(String(event_case[0])),
+			"Office does not expose internal event id %s" % event_case[0],
+		)
+	assert_equal(main.get("_office_event_cursor"), sequence, "Office uses an independent runtime event cursor")
+	assert_equal(main.is_save_dirty(), dirty_before, "Office event consumption never dirties gameplay Save")
+	assert_equal(fake.session_events.size(), event_cases.size(), "Office event consumption does not mutate Session events")
+	_free_main(main)
+
+
 func _test_project_main_scene_and_scene_structure() -> void:
 	assert_equal(
 		String(ProjectSettings.get_setting("application/run/main_scene", "")),
@@ -1917,6 +2301,10 @@ func _label(main, unique_name: String) -> Label:
 
 func _button(main, unique_name: String) -> Button:
 	return main.get_node("%%%s" % unique_name) as Button
+
+
+func _check_button(main, unique_name: String) -> CheckButton:
+	return main.get_node("%%%s" % unique_name) as CheckButton
 
 
 func _progress(main, unique_name: String) -> ProgressBar:

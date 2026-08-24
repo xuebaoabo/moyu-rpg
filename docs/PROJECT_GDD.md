@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-24**
 
-**状态：M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Completed / Approved；M8-06 Not Started**
+**状态：M8-01～M8-05 Completed / Approved；M8-06 overall In Progress；M8-06A Implementation Complete / Review Pending；M8-06B Not Started；M8-07 Not Started**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -814,7 +814,11 @@ Client settings 文件不存在、无法解析、字段缺失、类型错误或 
 
 M8-05 Code Review 已 Approved，正式状态为 Completed / Approved；implementation checkpoint 为 `a79cc36d878b297b9e03b39d7aa389fb653a1fce`。独立 `ClientSettingsService` 使用 `user://settings.cfg` 与三个正式字段，唯一 defaults 为 false / 60 / false；missing file 不创建，任一正式配置非法时整组 fallback，fallback 不修文件，unknown keys 不进入正式 snapshot。只有显式有效修改才保存；invalid FPS 不改 runtime / 文件，save failure 仅为非致命 Client Settings error，当前进程 presentation 设置可继续生效且不禁用 gameplay persistence。
 
-Production presentation adapter 只通过 `Engine.max_fps` 应用 60 / 30 / 10 外层帧率上限，Main 仍把调用方实际 `delta` 原样传给 `BattleSessionController.advance(delta)`，simulation pipeline 未修改；static flag 与 office toggle 都不暂停 SceneTree、Session、Loot 或 Save pipeline。F10 只处理非 echo press，release / echo 不重复，不依赖 InputMap 且未修改 `project.godot`。Client Settings 不进入 Save v2、不触发 gameplay Save dirty，也不影响 Character / progression / wallet / equipment / gameplay RNG。M8-06 的可视办公面板、紧凑布局、低刷新调度、动画抑制与 major-event presentation 尚未开始。Issue #9 保持 Open；M8-05 checkbox 待用户 Push 后由 ChatGPT 同步勾选，M8-06～M8-07 保持未勾选。
+Production presentation adapter 只通过 `Engine.max_fps` 应用 60 / 30 / 10 外层帧率上限，Main 仍把调用方实际 `delta` 原样传给 `BattleSessionController.advance(delta)`，simulation pipeline 未修改；static flag 与 office toggle 都不暂停 SceneTree、Session、Loot 或 Save pipeline。F10 只处理非 echo press，release / echo 不重复，不依赖 InputMap 且未修改 `project.godot`。Client Settings 不进入 Save v2、不触发 gameplay Save dirty，也不影响 Character / progression / wallet / equipment / gameplay RNG。M8-05 checkpoint 不包含 Office 可视 UI 或 low-refresh scheduler；后续分别由 M8-06A / M8-06B 承担。
+
+M8-06 内部正式拆分为 M8-06A（Office Mode UI + Presentation Controls）与 M8-06B（Low-Refresh / Static Presentation Scheduler）。M8-06A 提供 Normal / Office 共用的 PresentationPanel，以及只在 office=true 时显示的紧凑 OfficePanel；Normal 的完整 Content / FarmingPanel / ControlsPanel 在 Office mode 隐藏，但 persistence、technical stop 与 runtime error 仍在共享布局中可见。Visible toggle 与 F10 共享 `office_mode_enabled` truth；FPS 选项以 metadata 转发 60 / 30 / 10，static toggle 当前只更新正式 runtime flag。
+
+Office 第一版摘要读取正式 online activity mode、当前 encounter Stage / region、derived progression target、`FarmingStageResolver`、Character / Wallet、last combat result、last reward settlement 与既有 growth feedback。资源增速 / 趋势暂以当前资源、最近结算、最近战斗效率、最近成长和最近一条重大事件表达；重大事件只保存独立 runtime-only cursor 与一条中文文本，不新增长期 history / statistics / Save 字段。M8-06A 继续每帧执行现有 presentation refresh，未实现 cadence、CombatLog throttling、animation scheduler 或 static refresh bypass；这些属于 M8-06B。当前状态：M8-06A Implementation Complete / Review Pending；M8-06B Not Started；M8-06 overall In Progress；M8-07 Not Started。
 
 ---
 

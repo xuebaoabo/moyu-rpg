@@ -154,6 +154,26 @@ const DEFAULT_PERIODIC_SAVE_INTERVAL_SECONDS := 60.0
 @onready var _go_farming_button: Button = %GoFarmingButton
 @onready var _farming_hint: Label = %FarmingHint
 
+@onready var _presentation_panel: PanelContainer = %PresentationPanel
+@onready var _office_mode_toggle: CheckButton = %OfficeModeToggle
+@onready var _presentation_fps_option: OptionButton = %PresentationFpsOption
+@onready var _static_presentation_toggle: CheckButton = %StaticPresentationToggle
+@onready var _presentation_settings_feedback: Label = %PresentationSettingsFeedback
+@onready var _office_panel: PanelContainer = %OfficePanel
+@onready var _office_activity_value: Label = %OfficeActivityValue
+@onready var _office_location_value: Label = %OfficeLocationValue
+@onready var _office_progression_target_value: Label = %OfficeProgressionTargetValue
+@onready var _office_farming_value: Label = %OfficeFarmingValue
+@onready var _office_character_value: Label = %OfficeCharacterValue
+@onready var _office_resources_value: Label = %OfficeResourcesValue
+@onready var _office_efficiency_value: Label = %OfficeEfficiencyValue
+@onready var _office_reward_value: Label = %OfficeRewardValue
+@onready var _office_growth_value: Label = %OfficeGrowthValue
+@onready var _office_major_event_value: Label = %OfficeMajorEventValue
+@onready var _content: HBoxContainer = $MainMargin/RootVBox/Content
+@onready var _farming_panel: PanelContainer = $MainMargin/RootVBox/FarmingPanel
+@onready var _controls_panel: PanelContainer = $MainMargin/RootVBox/ControlsPanel
+
 @onready var _bottleneck_hint: Label = %BottleneckHint
 @onready var _technical_reason: Label = %TechnicalReason
 @onready var _runtime_error: Label = %RuntimeError
@@ -261,6 +281,10 @@ var _exit_save_attempted: bool = false
 var _unix_time_provider: Callable
 var _client_settings_last_result: Dictionary = {}
 var _client_settings_error: String = ""
+var _refreshing_presentation_controls: bool = false
+var _presentation_settings_feedback_text: String = ""
+var _office_event_cursor: int = 0
+var _office_major_event_text: String = ""
 
 
 func configure_for_testing(dependencies: Dictionary) -> bool:
@@ -272,6 +296,7 @@ func configure_for_testing(dependencies: Dictionary) -> bool:
 
 func _ready() -> void:
 	_initialize_client_settings()
+	_initialize_presentation_controls()
 	set_process_unhandled_key_input(true)
 	_start_button.pressed.connect(_on_start_pressed)
 	_pause_button.pressed.connect(_on_pause_pressed)
@@ -359,19 +384,33 @@ func get_client_settings_error() -> String:
 
 
 func set_target_presentation_fps(target_fps: int) -> Dictionary:
-	return _request_client_settings_change(
+	var result := _request_client_settings_change(
 		"set_target_presentation_fps", [target_fps], true
 	)
+	_handle_presentation_settings_result(result)
+	return result
 
 
 func set_static_presentation_enabled(enabled: bool) -> Dictionary:
-	return _request_client_settings_change(
+	var result := _request_client_settings_change(
 		"set_static_presentation_enabled", [enabled]
 	)
+	_handle_presentation_settings_result(result)
+	return result
+
+
+func set_office_mode_enabled(enabled: bool) -> Dictionary:
+	var result := _request_client_settings_change(
+		"set_office_mode_enabled", [enabled]
+	)
+	_handle_presentation_settings_result(result)
+	return result
 
 
 func toggle_office_mode() -> Dictionary:
-	return _request_client_settings_change("toggle_office_mode")
+	var result := _request_client_settings_change("toggle_office_mode")
+	_handle_presentation_settings_result(result)
+	return result
 
 
 func get_startup_save_status() -> String:
@@ -456,6 +495,7 @@ func refresh_from_session() -> void:
 		_session_controller.call("evaluate_breakthrough")
 	)
 	_consume_breakthrough_events()
+	_consume_office_major_events()
 
 	_refresh_player_panel(
 		character_snapshot,
@@ -468,10 +508,19 @@ func refresh_from_session() -> void:
 	_refresh_encounter_panel(session_state, combat_state, stage, last_result)
 	_refresh_statistics_panel(session_state, combat_state, last_result)
 	_refresh_breakthrough_panel(breakthrough_evaluation, session_state)
-	_refresh_farming_panel(session_state, last_result)
+	var resolved_farming := _refresh_farming_panel(session_state, last_result)
+	_refresh_office_panel(
+		session_state,
+		stage,
+		character_snapshot,
+		last_result,
+		breakthrough_evaluation,
+		resolved_farming,
+	)
 	_refresh_controls(session_state)
 	_refresh_equipment_panel()
 	_refresh_runtime_error()
+	_refresh_presentation_controls_and_layout()
 
 
 func _initialize_client_settings() -> void:
@@ -533,6 +582,112 @@ func _initialize_client_settings() -> void:
 			)
 		)
 	)
+
+
+func _initialize_presentation_controls() -> void:
+	_refreshing_presentation_controls = true
+	_presentation_fps_option.clear()
+	for target_fps in ClientSettingsServiceScript.ALLOWED_PRESENTATION_FPS:
+		var item_index := _presentation_fps_option.item_count
+		_presentation_fps_option.add_item("%d FPS" % target_fps)
+		_presentation_fps_option.set_item_metadata(item_index, target_fps)
+	_refreshing_presentation_controls = false
+	_office_mode_toggle.toggled.connect(_on_office_mode_toggled)
+	_presentation_fps_option.item_selected.connect(
+		_on_presentation_fps_selected
+	)
+	_static_presentation_toggle.toggled.connect(
+		_on_static_presentation_toggled
+	)
+	if not _client_settings_error.is_empty():
+		_presentation_settings_feedback_text = (
+			"本机显示设置已使用安全默认值"
+		)
+	_refresh_presentation_controls_and_layout()
+
+
+func _refresh_presentation_controls_and_layout() -> void:
+	var snapshot := get_client_settings_snapshot()
+	if not _valid_client_settings_snapshot(snapshot):
+		snapshot = ClientSettingsServiceScript.default_snapshot()
+	var office_enabled := bool(
+		snapshot[ClientSettingsServiceScript.OFFICE_MODE_KEY]
+	)
+	var static_enabled := bool(
+		snapshot[ClientSettingsServiceScript.STATIC_PRESENTATION_KEY]
+	)
+	var target_fps := int(
+		snapshot[ClientSettingsServiceScript.TARGET_FPS_KEY]
+	)
+	_refreshing_presentation_controls = true
+	_office_mode_toggle.button_pressed = office_enabled
+	_static_presentation_toggle.button_pressed = static_enabled
+	_select_presentation_fps_option(target_fps)
+	_refreshing_presentation_controls = false
+	_presentation_panel.visible = true
+	_office_panel.visible = office_enabled
+	_content.visible = not office_enabled
+	_farming_panel.visible = not office_enabled
+	_controls_panel.visible = not office_enabled
+	_presentation_settings_feedback.text = (
+		_presentation_settings_feedback_text
+	)
+	_presentation_settings_feedback.visible = not (
+		_presentation_settings_feedback_text.is_empty()
+	)
+
+
+func _select_presentation_fps_option(target_fps: int) -> void:
+	for item_index in range(_presentation_fps_option.item_count):
+		if int(
+			_presentation_fps_option.get_item_metadata(item_index)
+		) == target_fps:
+			_presentation_fps_option.select(item_index)
+			return
+
+
+func _handle_presentation_settings_result(result: Dictionary) -> void:
+	if result.is_empty():
+		_presentation_settings_feedback_text = "显示设置未更新"
+	elif (
+		bool(result.get("accepted", false))
+		and bool(result.get("changed", false))
+		and not bool(result.get("persisted", false))
+	):
+		_presentation_settings_feedback_text = "本机显示设置未保存"
+	elif not bool(result.get("accepted", false)):
+		_presentation_settings_feedback_text = "显示设置未更新"
+	elif not String(result.get("error", "")).is_empty():
+		_presentation_settings_feedback_text = "本机显示设置未完全应用"
+	elif bool(result.get("changed", false)):
+		_presentation_settings_feedback_text = "本机显示设置已保存"
+	else:
+		_presentation_settings_feedback_text = ""
+	_refresh_presentation_controls_and_layout()
+
+
+func _on_office_mode_toggled(enabled: bool) -> void:
+	if _refreshing_presentation_controls:
+		return
+	set_office_mode_enabled(enabled)
+
+
+func _on_presentation_fps_selected(item_index: int) -> void:
+	if (
+		_refreshing_presentation_controls
+		or item_index < 0
+		or item_index >= _presentation_fps_option.item_count
+	):
+		return
+	set_target_presentation_fps(
+		int(_presentation_fps_option.get_item_metadata(item_index))
+	)
+
+
+func _on_static_presentation_toggled(enabled: bool) -> void:
+	if _refreshing_presentation_controls:
+		return
+	set_static_presentation_enabled(enabled)
 
 
 func _request_client_settings_change(
@@ -1998,10 +2153,13 @@ func _refresh_reward_feedback(session_state: Dictionary) -> void:
 	var settlement := _dictionary_copy(
 		session_state.get("last_reward_settlement")
 	)
+	_last_reward_value.text = _reward_feedback_text(settlement)
+	_growth_feedback_value.text = _growth_feedback_text(settlement)
+
+
+func _reward_feedback_text(settlement: Dictionary) -> String:
 	if not _is_successful_settlement(settlement):
-		_last_reward_value.text = "--"
-		_growth_feedback_value.text = "--"
-		return
+		return "--"
 
 	var grant := _dictionary_copy(settlement.get("grant"))
 	var character_progression := _dictionary_copy(
@@ -2050,8 +2208,26 @@ func _refresh_reward_feedback(session_state: Dictionary) -> void:
 	)
 	if first_clear_bonus > 0:
 		reward_lines.append("首通经验加成 +%d" % first_clear_bonus)
-	_last_reward_value.text = "\n".join(reward_lines)
+	return "\n".join(reward_lines)
 
+
+func _growth_feedback_text(settlement: Dictionary) -> String:
+	if not _is_successful_settlement(settlement):
+		return "--"
+	var character_progression := _dictionary_copy(
+		settlement.get("character_progression")
+	)
+	var profession_progression := _dictionary_copy(
+		settlement.get("profession_progression")
+	)
+	var profession_id := String(
+		profession_progression.get(
+			"profession_id", settlement.get("profession_id_snapshot", "")
+		)
+	)
+	var profession_name := _find_display_name(
+		_professions_config.get("professions", []), profession_id
+	)
 	var growth_lines: Array[String] = []
 	var character_levels_gained := int(
 		character_progression.get("character_levels_gained", 0)
@@ -2089,9 +2265,7 @@ func _refresh_reward_feedback(session_state: Dictionary) -> void:
 					int(milestone_value),
 				]
 			)
-	_growth_feedback_value.text = (
-		"--" if growth_lines.is_empty() else "\n".join(growth_lines)
-	)
+	return "--" if growth_lines.is_empty() else "\n".join(growth_lines)
 
 
 func _is_successful_settlement(settlement: Dictionary) -> bool:
@@ -2215,12 +2389,256 @@ func _refresh_progression_status(session_state: Dictionary) -> void:
 
 func _refresh_farming_panel(
 	session_state: Dictionary, last_result: Dictionary
-) -> void:
+) -> Dictionary:
 	_refresh_progression_target(session_state)
 	_refresh_farming_stage_options(session_state)
 	var resolver = FarmingStageResolverScript.new()
 	var resolved: Dictionary = resolver.resolve(session_state, _stage_repository)
 	_refresh_resolved_farming_state(session_state, last_result, resolved)
+	return resolved
+
+
+func _refresh_office_panel(
+	session_state: Dictionary,
+	stage: Dictionary,
+	character: Dictionary,
+	last_result: Dictionary,
+	breakthrough_evaluation: Dictionary,
+	resolved_farming: Dictionary,
+) -> void:
+	var mode := String(
+		session_state.get(
+			"online_activity_mode", FarmingStageResolverScript.MODE_PROGRESSION
+		)
+	)
+	var activity_text := (
+		"挂机" if mode == FarmingStageResolverScript.MODE_FARMING else "推进"
+	)
+	var phase_text := UITextCatalogScript.phase_name(
+		String(session_state.get("phase", "idle"))
+	)
+	if bool(session_state.get("is_paused", false)):
+		phase_text += "（已暂停）"
+	_office_activity_value.text = "%s · %s" % [activity_text, phase_text]
+
+	var stage_number := int(session_state.get("current_stage_number", 0))
+	var region_name := _find_display_name(
+		_stages_config.get("regions", []), String(stage.get("region_id", ""))
+	)
+	_office_location_value.text = "%s · 第 %d 关" % [
+		region_name if not region_name.is_empty() else "未知区域",
+		stage_number,
+	]
+	_office_progression_target_value.text = _progression_target_text(
+		session_state
+	)
+	if bool(resolved_farming.get("success", false)):
+		_office_farming_value.text = _current_farming_text(
+			session_state,
+			resolved_farming,
+			bool(resolved_farming.get("has_stage", false)),
+		)
+	else:
+		_office_farming_value.text = "当前挂机：状态不可用"
+
+	_office_character_value.text = _office_character_text(character)
+	_office_resources_value.text = _office_resources_text(character)
+	_office_efficiency_value.text = _office_efficiency_text(last_result)
+	var settlement := _dictionary_copy(
+		session_state.get("last_reward_settlement")
+	)
+	_office_reward_value.text = _compact_feedback_text(
+		_reward_feedback_text(settlement)
+	)
+	var growth_text := _compact_feedback_text(
+		_growth_feedback_text(settlement)
+	)
+	if bool(breakthrough_evaluation.get("is_eligible", false)):
+		growth_text = (
+			"突破已可用"
+			if growth_text == "--"
+			else "%s · 突破已可用" % growth_text
+		)
+	_office_growth_value.text = "最近成长：%s" % growth_text
+	var major_event_text := _office_major_event_text
+	if (
+		major_event_text.is_empty()
+		and String(session_state.get("phase", "")) == "technical_stop"
+	):
+		major_event_text = "运行遇到技术问题"
+	_office_major_event_value.text = "重大事件：%s" % (
+		major_event_text if not major_event_text.is_empty() else "--"
+	)
+
+
+func _office_character_text(character: Dictionary) -> String:
+	var realm_text := String(
+		_breakthrough_ui_formatter.call(
+			"realm_layer_name",
+			String(character.get("major_realm", "")),
+			int(character.get("minor_layer", 0)),
+		)
+	)
+	var profession_name := _find_display_name(
+		_professions_config.get("professions", []),
+		String(character.get("profession_id", "")),
+	)
+	return "Lv.%d · %s · %s Lv.%d" % [
+		int(character.get("level", 0)),
+		realm_text,
+		profession_name,
+		int(character.get("profession_level", 0)),
+	]
+
+
+func _office_resources_text(character: Dictionary) -> String:
+	var gold_text := "--"
+	if _object_has_method(_resource_wallet, "get_gold"):
+		gold_text = str(int(_resource_wallet.call("get_gold")))
+	var equipment_essence_text := "--"
+	if _object_has_method(_resource_wallet, "get_material"):
+		equipment_essence_text = str(
+			int(_resource_wallet.call("get_material", "equipment_essence"))
+		)
+	return "金币 %s · 修为 %d · 装备精华 %s" % [
+		gold_text,
+		int(character.get("cultivation", 0)),
+		equipment_essence_text,
+	]
+
+
+func _office_efficiency_text(last_result: Dictionary) -> String:
+	if last_result.is_empty():
+		return "执行效率：--"
+	var outcome_text := UITextCatalogScript.outcome_name(
+		String(last_result.get("outcome", ""))
+	)
+	var duration_seconds := float(last_result.get("duration_seconds", 0.0))
+	var time_epsilon := float(_combat_runtime_config.get("time_epsilon", 0.0))
+	if duration_seconds <= time_epsilon:
+		return "上一场：%s · 瞬杀" % outcome_text
+	return "上一场：%s · %.2f 秒 · DPS %.1f" % [
+		outcome_text,
+		duration_seconds,
+		float(last_result.get("average_dps", 0.0)),
+	]
+
+
+func _compact_feedback_text(feedback_text: String) -> String:
+	return feedback_text.replace("\n", " · ")
+
+
+func _consume_office_major_events() -> void:
+	if not _object_has_method(_session_controller, "get_session_events_since"):
+		return
+	var events_value: Variant = _session_controller.call(
+		"get_session_events_since", _office_event_cursor
+	)
+	if typeof(events_value) != TYPE_ARRAY:
+		return
+	for event_value in events_value as Array:
+		if typeof(event_value) != TYPE_DICTIONARY:
+			continue
+		var event: Dictionary = event_value
+		_office_event_cursor = maxi(
+			_office_event_cursor,
+			int(event.get("sequence", _office_event_cursor)),
+		)
+		var message := _office_major_event_message(
+			String(event.get("type", "")),
+			_dictionary_copy(event.get("payload")),
+		)
+		if not message.is_empty():
+			_office_major_event_text = message
+
+
+func _office_major_event_message(
+	event_type: String, payload: Dictionary
+) -> String:
+	match event_type:
+		"battle_finished":
+			var result := _dictionary_copy(payload.get("result"))
+			if result.is_empty():
+				result = _dictionary_copy(payload.get("combat_result"))
+			var outcome := String(
+				payload.get("outcome", result.get("outcome", ""))
+			)
+			return "本场战斗失败" if outcome == "defeat" else ""
+		"stage_cleared":
+			var cleared_stage := _event_payload_int(
+				payload,
+				["stage_number", "cleared_stage_number", "highest_cleared_stage"],
+			)
+			return "已通关第 %d 关" % cleared_stage if cleared_stage > 0 else "已通关新关卡"
+		"progression_completed":
+			return "主线推进已完成"
+		"character_level_changed":
+			var character_level := _event_payload_int(
+				payload,
+				["level_after", "new_level", "character_level_after"],
+			)
+			return "角色升级至 Lv.%d" % character_level if character_level > 0 else "角色等级提升"
+		"profession_level_changed":
+			var profession_level := _event_payload_int(
+				payload,
+				["level_after", "new_level", "profession_level_after"],
+			)
+			return "职业升级至 Lv.%d" % profession_level if profession_level > 0 else "职业等级提升"
+		"profession_milestone_reached":
+			var milestone_level := _event_payload_int(
+				payload,
+				["milestone_level", "level", "profession_level"],
+			)
+			return "职业里程碑 Lv.%d" % milestone_level if milestone_level > 0 else "达成职业里程碑"
+		"breakthrough_succeeded":
+			return "突破成功"
+		"breakthrough_rejected":
+			return "突破条件尚未满足"
+		"boss_fallback_applied":
+			return "Boss 连续失败，已返回挂机"
+		"progression_challenge_return_applied":
+			return "推进失败，已返回挂机"
+		"online_activity_mode_changed":
+			var mode := String(
+				payload.get(
+					"online_activity_mode",
+					payload.get(
+						"new_mode",
+						payload.get(
+							"new_online_activity_mode",
+							payload.get("to_mode", payload.get("mode", "")),
+						),
+					),
+				)
+			)
+			if mode not in [
+				FarmingStageResolverScript.MODE_PROGRESSION,
+				FarmingStageResolverScript.MODE_FARMING,
+			]:
+				return ""
+			return "已切换为%s" % (
+				"挂机" if mode == FarmingStageResolverScript.MODE_FARMING else "推进"
+			)
+		"technical_stop":
+			return "运行遇到技术问题"
+	return ""
+
+
+func _event_payload_int(payload: Dictionary, keys: Array[String]) -> int:
+	for key in keys:
+		if payload.has(key):
+			return int(payload[key])
+	for nested_key in ["result", "character_progression", "profession_progression"]:
+		var nested := _dictionary_copy(payload.get(nested_key))
+		for key in keys:
+			if nested.has(key):
+				return int(nested[key])
+		for child_key in ["character_progression", "profession_progression"]:
+			var child := _dictionary_copy(nested.get(child_key))
+			for key in keys:
+				if child.has(key):
+					return int(child[key])
+	return 0
 
 
 func _refresh_resolved_farming_state(
@@ -2249,16 +2667,25 @@ func _refresh_current_farming_text(
 	resolved: Dictionary,
 	has_farming_stage: bool,
 ) -> void:
+	_current_farming_value.text = _current_farming_text(
+		session_state, resolved, has_farming_stage
+	)
+
+
+func _current_farming_text(
+	session_state: Dictionary,
+	resolved: Dictionary,
+	has_farming_stage: bool,
+) -> String:
 	var selected := int(session_state.get("selected_farming_stage_number", 0))
 	if not has_farming_stage:
-		_current_farming_value.text = "当前挂机：自动（暂无已通关普通关）"
-	elif selected == 0:
-		_current_farming_value.text = (
+		return "当前挂机：自动（暂无已通关普通关）"
+	if selected == 0:
+		return (
 			"当前挂机：自动最高稳定普通关（第 %d 关）"
 			% int(resolved.get("stage_number", 0))
 		)
-	else:
-		_current_farming_value.text = _explicit_farming_text(selected)
+	return _explicit_farming_text(selected)
 
 
 func _explicit_farming_text(stage_number: int) -> String:
@@ -2293,18 +2720,20 @@ func _refresh_farming_controls_and_hint(
 
 
 func _refresh_progression_target(session_state: Dictionary) -> void:
+	_progression_target_value.text = _progression_target_text(session_state)
+
+
+func _progression_target_text(session_state: Dictionary) -> String:
 	if bool(session_state.get("progression_complete", false)):
-		_progression_target_value.text = "推进目标：已完成（第 %d 关）" % (
+		return "推进目标：已完成（第 %d 关）" % (
 			_final_stage_number()
 		)
-		return
 	var target_number := int(session_state.get("highest_cleared_stage", 0)) + 1
 	var target := _dictionary_copy(_stage_repository.call("get_stage", target_number))
 	if target.is_empty() or int(target.get("number", 0)) != target_number:
-		_progression_target_value.text = "推进目标：状态不可用"
 		_record_runtime_error("推进目标解析失败，请检查长期进度与关卡配置")
-		return
-	_progression_target_value.text = "推进目标：第 %d 关 · %s" % [
+		return "推进目标：状态不可用"
+	return "推进目标：第 %d 关 · %s" % [
 		target_number,
 		UITextCatalogScript.enemy_type_name(String(target.get("enemy_type_id", ""))),
 	]

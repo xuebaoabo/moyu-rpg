@@ -42,6 +42,182 @@ text = ""
 horizontal_alignment = 1
 autowrap_mode = 2
 
+[node name="PresentationPanel" type="PanelContainer" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="PresentationMargin" type="MarginContainer" parent="MainMargin/RootVBox/PresentationPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 7
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 7
+
+[node name="PresentationControls" type="HBoxContainer" parent="MainMargin/RootVBox/PresentationPanel/PresentationMargin"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 10
+
+[node name="OfficeModeToggle" type="CheckButton" parent="MainMargin/RootVBox/PresentationPanel/PresentationMargin/PresentationControls"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "办公模式"
+
+[node name="PresentationFpsLabel" type="Label" parent="MainMargin/RootVBox/PresentationPanel/PresentationMargin/PresentationControls"]
+layout_mode = 2
+text = "显示帧率"
+vertical_alignment = 1
+
+[node name="PresentationFpsOption" type="OptionButton" parent="MainMargin/RootVBox/PresentationPanel/PresentationMargin/PresentationControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 38)
+layout_mode = 2
+
+[node name="StaticPresentationToggle" type="CheckButton" parent="MainMargin/RootVBox/PresentationPanel/PresentationMargin/PresentationControls"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "静态显示"
+
+[node name="PresentationSettingsFeedback" type="Label" parent="MainMargin/RootVBox/PresentationPanel/PresentationMargin/PresentationControls"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.72, 0.24, 1)
+text = ""
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="F10Hint" type="Label" parent="MainMargin/RootVBox/PresentationPanel/PresentationMargin/PresentationControls"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.72, 0.9, 1)
+text = "F10 切换办公模式"
+vertical_alignment = 1
+
+[node name="OfficePanel" type="PanelContainer" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="OfficeMargin" type="MarginContainer" parent="MainMargin/RootVBox/OfficePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 14
+
+[node name="OfficeVBox" type="VBoxContainer" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="OfficeHeader" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "办公模式 · 运行摘要"
+horizontal_alignment = 1
+
+[node name="OfficeGrid" type="GridContainer" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 18
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="OfficeActivityLabel" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+layout_mode = 2
+text = "当前状态"
+
+[node name="OfficeActivityValue" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "--"
+autowrap_mode = 2
+
+[node name="OfficeLocationLabel" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+layout_mode = 2
+text = "当前区域 / 关卡"
+
+[node name="OfficeLocationValue" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+autowrap_mode = 2
+
+[node name="OfficeProgressionTargetLabel" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+layout_mode = 2
+text = "推进目标"
+
+[node name="OfficeProgressionTargetValue" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+autowrap_mode = 2
+
+[node name="OfficeFarmingLabel" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+layout_mode = 2
+text = "挂机目标"
+
+[node name="OfficeFarmingValue" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+autowrap_mode = 2
+
+[node name="OfficeCharacterLabel" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+layout_mode = 2
+text = "角色"
+
+[node name="OfficeCharacterValue" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+autowrap_mode = 2
+
+[node name="OfficeResourcesLabel" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+layout_mode = 2
+text = "核心资源"
+
+[node name="OfficeResourcesValue" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+autowrap_mode = 2
+
+[node name="OfficeEfficiencyLabel" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+layout_mode = 2
+text = "执行效率"
+
+[node name="OfficeEfficiencyValue" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+autowrap_mode = 2
+
+[node name="OfficeRewardLabel" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+layout_mode = 2
+text = "最近收益"
+
+[node name="OfficeRewardValue" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox/OfficeGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "--"
+autowrap_mode = 2
+
+[node name="OfficeGrowthValue" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
+text = "最近成长：--"
+autowrap_mode = 2
+
+[node name="OfficeMajorEventValue" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.72, 0.24, 1)
+text = "重大事件：--"
+autowrap_mode = 2
+
 [node name="Content" type="HBoxContainer" parent="MainMargin/RootVBox"]
 layout_mode = 2
 size_flags_vertical = 3
