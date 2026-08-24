@@ -2,6 +2,19 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M9 v0.1.3 — 2026-08-24
+
+### M9-01 Equipment Evaluation Core — Implementation Complete / Review Pending
+
+- 新增 UI 无关、只读的 `EquipmentEvaluationService` 与结构化 `EquipmentEvaluationResult`。正式入口消费 `EquipmentComparisonService.preview()` 的 detached current / preview FinalCombatStats 与 BattlePower，不真实 equip / unequip，不修改 Inventory、Loadout、CharacterState、现有 CombatState、Wallet、Save 或 Session state。
+- GeneralOutputIndex 按正式 BasicPerSecond + DirectSkillPerSecond + BurnPerSecond 后乘 PenetrationFactor 实现，并返回 component breakdown。APS / CRIT cap、HASTE cooldown、PEN scale、BattlePower 与 EHP 均复用 `CombatMath`；`CombatMath` 仅新增可复用 `capped_crit_rate()` / `penetration_factor()` 入口，既有 offense / BattlePower 语义不变。
+- 当前 profession primary skill 通过正式 `SkillRepository` 解析。Warrior 重斩、Ranger 连射 `damage_coefficient × hit_count`、Mage Fireball 直接伤害均来自 `skills.json`；Mage burn 根据 skill 的 `status_on_hit` 与正式 duration / interval / coefficient / source / multiplier / refresh 规则派生，Warrior / Ranger 不按职业名特判，而是因没有 burn source 自然得到零 burn contribution 与 irrelevant burn trait。
+- Build trait 数据覆盖 Basic Attack、Skill、Burn、Boss、Full HP、Low HP 与 Crit Heal 的 current / preview / absolute delta / relative delta / relevance；Crit Heal 单独保留 absolute ratio delta。Boss / Full HP / Low HP / Crit Heal 不进入 GeneralOutputIndex，Crit Heal 不进入 EHP。非空槽异常零基线返回 stable `undefined_percent_delta` + null metric sentinel，不产生 NaN / Inf 或伪造百分比；空槽保留填槽 metadata 与 null sentinel 供 M9-02 优先规则使用。
+- 新增最小 `data/balance/equipment_evaluation.json`，集中保存 metric epsilon、2 / 5 / 8 / 10 / 15% 与 Crit Heal 0.0025；接入 BalanceRepository / BalanceValidator。M9-01 不读取这些阈值执行四档推荐分类，未新增 reason priority、UI、Save schema 或玩家长期状态。
+- 新增 `tests/m9_01_test_runner.gd`：3 suites / 971 assertions / 0 failures；覆盖确定性、no mutation、0 RNG、三职业 primary skill、Ranger hit_count、Mage burn、HASTE / APS / CRIT cap、PEN scale、Build modifier / relevance、conditional trait 隔离、BattlePower / EHP 一致性、finite output、零基线 sentinel 与无 classification 输出。
+- 直接相关 `tests/m9_01_related_test_runner.gd`：7 suites / 464 assertions / 0 failures，覆盖 EquipmentComparison、EquipmentStatAggregator、Equipment StatCalculator、StatCalculator、CombatMath、SkillRepository 与 Equipment combat effects。按 D-024 未运行 M8 Finalization、historical heavy soak、完整 FPS matrix 或普通全量回归。
+- 正式状态：**M9-00 Completed / Approved**；**M9-01 Implementation Complete / Review Pending**；M9-02～M9-04 Not Started。未修改 GitHub Issue，等待 Independent Review，不提前标记 Approved。
+
 ## Post-M8 UI Hotfix — 2026-08-24
 
 ### Dynamic feedback layout Code Review Fix — Final Review Approved / Completed

@@ -21,6 +21,8 @@ func run() -> void:
 	assert_false(combat_math.is_critical(0.05, 0.05), "roll at crit rate is not critical")
 	assert_true(combat_math.is_critical(1.0, 0.749), "crit rate is capped at 75 percent")
 	assert_false(combat_math.is_critical(1.0, 0.75), "roll at crit cap is not critical")
+	assert_approx(combat_math.capped_crit_rate(-1.0), 0.0, "formal CRIT cap clamps negative rates")
+	assert_approx(combat_math.capped_crit_rate(1.0), 0.75, "formal CRIT cap is reusable by evaluators")
 	assert_approx(combat_math.critical_damage(100.0, 1.5), 150.0, "critical damage multiplier")
 	assert_approx(
 		combat_math.real_cooldown(10.0, 0.5), 10.0 / 1.5, "haste shortens cooldown"
@@ -46,3 +48,5 @@ func run() -> void:
 		20.5,
 		"penetration contributes to offense score"
 	)
+	assert_approx(combat_math.penetration_factor(-10.0), 1.0, "negative PEN has a neutral factor")
+	assert_approx(combat_math.penetration_factor(100.0), 2.0, "formal penetration_scale is reusable by evaluators")

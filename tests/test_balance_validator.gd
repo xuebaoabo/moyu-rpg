@@ -30,6 +30,7 @@ func run() -> void:
 	_test_combat_runtime_and_skill_validation()
 	_test_session_runtime_validation()
 	_test_offline_validation()
+	_test_equipment_evaluation_validation()
 
 
 func _load_valid_configs() -> Dictionary:
@@ -1004,6 +1005,71 @@ func _test_offline_validation() -> void:
 		chunk_above_maximum,
 		"offline.settlement_chunk_seconds: must not exceed max_offline_seconds",
 		"Offline chunk duration cannot exceed the maximum interval",
+	)
+
+
+func _test_equipment_evaluation_validation() -> void:
+	var invalid_epsilon := _copy_configs()
+	(invalid_epsilon["equipment_evaluation"] as Dictionary)[
+		"metric_epsilon"
+	] = 0.0
+	_assert_invalid(
+		invalid_epsilon,
+		"equipment_evaluation.metric_epsilon: must be greater than zero",
+		"M9 metric epsilon must be positive",
+	)
+
+	for threshold_id in [
+		"noise_percent",
+		"meaningful_percent",
+		"downgrade_major_percent",
+		"strong_percent",
+		"conditional_build_percent",
+		"crit_heal_absolute",
+	]:
+		var missing_threshold := _copy_configs()
+		var missing_values: Dictionary = (
+			missing_threshold["equipment_evaluation"]["thresholds"]
+		)
+		missing_values.erase(threshold_id)
+		_assert_invalid(
+			missing_threshold,
+			"equipment_evaluation.thresholds.%s: expected a number"
+			% threshold_id,
+			"M9 policy requires %s" % threshold_id,
+		)
+		var zero_threshold := _copy_configs()
+		var zero_values: Dictionary = (
+			zero_threshold["equipment_evaluation"]["thresholds"]
+		)
+		zero_values[threshold_id] = 0.0
+		_assert_invalid(
+			zero_threshold,
+			"equipment_evaluation.thresholds.%s: must be greater than 0"
+			% threshold_id,
+			"M9 policy threshold %s must be positive" % threshold_id,
+		)
+
+	var invalid_ratio := _copy_configs()
+	var invalid_values: Dictionary = (
+		invalid_ratio["equipment_evaluation"]["thresholds"]
+	)
+	invalid_values["conditional_build_percent"] = 1.01
+	_assert_invalid(
+		invalid_ratio,
+		"equipment_evaluation.thresholds.conditional_build_percent: expected a value in [0, 1]",
+		"M9 percent thresholds use fractional ratios",
+	)
+
+	var invalid_order := _copy_configs()
+	var ordered_values: Dictionary = (
+		invalid_order["equipment_evaluation"]["thresholds"]
+	)
+	ordered_values["strong_percent"] = 0.07
+	_assert_invalid(
+		invalid_order,
+		"equipment_evaluation.thresholds.strong_percent: must be at least downgrade_major_percent",
+		"M9 thresholds preserve their formal ordering",
 	)
 
 

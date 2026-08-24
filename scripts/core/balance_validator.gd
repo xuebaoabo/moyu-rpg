@@ -47,6 +47,9 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	var skills := _as_dictionary(configs.get("skills", {}))
 	var session_runtime := _as_dictionary(configs.get("session_runtime", {}))
 	var offline := _as_dictionary(configs.get("offline", {}))
+	var equipment_evaluation := _as_dictionary(
+		configs.get("equipment_evaluation", {})
+	)
 	var resource_ids := _validate_resources(resources, errors)
 	_validate_core_stats(core_stats, errors)
 	_validate_progression(progression, resource_ids, errors)
@@ -61,6 +64,7 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	_validate_skills(skills, professions, errors)
 	_validate_session_runtime(session_runtime, errors)
 	_validate_offline(offline, errors)
+	_validate_equipment_evaluation(equipment_evaluation, errors)
 	_validate_cross_config(
 		stages, equipment, affixes, loot, progression, resource_ids, errors
 	)
@@ -885,6 +889,59 @@ static func _validate_offline(config: Dictionary, errors: Array[String]) -> void
 		errors.append(
 			"offline.settlement_chunk_seconds: must not exceed max_offline_seconds"
 		)
+
+
+static func _validate_equipment_evaluation(
+	config: Dictionary, errors: Array[String]
+) -> void:
+	_require_positive_number(
+		config, "metric_epsilon", "equipment_evaluation", errors
+	)
+	_require_dictionary(
+		config, "thresholds", "equipment_evaluation", errors
+	)
+	var thresholds := _as_dictionary(config.get("thresholds", {}))
+	for threshold_id in [
+		"noise_percent",
+		"meaningful_percent",
+		"downgrade_major_percent",
+		"strong_percent",
+		"conditional_build_percent",
+		"crit_heal_absolute",
+	]:
+		_require_ratio(
+			thresholds,
+			threshold_id,
+			"equipment_evaluation.thresholds",
+			errors,
+		)
+		if (
+			_is_number(thresholds.get(threshold_id))
+			and float(thresholds[threshold_id]) <= 0.0
+		):
+			errors.append(
+				"equipment_evaluation.thresholds.%s: must be greater than 0"
+				% threshold_id
+			)
+	var ordered_ids := [
+		"noise_percent",
+		"meaningful_percent",
+		"downgrade_major_percent",
+		"strong_percent",
+		"conditional_build_percent",
+	]
+	for index in range(1, ordered_ids.size()):
+		var previous_id := String(ordered_ids[index - 1])
+		var current_id := String(ordered_ids[index])
+		if (
+			_is_number(thresholds.get(previous_id))
+			and _is_number(thresholds.get(current_id))
+			and float(thresholds[current_id]) < float(thresholds[previous_id])
+		):
+			errors.append(
+				"equipment_evaluation.thresholds.%s: must be at least %s"
+				% [current_id, previous_id]
+			)
 
 
 static func _validate_skills(

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "metric_epsilon": 0.000001,
+  "thresholds": {
+    "noise_percent": 0.02,
+    "meaningful_percent": 0.05,
+    "downgrade_major_percent": 0.08,
+    "strong_percent": 0.10,
+    "conditional_build_percent": 0.15,
+    "crit_heal_absolute": 0.0025
+  }
+}

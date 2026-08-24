@@ -21,6 +21,9 @@ func run() -> void:
 	var skills_config: Dictionary = repository.get_config("skills")
 	var session_runtime_config: Dictionary = repository.get_config("session_runtime")
 	var offline_config: Dictionary = repository.get_config("offline")
+	var evaluation_config: Dictionary = repository.get_config(
+		"equipment_evaluation"
+	)
 	assert_equal(stages_config.get("runtime_source"), "stages", "stages array is runtime source")
 	assert_equal(
 		resources_config.get("balance_version"),
@@ -123,6 +126,26 @@ func run() -> void:
 		int(offline_config.get("settlement_chunk_seconds", 0)),
 		1800,
 		"M7 Offline settlement uses thirty-minute chunks",
+	)
+	var evaluation_thresholds: Dictionary = evaluation_config.get(
+		"thresholds", {}
+	)
+	assert_approx(
+		float(evaluation_config.get("metric_epsilon", 0.0)),
+		0.000001,
+		"M9 evaluation metric epsilon is loaded",
+	)
+	assert_equal(
+		evaluation_thresholds,
+		{
+			"noise_percent": 0.02,
+			"meaningful_percent": 0.05,
+			"downgrade_major_percent": 0.08,
+			"strong_percent": 0.10,
+			"conditional_build_percent": 0.15,
+			"crit_heal_absolute": 0.0025,
+		},
+		"M9 classification thresholds have one repository-backed source",
 	)
 	var priority_ids: Array[String] = []
 	for priority_value in combat_runtime_config.get("same_timestamp_priorities", []):

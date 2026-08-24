@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-24**
 
-**状态：M8-00～M8-07 Completed / Approved；M8 overall Completed / Approved；M0～M8 Completed / Approved；M9 Not Started**
+**状态：M8-00～M8-07 Completed / Approved；M8 overall Completed / Approved；M0～M8 Completed / Approved；M9-00 Completed / Approved；M9-01 Implementation Complete / Review Pending**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -838,7 +838,7 @@ Production smoke 实际实例化 `scenes/main/main.tscn`，使用 isolated Save 
 
 M8 正式完成范围为 Progression / Farming truth split、manual cleared-Normal farming、automatic farming resolution、online next-encounter routing、farming challenge return、Boss fallback compatibility、Save v2 与 v1→v2 migration、primary / backup / rollback、Online / Offline farming consistency、独立 Client Settings、Office Mode UI、60 / 30 / 10 FPS、Static Presentation、low-refresh scheduler、CombatLog visual throttling、major-event / retained-equipment visibility，以及最终 gameplay / presentation invariance acceptance。按 D-024 未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd` 或新的 generic long soak，因为正式验证未发现 ownership leak、RNG drift、unbounded state 或 accumulated routing corruption。
 
-当前状态：M8-00～M8-07 Completed / Approved；M8-06A、M8-06B 与 M8 overall Completed / Approved；M0～M8 Completed / Approved；M9 Not Started。Issue #9 在 final status-close push 后应勾选 M8-07、完成全部 checklist 并关闭为 Completed；Codex 不修改 Issue，用户 Push 后由 ChatGPT 核对远端并同步。
+当前状态：M8-00～M8-07 Completed / Approved；M8-06A、M8-06B 与 M8 overall Completed / Approved；M0～M8 Completed / Approved；M9-00 Completed / Approved；M9-01 Implementation Complete / Review Pending。M9-02～M9-04 未开始；Issue #11 由 ChatGPT / 用户在 Independent Review 后同步，Codex 不修改 Issue。
 
 ---
 

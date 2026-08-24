@@ -112,21 +112,26 @@
 - M8-07：Completed / Approved；M8 overall：Completed / Approved；Finalization checkpoint `410cf159e6c130e1f44e08939ef664dfa7918c31`；Independent Final Review Approved
 - M8-07 正式验证：Godot 4.7.2；final acceptance 13 suites / 2696 assertions / 0 failures；ordinary functional / integration regression 49 suites / 6360 assertions / 0 failures；Production Main final smoke PASS（35 assertions / 0 failures）
 - Post-M8 UI Hotfix：Completed / Approved；Issue #10 Closed / Completed；implementation checkpoint `1c0b41f28a077ab86ea575c4a0b67375b212f26a`；Code Review Fix checkpoint `a87a5e2a3d9b37ce3852f1be6277bac68777d2a9`；Independent re-review Approved
-- 当前项目状态：**M0～M8 Completed / Approved；M8 Issue #9 Closed / Completed；Post-M8 UI Hotfix Completed / Approved；M9 Not Started**
+- M9 正式规格：`docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.0.md` + v0.1.1～v0.1.3 增量修订（冲突时以 v0.1.3 为准）
+- M9 跟踪：GitHub Issue #11
+- M9-00：Completed / Approved
+- M9-01：Implementation Complete / Review Pending
+- M9-02～M9-04：Not Started
+- 当前项目状态：**M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00 Completed / Approved；M9-01 Implementation Complete / Review Pending**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
 1. `docs/PROJECT_STATUS.md`
 2. `docs/DECISIONS.md`
-3. `docs/PROJECT_GDD.md`
-4. `docs/BALANCE_V0.1.1.md`
-5. `docs/CODEX_GUIDE.md`
-6. `docs/CHANGELOG.md`
-7. `docs/M7_SAVE_OFFLINE_SPEC_V0.1.1.md`
-8. `docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
-9. GitHub Issue #8
-10. GitHub Issue #9
-11. GitHub Issue #10（已关闭；仅按需查看 Post-M8 Hotfix 与流程纠偏历史）
+3. `docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.0.md`
+4. `docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.1.md`
+5. `docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.2.md`
+6. `docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.3.md`
+7. `docs/PROJECT_GDD.md`
+8. `docs/BALANCE_V0.1.1.md`
+9. `docs/CODEX_GUIDE.md`
+10. `docs/CHANGELOG.md`
+11. GitHub Issue #11
 
 若当前任务需要核对已冻结前置边界，再按需读取：
 
@@ -136,7 +141,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M8 已 Completed / Approved，M8-00～M8-07 与 M8 overall 均已正式收口，Issue #9 已 Closed / Completed；M7 Offline settlement 规则继续冻结。Post-M8 UI Hotfix 已 Completed / Approved，Issue #10 Closed / Completed。M9 Not Started。
+M2 已冻结，M3～M8 已 Completed / Approved，M8-00～M8-07 与 M8 overall 均已正式收口，Issue #9 已 Closed / Completed；M7 Offline settlement 规则继续冻结。Post-M8 UI Hotfix 已 Completed / Approved，Issue #10 Closed / Completed。M9-00 已 Completed / Approved；M9-01 已完成实现并等待 Independent Review；M9-02～M9-04 未开始。
 
 M8-07 正式入口为：
 
@@ -460,7 +465,8 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 
 当前：
 
-- M9：**Not Started**
+- M9-01：**Implementation Complete / Review Pending**
+- M9-02～M9-04：**Not Started**
 
 M8-06B implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37` 验证为 targeted 1 suite / 115 assertions / 0 failures 与 directly related regression 7 suites / 1925 assertions / 0 failures；Code Review Fix checkpoint `f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648` 验证为 targeted 1 suite / 143 assertions / 0 failures、Main UI / M8-06A Office UI directly related regression 2 suites / 398 assertions / 0 failures。该记录为历史子阶段验证；最终 M8 状态以上述 Completed / Approved 为准。
 - M8-06A 历史 checkpoint 最终验证：targeted 1 suite / 138 assertions / 0 failures；Main UI、M8-05 Client Settings / Main integration、M8-04 Farming UI directly related regression 4 suites / 499 assertions / 0 failures。当时未运行 ordinary full regression、M8-06B scheduler tests、M8-07 final FPS matrix 或 soak；该记录不覆盖当前 M8-06B 状态。

@@ -3,12 +3,12 @@
 ## 当前阶段
 
 - 项目：摸鱼修炼录 / Moyu RPG
-- 当前里程碑：M9 — Not Started（Post-M8 UI Hotfix 已完成）
-- 当前阶段：Post-M8 UI Hotfix（Completed / Approved）
-- 状态：M0～M8 Completed / Approved；M8 Issue #9 Closed / Completed；Post-M8 UI Hotfix Completed / Approved；M9 Not Started
-- 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
-- GitHub Issue：#10 `Post-M8 Hotfix: 修复 1280×720 Main 主界面裁切` — Closed / Completed；#9 Closed / Completed
-- 完成状态：M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；Issue #8 / #9 / #10 Closed / Completed
+- 当前里程碑：M9 — Equipment Evaluation / Build Candidate
+- 当前阶段：M9-01 Equipment Evaluation Core（Implementation Complete / Review Pending）
+- 状态：M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00 Completed / Approved；M9-01 Implementation Complete / Review Pending；M9-02～M9-04 Not Started
+- 正式规格：`docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.0.md` + v0.1.1～v0.1.3 增量修订（冲突时以 v0.1.3 为准）
+- GitHub Issue：#11 `M9: 装备评估与 Build 候选闭环`；Issue #8 / #9 / #10 Closed / Completed
+- 完成状态：M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00 Completed / Approved；M9-01 等待 Independent Review
 - GDD 当前结构基线：v0.1.7
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M8 架构 / 产品决策：`docs/DECISIONS.md` D-033～D-037
@@ -66,6 +66,11 @@
 - Code Review Fix 动态几何：FarmingHint RootVBox/MainMargin `1090×702 / 1126×718`；ProfessionChangeHint、BottleneckHint、Normal Static major event、RuntimeError 均为 `1090×703 / 1126×719`；ControlsPanel bottom 均为 712。正式 Production Main steady-state 为 `1090×674 / 1126×690`，正式职业切换提示为 `1090×703 / 1126×719`
 - Code Review Fix 验证：targeted 1 suite / 353 assertions / 0 failures；directly related regression 2 suites / 398 assertions / 0 failures；正式 Production Main 1280×720 default / profession hint 与 1280×800 / 1920×1080 expand isolated runtime check PASS。未修改 `main_controller.gd` 或 gameplay/runtime semantics，未扩大验证范围
 - Post-M8 UI Hotfix final：implementation checkpoint `1c0b41f28a077ab86ea575c4a0b67375b212f26a`；Code Review Fix checkpoint `a87a5e2a3d9b37ce3852f1be6277bac68777d2a9`；Independent re-review **Approved**；Issue #10 Closed / Completed。
+- M9-01 新增独立、UI 无关的 `EquipmentEvaluationService` / `EquipmentEvaluationResult`，消费既有 detached `EquipmentComparisonService` preview、正式 `CombatMath` 与 `SkillRepository` primary skill / burn status；不真实换装，不接触 EquipmentPanel、Save、Auto Salvage 或 recommendation classifier。
+- M9-01 GeneralOutputIndex 输出 Basic / Direct Primary Skill / Burn steady-state / Penetration breakdown。APS、CRIT、HASTE、PEN、BattlePower 与 EHP 均复用正式 CombatMath 语义；Warrior / Ranger / Mage 的 coefficient、hit_count、cooldown 与 burn source 均来自 `skills.json` / SkillRepository，不按 profession id 硬编码公式分支。
+- M9-01 Build trait 输出 current / preview、absolute delta、multiplier relative delta 与 runtime relevance；Crit Heal 保留独立 absolute delta。Boss / Full HP / Low HP / Crit Heal 不进入 GeneralOutputIndex，Crit Heal 不进入 EHP。异常非空槽零基线返回 null percent sentinel + stable error；空槽保留 sentinel 与填槽 metadata 供 M9-02 优先处理。
+- M9-01 新增最小 `equipment_evaluation.json` policy 数据与 BalanceRepository / BalanceValidator 接线；2 / 5 / 8 / 10 / 15% 与 Crit Heal 0.0025 只集中保存，M9-01 不执行四档分类。
+- M9-01 验证：targeted 3 suites / 971 assertions / 0 failures；Equipment Comparison / Aggregator / StatCalculator / CombatMath / SkillRepository / combat effects directly related regression 7 suites / 464 assertions / 0 failures。未运行 M8 Finalization、historical soak、完整 FPS matrix 或普通全量回归。
 
 ## 已完成里程碑
 
@@ -331,8 +336,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 
 ## 当前下一步
 
-M0～M8 均为 **Completed / Approved**，Issue #9 已 Closed / Completed。Post-M8 UI Hotfix 为 **Completed / Approved**，Issue #10 已 Closed / Completed。**M9 Not Started**。
+M0～M8 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M9-00 为 **Completed / Approved**；M9-01 为 **Implementation Complete / Review Pending**，等待 Independent Review。M9-02～M9-04 尚未开始，不提前实施分类、UI / 一键分解或 Final Validation。
 
 ## 验证策略
 
-M2～M8 已冻结。Post-M8 UI Hotfix Review Fix 按 D-024 只运行更新后的 `tests/post_m8_ui_hotfix_test_runner.gd` 与 `tests/m8_06b_review_fix_related_test_runner.gd`，结果分别为 1 / 353 / 0 与 2 / 398 / 0；另以隔离 persistence 路径实例化正式 Main，完成 1280×720 default / profession feedback 及 1280×800、1920×1080 expand 运行态检查。Independent re-review 已 Approved。最终状态同步为 docs-only，不重复运行 Godot tests；未修改 `main_controller.gd` 或任何 gameplay/runtime semantics。
+M9-01 按 D-024 运行 `tests/m9_01_test_runner.gd`（3 suites / 971 assertions / 0 failures）与 `tests/m9_01_related_test_runner.gd`（7 suites / 464 assertions / 0 failures）。改动未触及 Session / encounter lifecycle、Reward、Loot generation、Save、UI 或 ownership mutation，因此未扩大到 M8 Finalization、historical soak、完整 FPS matrix 或 ordinary full regression。M2～M8 与 Post-M8 UI Hotfix 既有 Approved 基线保持冻结。
