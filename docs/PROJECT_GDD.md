@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-24**
 
-**状态：M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Implementation Complete / Review Pending；M8-06 Not Started**
+**状态：M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Completed / Approved；M8-06 Not Started**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -812,7 +812,9 @@ Office mode、target presentation FPS 与 static presentation 是独立本机 Cl
 
 Client settings 文件不存在、无法解析、字段缺失、类型错误或 FPS 非法时，整组回完整安全默认；读取 fallback 不主动写文件，只有玩家明确修改设置后才写。Client settings failure 不影响 gameplay Save，不消耗 gameplay RNG，也不得改变 Combat / Session simulation、Reward / Loot 或 Offline correctness。
 
-M8-05 已实现独立 `ClientSettingsService` 与可注入的 presentation runtime adapter。Production 只通过 `Engine.max_fps` 应用 60 / 30 / 10 外层帧率上限，Main 仍把调用方实际 `delta` 原样传给 `BattleSessionController.advance(delta)`；static flag 与 office toggle 都不暂停 SceneTree、Session、Loot 或 Save pipeline。F10 直接处理 key press，release 与 echo 不重复切换且无需修改 `project.godot`。M8-05 当前为 Implementation Complete / Review Pending；M8-06 的可视办公面板、紧凑布局、低刷新调度、动画抑制与 major-event presentation 尚未开始。
+M8-05 Code Review 已 Approved，正式状态为 Completed / Approved；implementation checkpoint 为 `a79cc36d878b297b9e03b39d7aa389fb653a1fce`。独立 `ClientSettingsService` 使用 `user://settings.cfg` 与三个正式字段，唯一 defaults 为 false / 60 / false；missing file 不创建，任一正式配置非法时整组 fallback，fallback 不修文件，unknown keys 不进入正式 snapshot。只有显式有效修改才保存；invalid FPS 不改 runtime / 文件，save failure 仅为非致命 Client Settings error，当前进程 presentation 设置可继续生效且不禁用 gameplay persistence。
+
+Production presentation adapter 只通过 `Engine.max_fps` 应用 60 / 30 / 10 外层帧率上限，Main 仍把调用方实际 `delta` 原样传给 `BattleSessionController.advance(delta)`，simulation pipeline 未修改；static flag 与 office toggle 都不暂停 SceneTree、Session、Loot 或 Save pipeline。F10 只处理非 echo press，release / echo 不重复，不依赖 InputMap 且未修改 `project.godot`。Client Settings 不进入 Save v2、不触发 gameplay Save dirty，也不影响 Character / progression / wallet / equipment / gameplay RNG。M8-06 的可视办公面板、紧凑布局、低刷新调度、动画抑制与 major-event presentation 尚未开始。Issue #9 保持 Open；M8-05 checkbox 待用户 Push 后由 ChatGPT 同步勾选，M8-06～M8-07 保持未勾选。
 
 ---
 

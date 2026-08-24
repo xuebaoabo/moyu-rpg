@@ -4,6 +4,14 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-05 Code Review Approved
+
+- 正式状态：**M8-05 Completed / Approved**；**M8-06 Not Started**。Implementation checkpoint：`a79cc36d878b297b9e03b39d7aa389fb653a1fce`。
+- Review 确认独立 `ClientSettingsService`、`user://settings.cfg` 三字段与唯一 false / 60 / false defaults；missing file 不创建，任一正式配置非法时整组 fallback 且不修文件，unknown keys 不进入 snapshot；只有显式有效修改才保存，invalid FPS 不改 runtime / 文件，save failure 非致命且不禁用 gameplay persistence。
+- Production adapter 只写 `Engine.max_fps`；Main `Session.advance(delta)` / simulation pipeline 未修改，static 仅为 runtime flag，F10 只响应非 echo press 且不依赖 InputMap / `project.godot`。Client Settings 不进入 Save v2、不触发 gameplay Save dirty，不影响 Character / progression / wallet / equipment / gameplay RNG；M8-06 可视 UI / low-refresh presentation 未实现。
+- 最终验证：targeted 2 suites / 143 assertions / 0 failures；Main UI / process、BattleSession determinism 10 / 30 / 60、Save v2 schema directly related regression 3 suites / 1587 assertions / 0 failures。未发现跨系统影响，未运行 ordinary full regression、M8-07 final FPS matrix 或 soak。
+- Issue #9 保持 Open；M8-05 checkbox 应勾选，M8-06～M8-07 保持未勾选。Codex 不修改 Issue，待用户 Push 后由 ChatGPT 同步。
+
 ### M8-05 Client Settings + FPS / Static Runtime Control — Implementation Complete / Review Pending
 
 - 新增独立 `ClientSettingsService`：正式路径 `user://settings.cfg`，唯一完整默认值为 office off / 60 FPS / static off；缺失文件合法且不创建，任一正式字段损坏时严格整组 fallback，unknown keys 不进入正式 snapshot。

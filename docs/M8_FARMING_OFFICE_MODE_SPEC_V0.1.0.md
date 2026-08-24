@@ -12,7 +12,7 @@
 
 **跟踪：GitHub Issue #9 `M8: 挂机控制与办公模式闭环`**
 
-**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Implementation Complete / Review Pending；M8-06 Not Started**
+**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Completed / Approved；M8-06 Not Started**
 
 ---
 
@@ -806,7 +806,7 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ### M8-05 — Client Settings + FPS / Static Runtime Control
 
-- **Implementation Complete / Review Pending**；
+- **Completed / Approved**；implementation checkpoint `a79cc36d878b297b9e03b39d7aa389fb653a1fce`；
 - 独立 `ClientSettingsService` 使用 `user://settings.cfg` / `[presentation]` 三个正式字段与唯一完整 defaults；测试可注入其它路径；
 - missing file 合法且不创建；parse / section / field / type / FPS enum 任一无效时严格整组 fallback，不自动修文件；unknown keys 忽略；
 - 只有显式有效修改才保存；非法 FPS 不改 runtime / 文件；保存失败保留当前进程 presentation 修改并报告非致命错误，不影响 gameplay persistence / Save / RNG；
@@ -814,6 +814,7 @@ Farming routing 只能改变 encounter target，不能绕过：
 - static presentation 当前只建立 runtime flag，office / static 均不 pause Session、Loot 或 Save processing；
 - F10 直接处理非 echo key press，仅切换 office mode，不修改 `project.godot`，不覆盖 FPS / static；
 - targeted Client Settings + Main integration 2 suites / 143 assertions / 0 failures；Main UI / process、BattleSession determinism 10 / 30 / 60、Save v2 schema related regression 3 suites / 1587 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-07 final FPS matrix 或 soak。
+- Code Review 已确认 Client Settings 不进入 Save v2、不触发 gameplay Save dirty，不影响 Character / progression / wallet / equipment / gameplay RNG；M8-06 office 可视 UI / low-refresh presentation 尚未实现。Issue #9 保持 Open；M8-05 checkbox 待用户 Push 后由 ChatGPT 同步勾选，M8-06～M8-07 保持未勾选。
 
 ### M8-06 — Office Mode UI + Low-Refresh Presentation
 
@@ -868,4 +869,4 @@ M8-01 的文档门槛已由 M8-00 完成：
 4. pending breakthrough / farming / progression routing boundary 顺序冻结；
 5. 架构 Review 通过。
 
-当前执行状态为：**M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Implementation Complete / Review Pending；M8-06 Not Started**。M8-05 已建立独立 Client Settings、60 / 30 / 10 FPS adapter、static runtime flag 与 F10 toggle，并保持 gameplay Save / RNG / simulation 隔离；Issue #9 保持 Open 且本次不修改；等待 Code Review，不开始 M8-06。
+当前执行状态为：**M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Completed / Approved；M8-06 Not Started**。M8-05 Code Review 已确认独立 Client Settings、60 / 30 / 10 FPS adapter、static runtime flag、F10 toggle 与 gameplay Save / RNG / simulation 隔离；Issue #9 保持 Open 且本次不修改，M8-05 checkbox 应勾选，M8-06～M8-07 保持未勾选，待用户 Push 后由 ChatGPT 同步；不开始 M8-06。

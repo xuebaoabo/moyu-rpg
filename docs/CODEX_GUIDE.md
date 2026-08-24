@@ -105,8 +105,8 @@
 - M8-02B：Completed / Approved；M8-02：Completed / Approved
 - M8-03：Completed / Approved；implementation checkpoint `700c30ed4ec8ab259664a03cdc4a8d3953808bb7`
 - M8-04：Completed / Approved；implementation checkpoint `b1d1f286f5361889ce5f59a45ac15826c5a06cf5`；Code Review Fix checkpoint `4a32173122aab1b718854459b2fb77cc43295d99`
-- M8-05：Implementation Complete / Review Pending；M8-06～M8-07：Not Started
-- 当前项目状态：**M0～M7 Completed / Approved / merged；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Implementation Complete / Review Pending；M8-06 Not Started**
+- M8-05：Completed / Approved；implementation checkpoint `a79cc36d878b297b9e03b39d7aa389fb653a1fce`；M8-06～M8-07：Not Started
+- 当前项目状态：**M0～M7 Completed / Approved / merged；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Completed / Approved；M8-06 Not Started**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -129,7 +129,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M7 已完成 / Approved / merged。M8 Design Review、M8-00 Architecture Review、M8-01 Code Review、M8-02A Code Review、M8-02B Code Review、M8-03 Code Review 与 M8-04 Code Review 均已 Approved；M8-02～M8-04 Completed / Approved，M8-05 Implementation Complete / Review Pending，M8-06 Not Started；M7 Offline settlement 规则继续冻结。
+M2 已冻结，M3～M7 已完成 / Approved / merged。M8 Design Review、M8-00 Architecture Review、M8-01 Code Review、M8-02A Code Review、M8-02B Code Review、M8-03 Code Review、M8-04 Code Review 与 M8-05 Code Review 均已 Approved；M8-02～M8-05 Completed / Approved，M8-06 Not Started；M7 Offline settlement 规则继续冻结。
 
 ## 4. 目录约定
 
@@ -436,8 +436,9 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M8-02：**Completed / Approved**
 - M8-03：**Completed / Approved**；implementation checkpoint `700c30ed4ec8ab259664a03cdc4a8d3953808bb7`
 - M8-04：**Completed / Approved**；implementation checkpoint `b1d1f286f5361889ce5f59a45ac15826c5a06cf5`；Code Review Fix checkpoint `4a32173122aab1b718854459b2fb77cc43295d99`
-- M8-05：**Implementation Complete / Review Pending**；M8-06～M8-07：**Not Started**
-- M8-05 验证：Client Settings + Main integration targeted 2 suites / 143 assertions / 0 failures；Main UI / process、BattleSession determinism 10 / 30 / 60、Save v2 schema related regression 3 suites / 1587 assertions / 0 failures。未发现跨系统影响，未运行 ordinary full regression、M8-07 final FPS matrix 或 soak；Issue #9 未修改，不开始 M8-06。
+- M8-05：**Completed / Approved**；implementation checkpoint `a79cc36d878b297b9e03b39d7aa389fb653a1fce`；M8-06～M8-07：**Not Started**
+- M8-05 Code Review 确认：独立 Client Settings、strict whole-group fallback、explicit-save / nonfatal save-failure、`Engine.max_fps` adapter、unchanged `Session.advance(delta)` pipeline、static runtime-only flag、F10 non-echo press 与 Save v2 / gameplay state / RNG 隔离均符合正式契约；M8-06 可视 UI / low-refresh presentation 未实现。
+- M8-05 最终验证：Client Settings + Main integration targeted 2 suites / 143 assertions / 0 failures；Main UI / process、BattleSession determinism 10 / 30 / 60、Save v2 schema directly related regression 3 suites / 1587 assertions / 0 failures。未发现跨系统影响，未运行 ordinary full regression、M8-07 final FPS matrix 或 soak。Issue #9 保持 Open 且本次不修改；M8-05 checkbox 应勾选，M8-06～M8-07 保持未勾选，待用户 Push 后由 ChatGPT 同步；不开始 M8-06。
 
 ## 13. 每次代码改动前
 
