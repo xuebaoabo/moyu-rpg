@@ -4,8 +4,8 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M8 — 挂机控制与办公模式闭环
-- 当前阶段：M8-02A — Farming Routing Request Contract（Completed / Approved）
-- 状态：M8 Design Review Approved / Final；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Not Started
+- 当前阶段：M8-02B — Next-Encounter Farming Routing + Boss Fallback Compatibility（Implementation Complete / Review Pending）
+- 状态：M8 Design Review Approved / Final；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Implementation Complete / Review Pending；M8-02 Review Pending；M8-03 Not Started
 - 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
 - GitHub Issue：#9 `M8: 挂机控制与办公模式闭环` — Open
 - 前置完成状态：M0～M7 Completed / Approved / merged；Issue #8 Closed / Completed
@@ -45,6 +45,7 @@
 - M8-01 当前验证：Godot 4.7.2 / 58 suites / 7049 assertions / 0 failures；M8-01 targeted 4 / 149、M7 Save / Offline / UI acceptance 10 / 1532、M0～M6 普通 functional / integration regression 44 / 5368
 - M8-02A implementation checkpoint：`421c5eaea9b20278c68ec21c6059fe0bb0a0b323`
 - M8-02A 当前验证：Godot 4.7.2 / 9 suites / 2428 assertions / 0 failures；M8-02A targeted 1 / 137、Session routing / Boss fallback / determinism 4 / 2142、M8-01 Save targeted 4 / 149
+- M8-02B 当前验证：Godot 4.7.2；M8-02B targeted 1 suite / 240 assertions / 0 failures；相关 regression 10 suites / 2642 assertions / 0 failures；ordinary full regression 60 suites / 7426 assertions / 0 failures（M8 acceptance 6 / 526、M7 acceptance 10 / 1532、M0～M6 functional / integration 44 / 5368）；未运行 M8-07 soak / FPS matrix
 
 ## 已完成里程碑
 
@@ -278,7 +279,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 - M8-00 Truth Source Sync + Architecture Review：Completed / Approved。
 - M8-01：Completed / Approved；已实现并通过 Code Review 的长期 Progression / Farming state、Save v2 exact validation、v1→v2 narrow migration、version-aware primary / backup recovery 与 transactional restore。
 - M8-02A：Completed / Approved；Code Review 无 blocker，已实现 farming selection、go farming、continue progression 的 0-RNG 请求入口，runtime-only pending route 与长期 selection / mode change events；未应用 next-encounter route。
-- M8-02B：Not Started；M8-02 整体尚未 Completed。
+- M8-02B：Implementation Complete / Review Pending；已实现 pending explicit route 的 next-encounter 应用、farming-origin progression challenge return、统一 resolved farming Boss fallback、legacy `continue_challenge()` 桥接、large-delta / pre-flight / seed 顺序与 runtime-only return context Save / rollback 边界。
+- M8-02：Review Pending；整体 checkbox 仍不勾选，尚未 Completed / Approved。
 - M8-03～M8-07：Not Started。
 - Progression / Farming truth 已拆分；manual farming 只允许已通关 Normal。
 - Save v2 精确 shape 已冻结：不新增 navigation object；v2 progression 只保存 highest clear、highest stable normal、completion、selected farming 与 online mode，不保存 `current_stage_number`。
@@ -289,8 +291,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 
 ## 当前下一步
 
-M8-02A Code Review 已 Approved，正式状态已收口为 Completed / Approved。本次在 M8-02A 停止，M8-02B Not Started；GitHub Issue #9 保持 Open，M8-02 checkbox 不勾选。
+M8-02B Implementation Complete / Review Pending，下一步仅为 M8-02B Code Review。M8-02 整体保持 Review Pending；GitHub Issue #9 保持 Open，M8-02 checkbox 不勾选；M8-03 Not Started。
 
 ## 验证策略
 
-M2～M7 已冻结。M8-02A 修改 Session 请求与 runtime snapshot 边界，按 D-024 已执行 M8-02A targeted、既有 Session routing / Boss fallback / determinism 与 M8-01 Save targeted；不运行全量 regression，待 M8-02B 完成后再扩大回归范围。
+M2～M7 已冻结。M8-02B 修改高风险 encounter boundary、Boss fallback、runtime-only challenge return、pre-flight / seed 与 large-delta 路径；按 D-024 已执行 M8-02B / M8-02A targeted、Session / Boss / breakthrough / determinism、M8-01 Save、Main persistence dirty-event 相关验证，并执行 M8 / M7 acceptance 与 M0～M6 ordinary functional / integration full regression。未运行 M8-07 长时间 soak 或 FPS matrix。

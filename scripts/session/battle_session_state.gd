@@ -30,6 +30,7 @@ var start_attempt_serial: int = 0
 var last_start_attempt_seed: int = 0
 var pending_challenge_stage: int = 0
 var pending_route: Dictionary = {}
+var active_progression_challenge_return: Dictionary = {}
 var pending_breakthrough: Dictionary = {}
 var last_combat_result: Dictionary = {}
 var last_reward_settlement: Dictionary = {}
@@ -153,6 +154,7 @@ func restore_save_rollback_snapshot(snapshot: Dictionary) -> bool:
 		"last_start_attempt_seed",
 		"pending_challenge_stage",
 		"pending_route",
+		"active_progression_challenge_return",
 		"pending_breakthrough",
 		"last_combat_result",
 		"last_reward_settlement",
@@ -182,6 +184,9 @@ func restore_save_rollback_snapshot(snapshot: Dictionary) -> bool:
 	last_start_attempt_seed = int(state["last_start_attempt_seed"])
 	pending_challenge_stage = int(state["pending_challenge_stage"])
 	pending_route = (state["pending_route"] as Dictionary).duplicate(true)
+	active_progression_challenge_return = (
+		state["active_progression_challenge_return"] as Dictionary
+	).duplicate(true)
 	pending_breakthrough = (state["pending_breakthrough"] as Dictionary).duplicate(true)
 	last_combat_result = (state["last_combat_result"] as Dictionary).duplicate(true)
 	last_reward_settlement = (
@@ -222,6 +227,9 @@ func to_dictionary() -> Dictionary:
 		"last_start_attempt_seed": last_start_attempt_seed,
 		"pending_challenge_stage": pending_challenge_stage,
 		"pending_route": pending_route.duplicate(true),
+		"active_progression_challenge_return": (
+			active_progression_challenge_return.duplicate(true)
+		),
 		"pending_breakthrough": pending_breakthrough.duplicate(true),
 		"last_combat_result": last_combat_result.duplicate(true),
 		"last_reward_settlement": last_reward_settlement.duplicate(true),
@@ -246,6 +254,7 @@ func _reset_runtime_for_save_restore() -> void:
 	last_start_attempt_seed = 0
 	pending_challenge_stage = 0
 	pending_route.clear()
+	active_progression_challenge_return.clear()
 	pending_breakthrough.clear()
 	last_combat_result.clear()
 	last_reward_settlement.clear()
@@ -261,10 +270,19 @@ func _is_restored_boss_fallback(stage_repository) -> bool:
 		online_activity_mode != FarmingStageResolverScript.MODE_FARMING
 		or progression_complete
 		or current_stage_number <= 0
-		or current_stage_number != highest_stable_normal_stage
 		or typeof(stage_repository) != TYPE_OBJECT
 		or stage_repository == null
 		or not stage_repository.has_method("get_stage")
+	):
+		return false
+	var resolver = FarmingStageResolverScript.new()
+	var resolved: Dictionary = resolver.resolve(
+		progression_snapshot(), stage_repository
+	)
+	if (
+		not bool(resolved.get("success", false))
+		or not bool(resolved.get("has_stage", false))
+		or int(resolved.get("stage_number", 0)) != current_stage_number
 	):
 		return false
 	var target_stage_number := highest_cleared_stage + 1

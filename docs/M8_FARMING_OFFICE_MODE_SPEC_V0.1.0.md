@@ -12,7 +12,7 @@
 
 **跟踪：GitHub Issue #9 `M8: 挂机控制与办公模式闭环`**
 
-**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Not Started**
+**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Implementation Complete / Review Pending；M8-02 Review Pending；M8-03 Not Started**
 
 ---
 
@@ -768,9 +768,11 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ### M8-02 — Session Farming Routing + Boss Fallback Compatibility
 
-- **M8-02A Completed / Approved；M8-02B Not Started**；
+- **M8-02A Completed / Approved；M8-02B Implementation Complete / Review Pending；M8-02 Review Pending**；
 - M8-02A 已完成 0-RNG selection / go farming / continue progression 请求入口、runtime-only pending route、最后合法 intent 覆盖、continue challenge return context 捕获与长期 change events；
-- M8-02A 未应用 next-encounter route，未实现 challenge failure restore、Boss fallback / retry precedence 或 large-delta 完整处理；
+- M8-02B 已完成 next-encounter pending route 应用、boundary-time progression target 重派生、farming-origin challenge failure return、Boss fallback / retry precedence、legacy `continue_challenge()` 桥接与 large-delta 完整处理；
+- active progression challenge return context 为 runtime-only，Save v2 / progression snapshot 排除，Load 清空，Save restore rollback 覆盖；
+- boundary 冻结为 pending breakthrough → 最后合法 explicit route → challenge return / resolved Boss fallback / scheduled route → target validation → no-RNG pre-flight → seed allocation → accepted engine 后 battle serial；
 - Normal-only farming validation；
 - next-encounter pending routing；
 - progression ↔ farming；
@@ -854,4 +856,4 @@ M8-01 的文档门槛已由 M8-00 完成：
 4. pending breakthrough / farming / progression routing boundary 顺序冻结；
 5. 架构 Review 通过。
 
-当前执行状态为：**M8-02A Completed / Approved**。M8-02A implementation checkpoint 为 `421c5eaea9b20278c68ec21c6059fe0bb0a0b323`；Code Review 结论为 Approved，无 blocker。Issue #9 保持 Open，M8-02 checkbox 不勾选；本次工作在 M8-02A 停止，**M8-02B Not Started**。
+当前执行状态为：**M8-02B Implementation Complete / Review Pending**。M8-02A implementation checkpoint 为 `421c5eaea9b20278c68ec21c6059fe0bb0a0b323` 且 Code Review 已 Approved；M8-02B 已通过 targeted、相关回归与 ordinary full regression，等待 Code Review。**M8-02 Review Pending**；Issue #9 保持 Open，M8-02 checkbox 不勾选；**M8-03 Not Started**。

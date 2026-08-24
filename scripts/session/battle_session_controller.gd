@@ -39,6 +39,7 @@ const REASON_INVALID_BREAKTHROUGH_DEPENDENCY := (
 	"invalid_breakthrough_dependency"
 )
 const REASON_BREAKTHROUGH_FAILED := "breakthrough_transaction_failed"
+const REASON_INVALID_ROUTING_STATE := "invalid_routing_state"
 
 const ROUTE_KIND_FARMING := "farming"
 const ROUTE_KIND_PROGRESSION := "progression"
@@ -431,6 +432,8 @@ func debug_set_stage(stage_number: int) -> bool:
 
 	var previous_pending_challenge := int(_state.pending_challenge_stage)
 	_state.pending_challenge_stage = 0
+	_state.pending_route.clear()
+	_state.active_progression_challenge_return.clear()
 	_boss_fallback_pending = false
 	if _state.phase in [
 		BattleSessionStateScript.PHASE_INTERMISSION,
@@ -801,9 +804,16 @@ func continue_challenge() -> bool:
 		or String(target_stage.get("enemy_type_id", "")) != ENEMY_TYPE_BOSS
 	):
 		return false
-	if _state.pending_challenge_stage == target_stage_number:
+	if (
+		_state.pending_challenge_stage == target_stage_number
+		and String(_state.pending_route.get("kind", ""))
+		== ROUTE_KIND_PROGRESSION
+	):
 		return true
 	if _state.pending_challenge_stage != 0:
+		return false
+	var response := request_continue_progression()
+	if not bool(response.get("accepted", false)):
 		return false
 	_state.pending_challenge_stage = target_stage_number
 	_state.append_event(
@@ -1260,6 +1270,12 @@ func _handle_victory(encounter_metadata: Dictionary) -> void:
 		return
 	_state.last_reward_settlement = settlement_snapshot.duplicate(true)
 	_append_reward_events(settlement_snapshot)
+	if _is_active_progression_challenge(stage_number):
+		_state.active_progression_challenge_return.clear()
+		_state.append_event(
+			"progression_challenge_succeeded",
+			{"stage_number": stage_number},
+		)
 
 	if enemy_type_id == ENEMY_TYPE_BOSS:
 		_state.boss_failure_stage = 0
@@ -1399,7 +1415,20 @@ func _handle_defeat(encounter_metadata: Dictionary) -> void:
 		_enter_technical_stop(REASON_INVALID_STAGE)
 		return
 
-	if enemy_type_id == ENEMY_TYPE_BOSS:
+	if _is_active_progression_challenge(stage_number):
+		_schedule_next_encounter(stage_number)
+		_state.append_event(
+			"progression_challenge_return_scheduled",
+			{
+				"challenge_stage_number": stage_number,
+				"return_farming_stage_number": int(
+					_state.active_progression_challenge_return.get(
+						"return_farming_stage_number", 0
+					)
+				),
+			},
+		)
+	elif enemy_type_id == ENEMY_TYPE_BOSS:
 		if _state.boss_failure_stage != stage_number:
 			_state.boss_failure_stage = stage_number
 			_state.consecutive_boss_failures = 0
@@ -1415,12 +1444,13 @@ func _handle_defeat(encounter_metadata: Dictionary) -> void:
 			_session_runtime_config.get("boss_failures_before_fallback", 0)
 		)
 		if _state.consecutive_boss_failures >= fallback_threshold:
-			_schedule_next_encounter(_state.highest_stable_normal_stage, true)
+			_schedule_next_encounter(stage_number, true)
 			_state.append_event(
 				"boss_fallback_scheduled",
 				{
 					"boss_stage_number": stage_number,
-					"fallback_stage_number": _state.highest_stable_normal_stage,
+					"fallback_stage_number": 0,
+					"resolved_at_boundary": true,
 				},
 			)
 		else:
@@ -1442,57 +1472,251 @@ func _schedule_next_encounter(
 
 
 func _apply_next_encounter_boundary() -> bool:
-	if _state.pending_challenge_stage > 0:
-		var challenge_stage_number: int = int(_state.pending_challenge_stage)
-		var challenge_stage := _get_stage(challenge_stage_number)
-		if (
-			not _valid_stage(challenge_stage, challenge_stage_number)
-			or String(challenge_stage.get("enemy_type_id", ""))
-			!= ENEMY_TYPE_BOSS
-		):
-			_enter_technical_stop(REASON_INVALID_STAGE)
-			return false
-		_change_current_stage(challenge_stage_number, "continue_challenge")
-		_state.online_activity_mode = "progression"
-		_state.progression_blocked_by_boss = false
-		_state.boss_failure_stage = 0
-		_state.consecutive_boss_failures = 0
-		_state.pending_challenge_stage = 0
-		_next_encounter_stage_number = 0
-		_boss_fallback_pending = false
-		_state.append_event(
-			"challenge_applied", {"stage_number": challenge_stage_number}
-		)
-		return true
+	if not _state.pending_route.is_empty():
+		return _apply_pending_explicit_route()
+	if _is_failed_active_progression_challenge():
+		return _apply_progression_challenge_return()
 
 	if _next_encounter_stage_number <= 0:
 		return true
+	if _boss_fallback_pending:
+		return _apply_boss_fallback()
 	var next_stage_number := _next_encounter_stage_number
 	var next_stage := _get_stage(next_stage_number)
 	if not _valid_stage(next_stage, next_stage_number):
 		_enter_technical_stop(REASON_INVALID_STAGE)
 		return false
-	if (
-		_boss_fallback_pending
-		and String(next_stage.get("enemy_type_id", "")) != ENEMY_TYPE_NORMAL
-	):
-		_enter_technical_stop(REASON_INVALID_STAGE)
+
+	_change_current_stage(next_stage_number, "scheduled")
+	_clear_scheduled_route()
+	return true
+
+
+func _apply_pending_explicit_route() -> bool:
+	var route: Dictionary = _state.pending_route.duplicate(true)
+	if route.size() != 3:
+		_enter_technical_stop(REASON_INVALID_ROUTING_STATE)
+		return false
+	var route_kind := String(route.get("kind", ""))
+	var request_target_stage_number := int(route.get("target_stage_number", 0))
+	var return_farming_stage_number := int(
+		route.get("return_farming_stage_number", 0)
+	)
+	var target_stage_number := 0
+	var legacy_challenge: bool = int(_state.pending_challenge_stage) > 0
+
+	if route_kind == ROUTE_KIND_FARMING:
+		var resolver = FarmingStageResolverScript.new()
+		var resolved: Dictionary = resolver.resolve(
+			_state.progression_snapshot(), _stage_repository
+		)
+		if (
+			not bool(resolved.get("success", false))
+			or not bool(resolved.get("has_stage", false))
+		):
+			_enter_technical_stop(REASON_INVALID_ROUTING_STATE)
+			return false
+		target_stage_number = int(resolved["stage_number"])
+		var farming_stage := _get_stage(target_stage_number)
+		if (
+			not _valid_stage(farming_stage, target_stage_number)
+			or String(farming_stage.get("enemy_type_id", ""))
+			!= ENEMY_TYPE_NORMAL
+		):
+			_enter_technical_stop(REASON_INVALID_ROUTING_STATE)
+			return false
+		_change_online_activity_mode(
+			FarmingStageResolverScript.MODE_FARMING,
+			"explicit_farming_route",
+		)
+		_state.progression_blocked_by_boss = _is_progression_target_boss()
+		_state.boss_failure_stage = 0
+		_state.consecutive_boss_failures = 0
+		_state.active_progression_challenge_return.clear()
+		_change_current_stage(target_stage_number, "explicit_farming")
+	elif route_kind == ROUTE_KIND_PROGRESSION:
+		if _state.progression_complete:
+			_enter_technical_stop(REASON_INVALID_ROUTING_STATE)
+			return false
+		target_stage_number = int(_state.highest_cleared_stage) + 1
+		var progression_stage := _get_stage(target_stage_number)
+		if not _valid_stage(progression_stage, target_stage_number):
+			_enter_technical_stop(REASON_INVALID_ROUTING_STATE)
+			return false
+		if (
+			return_farming_stage_number > 0
+			and not _is_valid_captured_farming_stage(
+				return_farming_stage_number
+			)
+		):
+			_enter_technical_stop(REASON_INVALID_ROUTING_STATE)
+			return false
+		_change_online_activity_mode(
+			FarmingStageResolverScript.MODE_PROGRESSION,
+			"explicit_progression_route",
+		)
+		_state.progression_blocked_by_boss = false
+		_state.boss_failure_stage = 0
+		_state.consecutive_boss_failures = 0
+		if return_farming_stage_number > 0:
+			_state.active_progression_challenge_return = {
+				"challenge_stage_number": target_stage_number,
+				"return_farming_stage_number": return_farming_stage_number,
+			}
+		else:
+			_state.active_progression_challenge_return.clear()
+		_change_current_stage(target_stage_number, "explicit_progression")
+	else:
+		_enter_technical_stop(REASON_INVALID_ROUTING_STATE)
 		return false
 
-	var is_boss_fallback := _boss_fallback_pending
-	_change_current_stage(
-		next_stage_number,
-		"boss_fallback" if is_boss_fallback else "scheduled",
+	_state.pending_route.clear()
+	_state.pending_challenge_stage = 0
+	_clear_scheduled_route()
+	_state.append_event(
+		"route_applied",
+		{
+			"route_kind": route_kind,
+			"request_target_stage_number": request_target_stage_number,
+			"target_stage_number": target_stage_number,
+			"return_farming_stage_number": return_farming_stage_number,
+		},
 	)
-	_next_encounter_stage_number = 0
-	_boss_fallback_pending = false
-	if is_boss_fallback:
-		_state.online_activity_mode = "farming"
-		_state.progression_blocked_by_boss = true
+	if legacy_challenge:
 		_state.append_event(
-			"boss_fallback_applied", {"stage_number": next_stage_number}
+			"challenge_applied", {"stage_number": target_stage_number}
 		)
 	return true
+
+
+func _apply_progression_challenge_return() -> bool:
+	var context: Dictionary = (
+		_state.active_progression_challenge_return.duplicate(true)
+	)
+	var challenge_stage_number := int(
+		context.get("challenge_stage_number", 0)
+	)
+	var return_stage_number := int(
+		context.get("return_farming_stage_number", 0)
+	)
+	if (
+		challenge_stage_number != int(_state.current_stage_number)
+		or not _is_valid_captured_farming_stage(return_stage_number)
+	):
+		_enter_technical_stop(REASON_INVALID_ROUTING_STATE)
+		return false
+	var challenge_stage := _get_stage(challenge_stage_number)
+	_change_online_activity_mode(
+		FarmingStageResolverScript.MODE_FARMING,
+		"progression_challenge_defeat",
+	)
+	_state.progression_blocked_by_boss = (
+		String(challenge_stage.get("enemy_type_id", "")) == ENEMY_TYPE_BOSS
+	)
+	_state.boss_failure_stage = (
+		challenge_stage_number if _state.progression_blocked_by_boss else 0
+	)
+	_state.consecutive_boss_failures = (
+		1 if _state.progression_blocked_by_boss else 0
+	)
+	_state.active_progression_challenge_return.clear()
+	_change_current_stage(return_stage_number, "progression_challenge_return")
+	_clear_scheduled_route()
+	_state.append_event(
+		"progression_challenge_return_applied",
+		{
+			"challenge_stage_number": challenge_stage_number,
+			"return_farming_stage_number": return_stage_number,
+		},
+	)
+	return true
+
+
+func _apply_boss_fallback() -> bool:
+	var resolver = FarmingStageResolverScript.new()
+	var resolved: Dictionary = resolver.resolve(
+		_state.progression_snapshot(), _stage_repository
+	)
+	if (
+		not bool(resolved.get("success", false))
+		or not bool(resolved.get("has_stage", false))
+	):
+		_enter_technical_stop(REASON_INVALID_ROUTING_STATE)
+		return false
+	var fallback_stage_number := int(resolved["stage_number"])
+	var fallback_stage := _get_stage(fallback_stage_number)
+	if (
+		not _valid_stage(fallback_stage, fallback_stage_number)
+		or String(fallback_stage.get("enemy_type_id", ""))
+		!= ENEMY_TYPE_NORMAL
+	):
+		_enter_technical_stop(REASON_INVALID_ROUTING_STATE)
+		return false
+	_change_online_activity_mode(
+		FarmingStageResolverScript.MODE_FARMING,
+		"boss_fallback",
+	)
+	_state.progression_blocked_by_boss = true
+	_state.active_progression_challenge_return.clear()
+	_change_current_stage(fallback_stage_number, "boss_fallback")
+	_clear_scheduled_route()
+	_state.append_event(
+		"boss_fallback_applied",
+		{
+			"stage_number": fallback_stage_number,
+			"source": String(resolved.get("source", "")),
+		},
+	)
+	return true
+
+
+func _is_active_progression_challenge(stage_number: int) -> bool:
+	return (
+		_state.active_progression_challenge_return.size() == 2
+		and int(
+			_state.active_progression_challenge_return.get(
+				"challenge_stage_number", 0
+			)
+		) == stage_number
+		and int(
+			_state.active_progression_challenge_return.get(
+				"return_farming_stage_number", 0
+			)
+		) > 0
+	)
+
+
+func _is_failed_active_progression_challenge() -> bool:
+	return (
+		_is_active_progression_challenge(int(_state.current_stage_number))
+		and String(_state.last_combat_result.get("outcome", "")) == "defeat"
+	)
+
+
+func _is_valid_captured_farming_stage(stage_number: int) -> bool:
+	if stage_number <= 0 or stage_number > int(_state.highest_cleared_stage):
+		return false
+	var stage := _get_stage(stage_number)
+	return (
+		_valid_stage(stage, stage_number)
+		and String(stage.get("enemy_type_id", "")) == ENEMY_TYPE_NORMAL
+	)
+
+
+func _is_progression_target_boss() -> bool:
+	if _state.progression_complete:
+		return false
+	var target_stage_number := int(_state.highest_cleared_stage) + 1
+	var target_stage := _get_stage(target_stage_number)
+	return (
+		_valid_stage(target_stage, target_stage_number)
+		and String(target_stage.get("enemy_type_id", "")) == ENEMY_TYPE_BOSS
+	)
+
+
+func _clear_scheduled_route() -> void:
+	_next_encounter_stage_number = 0
+	_boss_fallback_pending = false
 
 
 func _change_current_stage(stage_number: int, reason: String) -> void:
@@ -1625,14 +1849,15 @@ func _is_restored_boss_fallback_progression() -> bool:
 		return false
 	var current_stage_number := int(_state.current_stage_number)
 	var highest_cleared_stage := int(_state.highest_cleared_stage)
-	var highest_stable_normal_stage := int(
-		_state.highest_stable_normal_stage
-	)
 	var next_uncleared_stage_number := highest_cleared_stage + 1
+	var resolver = FarmingStageResolverScript.new()
+	var resolved: Dictionary = resolver.resolve(
+		_state.progression_snapshot(), _stage_repository
+	)
 	if (
-		highest_stable_normal_stage <= 0
-		or highest_stable_normal_stage > highest_cleared_stage
-		or current_stage_number != highest_stable_normal_stage
+		not bool(resolved.get("success", false))
+		or not bool(resolved.get("has_stage", false))
+		or current_stage_number != int(resolved.get("stage_number", 0))
 		or current_stage_number == next_uncleared_stage_number
 	):
 		return false

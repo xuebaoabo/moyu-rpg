@@ -4,6 +4,21 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-02B Next-Encounter Farming Routing + Boss Fallback Compatibility — Implementation Complete / Review Pending
+
+- 正式状态：**M8-02B Implementation Complete / Review Pending**；**M8-02 Review Pending**；**M8-03 Not Started**。Issue #9 保持 Open，M8-02 checkbox 不勾选。
+- `BattleSessionController` 在正式 next-encounter boundary 消费最后一个合法 explicit route；顺序保持 current encounter / Reward / progression fact → timer → pending breakthrough → explicit route → challenge return / Boss fallback / scheduled route → target validation → no-RNG pre-flight → seed allocation → CombatEngine accepted 后递增 battle serial。
+- farming route 在 boundary 使用当前长期状态重新严格调用 `FarmingStageResolver`：正 selection 必须仍为存在、已通关 Normal；0 使用当前 highest stable Normal；不一致进入稳定 technical failure，不静默 fallback。显式 farming 覆盖尚未开始的 Normal / Elite / Boss retry、Boss threshold fallback 与 scheduled progression advance。
+- progression route 在 boundary 重新派生 `highest_cleared_stage + 1`，不把过期 request-time target 当错误；Normal / Elite / Boss 均合法。从 farming 发起时，把捕获的 return Stage 转入 runtime-only active progression challenge context。
+- farming-origin progression challenge 胜利后清除 context 并继续自然 progression；Normal / Elite / Boss 失败均在完整 revive 后直接返回捕获的 farming Stage，不等待 Boss 三连败。新的合法 explicit route 可覆盖尚未开始的 challenge return 且不会泄漏旧 context。
+- 自然 progression Boss 三连败仍生效，但 fallback target 改由统一 resolver 在 boundary 解析；显式 selected Normal 优先，否则使用 highest stable Normal。fallback 不修改 highest clear / stable / selection，并通过正式 `online_activity_mode_changed` event 进入 farming，使 Main deferred Save observer 标记 dirty。
+- legacy `continue_challenge()` 最小桥接到唯一 progression pending route truth，同时保留旧 pending mirror / events 兼容，不建立第二套长期 navigation state。
+- `BattleSessionState` 新增 runtime-only `active_progression_challenge_return = {challenge_stage_number, return_farming_stage_number}`；不进入 `progression_snapshot()` 或 Save v2，Load 清空，Save restore rollback snapshot 精确覆盖。Save v2 exact schema 未修改。
+- RNG / determinism：request、resolver、route apply、challenge return 与 Boss fallback 均 0 RNG；最终 target pre-flight 失败或 pending breakthrough technical failure 均不分配 seed；large delta 与分段 advance 的 route、seed consumption 和 replay state 一致。
+- 验证：M8-02B targeted 1 suite / 240 assertions / 0 failures；相关 regression 10 suites / 2642 assertions / 0 failures（M8-02A 1 / 137、Session / Boss / breakthrough / determinism + Main persistence 5 / 2356、M8-01 Save 4 / 149）。
+- ordinary full regression：60 suites / 7426 assertions / 0 failures（M8 acceptance 6 / 526、M7 acceptance 10 / 1532、M0～M6 functional / integration 44 / 5368）。按范围未运行 M8-07 长时间 soak 或 FPS matrix。
+- 未实现 Offline selected farming、Farming UI、Office / FPS / static presentation 或任何 M8-03～M8-07 内容。
+
 ### M8-02A Code Review Approved
 
 - 正式状态：**M8-02A Completed / Approved**；**M8-02B Not Started**。M8-02 整体未标记 Completed，Issue #9 保持 Open 且 M8-02 checkbox 不勾选。
