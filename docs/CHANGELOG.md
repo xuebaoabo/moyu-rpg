@@ -4,6 +4,14 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-06B Code Review Fix Complete / Review Pending
+
+- 修复 Normal + Static 下重大 Session event 与 retained-equipment event 缺少正式可见 surface：在共享 RootVBox 新增低干扰 `StaticMajorEventValue`，仅在 office=false + static=true 且已有事件时显示；Office 模式继续只显示 `OfficeMajorEventValue`，OfficePanel 仍只由 `office_mode_enabled` 控制。
+- 两个 surface 复用现有 `_office_major_event_text`、独立 runtime-only cursor 与同一事件映射；未新增 observer、history 或 retained-equipment state。Session major event 与最终 retained equipment 在 forced refresh 当 frame 可见，fully auto-salvaged 不误报“获得新装备”。
+- scheduler interval / accumulator / force-refresh、CombatLog freeze / resume 与逐 frame gameplay pipeline 均未修改；Session / Save / Loot / Auto Salvage / RNG 边界保持不变。M8-06B implementation checkpoint：`fe9a5a6d3a54dc89165fc396a91fde96f43a1c37`。
+- 验证：更新后的 targeted 1 suite / 143 assertions / 0 failures；Main UI 与 M8-06A Office UI directly related regression 2 suites / 398 assertions / 0 failures。未发现跨系统影响，按 D-024 未扩大到 BattleSession determinism、M6 Auto Salvage、M8-05、ordinary full regression 或任何 M8-07 验证。
+- 正式状态：**M8-06A Completed / Approved**；**M8-06B Code Review Fix Complete / Review Pending**；**M8-06 overall Code Review Fix Complete / Review Pending**；**M8-07 Not Started**。Issue #9 保持 Open 且本次不修改，M8-06 / M8-07 checkbox 均保持未勾选；不开始 M8-07。
+
 ### M8-06B Low-Refresh / Static Presentation Scheduler — Implementation Complete / Review Pending
 
 - MainController 新增最小 runtime-only presentation accumulator / force-refresh scheduler：Normal non-static 每 frame，Office non-static 0.5 秒，Static 2.0 秒且覆盖 Office；target FPS 只控制 `Engine.max_fps`，不决定 cadence。large delta 每 process 最多一次 full visual refresh；office / static 有效变化立即刷新，FPS 有效变化重置 accumulator；`refresh_from_session()` 仍为立即完整刷新。

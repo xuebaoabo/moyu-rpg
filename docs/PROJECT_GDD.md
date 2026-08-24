@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-24**
 
-**状态：M8-01～M8-06A Completed / Approved；M8-06B Implementation Complete / Review Pending；M8-06 overall Implementation Complete / Review Pending；M8-07 Not Started**
+**状态：M8-01～M8-06A Completed / Approved；M8-06B Code Review Fix Complete / Review Pending；M8-06 overall Code Review Fix Complete / Review Pending；M8-07 Not Started**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -824,7 +824,7 @@ M8-06A Review 确认 Office / FPS / static 操作不触发 gameplay Save dirty�
 
 Main `_process(delta)` 仍每 frame 按 Session.advance(delta) → Loot runtime → Session Save events → periodic Save → Combat event drain → presentation observation → conditional visual refresh 执行，Session 收到原始 delta，Loot / Save / Combat event consumption 不被 throttle。重大 Session event、Main runtime error 与 persistence error bypass interval 并在当 frame gameplay pipeline 完成后 force refresh；event stream、Save dirty 与 RNG 不变。CombatEvent 始终 drain / format 到 capped 100 buffer；Office / Static 冻结 CombatLog visual redraw，返回 Normal non-static 后一次 flush 最新 buffer，explicit clear 始终同时清 buffer / visual / dirty。
 
-重要装备事件在 Loot collection、Inventory ownership、Safe Auto Salvage 与既有 Save dirty 顺序完成后，通过最终 `EquipmentInventory.has_item()` 统计本 batch retained ids；至少一件保留时形成 bounded runtime-only“获得新装备 ×N”并 force refresh，全部已自动分解时不提示。该 observer 0 mutation、0 RNG，不新增长期 history / statistics / analytics 或 Save 字段。当前 Main / Office 没有 AnimationPlayer、Tween 或持续非必要动画，因此没有建立 speculative animation framework；static low-refresh 与 CombatLog visual freeze 覆盖现有高频 presentation。验证：targeted 1 suite / 115 assertions / 0 failures；directly related regression 7 suites / 1925 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression 或任何 M8-07 matrix / soak / final smoke。当前状态：M8-06A Completed / Approved；M8-06B Implementation Complete / Review Pending；M8-06 overall Implementation Complete / Review Pending；M8-07 Not Started。
+重要装备事件在 Loot collection、Inventory ownership、Safe Auto Salvage 与既有 Save dirty 顺序完成后，通过最终 `EquipmentInventory.has_item()` 统计本 batch retained ids；至少一件保留时形成 bounded runtime-only“获得新装备 ×N”并 force refresh，全部已自动分解时不提示。该 observer 0 mutation、0 RNG，不新增长期 history / statistics / analytics 或 Save 字段。M8-06B Code Review Fix 在共享 RootVBox 增加 `StaticMajorEventValue`：仅在 Normal + Static 且存在最近重大事件时可见，与 `OfficeMajorEventValue` 复用同一 runtime major-event text / cursor / mapping；OfficePanel 仍只由 office setting 控制，Office 模式不显示重复 Static surface。由此 Session major event 与 retained equipment 可在 Normal + Static 的 forced refresh 当 frame 被发现，fully auto-salvaged 不误报；scheduler、CombatLog 与 gameplay pipeline 未修改。当前 Main / Office 没有 AnimationPlayer、Tween 或持续非必要动画，因此没有建立 speculative animation framework；static low-refresh 与 CombatLog visual freeze 覆盖现有高频 presentation。implementation checkpoint 验证保持 targeted 1 suite / 115 assertions / 0 failures、directly related regression 7 suites / 1925 assertions / 0 failures；Review Fix targeted 1 suite / 143 assertions / 0 failures、Main UI + M8-06A directly related regression 2 suites / 398 assertions / 0 failures。未发现跨系统影响，未扩大验证范围或运行任何 M8-07 matrix / soak / final smoke。当前状态：M8-06A Completed / Approved；M8-06B Code Review Fix Complete / Review Pending；M8-06 overall Code Review Fix Complete / Review Pending；M8-07 Not Started。
 
 ---
 

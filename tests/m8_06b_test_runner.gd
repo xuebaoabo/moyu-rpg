@@ -13,6 +13,7 @@ func _run_tests() -> void:
 	if suite.prepare_m8_presentation_scheduler_tests():
 		suite.test_m8_presentation_scheduler_intervals_and_gameplay_pipeline()
 		suite.test_m8_presentation_major_event_bypass_and_breakthrough_schedule()
+		suite.test_m8_static_major_event_surface_visibility_and_shared_truth()
 		suite.test_m8_presentation_combat_log_freeze_and_resume()
 		suite.test_m8_presentation_retained_equipment_uses_final_ownership()
 		suite.test_m8_presentation_settings_reset_and_explicit_refresh()

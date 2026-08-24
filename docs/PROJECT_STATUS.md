@@ -4,8 +4,8 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M8 — 挂机控制与办公模式闭环
-- 当前阶段：M8-06B — Low-Refresh / Static Presentation Scheduler（Implementation Complete / Review Pending）
-- 状态：M8 Design Review Approved / Final；M8-00～M8-06A Completed / Approved；M8-06B Implementation Complete / Review Pending；M8-06 overall Implementation Complete / Review Pending；M8-07 Not Started
+- 当前阶段：M8-06B — Low-Refresh / Static Presentation Scheduler（Code Review Fix Complete / Review Pending）
+- 状态：M8 Design Review Approved / Final；M8-00～M8-06A Completed / Approved；M8-06B Code Review Fix Complete / Review Pending；M8-06 overall Code Review Fix Complete / Review Pending；M8-07 Not Started
 - 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
 - GitHub Issue：#9 `M8: 挂机控制与办公模式闭环` — Open
 - 前置完成状态：M0～M7 Completed / Approved / merged；Issue #8 Closed / Completed
@@ -52,6 +52,8 @@
 - M8-04 implementation checkpoint：`b1d1f286f5361889ce5f59a45ac15826c5a06cf5`
 - M8-04 Code Review Fix checkpoint：`4a32173122aab1b718854459b2fb77cc43295d99`
 - M8-04 最终验证：Godot 4.7.2；初始实现 targeted 1 suite / 67 assertions / 0 failures、related regression 4 suites / 902 assertions / 0 failures；Code Review Fix targeted 1 suite / 96 assertions / 0 failures、related regression 2 suites / 397 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-07 soak 或 FPS matrix
+- M8-06B implementation checkpoint：`fe9a5a6d3a54dc89165fc396a91fde96f43a1c37`
+- M8-06B Code Review Fix 验证：targeted 1 suite / 143 assertions / 0 failures；Main UI 与 M8-06A Office UI directly related regression 2 suites / 398 assertions / 0 failures；未发现跨系统影响，未扩大到 BattleSession determinism、M6 Auto Salvage、M8-05、ordinary full regression 或任何 M8-07 验证
 
 ## 已完成里程碑
 
@@ -295,9 +297,10 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 - M8-06A：Completed / Approved；implementation checkpoint `3b4dbbb133267c698a29e9311b06ff19e6044c79`。Code Review 确认 PresentationPanel 在 Normal / Office 均可见；visible office toggle 与 F10 共用正式 `office_mode_enabled` truth；controls 程序同步受 refresh guard 保护。FPS Option 使用正式 int metadata，并继续通过 Main setter → `PresentationRuntimeAdapter` → `Engine.max_fps`；Static Presentation 在 M8-06A 仍只更新正式 Client Settings runtime flag；Client Settings save failure 保持非致命。
 - OfficePanel 只承担紧凑 presentation projection。office=false 时 Content / FarmingPanel / ControlsPanel 可见且 OfficePanel 隐藏；office=true 时反向切换；StartupPersistenceStatus / TechnicalReason / RuntimeError 不因 Office layout 隐藏。Office activity 使用 `online_activity_mode`，location 使用实际 `current_stage_number` + 正式 region；progression target 复用 M8-04 derived helper 且 completion 不生成 Stage 51；farming target 复用 `FarmingStageResolver`。Character / Wallet / Equipment Essence、最近 CombatResult、last reward settlement 与既有 growth formatter 均读取正式 runtime state，瞬时结果使用“瞬杀”语义。
 - Office major event 使用独立 runtime-only cursor + 最近一条中文摘要，不写 Save、不修改 Session events，也未新增长期 statistics / history / analytics subsystem。Office / FPS / static 操作不触发 gameplay Save dirty，不改变 Character / progression / wallet / equipment / Combat / RNG；Session routing 与 Save schema 均未修改。
-- M8-06B：Implementation Complete / Review Pending。MainController 以 runtime-only accumulator / force-refresh flag 实现 automatic full presentation scheduler：Normal non-static 每 frame，Office non-static 每 0.5 秒，Static 每 2.0 秒且覆盖 Office；60 / 30 / 10 target FPS 只控制 `Engine.max_fps`，不参与 UI cadence。一次 `_process()` 最多一次 full visual refresh，large delta 不补画；office / static 有效变化立即 full refresh 并重置 accumulator，FPS 有效变化只重置 accumulator；`refresh_from_session()` 继续表示立即完整刷新。
+- M8-06B：Code Review Fix Complete / Review Pending。MainController 以 runtime-only accumulator / force-refresh flag 实现 automatic full presentation scheduler：Normal non-static 每 frame，Office non-static 每 0.5 秒，Static 每 2.0 秒且覆盖 Office；60 / 30 / 10 target FPS 只控制 `Engine.max_fps`，不参与 UI cadence。一次 `_process()` 最多一次 full visual refresh，large delta 不补画；office / static 有效变化立即 full refresh 并重置 accumulator，FPS 有效变化只重置 accumulator；`refresh_from_session()` 继续表示立即完整刷新。
 - Main `_process(delta)` 每 frame 仍保持 Session.advance(delta) → Loot runtime → Session Save events → periodic Save → Combat event drain → presentation observation → conditional visual refresh；`Session.advance(delta)` 收到原始 delta，Loot / Save / Combat event pipeline 不被 throttle，没有 `Engine.time_scale`、SceneTree pause、physics tick 修改或第二套 simulation loop。Session major events 与 Main runtime / persistence errors 每 frame 观察并 force same-frame refresh，event stream 与 gameplay Save dirty 语义不变。
 - CombatEvent 永远 drain / format 并更新 capped 100 的 `_visible_log_lines`；Office 或 Static 只冻结 CombatLog RichTextLabel 重写，返回 Normal non-static 后一次性 flush 最新 bounded buffer，explicit clear 始终同步清 buffer / visual / dirty。新装备提示只在 Loot collection → final Inventory ownership → Safe Auto Salvage → Save dirty 完成后，以 `EquipmentInventory.has_item()` 观察当前 batch 最终 retained ids；全部已自动分解时不提示，不改变 ownership / Auto Salvage / RNG / Save。
+- Code Review Fix 在共享 RootVBox 增加 `StaticMajorEventValue`：只在 office=false + static=true 且已有重大事件时显示，复用现有 `_office_major_event_text`、event cursor 与事件映射；Office 模式继续只显示 `OfficeMajorEventValue`，不显示重复 surface，也不通过展示整个 OfficePanel 解决。Session major event 与最终 retained equipment 在 Normal + Static 的 forced refresh 当 frame 可见，fully auto-salvaged 不误报；scheduler、CombatLog 与 gameplay pipeline 未修改。
 - M8-06B 未新增长期 history、statistics、analytics、Save 字段或 gameplay RNG。当前 Main / Office 无 AnimationPlayer、Tween 或其它实际持续非必要动画，因此未建立 speculative animation framework；现阶段的 static low-refresh 与 CombatLog visual freeze 已覆盖实际高频 presentation 工作。M8-07：Not Started。
 - Progression / Farming truth 已拆分；manual farming 只允许已通关 Normal。
 - Save v2 精确 shape 已冻结：不新增 navigation object；v2 progression 只保存 highest clear、highest stable normal、completion、selected farming 与 online mode，不保存 `current_stage_number`。
@@ -308,8 +311,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 
 ## 当前下一步
 
-M8-06A 当前为 **Completed / Approved**；M8-06B 与 M8-06 overall 当前均为 **Implementation Complete / Review Pending**；**M8-07 Not Started**。GitHub Issue #9 保持 Open 且本次不修改；M8-06 checkbox 必须等待 independent Code Review / 必要 Review Fix / docs status close 后再同步，当前仍未勾选，M8-07 同样未勾选。不开始 M8-07。
+M8-06A 当前为 **Completed / Approved**；M8-06B 与 M8-06 overall 当前均为 **Code Review Fix Complete / Review Pending**；**M8-07 Not Started**。GitHub Issue #9 保持 Open 且本次不修改；M8-06 checkbox 必须等待 independent Code Review / docs status close 后再同步，当前仍未勾选，M8-07 同样未勾选。不开始 M8-07。
 
 ## 验证策略
 
-M2～M7 与 M8-00～M8-06A 已冻结。M8-06B targeted：1 suite / 115 assertions / 0 failures。Main UI / process、M8-06A、M8-05 Client Settings / Main integration、CombatLog formatter、BattleSession 10 / 30 / 60 determinism 与 M6 Auto Salvage post-Inventory ownership / RNG isolation directly related regression：7 suites / 1925 assertions / 0 failures。未发现跨系统影响，未扩大到 ordinary full regression；未运行 M8-07 final FPS matrix、M8-07 soak 或 M8-07 Production Main final smoke。
+M2～M7 与 M8-00～M8-06A 已冻结。M8-06B implementation checkpoint 验证保持 targeted 1 suite / 115 assertions / 0 failures 与 directly related regression 7 suites / 1925 assertions / 0 failures。Code Review Fix targeted：1 suite / 143 assertions / 0 failures；Main UI / M8-06A Office UI directly related regression：2 suites / 398 assertions / 0 failures。未发现跨系统影响，按 D-024 未重复 BattleSession determinism、M6 Auto Salvage 或 M8-05，也未运行 ordinary full regression、M8-07 final FPS matrix、M8-07 soak 或 M8-07 Production Main final smoke。

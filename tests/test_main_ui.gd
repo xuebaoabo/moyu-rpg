@@ -1028,6 +1028,69 @@ func test_m8_presentation_major_event_bypass_and_breakthrough_schedule() -> void
 	_free_main(breakthrough_main)
 
 
+func test_m8_static_major_event_surface_visibility_and_shared_truth() -> void:
+	var static_fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{
+					"office_mode_enabled": false,
+					"static_presentation_enabled": true,
+				}
+			),
+		}
+	)
+	var static_main = static_fixture["main"]
+	var static_fake = static_fixture["fake"]
+	var static_surface := _label(static_main, "StaticMajorEventValue")
+	assert_true(static_surface != null, "Normal Static mode has a shared major-event surface")
+	assert_false(static_surface.visible, "shared surface stays hidden until a major event exists")
+	static_fake.session_events.append(
+		_session_event(1, "stage_cleared", {"stage_number": 11})
+	)
+	static_fake.state["session_event_sequence"] = 1
+	var advances_before: int = static_fake.advance_calls
+	var refreshes_before: int = static_fake.evaluate_breakthrough_calls
+	static_main._process(0.1)
+	assert_equal(static_fake.advance_calls, advances_before + 1, "Normal Static major event keeps Session.advance running")
+	assert_approx(static_fake.last_advance_delta, 0.1, "Normal Static major-event frame forwards raw delta")
+	assert_equal(static_fake.evaluate_breakthrough_calls, refreshes_before + 1, "Normal Static major event bypasses the 2-second interval")
+	assert_true(static_surface.visible, "Normal Static major event is visible in the same frame")
+	assert_contains(static_surface.text, "已通关第 11 关", "shared surface displays the localized major-event summary")
+	assert_equal(static_main.get("_office_major_event_text"), "已通关第 11 关", "Static surface reuses the existing bounded major-event truth")
+	assert_false((static_main.find_child("OfficePanel", true, false) as Control).visible, "Normal Static does not expose the Office panel")
+	assert_true((static_main.find_child("Content", true, false) as Control).visible, "Normal Content remains visible in Static mode")
+	_free_main(static_main)
+
+	var normal_fixture := _new_fake_main()
+	var normal_main = normal_fixture["main"]
+	normal_main.set("_office_major_event_text", "既有重大事件")
+	normal_main.refresh_from_session()
+	assert_false(_label(normal_main, "StaticMajorEventValue").visible, "Normal non-Static keeps the shared surface hidden")
+	_free_main(normal_main)
+
+	var office_fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{
+					"office_mode_enabled": true,
+					"static_presentation_enabled": true,
+				}
+			),
+		}
+	)
+	var office_main = office_fixture["main"]
+	var office_fake = office_fixture["fake"]
+	office_fake.session_events.append(
+		_session_event(1, "character_level_changed", {"level_after": 24})
+	)
+	office_fake.state["session_event_sequence"] = 1
+	office_main._process(0.1)
+	assert_false(_label(office_main, "StaticMajorEventValue").visible, "Office mode hides the shared Static surface")
+	assert_true((office_main.find_child("OfficePanel", true, false) as Control).visible, "OfficePanel remains controlled by office mode")
+	assert_contains(_label(office_main, "OfficeMajorEventValue").text, "角色升级至 Lv.24", "Office major-event projection remains active without duplicate surfaces")
+	_free_main(office_main)
+
+
 func test_m8_presentation_combat_log_freeze_and_resume() -> void:
 	var normal_fixture := _new_fake_main()
 	var normal_main = normal_fixture["main"]
@@ -1098,7 +1161,7 @@ func test_m8_presentation_retained_equipment_uses_final_ownership() -> void:
 		{
 			"client_settings_service": FakeClientSettingsService.new(
 				{
-					"office_mode_enabled": true,
+					"office_mode_enabled": false,
 					"static_presentation_enabled": true,
 				}
 			),
@@ -1112,9 +1175,7 @@ func test_m8_presentation_retained_equipment_uses_final_ownership() -> void:
 	main.set("_equipment_inventory", inventory)
 	var inventory_before := inventory.snapshot()
 	var dirty_before: bool = main.is_save_dirty()
-	fake.session_events.append(
-		_session_event(1, "stage_cleared", {"stage_number": 11})
-	)
+	var gameplay_state_before: Dictionary = fake.state.duplicate(true)
 	main.call(
 		"_observe_retained_equipment_from_final_ownership",
 		["retained_a", "auto_salvaged", "retained_b"],
@@ -1122,21 +1183,39 @@ func test_m8_presentation_retained_equipment_uses_final_ownership() -> void:
 	var refreshes_before: int = fake.evaluate_breakthrough_calls
 	main._process(0.1)
 	assert_equal(fake.evaluate_breakthrough_calls, refreshes_before + 1, "retained equipment bypasses the Static interval")
-	assert_contains(_label(main, "OfficeMajorEventValue").text, "获得新装备 ×2", "retained-equipment event counts only final Inventory ownership")
+	assert_true(_label(main, "StaticMajorEventValue").visible, "retained equipment exposes the Normal Static surface immediately")
+	assert_contains(_label(main, "StaticMajorEventValue").text, "获得新装备 ×2", "retained-equipment event counts only final Inventory ownership")
+	assert_false((main.find_child("OfficePanel", true, false) as Control).visible, "retained-equipment visibility does not expose OfficePanel")
+	assert_true((main.find_child("Content", true, false) as Control).visible, "retained-equipment visibility preserves Normal Content")
 	assert_equal(inventory.snapshot(), inventory_before, "presentation ownership observation does not mutate Inventory")
 	assert_equal(main.is_save_dirty(), dirty_before, "retained-equipment presentation adds no gameplay Save dirty")
-	assert_equal(fake.session_events.size(), 1, "retained-equipment presentation does not mutate Session events")
+	assert_equal(fake.session_events.size(), 0, "retained-equipment presentation does not mutate Session events")
+	assert_equal(fake.state, gameplay_state_before, "retained-equipment projection does not change gameplay state")
+	_free_main(main)
 
-	main.set("_office_major_event_text", "既有重大事件")
-	main.set("_presentation_force_refresh_pending", false)
-	inventory.owned_instance_ids.clear()
-	main.call(
+	var salvaged_fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{
+					"office_mode_enabled": false,
+					"static_presentation_enabled": true,
+				}
+			),
+		}
+	)
+	var salvaged_main = salvaged_fixture["main"]
+	var salvaged_inventory := FakeFinalEquipmentInventory.new([] as Array[String])
+	salvaged_main.set("_equipment_inventory", salvaged_inventory)
+	salvaged_main.call(
 		"_observe_retained_equipment_from_final_ownership",
 		["auto_salvaged"],
 	)
-	assert_equal(main.get("_office_major_event_text"), "既有重大事件", "fully auto-salvaged equipment creates no obtained-equipment event")
-	assert_false(bool(main.get("_presentation_force_refresh_pending")), "fully auto-salvaged equipment requests no presentation bypass")
-	_free_main(main)
+	assert_false(bool(salvaged_main.get("_presentation_force_refresh_pending")), "fully auto-salvaged equipment requests no presentation bypass")
+	salvaged_main.refresh_from_session()
+	assert_equal(salvaged_main.get("_office_major_event_text"), "", "fully auto-salvaged equipment creates no obtained-equipment event")
+	assert_false(_label(salvaged_main, "StaticMajorEventValue").visible, "fully auto-salvaged equipment exposes no false Static event")
+	assert_false(_label(salvaged_main, "StaticMajorEventValue").text.contains("获得新装备"), "fully auto-salvaged equipment never reports retained ownership")
+	_free_main(salvaged_main)
 
 
 func test_m8_presentation_settings_reset_and_explicit_refresh() -> void:

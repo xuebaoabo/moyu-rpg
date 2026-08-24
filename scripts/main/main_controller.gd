@@ -161,6 +161,7 @@ const STATIC_PRESENTATION_REFRESH_INTERVAL_SECONDS := 2.0
 @onready var _presentation_fps_option: OptionButton = %PresentationFpsOption
 @onready var _static_presentation_toggle: CheckButton = %StaticPresentationToggle
 @onready var _presentation_settings_feedback: Label = %PresentationSettingsFeedback
+@onready var _static_major_event_value: Label = %StaticMajorEventValue
 @onready var _office_panel: PanelContainer = %OfficePanel
 @onready var _office_activity_value: Label = %OfficeActivityValue
 @onready var _office_location_value: Label = %OfficeLocationValue
@@ -529,6 +530,7 @@ func refresh_from_session() -> void:
 		breakthrough_evaluation,
 		resolved_farming,
 	)
+	_refresh_static_major_event_surface(session_state)
 	_refresh_controls(session_state)
 	_refresh_equipment_panel()
 	_refresh_runtime_error()
@@ -2534,15 +2536,34 @@ func _refresh_office_panel(
 			else "%s · 突破已可用" % growth_text
 		)
 	_office_growth_value.text = "最近成长：%s" % growth_text
-	var major_event_text := _office_major_event_text
-	if (
-		major_event_text.is_empty()
-		and String(session_state.get("phase", "")) == "technical_stop"
-	):
-		major_event_text = "运行遇到技术问题"
+	var major_event_text := _presentation_major_event_text(session_state)
 	_office_major_event_value.text = "重大事件：%s" % (
 		major_event_text if not major_event_text.is_empty() else "--"
 	)
+
+
+func _refresh_static_major_event_surface(session_state: Dictionary) -> void:
+	var snapshot := get_client_settings_snapshot()
+	if not _valid_client_settings_snapshot(snapshot):
+		snapshot = ClientSettingsServiceScript.default_snapshot()
+	var major_event_text := _presentation_major_event_text(session_state)
+	var should_display := (
+		not bool(snapshot[ClientSettingsServiceScript.OFFICE_MODE_KEY])
+		and bool(snapshot[ClientSettingsServiceScript.STATIC_PRESENTATION_KEY])
+		and not major_event_text.is_empty()
+	)
+	_static_major_event_value.visible = should_display
+	_static_major_event_value.text = (
+		"最近重大事件：%s" % major_event_text if should_display else ""
+	)
+
+
+func _presentation_major_event_text(session_state: Dictionary) -> String:
+	if not _office_major_event_text.is_empty():
+		return _office_major_event_text
+	if String(session_state.get("phase", "")) == "technical_stop":
+		return "运行遇到技术问题"
+	return ""
 
 
 func _office_character_text(character: Dictionary) -> String:
