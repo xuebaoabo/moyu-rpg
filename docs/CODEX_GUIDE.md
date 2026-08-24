@@ -108,8 +108,10 @@
 - M8-05：Completed / Approved；implementation checkpoint `a79cc36d878b297b9e03b39d7aa389fb653a1fce`
 - M8-06 拆分：M8-06A Office Mode UI + Presentation Controls；M8-06B Low-Refresh / Static Presentation Scheduler
 - M8-06A：Completed / Approved；implementation checkpoint `3b4dbbb133267c698a29e9311b06ff19e6044c79`；status-close checkpoint `f5aaad4404bd4a75c198d7bc07a141ec7d64f79c`
-- M8-06B：Completed / Approved；implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37`；Code Review Fix checkpoint `f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648`；M8-06 overall：Completed / Approved；M8-07：Not Started
-- 当前项目状态：**M0～M7 Completed / Approved / merged；M8-00～M8-06 Completed / Approved；M8-06A Completed / Approved；M8-06B Completed / Approved；M8-07 Not Started**
+- M8-06B：Completed / Approved；implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37`；Code Review Fix checkpoint `f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648`；M8-06 overall：Completed / Approved
+- M8-07：Finalization Complete / Review Pending；M8 overall：Finalization Complete / Review Pending
+- M8-07 正式验证：Godot 4.7.2；final acceptance 13 suites / 2696 assertions / 0 failures；ordinary functional / integration regression 49 suites / 6360 assertions / 0 failures；Production Main final smoke PASS（35 assertions / 0 failures）
+- 当前项目状态：**M0～M7 Completed / Approved / merged；M8-00～M8-06 Completed / Approved；M8-06A Completed / Approved；M8-06B Completed / Approved；M8-07 Finalization Complete / Review Pending；M8 overall Finalization Complete / Review Pending**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -132,7 +134,16 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M7 已完成 / Approved / merged。M8-00～M8-06 均已 Completed / Approved；M8-07 Not Started。M7 Offline settlement 规则继续冻结。
+M2 已冻结，M3～M7 已完成 / Approved / merged。M8-00～M8-06 均已 Completed / Approved；M8-07 与 M8 overall 当前为 Finalization Complete / Review Pending。M7 Offline settlement 规则继续冻结。下一步仅为用户 Push 后的 ChatGPT independent Final Review；Issue #9 保持 Open、M8-07 unchecked，不开始 M9。
+
+M8-07 正式入口为：
+
+- `tests/m8_07_test_runner.gd`：13-suite final acceptance；
+- `tests/m8_07_regression_runner.gd`：49-suite ordinary functional / integration regression；
+- `tests/test_m8_07_finalization.gd`：actual BattleSession 10 / 30 / 60 same-seed / large-delta、12-cell presentation boundary、Online / Offline farming 与 Client Settings / Save cross-contract；
+- `tests/test_m8_07_production_smoke.gd`：隔离 Save / backup / Client Settings 的两阶段 Production Main smoke。
+
+Finalization 未修改 production runtime。`test_main_loot_runtime.gd` 只现代化 FakeRuntimeSession 的 M8 contract，原 Loot / RNG / ownership assertions 保持；`test_equipment_session_integration.gd` 只补 Production Main fixture 的测试路径隔离。未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd`，未新增 generic long soak。
 
 ## 4. 目录约定
 

@@ -4,6 +4,15 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-07 Finalization Complete / Review Pending
+
+- 新增独立 `m8_07_test_runner.gd`、`m8_07_regression_runner.gd`、cross-contract finalization suite 与隔离的两阶段 Production Main smoke；未改写历史 `test_runner.gd`，未修改 production runtime。
+- Final acceptance：13 suites / 2696 assertions / 0 failures；覆盖 Save v2 / v1→v2、primary / backup / rollback、farming routing / Offline、Client Settings、真实 BattleSession 10 / 30 / 60 same-seed / large-delta，以及 Normal / Office / Static × FPS 的 12-cell presentation boundary。
+- Ordinary functional / integration regression：49 suites / 6360 assertions / 0 failures。`test_main_loot_runtime` 只补旧 FakeRuntimeSession 的 M8 state / request contract，原 Loot / RNG / ownership assertions不变；equipment-session Production Main fixture 改为隔离 Save / Client Settings 路径，避免读取或覆盖玩家真实文件。
+- Production Main final smoke：PASS（35 assertions / 0 failures）；覆盖 isolated new game、default Client Settings、Office + 10 FPS + Static 显式保存、normal exit Save、restart restore、`Engine.max_fps` 与短 gameplay flow，并恢复测试前 FPS。
+- Online / Offline farming consistency、Boss fallback、farming reward semantics、Save migration / recovery / transactional rollback 与 Client Settings / gameplay Save isolation均 PASS。未运行历史 equipment Loot soak、M6 finalization或新增 generic long soak。
+- 正式状态：**M8-07 Finalization Complete / Review Pending**；**M8 overall Finalization Complete / Review Pending**。M8-00～M8-06 保持 Completed / Approved；Issue #9 保持 Open、M8-07 unchecked，Codex 不修改 Issue；不开始 M9。
+
 ### M8-06B Code Review Approved / M8-06 Completed / Approved
 
 - 正式状态：**M8-06A Completed / Approved**；**M8-06B Completed / Approved**；**M8-06 overall Completed / Approved**；**M8-07 Not Started**。

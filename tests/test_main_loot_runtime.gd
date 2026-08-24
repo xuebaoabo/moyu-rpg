@@ -49,10 +49,17 @@ class FakeRuntimeSession:
 		"consecutive_boss_failures": 0,
 		"progression_blocked_by_boss": false,
 		"progression_complete": false,
+		"selected_farming_stage_number": 0,
+		"online_activity_mode": "progression",
+		"pending_route": {},
 		"phase_time_remaining": 0.0,
 		"pending_challenge_stage": 0,
+		"pending_breakthrough": {},
 		"last_combat_result": {},
+		"last_reward_settlement": {},
+		"last_breakthrough_result": {},
 		"technical_stop_reason": "",
+		"session_event_sequence": 0,
 	}
 	var queued_events: Array[Dictionary] = []
 	var session_events: Array[Dictionary] = []
@@ -103,6 +110,15 @@ class FakeRuntimeSession:
 	func continue_challenge() -> bool:
 		return false
 
+	func request_farming_selection(_stage_number: int) -> Dictionary:
+		return _routing_no_op()
+
+	func request_go_farming() -> Dictionary:
+		return _routing_no_op()
+
+	func request_continue_progression() -> Dictionary:
+		return _routing_no_op()
+
 	func evaluate_breakthrough() -> Dictionary:
 		return {}
 
@@ -124,6 +140,16 @@ class FakeRuntimeSession:
 			if int(event["sequence"]) > sequence_exclusive:
 				result.append(event.duplicate(true))
 		return result
+
+	func _routing_no_op() -> Dictionary:
+		return {
+			"accepted": true,
+			"changed": false,
+			"status": "no_op",
+			"error": "",
+			"pending_route_changed": false,
+			"state": state.duplicate(true),
+		}
 
 
 func run() -> void:

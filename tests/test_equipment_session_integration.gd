@@ -581,6 +581,12 @@ func _test_enhancement_boundary_fps_large_delta_and_same_seed() -> void:
 func _test_main_runtime_and_session_use_same_final_stats() -> void:
 	var formal_scene: PackedScene = load(MAIN_SCENE_PATH)
 	var formal_main = formal_scene.instantiate()
+	var formal_paths := _new_isolated_main_paths("formal")
+	assert_true(
+		formal_main.configure_for_testing(formal_paths),
+		"formal Main fixture accepts isolated persistence paths",
+	)
+	formal_main.set_meta("test_persistence_paths", formal_paths)
 	_add_main(formal_main)
 	assert_true(formal_main.is_runtime_ready(), "formal Main runtime initializes M3-05 dependencies")
 	assert_true(formal_main.get("_equipment_repository") != null, "formal Main owns EquipmentRepository")
@@ -639,9 +645,15 @@ func _test_main_runtime_and_session_use_same_final_stats() -> void:
 	)
 	var expected: Dictionary = _final_stats(character, loadout)
 	var main = formal_scene.instantiate()
+	var shared_paths := _new_isolated_main_paths("shared")
 	assert_true(
 		main.configure_for_testing(
 			{
+				"save_path": shared_paths["save_path"],
+				"backup_path": shared_paths["backup_path"],
+				"temporary_path": shared_paths["temporary_path"],
+				"backup_temporary_path": shared_paths["backup_temporary_path"],
+				"client_settings_path": shared_paths["client_settings_path"],
 				"character_state": character,
 				"session_controller": controller,
 				"stage_repository": StageRepositoryScript.new(_configs["stages"]),
@@ -667,6 +679,7 @@ func _test_main_runtime_and_session_use_same_final_stats() -> void:
 		),
 		"Main/Session shared fixture configures before Ready"
 	)
+	main.set_meta("test_persistence_paths", shared_paths)
 	_add_main(main)
 	assert_true(main.is_runtime_ready(), "Main accepts the same equipment dependencies as Session")
 	var expected_power := CombatMathScript.new(_configs["core_stats"]).battle_power(expected)
@@ -1038,6 +1051,33 @@ func _add_main(main) -> void:
 
 
 func _free_main(main) -> void:
+	var persistence_paths: Dictionary = {}
+	if main.has_meta("test_persistence_paths"):
+		persistence_paths = main.get_meta("test_persistence_paths")
 	if main.get_parent() != null:
 		main.get_parent().remove_child(main)
 	main.free()
+	_cleanup_persistence_paths(persistence_paths)
+
+
+func _new_isolated_main_paths(label: String) -> Dictionary:
+	var suffix := "%s_%d" % [label, Time.get_ticks_usec()]
+	var paths := {
+		"save_path": "res://.test_artifacts/equipment_session_%s_save.json" % suffix,
+		"backup_path": "res://.test_artifacts/equipment_session_%s_save.bak" % suffix,
+		"temporary_path": "res://.test_artifacts/equipment_session_%s_save.tmp" % suffix,
+		"backup_temporary_path": "res://.test_artifacts/equipment_session_%s_save.bak.tmp" % suffix,
+		"client_settings_path": "res://.test_artifacts/equipment_session_%s_settings.cfg" % suffix,
+	}
+	_cleanup_persistence_paths(paths)
+	return paths
+
+
+func _cleanup_persistence_paths(paths: Dictionary) -> void:
+	for path_value in paths.values():
+		var path := String(path_value)
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		var replacement_path := path + ".replace_old"
+		if FileAccess.file_exists(replacement_path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(replacement_path))
