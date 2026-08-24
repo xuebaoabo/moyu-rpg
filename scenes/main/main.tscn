@@ -471,6 +471,70 @@ layout_mode = 2
 disabled = true
 text = "突破"
 
+[node name="FarmingPanel" type="PanelContainer" parent="MainMargin/RootVBox"]
+layout_mode = 2
+
+[node name="FarmingMargin" type="MarginContainer" parent="MainMargin/RootVBox/FarmingPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="FarmingVBox" type="VBoxContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="ProgressionTargetValue" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "推进目标：--"
+horizontal_alignment = 1
+
+[node name="CurrentFarmingValue" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "当前挂机：--"
+horizontal_alignment = 1
+
+[node name="FarmingControls" type="HBoxContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 10
+
+[node name="FarmingStageLabel" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingControls"]
+layout_mode = 2
+text = "选择挂机关卡"
+vertical_alignment = 1
+
+[node name="FarmingStageOption" type="OptionButton" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 38)
+layout_mode = 2
+
+[node name="GoFarmingButton" type="Button" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 38)
+layout_mode = 2
+disabled = true
+text = "前往挂机"
+
+[node name="ContinueChallengeButton" type="Button" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 38)
+layout_mode = 2
+disabled = true
+text = "继续推进"
+
+[node name="FarmingHint" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 2
+
 [node name="BottleneckHint" type="Label" parent="MainMargin/RootVBox"]
 unique_name_in_owner = true
 visible = false
@@ -531,13 +595,6 @@ custom_minimum_size = Vector2(180, 42)
 layout_mode = 2
 disabled = true
 text = "暂停自动战斗"
-
-[node name="ContinueChallengeButton" type="Button" parent="MainMargin/RootVBox/ControlsPanel/ControlsMargin/Controls"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(180, 42)
-layout_mode = 2
-disabled = true
-text = "继续挑战"
 
 [node name="EquipmentButton" type="Button" parent="MainMargin/RootVBox/ControlsPanel/ControlsMargin/Controls"]
 unique_name_in_owner = true

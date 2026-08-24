@@ -83,6 +83,9 @@ const SessionLootBridgeScript = preload(
 )
 const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd")
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
+const FarmingStageResolverScript = preload(
+	"res://scripts/session/farming_stage_resolver.gd"
+)
 const StatCalculatorScript = preload("res://scripts/character/stat_calculator.gd")
 const UITextCatalogScript = preload("res://scripts/ui/ui_text_catalog.gd")
 const BreakthroughUIFormatterScript = preload(
@@ -139,6 +142,12 @@ const DEFAULT_PERIODIC_SAVE_INTERVAL_SECONDS := 60.0
 @onready var _breakthrough_feedback_value: Label = %BreakthroughFeedbackValue
 @onready var _breakthrough_button: Button = %BreakthroughButton
 
+@onready var _progression_target_value: Label = %ProgressionTargetValue
+@onready var _current_farming_value: Label = %CurrentFarmingValue
+@onready var _farming_stage_option: OptionButton = %FarmingStageOption
+@onready var _go_farming_button: Button = %GoFarmingButton
+@onready var _farming_hint: Label = %FarmingHint
+
 @onready var _bottleneck_hint: Label = %BottleneckHint
 @onready var _technical_reason: Label = %TechnicalReason
 @onready var _runtime_error: Label = %RuntimeError
@@ -146,7 +155,7 @@ const DEFAULT_PERIODIC_SAVE_INTERVAL_SECONDS := 60.0
 @onready var _profession_change_hint: Label = %ProfessionChangeHint
 @onready var _start_button: Button = %StartButton
 @onready var _pause_button: Button = %PauseButton
-@onready var _continue_challenge_button: Button = %ContinueChallengeButton
+@onready var _continue_progression_button: Button = %ContinueChallengeButton
 @onready var _equipment_button: Button = %EquipmentButton
 @onready var _profession_option: OptionButton = %ProfessionOption
 @onready var _controls_container: HBoxContainer = (
@@ -217,6 +226,9 @@ var _debug_toggle_button: Button
 var _runtime_operation_error: String = ""
 var _breakthrough_event_cursor: int = 0
 var _breakthrough_feedback_text: String = ""
+var _farming_feedback_text: String = ""
+var _farming_option_stage_numbers: Array[int] = []
+var _refreshing_farming_option: bool = false
 var _last_auto_salvage_feedback: Dictionary = {}
 var _save_runtime: Dictionary = {}
 var _persistence_enabled: bool = false
@@ -248,7 +260,9 @@ func configure_for_testing(dependencies: Dictionary) -> bool:
 func _ready() -> void:
 	_start_button.pressed.connect(_on_start_pressed)
 	_pause_button.pressed.connect(_on_pause_pressed)
-	_continue_challenge_button.pressed.connect(_on_continue_challenge_pressed)
+	_continue_progression_button.pressed.connect(_on_continue_progression_pressed)
+	_go_farming_button.pressed.connect(_on_go_farming_pressed)
+	_farming_stage_option.item_selected.connect(_on_farming_stage_selected)
 	_equipment_button.pressed.connect(_on_equipment_button_pressed)
 	_breakthrough_button.pressed.connect(_on_breakthrough_pressed)
 	_profession_option.item_selected.connect(_on_profession_selected)
@@ -396,6 +410,7 @@ func refresh_from_session() -> void:
 	_refresh_encounter_panel(session_state, combat_state, stage, last_result)
 	_refresh_statistics_panel(session_state, combat_state, last_result)
 	_refresh_breakthrough_panel(breakthrough_evaluation, session_state)
+	_refresh_farming_panel(session_state, last_result)
 	_refresh_controls(session_state)
 	_refresh_equipment_panel()
 	_refresh_runtime_error()
@@ -946,6 +961,7 @@ func _validate_runtime_dependencies() -> bool:
 		not _object_has_method(_character_state, "to_dictionary")
 		or not _object_has_method(_character_state, "foundation_snapshot")
 		or not _object_has_method(_stage_repository, "get_stage")
+		or not _object_has_method(_stage_repository, "get_stage_numbers")
 		or not _object_has_method(_combat_math, "battle_power")
 		or not _object_has_method(_progression_math, "exp_to_next_level")
 		or not _object_has_method(_progression_math, "profession_exp_to_next")
@@ -1085,6 +1101,9 @@ func _validate_runtime_dependencies() -> bool:
 		"can_request_profession_change",
 		"request_profession_change",
 		"continue_challenge",
+		"request_farming_selection",
+		"request_go_farming",
+		"request_continue_progression",
 		"evaluate_breakthrough",
 		"request_breakthrough",
 		"get_session_events_since",
@@ -1979,6 +1998,201 @@ func _refresh_progression_status(session_state: Dictionary) -> void:
 	)
 
 
+func _refresh_farming_panel(
+	session_state: Dictionary, last_result: Dictionary
+) -> void:
+	_refresh_progression_target(session_state)
+	_refresh_farming_stage_options(session_state)
+	var resolver = FarmingStageResolverScript.new()
+	var resolved: Dictionary = resolver.resolve(session_state, _stage_repository)
+	_refresh_resolved_farming_state(session_state, last_result, resolved)
+
+
+func _refresh_resolved_farming_state(
+	session_state: Dictionary,
+	last_result: Dictionary,
+	resolved: Dictionary,
+) -> void:
+	if not bool(resolved.get("success", false)):
+		_current_farming_value.text = "当前挂机：状态不可用"
+		_farming_stage_option.disabled = true
+		_go_farming_button.disabled = true
+		_continue_progression_button.disabled = true
+		_farming_hint.text = ""
+		_farming_hint.visible = false
+		_record_runtime_error("挂机状态解析失败，请检查存档与关卡配置")
+		return
+	var has_farming_stage := bool(resolved.get("has_stage", false))
+	_refresh_current_farming_text(session_state, resolved, has_farming_stage)
+	_refresh_farming_controls_and_hint(
+		session_state, last_result, has_farming_stage
+	)
+
+
+func _refresh_current_farming_text(
+	session_state: Dictionary,
+	resolved: Dictionary,
+	has_farming_stage: bool,
+) -> void:
+	var selected := int(session_state.get("selected_farming_stage_number", 0))
+	if not has_farming_stage:
+		_current_farming_value.text = "当前挂机：自动（暂无已通关普通关）"
+	elif selected == 0:
+		_current_farming_value.text = (
+			"当前挂机：自动最高稳定普通关（第 %d 关）"
+			% int(resolved.get("stage_number", 0))
+		)
+	else:
+		_current_farming_value.text = _explicit_farming_text(selected)
+
+
+func _explicit_farming_text(stage_number: int) -> String:
+	var stage := _dictionary_copy(_stage_repository.call("get_stage", stage_number))
+	var region_name := _find_display_name(
+		_stages_config.get("regions", []),
+		String(stage.get("region_id", "")),
+	)
+	return "当前挂机：第 %d 关 · %s" % [stage_number, region_name]
+
+
+func _refresh_farming_controls_and_hint(
+	session_state: Dictionary,
+	last_result: Dictionary,
+	has_farming_stage: bool,
+) -> void:
+	var is_technical_stop := String(session_state.get("phase", "")) == "technical_stop"
+	var mode := String(session_state.get("online_activity_mode", "progression"))
+	_farming_stage_option.disabled = is_technical_stop
+	_go_farming_button.disabled = (
+		is_technical_stop
+		or not has_farming_stage
+		or mode == FarmingStageResolverScript.MODE_FARMING
+	)
+	_continue_progression_button.disabled = (
+		is_technical_stop
+		or bool(session_state.get("progression_complete", false))
+		or mode == FarmingStageResolverScript.MODE_PROGRESSION
+	)
+	_continue_progression_button.text = "继续推进"
+	_refresh_farming_hint(session_state, last_result, has_farming_stage)
+
+
+func _refresh_progression_target(session_state: Dictionary) -> void:
+	if bool(session_state.get("progression_complete", false)):
+		_progression_target_value.text = "推进目标：已完成（第 %d 关）" % (
+			_final_stage_number()
+		)
+		return
+	var target_number := int(session_state.get("highest_cleared_stage", 0)) + 1
+	var target := _dictionary_copy(_stage_repository.call("get_stage", target_number))
+	if target.is_empty() or int(target.get("number", 0)) != target_number:
+		_progression_target_value.text = "推进目标：状态不可用"
+		_record_runtime_error("推进目标解析失败，请检查长期进度与关卡配置")
+		return
+	_progression_target_value.text = "推进目标：第 %d 关 · %s" % [
+		target_number,
+		UITextCatalogScript.enemy_type_name(String(target.get("enemy_type_id", ""))),
+	]
+
+
+func _final_stage_number() -> int:
+	var stage_numbers_value: Variant = _stage_repository.call("get_stage_numbers")
+	if (
+		typeof(stage_numbers_value) != TYPE_ARRAY
+		or (stage_numbers_value as Array).is_empty()
+	):
+		return 0
+	return int((stage_numbers_value as Array)[-1])
+
+
+func _refresh_farming_stage_options(session_state: Dictionary) -> void:
+	var available := _available_farming_stage_numbers(
+		int(session_state.get("highest_cleared_stage", 0))
+	)
+	if available != _farming_option_stage_numbers:
+		_refreshing_farming_option = true
+		_farming_stage_option.clear()
+		for stage_number in available:
+			var item_index := _farming_stage_option.item_count
+			_farming_stage_option.add_item(_farming_option_text(stage_number))
+			_farming_stage_option.set_item_metadata(item_index, stage_number)
+		_farming_option_stage_numbers = available.duplicate()
+		_refreshing_farming_option = false
+	_select_farming_stage_option(
+		int(session_state.get("selected_farming_stage_number", 0))
+	)
+
+
+func _available_farming_stage_numbers(highest_cleared: int) -> Array[int]:
+	var result: Array[int] = [0]
+	var stage_numbers_value: Variant = _stage_repository.call("get_stage_numbers")
+	if typeof(stage_numbers_value) != TYPE_ARRAY:
+		return result
+	for stage_number_value in stage_numbers_value as Array:
+		var stage_number := int(stage_number_value)
+		if stage_number <= 0 or stage_number > highest_cleared:
+			continue
+		var stage := _dictionary_copy(_stage_repository.call("get_stage", stage_number))
+		if String(stage.get("enemy_type_id", "")) == "normal":
+			result.append(stage_number)
+	return result
+
+
+func _farming_option_text(stage_number: int) -> String:
+	if stage_number == 0:
+		return "自动（最高稳定普通关）"
+	var stage := _dictionary_copy(_stage_repository.call("get_stage", stage_number))
+	var region_name := _find_display_name(
+		_stages_config.get("regions", []), String(stage.get("region_id", ""))
+	)
+	return "第 %d 关 · %s" % [stage_number, region_name]
+
+
+func _select_farming_stage_option(stage_number: int) -> void:
+	for item_index in range(_farming_stage_option.item_count):
+		if int(_farming_stage_option.get_item_metadata(item_index)) != stage_number:
+			continue
+		if _farming_stage_option.selected != item_index:
+			_refreshing_farming_option = true
+			_farming_stage_option.select(item_index)
+			_refreshing_farming_option = false
+		return
+
+
+func _refresh_farming_hint(
+	session_state: Dictionary,
+	last_result: Dictionary,
+	has_farming_stage: bool,
+) -> void:
+	var hint_text := _farming_feedback_text
+	if hint_text.is_empty() and _should_suggest_farming_after_defeat(
+		session_state, last_result, has_farming_stage
+	):
+		hint_text = "推进受阻，可选择已通关普通关挂机获得成长"
+	_farming_hint.text = hint_text
+	_farming_hint.visible = not hint_text.is_empty()
+
+
+func _should_suggest_farming_after_defeat(
+	session_state: Dictionary,
+	last_result: Dictionary,
+	has_farming_stage: bool,
+) -> bool:
+	if (
+		not has_farming_stage
+		or String(session_state.get("online_activity_mode", ""))
+		!= FarmingStageResolverScript.MODE_PROGRESSION
+		or String(last_result.get("outcome", "")) != "defeat"
+	):
+		return false
+	var stage := _dictionary_copy(
+		_stage_repository.call(
+			"get_stage", int(session_state.get("current_stage_number", 0))
+		)
+	)
+	return String(stage.get("enemy_type_id", "")) in ["normal", "elite"]
+
+
 func _refresh_technical_stop(
 	phase_id: String, session_state: Dictionary
 ) -> void:
@@ -2017,16 +2231,6 @@ func _refresh_controls(session_state: Dictionary) -> void:
 		"继续自动战斗"
 		if is_paused and phase_id in ["battle", "intermission", "revive"]
 		else "暂停自动战斗"
-	)
-	var is_blocked := bool(
-		session_state.get("progression_blocked_by_boss", false)
-	)
-	var has_pending_challenge := int(
-		session_state.get("pending_challenge_stage", 0)
-	) > 0
-	_continue_challenge_button.disabled = not is_blocked or has_pending_challenge
-	_continue_challenge_button.text = (
-		"挑战已登记" if has_pending_challenge else "继续挑战"
 	)
 	_profession_option.disabled = not bool(
 		_session_controller.call("can_request_profession_change")
@@ -2091,11 +2295,120 @@ func _on_pause_pressed() -> void:
 	refresh_from_session()
 
 
-func _on_continue_challenge_pressed() -> void:
-	if not _runtime_ready:
+func _on_farming_stage_selected(item_index: int) -> void:
+	if (
+		not _runtime_ready
+		or _refreshing_farming_option
+		or item_index < 0
+		or item_index >= _farming_stage_option.item_count
+	):
 		return
-	_session_controller.call("continue_challenge")
+	var stage_number := int(_farming_stage_option.get_item_metadata(item_index))
+	var was_active_battle := _has_active_battle_snapshot()
+	var response := _dictionary_copy(
+		_session_controller.call("request_farming_selection", stage_number)
+	)
+	_observe_session_save_events()
+	_handle_farming_request_response(response, "selection", was_active_battle)
 	refresh_from_session()
+
+
+func _on_go_farming_pressed() -> void:
+	if not _runtime_ready or _go_farming_button.disabled:
+		return
+	var was_active_battle := _has_active_battle_snapshot()
+	var response := _dictionary_copy(
+		_session_controller.call("request_go_farming")
+	)
+	_observe_session_save_events()
+	_handle_farming_request_response(response, "go_farming", was_active_battle)
+	refresh_from_session()
+
+
+func _on_continue_progression_pressed() -> void:
+	if not _runtime_ready or _continue_progression_button.disabled:
+		return
+	var was_active_battle := _has_active_battle_snapshot()
+	var response := _dictionary_copy(
+		_session_controller.call("request_continue_progression")
+	)
+	_observe_session_save_events()
+	_handle_farming_request_response(
+		response, "continue_progression", was_active_battle
+	)
+	refresh_from_session()
+
+
+func _handle_farming_request_response(
+	response: Dictionary,
+	action: String,
+	was_active_battle: bool,
+) -> void:
+	if response.is_empty() or bool(response.get("technical_failure", false)):
+		_farming_feedback_text = ""
+		_record_runtime_error("挂机控制请求失败，请检查长期状态与关卡配置")
+		return
+	if bool(response.get("gameplay_rejection", false)):
+		_farming_feedback_text = _farming_rejection_text(
+			String(response.get("error", ""))
+		)
+		return
+	if bool(response.get("idempotent", false)):
+		_farming_feedback_text = _farming_no_op_text(action)
+		return
+	if not bool(response.get("accepted", false)):
+		_farming_feedback_text = "当前状态不能执行该操作"
+		return
+	match action:
+		"selection":
+			_farming_feedback_text = "挂机目标已更新"
+		"go_farming":
+			_farming_feedback_text = (
+				"已登记前往挂机，本场结束后生效"
+				if was_active_battle
+				else "已登记前往挂机"
+			)
+		"continue_progression":
+			_farming_feedback_text = (
+				"已登记继续推进，本场结束后生效"
+				if was_active_battle
+				else "已登记继续推进"
+			)
+
+
+func _farming_rejection_text(error_id: String) -> String:
+	match error_id:
+		"no_farming_stage":
+			return "暂无已通关普通关可供挂机"
+		"progression_complete":
+			return "推进已完成，无需继续推进"
+		"invalid_farming_selection":
+			return "该关卡不能作为挂机目标"
+		"progression_target_unavailable":
+			return "当前没有可用的推进目标"
+		_:
+			return "当前状态不能执行该操作"
+
+
+func _farming_no_op_text(action: String) -> String:
+	match action:
+		"selection":
+			return "挂机目标未变化"
+		"go_farming":
+			return "当前已在挂机模式"
+		"continue_progression":
+			return "当前已在推进模式"
+		_:
+			return "当前状态未变化"
+
+
+func _has_active_battle_snapshot() -> bool:
+	var session_state := _dictionary_copy(_session_controller.call("get_state"))
+	if String(session_state.get("phase", "")) != "battle":
+		return false
+	return not _dictionary_copy(
+		_session_controller.call("get_current_combat_state")
+	).is_empty()
 
 
 func _on_equipment_button_pressed() -> void:
@@ -2173,7 +2486,9 @@ func _show_initialization_error() -> void:
 	_bottleneck_hint.visible = false
 	_start_button.disabled = true
 	_pause_button.disabled = true
-	_continue_challenge_button.disabled = true
+	_continue_progression_button.disabled = true
+	_go_farming_button.disabled = true
+	_farming_stage_option.disabled = true
 	_equipment_button.disabled = true
 	_breakthrough_button.disabled = true
 	_profession_option.disabled = true

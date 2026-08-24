@@ -4,6 +4,15 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-04 Minimal Farming UI — Implementation Complete / Review Pending
+
+- Main 在主要 Content 与底部 ControlsPanel 之间新增独立紧凑 FarmingPanel，显示长期 progression target 与通过正式 `FarmingStageResolver` 得出的 current farming target；progression complete 明确显示第 50 关，不生成 Stage 51。
+- FarmingStageOption 只提供自动项与已通关 Normal，使用正式 Stage number metadata；候选集合或 selection 未变化时不重建列表。
+- 选择、前往挂机与“继续推进”分别只调用 `request_farming_selection()`、`request_go_farming()`、`request_continue_progression()`；正式 Main UI 不再调用 legacy `continue_challenge()`，Session routing implementation 未修改，Save 继续由既有 dirty-event observer 驱动。
+- Active battle accepted route 显示本场结束后生效；自然 progression 的 Normal / Elite defeat 只显示轻量挂机建议，不自动切换、不增加失败计数。
+- 验证：M8-04 targeted 1 suite / 67 assertions / 0 failures；Main UI、M8-02A、M8-02B next-encounter / last-intent、Main Save integration related regression 4 suites / 902 assertions / 0 failures。未发现跨系统影响，因此未运行 ordinary full regression；未运行 M8-07 soak 或 FPS matrix。
+- 正式状态：**M8-04 Implementation Complete / Review Pending**；**M8-05 Not Started**。Issue #9 保持 Open 且本次不修改；不开始 M8-05。
+
 ### M8-03 Code Review Approved
 
 - 正式状态：**M8-03 Completed / Approved**；**M8-04 Not Started**。

@@ -12,7 +12,7 @@
 
 **跟踪：GitHub Issue #9 `M8: 挂机控制与办公模式闭环`**
 
-**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Not Started**
+**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Implementation Complete / Review Pending；M8-05 Not Started**
 
 ---
 
@@ -795,11 +795,12 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ### M8-04 — Minimal Farming UI
 
-- progression target / current farming display；
-- cleared Normal selection；
-- 自动最高稳定普通关；
-- 前往挂机 / 继续推进；
-- boundary / failure feedback。
+- **Implementation Complete / Review Pending**；
+- Main 新增独立紧凑 FarmingPanel，progression target 只由 highest cleared + 1 派生，完成态固定显示第 50 关；current farming 严格复用正式 `FarmingStageResolver`；
+- OptionButton 只列自动项与已通关 Normal，保存 Stage number metadata，并仅在候选集合或 selection 变化时刷新；
+- 选择、前往挂机、继续推进只调用 M8-02 Approved Session API；正式 UI 不调用 legacy `continue_challenge()`，Session routing implementation 未修改；
+- active battle accepted route 显示本场结束后生效；Normal / Elite progression defeat 只显示轻量挂机建议；
+- targeted 1 suite / 67 assertions / 0 failures；related regression 4 suites / 902 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-07 soak 或 FPS matrix。
 
 ### M8-05 — Client Settings + FPS / Static Runtime Control
 
@@ -861,4 +862,4 @@ M8-01 的文档门槛已由 M8-00 完成：
 4. pending breakthrough / farming / progression routing boundary 顺序冻结；
 5. 架构 Review 通过。
 
-当前执行状态为：**M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Not Started**。M8-03 已完成正式 Offline farming selection resolver 接入、定向 / 相关回归验证并通过 Code Review；Issue #9 保持 Open，M8-03 checkbox 应勾选，M8-04～M8-07 保持未勾选。Codex 不修改 Issue，待用户 Push 后由 ChatGPT 同步。不开始 M8-04。
+当前执行状态为：**M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Implementation Complete / Review Pending；M8-05 Not Started**。M8-04 已完成 Main 最小 Farming UI 与限定 targeted / related regression；Issue #9 保持 Open 且本次不修改。等待 M8-04 Code Review，不开始 M8-05。

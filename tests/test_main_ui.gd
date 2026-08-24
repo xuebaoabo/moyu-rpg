@@ -26,6 +26,9 @@ class FakeSessionController:
 		"consecutive_boss_failures": 0,
 		"progression_blocked_by_boss": false,
 		"progression_complete": false,
+		"selected_farming_stage_number": 0,
+		"online_activity_mode": "progression",
+		"pending_route": {},
 		"phase_time_remaining": 0.0,
 		"pending_challenge_stage": 0,
 		"pending_breakthrough": {},
@@ -44,6 +47,10 @@ class FakeSessionController:
 	var pause_calls: int = 0
 	var resume_calls: int = 0
 	var continue_calls: int = 0
+	var continue_progression_calls: int = 0
+	var go_farming_calls: int = 0
+	var farming_selection_calls: int = 0
+	var last_farming_selection: int = -1
 	var profession_change_calls: int = 0
 	var last_profession_change_id: String = ""
 	var evaluation: Dictionary = {}
@@ -91,6 +98,50 @@ class FakeSessionController:
 				state.get("highest_cleared_stage", 0)
 			) + 1
 		return true
+
+	func request_farming_selection(stage_number: int) -> Dictionary:
+		farming_selection_calls += 1
+		last_farming_selection = stage_number
+		if int(state.get("selected_farming_stage_number", 0)) == stage_number:
+			return _routing_response("no_op")
+		state["selected_farming_stage_number"] = stage_number
+		return _routing_response("accepted")
+
+	func request_go_farming() -> Dictionary:
+		go_farming_calls += 1
+		state["online_activity_mode"] = "farming"
+		state["pending_route"] = {
+			"kind": "farming",
+			"target_stage_number": int(
+				state.get("selected_farming_stage_number", 0)
+				if int(state.get("selected_farming_stage_number", 0)) > 0
+				else state.get("highest_stable_normal_stage", 0)
+			),
+			"return_farming_stage_number": 0,
+		}
+		return _routing_response("accepted")
+
+	func request_continue_progression() -> Dictionary:
+		continue_progression_calls += 1
+		state["online_activity_mode"] = "progression"
+		state["pending_route"] = {
+			"kind": "progression",
+			"target_stage_number": int(state.get("highest_cleared_stage", 0)) + 1,
+			"return_farming_stage_number": int(
+				state.get("highest_stable_normal_stage", 0)
+			),
+		}
+		return _routing_response("accepted")
+
+	func _routing_response(status: String) -> Dictionary:
+		return {
+			"status": status,
+			"accepted": status in ["accepted", "no_op"],
+			"gameplay_rejection": false,
+			"technical_failure": false,
+			"idempotent": status == "no_op",
+			"error": "",
+		}
 
 	func evaluate_breakthrough() -> Dictionary:
 		evaluate_breakthrough_calls += 1
@@ -240,6 +291,136 @@ func run() -> void:
 	_test_instant_kill_dps_sentinel()
 
 
+func prepare_m8_farming_ui_tests() -> bool:
+	var balance = BalanceRepositoryScript.new()
+	assert_true(balance.load_from_directory(), balance.get_error_report())
+	if not balance.errors.is_empty():
+		return false
+	for config_id in [
+		"core_stats",
+		"progression",
+		"reward_policy",
+		"resources",
+		"equipment_slots",
+		"professions",
+		"stages",
+		"combat_runtime",
+		"session_runtime",
+		"skills",
+	]:
+		_configs[config_id] = balance.get_config(config_id)
+	_main_scene = load(MAIN_SCENE_PATH)
+	return _main_scene != null
+
+
+func test_m8_farming_scene_and_new_game() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	assert_true(main.find_child("FarmingPanel", true, false) is PanelContainer, "M8-04 has a separate Farming panel")
+	assert_true(_label(main, "ProgressionTargetValue") != null, "M8-04 has progression target")
+	assert_true(_label(main, "CurrentFarmingValue") != null, "M8-04 has current farming target")
+	assert_true(_option(main, "FarmingStageOption") != null, "M8-04 has farming selector")
+	assert_true(_button(main, "GoFarmingButton") != null, "M8-04 has go farming action")
+	assert_true(_button(main, "ContinueChallengeButton") != null, "M8-04 has continue progression action")
+	assert_true(_label(main, "FarmingHint") != null, "M8-04 has farming feedback")
+	assert_equal(_label(main, "ProgressionTargetValue").text, "推进目标：第 1 关 · 普通敌人", "new game derives Stage 1 progression target")
+	assert_equal(_label(main, "CurrentFarmingValue").text, "当前挂机：自动（暂无已通关普通关）", "new game reports no cleared Normal")
+	assert_equal(_option(main, "FarmingStageOption").item_count, 1, "new game selector has no illegal Stage")
+	assert_equal(int(_option(main, "FarmingStageOption").get_item_metadata(0)), 0, "automatic option stores zero metadata")
+	assert_true(_button(main, "GoFarmingButton").disabled, "new game cannot go farming")
+	assert_equal(_button(main, "ContinueChallengeButton").text, "继续推进", "product UI says continue progression")
+	_free_main(main)
+
+
+func test_m8_farming_targets_and_filtered_options() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake = fixture["fake"]
+	_set_fake_farming_state(fake, 10, 8, 0, "progression", false, 11)
+	main.refresh_from_session()
+	assert_equal(_label(main, "ProgressionTargetValue").text, "推进目标：第 11 关 · 普通敌人", "progression target uses highest cleared plus one")
+	assert_equal(_label(main, "CurrentFarmingValue").text, "当前挂机：自动最高稳定普通关（第 8 关）", "automatic farming displays stable Normal")
+	var option := _option(main, "FarmingStageOption")
+	var listed := _option_stage_numbers(option)
+	assert_equal(listed[0], 0, "filtered list starts with automatic")
+	var stage_repository = main.get("_stage_repository")
+	for stage_number in listed:
+		if stage_number == 0:
+			continue
+		var stage: Dictionary = stage_repository.get_stage(stage_number)
+		assert_true(stage_number <= 10, "selector excludes uncleared Stage %d" % stage_number)
+		assert_equal(String(stage.get("enemy_type_id", "")), "normal", "selector includes only Normal Stage %d" % stage_number)
+	for excluded in [9, 10, 11]:
+		assert_false(listed.has(excluded), "selector excludes Elite, Boss, or uncleared Stage %d" % excluded)
+	var cached_options: Array = main.get("_farming_option_stage_numbers").duplicate()
+	main.refresh_from_session()
+	assert_equal(main.get("_farming_option_stage_numbers"), cached_options, "unchanged refresh keeps the same option signature")
+	fake.state["selected_farming_stage_number"] = 7
+	main.refresh_from_session()
+	assert_contains(_label(main, "CurrentFarmingValue").text, "第 7 关", "explicit selection displays Stage 7")
+	assert_false(_label(main, "CurrentFarmingValue").text.contains("第 8 关"), "explicit selection wins over stable Stage 8")
+	assert_equal(int(option.get_item_metadata(option.selected)), 7, "selector tracks explicit metadata")
+	_free_main(main)
+
+
+func test_m8_farming_requests_use_session_api_and_preserve_combat() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake = fixture["fake"]
+	_set_fake_farming_state(fake, 10, 8, 0, "progression", false, 11)
+	main.refresh_from_session()
+	var option := _option(main, "FarmingStageOption")
+	var stage_seven_index := _option_index_for_stage(option, 7)
+	assert_true(stage_seven_index >= 0, "cleared Normal Stage 7 is selectable")
+	option.select(stage_seven_index)
+	option.emit_signal("item_selected", stage_seven_index)
+	assert_equal(fake.farming_selection_calls, 1, "selection calls formal Session API once")
+	assert_equal(fake.last_farming_selection, 7, "selection forwards Stage metadata")
+	assert_equal(fake.state["current_stage_number"], 11, "selection does not rewrite runtime Stage")
+	assert_contains(_label(main, "FarmingHint").text, "挂机目标已更新", "accepted selection has light feedback")
+
+	fake.state["phase"] = "battle"
+	fake.combat_state = FakeSessionController._sample_combat_state()
+	var combat_before: Dictionary = fake.combat_state.duplicate(true)
+	main.refresh_from_session()
+	_button(main, "GoFarmingButton").emit_signal("pressed")
+	assert_equal(fake.go_farming_calls, 1, "go farming calls formal Session API once")
+	assert_equal(fake.combat_state, combat_before, "go farming does not modify active combat snapshot")
+	assert_contains(_label(main, "FarmingHint").text, "本场结束后生效", "active go farming reports next-encounter timing")
+
+	_button(main, "ContinueChallengeButton").emit_signal("pressed")
+	assert_equal(fake.continue_progression_calls, 1, "continue calls formal progression API once")
+	assert_equal(fake.continue_calls, 0, "formal UI never calls legacy continue_challenge")
+	assert_equal(fake.combat_state, combat_before, "continue progression does not modify active combat snapshot")
+	assert_contains(_label(main, "FarmingHint").text, "本场结束后生效", "active continue reports next-encounter timing")
+	_free_main(main)
+
+
+func test_m8_farming_defeat_hint_and_progression_complete() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake = fixture["fake"]
+	for stage_number in [8, 9]:
+		_set_fake_farming_state(fake, 10, 8, 0, "progression", false, stage_number)
+		fake.state["phase"] = "revive"
+		fake.state["last_combat_result"] = {"outcome": "defeat"}
+		main.set("_farming_feedback_text", "")
+		main.refresh_from_session()
+		assert_contains(_label(main, "FarmingHint").text, "可选择已通关普通关挂机", "Normal or Elite defeat suggests farming")
+	assert_equal(fake.go_farming_calls, 0, "defeat hint never auto-routes to farming")
+
+	_set_fake_farming_state(fake, 50, 48, 0, "progression", true, 50)
+	fake.state["phase"] = "battle"
+	fake.state["last_combat_result"] = {}
+	main.set("_farming_feedback_text", "")
+	main.refresh_from_session()
+	assert_equal(_label(main, "ProgressionTargetValue").text, "推进目标：已完成（第 50 关）", "completed progression names final Stage")
+	assert_false(_label(main, "ProgressionTargetValue").text.contains("51"), "completed progression never creates Stage 51")
+	assert_true(_button(main, "ContinueChallengeButton").disabled, "completed progression disables continue")
+	assert_equal(_button(main, "ContinueChallengeButton").text, "继续推进", "completed state keeps formal product wording")
+	_free_main(main)
+
+
 func _test_project_main_scene_and_scene_structure() -> void:
 	assert_equal(
 		String(ProjectSettings.get_setting("application/run/main_scene", "")),
@@ -258,9 +439,15 @@ func _test_project_main_scene_and_scene_structure() -> void:
 	assert_true(main.find_child("CombatLog", true, false) is RichTextLabel, "scene has combat log")
 	assert_true(main.find_child("StartButton", true, false) is Button, "scene has Start button")
 	assert_true(main.find_child("PauseButton", true, false) is Button, "scene has Pause button")
+	assert_true(main.find_child("FarmingPanel", true, false) is PanelContainer, "scene has Farming panel")
+	assert_true(main.find_child("ProgressionTargetValue", true, false) is Label, "scene has progression target")
+	assert_true(main.find_child("CurrentFarmingValue", true, false) is Label, "scene has current farming target")
+	assert_true(main.find_child("FarmingStageOption", true, false) is OptionButton, "scene has farming selector")
+	assert_true(main.find_child("GoFarmingButton", true, false) is Button, "scene has go farming button")
+	assert_true(main.find_child("FarmingHint", true, false) is Label, "scene has farming feedback")
 	assert_true(
 		main.find_child("ContinueChallengeButton", true, false) is Button,
-		"scene has continue challenge button",
+		"scene has continue progression button",
 	)
 	assert_true(
 		main.find_child("ProfessionOption", true, false) is OptionButton,
@@ -354,6 +541,11 @@ func _test_real_main_controller_initialization_smoke() -> void:
 	assert_equal(_label(main, "RealmValue").text, "凡体境 · 第 1 层", "realm display comes from config")
 	assert_equal(_label(main, "RegionValue").text, "青石村外", "region display comes from config")
 	assert_equal(_label(main, "StageValue").text, "第 1 关", "initial Stage is visible")
+	assert_equal(_label(main, "ProgressionTargetValue").text, "推进目标：第 1 关 · 普通敌人", "new game progression target uses long-term truth")
+	assert_equal(_label(main, "CurrentFarmingValue").text, "当前挂机：自动（暂无已通关普通关）", "new game has no farming Stage")
+	assert_equal(_option(main, "FarmingStageOption").item_count, 1, "new game selector contains only automatic")
+	assert_true(_button(main, "GoFarmingButton").disabled, "new game cannot go farming")
+	assert_equal(_button(main, "ContinueChallengeButton").text, "继续推进", "formal product action is continue progression")
 	assert_false(_button(main, "StartButton").disabled, "idle Main can start battle")
 	assert_true(_button(main, "PauseButton").disabled, "idle Main cannot pause")
 	assert_true(_button(main, "ContinueChallengeButton").disabled, "non-blocked challenge is disabled")
@@ -890,14 +1082,17 @@ func _test_buttons_only_forward_to_session_api() -> void:
 
 	fake.state["current_stage_number"] = 8
 	fake.state["highest_cleared_stage"] = 9
+	fake.state["highest_stable_normal_stage"] = 8
+	fake.state["online_activity_mode"] = "farming"
 	fake.state["progression_blocked_by_boss"] = true
 	fake.state["pending_challenge_stage"] = 0
 	main.refresh_from_session()
-	assert_false(_button(main, "ContinueChallengeButton").disabled, "blocked Session enables challenge")
+	assert_false(_button(main, "ContinueChallengeButton").disabled, "farming Session enables continue progression")
 	_button(main, "ContinueChallengeButton").emit_signal("pressed")
-	assert_equal(fake.continue_calls, 1, "challenge button calls Session API once")
+	assert_equal(fake.continue_progression_calls, 1, "continue button calls formal progression API once")
+	assert_equal(fake.continue_calls, 0, "formal Main UI does not call legacy continue challenge")
 	assert_equal(fake.state["current_stage_number"], 8, "UI never rewrites active Stage")
-	assert_equal(fake.state["pending_challenge_stage"], 10, "Session records pending challenge")
+	assert_equal(fake.state["pending_route"]["target_stage_number"], 10, "Session records pending progression route")
 	assert_true(_button(main, "ContinueChallengeButton").disabled, "registered challenge disables duplicate input")
 	_free_main(main)
 
@@ -1285,6 +1480,41 @@ func _progress(main, unique_name: String) -> ProgressBar:
 
 func _option(main, unique_name: String) -> OptionButton:
 	return main.get_node("%%%s" % unique_name) as OptionButton
+
+
+func _set_fake_farming_state(
+	fake,
+	highest_cleared: int,
+	highest_stable: int,
+	selected: int,
+	mode: String,
+	complete: bool,
+	current_stage: int,
+) -> void:
+	fake.state["highest_cleared_stage"] = highest_cleared
+	fake.state["highest_stable_normal_stage"] = highest_stable
+	fake.state["selected_farming_stage_number"] = selected
+	fake.state["online_activity_mode"] = mode
+	fake.state["progression_complete"] = complete
+	fake.state["current_stage_number"] = current_stage
+	fake.state["pending_route"] = {}
+	fake.state["last_combat_result"] = {}
+	fake.state["phase"] = "idle"
+	fake.combat_state = {}
+
+
+func _option_stage_numbers(option: OptionButton) -> Array[int]:
+	var result: Array[int] = []
+	for item_index in range(option.item_count):
+		result.append(int(option.get_item_metadata(item_index)))
+	return result
+
+
+func _option_index_for_stage(option: OptionButton, stage_number: int) -> int:
+	for item_index in range(option.item_count):
+		if int(option.get_item_metadata(item_index)) == stage_number:
+			return item_index
+	return -1
 
 
 func _profession_option_index(option: OptionButton, profession_id: String) -> int:
