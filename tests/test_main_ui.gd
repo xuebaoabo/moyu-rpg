@@ -6,11 +6,89 @@ const CombatLogFormatterScript = preload(
 	"res://scripts/ui/combat_log_formatter.gd"
 )
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
+const ClientSettingsServiceScript = preload(
+	"res://scripts/presentation/client_settings_service.gd"
+)
 
 const MAIN_SCENE_PATH := "res://scenes/main/main.tscn"
 
 var _configs: Dictionary = {}
 var _main_scene: PackedScene
+
+
+class FakeClientSettingsService:
+	extends RefCounted
+
+	var values: Dictionary
+	var load_calls: int = 0
+	var change_calls: int = 0
+
+	func _init(initial_values: Dictionary = {}) -> void:
+		values = ClientSettingsServiceScript.default_snapshot()
+		for key in initial_values:
+			values[key] = initial_values[key]
+
+	func load() -> Dictionary:
+		load_calls += 1
+		return {
+			"success": true,
+			"status": "loaded",
+			"fallback": false,
+			"error": "",
+			"snapshot": snapshot(),
+		}
+
+	func snapshot() -> Dictionary:
+		return values.duplicate(true)
+
+	func set_office_mode_enabled(enabled: bool) -> Dictionary:
+		return _change("office_mode_enabled", enabled)
+
+	func toggle_office_mode() -> Dictionary:
+		return set_office_mode_enabled(
+			not bool(values["office_mode_enabled"])
+		)
+
+	func set_target_presentation_fps(target_fps: int) -> Dictionary:
+		if target_fps not in [60, 30, 10]:
+			return _result(false, false, false, "invalid_fps")
+		return _change("target_presentation_fps", target_fps)
+
+	func set_static_presentation_enabled(enabled: bool) -> Dictionary:
+		return _change("static_presentation_enabled", enabled)
+
+	func _change(key: String, value: Variant) -> Dictionary:
+		change_calls += 1
+		if values[key] == value:
+			return _result(true, false, false)
+		values[key] = value
+		return _result(true, true, true)
+
+	func _result(
+		accepted: bool,
+		changed: bool,
+		persisted: bool,
+		error: String = "",
+	) -> Dictionary:
+		return {
+			"accepted": accepted,
+			"changed": changed,
+			"persisted": persisted,
+			"status": "saved" if persisted else "no_op",
+			"error": error,
+			"snapshot": snapshot(),
+		}
+
+
+class FakePresentationRuntime:
+	extends RefCounted
+
+	var applied_fps: Array[int] = []
+	var apply_succeeds: bool = true
+
+	func set_target_presentation_fps(target_fps: int) -> bool:
+		applied_fps.append(target_fps)
+		return apply_succeeds
 
 
 class FakeSessionController:
@@ -552,6 +630,177 @@ func test_m8_farming_defeat_hint_and_progression_complete() -> void:
 	assert_true(_button(main, "ContinueChallengeButton").disabled, "completed progression disables continue")
 	assert_equal(_button(main, "ContinueChallengeButton").text, "继续推进", "completed state keeps formal product wording")
 	_free_main(main)
+
+
+func prepare_m8_client_settings_tests() -> bool:
+	var balance = BalanceRepositoryScript.new()
+	assert_true(balance.load_from_directory(), balance.get_error_report())
+	if not balance.errors.is_empty():
+		return false
+	for config_id in [
+		"core_stats",
+		"progression",
+		"reward_policy",
+		"resources",
+		"equipment_slots",
+		"professions",
+		"stages",
+		"combat_runtime",
+		"session_runtime",
+		"skills",
+	]:
+		_configs[config_id] = balance.get_config(config_id)
+	_main_scene = load(MAIN_SCENE_PATH)
+	return _main_scene != null
+
+
+func test_m8_client_settings_startup_and_fps_runtime() -> void:
+	var default_fixture := _new_fake_main()
+	var default_main = default_fixture["main"]
+	var default_runtime = default_fixture["presentation_runtime"]
+	assert_equal(
+		default_main.get_client_settings_snapshot(),
+		ClientSettingsServiceScript.default_snapshot(),
+		"Main startup uses the single complete Client Settings defaults",
+	)
+	assert_equal(default_runtime.applied_fps, [60], "Main startup applies default 60 FPS")
+	_free_main(default_main)
+
+	var valid_path := _m8_client_settings_path("valid_startup")
+	var valid_config := ConfigFile.new()
+	valid_config.set_value("presentation", "office_mode_enabled", true)
+	valid_config.set_value("presentation", "target_presentation_fps", 10)
+	valid_config.set_value("presentation", "static_presentation_enabled", true)
+	assert_equal(valid_config.save(valid_path), OK, "valid Main settings fixture saves")
+	var valid_runtime := FakePresentationRuntime.new()
+	var valid_fixture := _new_fake_main(
+		{
+			"client_settings_service": ClientSettingsServiceScript.new(valid_path),
+			"presentation_runtime": valid_runtime,
+		}
+	)
+	var valid_main = valid_fixture["main"]
+	assert_true(valid_main.is_runtime_ready(), "valid Client Settings keep gameplay runtime ready")
+	assert_equal(valid_runtime.applied_fps, [10], "Main startup applies loaded 10 FPS")
+	assert_equal(
+		valid_main.get_client_settings_snapshot(),
+		{
+			"office_mode_enabled": true,
+			"target_presentation_fps": 10,
+			"static_presentation_enabled": true,
+		},
+		"Main exposes the loaded formal settings snapshot",
+	)
+	_free_main(valid_main)
+	_remove_m8_client_settings_file(valid_path)
+
+	var corrupt_path := _m8_client_settings_path("corrupt_startup")
+	_write_m8_client_settings_raw(corrupt_path, "[presentation\noffice=true")
+	var fallback_runtime := FakePresentationRuntime.new()
+	var fallback_fixture := _new_fake_main(
+		{
+			"client_settings_service": ClientSettingsServiceScript.new(corrupt_path),
+			"presentation_runtime": fallback_runtime,
+		}
+	)
+	var fallback_main = fallback_fixture["main"]
+	assert_true(fallback_main.is_runtime_ready(), "corrupt Client Settings never fail gameplay startup")
+	assert_equal(fallback_runtime.applied_fps, [60], "corrupt settings apply safe default FPS")
+	assert_equal(fallback_main.get_client_settings_snapshot(), ClientSettingsServiceScript.default_snapshot(), "corrupt settings fall back as a complete group")
+	assert_false(fallback_main.get_client_settings_error().is_empty(), "corrupt settings expose a non-fatal Client Settings error")
+	_free_main(fallback_main)
+	_remove_m8_client_settings_file(corrupt_path)
+
+
+func test_m8_client_settings_f10_and_gameplay_isolation() -> void:
+	var settings_path := _m8_client_settings_path("f10")
+	var runtime := FakePresentationRuntime.new()
+	var fixture := _new_fake_main(
+		{
+			"client_settings_service": ClientSettingsServiceScript.new(settings_path),
+			"presentation_runtime": runtime,
+		}
+	)
+	var main = fixture["main"]
+	var fake = fixture["fake"]
+	var state_before: Dictionary = fake.get_state()
+	var dirty_before: bool = main.is_save_dirty()
+	main._unhandled_key_input(_f10_event(true, false))
+	var snapshot: Dictionary = main.get_client_settings_snapshot()
+	assert_true(bool(snapshot["office_mode_enabled"]), "F10 press toggles office mode once")
+	assert_equal(snapshot["target_presentation_fps"], 60, "F10 preserves target FPS")
+	assert_false(bool(snapshot["static_presentation_enabled"]), "F10 preserves static presentation")
+	assert_true(FileAccess.file_exists(settings_path), "F10 writes the independent settings file")
+	main._unhandled_key_input(_f10_event(true, true))
+	assert_true(bool(main.get_client_settings_snapshot()["office_mode_enabled"]), "F10 echo does not toggle")
+	main._unhandled_key_input(_f10_event(false, false))
+	assert_true(bool(main.get_client_settings_snapshot()["office_mode_enabled"]), "F10 release does not toggle")
+	var reloaded = ClientSettingsServiceScript.new(settings_path)
+	assert_true(bool(reloaded.load().get("success", false)), "F10 settings file reloads")
+	assert_true(reloaded.get_office_mode_enabled(), "F10 persisted office mode independently")
+	assert_equal(fake.get_state(), state_before, "F10 changes no gameplay Session state")
+	assert_equal(fake.pause_calls, 0, "F10 does not pause Session")
+	assert_equal(fake.go_farming_calls, 0, "F10 does not call farming routing")
+	assert_equal(fake.continue_progression_calls, 0, "F10 does not call progression routing")
+	assert_equal(fake.farming_selection_calls, 0, "F10 does not change farming selection")
+	assert_equal(main.is_save_dirty(), dirty_before, "F10 does not mark gameplay Save dirty")
+	assert_equal(runtime.applied_fps, [60], "F10 does not reapply or overwrite FPS")
+	_free_main(main)
+	_remove_m8_client_settings_file(settings_path)
+
+
+func test_m8_client_settings_runtime_controls_and_save_failure() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake = fixture["fake"]
+	var runtime = fixture["presentation_runtime"]
+	var gameplay_state_before: Dictionary = fake.get_state()
+	var dirty_before: bool = main.is_save_dirty()
+	assert_true(bool(main.set_target_presentation_fps(30).get("accepted", false)), "30 FPS request is accepted")
+	assert_true(bool(main.set_target_presentation_fps(10).get("accepted", false)), "10 FPS request is accepted")
+	var invalid_result: Dictionary = main.set_target_presentation_fps(20)
+	assert_false(bool(invalid_result.get("accepted", true)), "invalid Main FPS request is rejected")
+	assert_equal(runtime.applied_fps, [60, 30, 10], "FPS adapter receives only 60 / 30 / 10")
+	assert_equal(main.get_client_settings_snapshot()["target_presentation_fps"], 10, "invalid FPS preserves the effective frame cap")
+
+	assert_true(bool(main.set_static_presentation_enabled(true).get("accepted", false)), "static presentation request is accepted")
+	main._process(0.125)
+	assert_equal(fake.advance_calls, 1, "static presentation does not skip Session.advance")
+	assert_approx(fake.last_advance_delta, 0.125, "static presentation forwards exact frame delta")
+	assert_true(bool(main.toggle_office_mode().get("accepted", false)), "office mode toggle is accepted")
+	main._process(0.2)
+	assert_equal(fake.advance_calls, 2, "office mode does not skip Session.advance")
+	assert_approx(fake.last_advance_delta, 0.2, "office mode forwards exact frame delta")
+	assert_equal(fake.get_state(), gameplay_state_before, "presentation setters change no gameplay state")
+	assert_equal(main.is_save_dirty(), dirty_before, "presentation setters do not mark gameplay Save dirty")
+	_free_main(main)
+
+	var failing_path := "%s/missing_parent/settings.cfg" % _m8_client_settings_path("failure_dir")
+	var failing_runtime := FakePresentationRuntime.new()
+	var failing_fixture := _new_fake_main(
+		{
+			"client_settings_service": ClientSettingsServiceScript.new(failing_path),
+			"presentation_runtime": failing_runtime,
+		}
+	)
+	var failing_main = failing_fixture["main"]
+	var failing_fake = failing_fixture["fake"]
+	var persistence_before: bool = bool(failing_main.get("_persistence_enabled"))
+	var failure_dirty_before: bool = failing_main.is_save_dirty()
+	var failure_result: Dictionary = failing_main.toggle_office_mode()
+	assert_true(bool(failure_result.get("accepted", false)), "save failure keeps presentation change accepted")
+	assert_false(bool(failure_result.get("persisted", true)), "Main reports Client Settings persistence failure")
+	assert_true(bool(failing_main.get_client_settings_snapshot()["office_mode_enabled"]), "save failure keeps runtime office mode active")
+	assert_false(failing_main.get_client_settings_error().is_empty(), "save failure remains a non-fatal Client Settings error")
+	assert_true(failing_main.is_runtime_ready(), "Client Settings save failure keeps gameplay runtime ready")
+	assert_equal(bool(failing_main.get("_persistence_enabled")), persistence_before, "Client Settings failure does not disable gameplay persistence")
+	assert_equal(failing_main.is_save_dirty(), failure_dirty_before, "Client Settings failure does not dirty gameplay Save")
+	failing_main._process(0.15)
+	assert_equal(failing_fake.advance_calls, 1, "gameplay simulation continues after settings save failure")
+	assert_approx(failing_fake.last_advance_delta, 0.15, "save failure preserves exact Session delta")
+	assert_false(FileAccess.file_exists(failing_path), "failed Client Settings save creates no file")
+	_free_main(failing_main)
+	_remove_m8_client_settings_file(failing_path)
 
 
 func _test_project_main_scene_and_scene_structure() -> void:
@@ -1452,7 +1701,7 @@ func _sample_reward_settlement() -> Dictionary:
 	}
 
 
-func _new_fake_main() -> Dictionary:
+func _new_fake_main(extra_dependencies: Dictionary = {}) -> Dictionary:
 	var fake = FakeSessionController.new()
 	var character = CharacterStateScript.create_default(
 		_configs["core_stats"],
@@ -1470,29 +1719,44 @@ func _new_fake_main() -> Dictionary:
 		25000,
 	)
 	var main = _main_scene.instantiate()
+	var client_settings = extra_dependencies.get(
+		"client_settings_service", FakeClientSettingsService.new()
+	)
+	var presentation_runtime = extra_dependencies.get(
+		"presentation_runtime", FakePresentationRuntime.new()
+	)
+	var dependencies := {
+		"character_state": character,
+		"session_controller": fake,
+		"stage_repository": StageRepositoryScript.new(_configs["stages"]),
+		"core_stats": _configs["core_stats"],
+		"progression": _configs["progression"],
+		"resources": _configs["resources"],
+		"equipment_slots": _configs["equipment_slots"],
+		"professions": _configs["professions"],
+		"stages": _configs["stages"],
+		"combat_runtime": _configs["combat_runtime"],
+		"session_runtime": _configs["session_runtime"],
+		"skills": _configs["skills"],
+		"log_formatter": CombatLogFormatterScript.new(_configs["skills"]),
+		"client_settings_service": client_settings,
+		"presentation_runtime": presentation_runtime,
+	}
+	for key in extra_dependencies:
+		dependencies[key] = extra_dependencies[key]
 	assert_true(
-		main.configure_for_testing(
-			{
-				"character_state": character,
-				"session_controller": fake,
-				"stage_repository": StageRepositoryScript.new(_configs["stages"]),
-				"core_stats": _configs["core_stats"],
-				"progression": _configs["progression"],
-				"resources": _configs["resources"],
-				"equipment_slots": _configs["equipment_slots"],
-				"professions": _configs["professions"],
-				"stages": _configs["stages"],
-				"combat_runtime": _configs["combat_runtime"],
-				"session_runtime": _configs["session_runtime"],
-				"skills": _configs["skills"],
-				"log_formatter": CombatLogFormatterScript.new(_configs["skills"]),
-			},
-		),
+		main.configure_for_testing(dependencies),
 		"test fixture configures dependencies before Ready",
 	)
 	_add_main(main)
 	assert_true(main.is_runtime_ready(), "fake Main fixture initializes")
-	return {"main": main, "fake": fake, "character": character}
+	return {
+		"main": main,
+		"fake": fake,
+		"character": character,
+		"client_settings": client_settings,
+		"presentation_runtime": presentation_runtime,
+	}
 
 
 func _breakthrough_evaluation(
@@ -1573,7 +1837,14 @@ func _add_main(main) -> void:
 			"backup_temporary_path": "res://.test_artifacts/main_ui_%s_save.bak.tmp" % suffix,
 		}
 		_cleanup_persistence_paths(persistence_paths)
-		main.configure_for_testing(persistence_paths)
+		var test_dependencies := persistence_paths.duplicate()
+		test_dependencies["client_settings_service"] = (
+			FakeClientSettingsService.new()
+		)
+		test_dependencies["presentation_runtime"] = (
+			FakePresentationRuntime.new()
+		)
+		main.configure_for_testing(test_dependencies)
 		main.set_meta("test_persistence_paths", persistence_paths)
 	var tree := Engine.get_main_loop() as SceneTree
 	tree.root.add_child(main)
@@ -1597,6 +1868,47 @@ func _cleanup_persistence_paths(paths: Dictionary) -> void:
 		for candidate in [path, path + ".replace_old"]:
 			if FileAccess.file_exists(candidate):
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(candidate))
+
+
+func _m8_client_settings_path(label: String) -> String:
+	DirAccess.make_dir_recursive_absolute(
+		ProjectSettings.globalize_path("res://.test_artifacts")
+	)
+	return (
+		"res://.test_artifacts/m8_05_%s_%s.cfg"
+		% [label, str(Time.get_ticks_usec())]
+	)
+
+
+func _write_m8_client_settings_raw(path: String, content: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	assert_true(file != null, "Main Client Settings artifact opens")
+	if file == null:
+		return
+	file.store_string(content)
+	file.close()
+
+
+func _remove_m8_client_settings_file(path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var artifact_directory := ProjectSettings.globalize_path(
+		"res://.test_artifacts"
+	)
+	if (
+		DirAccess.dir_exists_absolute(artifact_directory)
+		and DirAccess.get_files_at(artifact_directory).is_empty()
+		and DirAccess.get_directories_at(artifact_directory).is_empty()
+	):
+		DirAccess.remove_absolute(artifact_directory)
+
+
+func _f10_event(pressed: bool, echo: bool) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = KEY_F10
+	event.pressed = pressed
+	event.echo = echo
+	return event
 
 
 func _label(main, unique_name: String) -> Label:

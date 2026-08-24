@@ -4,6 +4,15 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-05 Client Settings + FPS / Static Runtime Control — Implementation Complete / Review Pending
+
+- 新增独立 `ClientSettingsService`：正式路径 `user://settings.cfg`，唯一完整默认值为 office off / 60 FPS / static off；缺失文件合法且不创建，任一正式字段损坏时严格整组 fallback，unknown keys 不进入正式 snapshot。
+- 只有显式有效修改才写独立 ConfigFile；非法 FPS 拒绝且不改 runtime / 文件。保存失败保留当前进程 presentation 修改并报告非致命错误，不禁用 gameplay persistence、不进入 Session technical stop，也不触碰 gameplay Save。
+- 新增可注入 `PresentationRuntimeAdapter`；Production 只写 `Engine.max_fps`，Main 的 `Session.advance(delta)` 与既有 Loot / Save / Combat pipeline 未修改。Static Presentation 当前只建立 runtime flag，不暂停 simulation。
+- F10 直接响应 `InputEventKey` press，忽略 release / echo，只切换 office mode；未修改 `project.godot`，未实现 M8-06 可视办公模式或低刷新策略。
+- 验证：Client Settings + Main integration targeted 2 suites / 143 assertions / 0 failures；Main UI / process、BattleSession determinism 10 / 30 / 60、Save v2 schema related regression 3 suites / 1587 assertions / 0 failures。未发现跨系统影响，未运行 ordinary full regression、M8-07 final FPS matrix 或 soak。
+- 正式状态：**M8-05 Implementation Complete / Review Pending**；**M8-06 Not Started**。未 push，未修改 GitHub Issue #9，不开始 M8-06。
+
 ### M8-04 Code Review Approved
 
 - 正式状态：**M8-04 Completed / Approved**；**M8-05 Not Started**。

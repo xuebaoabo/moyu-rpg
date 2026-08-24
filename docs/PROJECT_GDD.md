@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-24**
 
-**状态：M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Not Started**
+**状态：M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Implementation Complete / Review Pending；M8-06 Not Started**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -811,6 +811,8 @@ M8-03 已把 Offline farming-stage source 接入正式 `FarmingStageResolver`：
 Office mode、target presentation FPS 与 static presentation 是独立本机 Client / Presentation Settings，不属于 Save v2 gameplay truth。Alpha 默认值为 office off、60 FPS、static off；FPS 合法值只允许整数 60 / 30 / 10。推荐使用 `user://settings.cfg` 的 `[presentation]` section。
 
 Client settings 文件不存在、无法解析、字段缺失、类型错误或 FPS 非法时，整组回完整安全默认；读取 fallback 不主动写文件，只有玩家明确修改设置后才写。Client settings failure 不影响 gameplay Save，不消耗 gameplay RNG，也不得改变 Combat / Session simulation、Reward / Loot 或 Offline correctness。
+
+M8-05 已实现独立 `ClientSettingsService` 与可注入的 presentation runtime adapter。Production 只通过 `Engine.max_fps` 应用 60 / 30 / 10 外层帧率上限，Main 仍把调用方实际 `delta` 原样传给 `BattleSessionController.advance(delta)`；static flag 与 office toggle 都不暂停 SceneTree、Session、Loot 或 Save pipeline。F10 直接处理 key press，release 与 echo 不重复切换且无需修改 `project.godot`。M8-05 当前为 Implementation Complete / Review Pending；M8-06 的可视办公面板、紧凑布局、低刷新调度、动画抑制与 major-event presentation 尚未开始。
 
 ---
 

@@ -72,6 +72,16 @@ func _test_exact_schema() -> void:
 		"progression",
 		"new M8 activity mode defaults to progression",
 	)
+	var serialized_document := JSON.stringify(_document)
+	for client_setting_key in [
+		"office_mode_enabled",
+		"target_presentation_fps",
+		"static_presentation_enabled",
+	]:
+		assert_false(
+			serialized_document.contains(client_setting_key),
+			"Save v2 excludes Client Settings field %s" % client_setting_key,
+		)
 	var unknown_top := _copy_document()
 	unknown_top["future"] = true
 	_assert_invalid(unknown_top, "unknown top-level field")

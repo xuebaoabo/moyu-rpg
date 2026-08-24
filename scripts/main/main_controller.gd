@@ -86,6 +86,12 @@ const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd"
 const FarmingStageResolverScript = preload(
 	"res://scripts/session/farming_stage_resolver.gd"
 )
+const ClientSettingsServiceScript = preload(
+	"res://scripts/presentation/client_settings_service.gd"
+)
+const PresentationRuntimeAdapterScript = preload(
+	"res://scripts/presentation/presentation_runtime_adapter.gd"
+)
 const StatCalculatorScript = preload("res://scripts/character/stat_calculator.gd")
 const UITextCatalogScript = preload("res://scripts/ui/ui_text_catalog.gd")
 const BreakthroughUIFormatterScript = preload(
@@ -203,6 +209,8 @@ var _loot_inventory_collector
 var _equipment_panel
 var _save_service
 var _offline_service
+var _client_settings_service
+var _presentation_runtime
 
 var _core_stats_config: Dictionary = {}
 var _progression_config: Dictionary = {}
@@ -251,6 +259,8 @@ var _last_save_result: Dictionary = {}
 var _persistence_error: String = ""
 var _exit_save_attempted: bool = false
 var _unix_time_provider: Callable
+var _client_settings_last_result: Dictionary = {}
+var _client_settings_error: String = ""
 
 
 func configure_for_testing(dependencies: Dictionary) -> bool:
@@ -261,6 +271,8 @@ func configure_for_testing(dependencies: Dictionary) -> bool:
 
 
 func _ready() -> void:
+	_initialize_client_settings()
+	set_process_unhandled_key_input(true)
 	_start_button.pressed.connect(_on_start_pressed)
 	_pause_button.pressed.connect(_on_pause_pressed)
 	_continue_progression_button.pressed.connect(_on_continue_progression_pressed)
@@ -294,6 +306,19 @@ func _process(delta: float) -> void:
 	refresh_from_session()
 
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey:
+		return
+	var key_event := event as InputEventKey
+	if not key_event.pressed or key_event.echo:
+		return
+	if key_event.keycode != KEY_F10 and key_event.physical_keycode != KEY_F10:
+		return
+	toggle_office_mode()
+	if is_inside_tree():
+		get_viewport().set_input_as_handled()
+
+
 func _exit_tree() -> void:
 	if _exit_save_attempted:
 		return
@@ -317,6 +342,36 @@ func get_runtime_error() -> String:
 
 func get_persistence_error() -> String:
 	return _persistence_error
+
+
+func get_client_settings_snapshot() -> Dictionary:
+	if not _object_has_methods(_client_settings_service, ["snapshot"]):
+		return ClientSettingsServiceScript.default_snapshot()
+	return _dictionary_copy(_client_settings_service.call("snapshot"))
+
+
+func get_client_settings_status() -> Dictionary:
+	return _client_settings_last_result.duplicate(true)
+
+
+func get_client_settings_error() -> String:
+	return _client_settings_error
+
+
+func set_target_presentation_fps(target_fps: int) -> Dictionary:
+	return _request_client_settings_change(
+		"set_target_presentation_fps", [target_fps], true
+	)
+
+
+func set_static_presentation_enabled(enabled: bool) -> Dictionary:
+	return _request_client_settings_change(
+		"set_static_presentation_enabled", [enabled]
+	)
+
+
+func toggle_office_mode() -> Dictionary:
+	return _request_client_settings_change("toggle_office_mode")
 
 
 func get_startup_save_status() -> String:
@@ -417,6 +472,163 @@ func refresh_from_session() -> void:
 	_refresh_controls(session_state)
 	_refresh_equipment_panel()
 	_refresh_runtime_error()
+
+
+func _initialize_client_settings() -> void:
+	var settings_path := String(
+		_dependency_overrides.get(
+			"client_settings_path",
+			ClientSettingsServiceScript.DEFAULT_SETTINGS_PATH,
+		)
+	)
+	_client_settings_service = _dependency_overrides.get(
+		"client_settings_service"
+	)
+	if not _object_has_methods(
+		_client_settings_service,
+		[
+			"load",
+			"snapshot",
+			"set_office_mode_enabled",
+			"toggle_office_mode",
+			"set_target_presentation_fps",
+			"set_static_presentation_enabled",
+		],
+	):
+		if _client_settings_service != null:
+			_client_settings_error = "Client Settings 依赖无效，已使用安全默认"
+		_client_settings_service = ClientSettingsServiceScript.new(settings_path)
+	_presentation_runtime = _dependency_overrides.get(
+		"presentation_runtime"
+	)
+	if not _object_has_methods(
+		_presentation_runtime, ["set_target_presentation_fps"]
+	):
+		if _presentation_runtime != null:
+			_append_client_settings_error("Presentation runtime 依赖无效")
+		_presentation_runtime = PresentationRuntimeAdapterScript.new()
+
+	var load_value: Variant = _client_settings_service.call("load")
+	if typeof(load_value) != TYPE_DICTIONARY:
+		_append_client_settings_error("Client Settings 读取结果无效，已使用安全默认")
+		_client_settings_service = ClientSettingsServiceScript.new(settings_path)
+		load_value = _client_settings_service.call("load")
+	_client_settings_last_result = _dictionary_copy(load_value)
+	var load_error := String(_client_settings_last_result.get("error", ""))
+	if not load_error.is_empty():
+		_append_client_settings_error(load_error)
+	var settings_snapshot := get_client_settings_snapshot()
+	if not _valid_client_settings_snapshot(settings_snapshot):
+		_append_client_settings_error("Client Settings snapshot 无效，已使用安全默认")
+		_client_settings_service = ClientSettingsServiceScript.new(settings_path)
+		_client_settings_service.call("load")
+		settings_snapshot = get_client_settings_snapshot()
+	_apply_target_presentation_fps(
+		int(
+			settings_snapshot.get(
+				ClientSettingsServiceScript.TARGET_FPS_KEY,
+				ClientSettingsServiceScript.default_snapshot()[
+					ClientSettingsServiceScript.TARGET_FPS_KEY
+				],
+			)
+		)
+	)
+
+
+func _request_client_settings_change(
+	method_name: String,
+	arguments: Array = [],
+	apply_target_fps: bool = false,
+) -> Dictionary:
+	if not _object_has_methods(_client_settings_service, [method_name]):
+		return _client_settings_request_failure(
+			"Client Settings 修改入口不可用"
+		)
+	var result_value: Variant = _client_settings_service.callv(
+		method_name, arguments
+	)
+	if typeof(result_value) != TYPE_DICTIONARY:
+		return _client_settings_request_failure(
+			"Client Settings 修改结果无效"
+		)
+	var result := _dictionary_copy(result_value)
+	_client_settings_last_result = result.duplicate(true)
+	_client_settings_error = String(result.get("error", ""))
+	if (
+		apply_target_fps
+		and bool(result.get("accepted", false))
+		and bool(result.get("changed", false))
+	):
+		var snapshot := get_client_settings_snapshot()
+		var runtime_applied := _apply_target_presentation_fps(
+			int(snapshot[ClientSettingsServiceScript.TARGET_FPS_KEY])
+		)
+		result["runtime_applied"] = runtime_applied
+		if not runtime_applied:
+			_append_client_settings_error("Presentation FPS 应用失败")
+	_client_settings_last_result = result.duplicate(true)
+	return result
+
+
+func _apply_target_presentation_fps(target_fps: int) -> bool:
+	if not _object_has_methods(
+		_presentation_runtime, ["set_target_presentation_fps"]
+	):
+		_append_client_settings_error("Presentation runtime 不可用")
+		return false
+	var result_value: Variant = _presentation_runtime.call(
+		"set_target_presentation_fps", target_fps
+	)
+	if typeof(result_value) == TYPE_BOOL and not bool(result_value):
+		return false
+	return true
+
+
+func _valid_client_settings_snapshot(snapshot: Dictionary) -> bool:
+	for key in [
+		ClientSettingsServiceScript.OFFICE_MODE_KEY,
+		ClientSettingsServiceScript.TARGET_FPS_KEY,
+		ClientSettingsServiceScript.STATIC_PRESENTATION_KEY,
+	]:
+		if not snapshot.has(key):
+			return false
+	if typeof(snapshot[ClientSettingsServiceScript.OFFICE_MODE_KEY]) != TYPE_BOOL:
+		return false
+	if (
+		typeof(snapshot[ClientSettingsServiceScript.STATIC_PRESENTATION_KEY])
+		!= TYPE_BOOL
+	):
+		return false
+	var fps_value: Variant = snapshot[
+		ClientSettingsServiceScript.TARGET_FPS_KEY
+	]
+	return (
+		typeof(fps_value) == TYPE_INT
+		and int(fps_value)
+		in ClientSettingsServiceScript.ALLOWED_PRESENTATION_FPS
+	)
+
+
+func _client_settings_request_failure(error: String) -> Dictionary:
+	_client_settings_error = error
+	_client_settings_last_result = {
+		"accepted": false,
+		"changed": false,
+		"persisted": false,
+		"status": "non_fatal_failure",
+		"error": error,
+		"snapshot": get_client_settings_snapshot(),
+	}
+	return _client_settings_last_result.duplicate(true)
+
+
+func _append_client_settings_error(error: String) -> void:
+	if error.is_empty():
+		return
+	if _client_settings_error.is_empty():
+		_client_settings_error = error
+	elif not _client_settings_error.contains(error):
+		_client_settings_error += "；" + error
 
 
 func _initialize_runtime() -> bool:

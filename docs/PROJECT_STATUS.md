@@ -4,8 +4,8 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M8 — 挂机控制与办公模式闭环
-- 当前阶段：M8-04 — Minimal Farming UI（Completed / Approved）
-- 状态：M8 Design Review Approved / Final；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Not Started
+- 当前阶段：M8-05 — Client Settings + FPS / Static Runtime Control（Implementation Complete / Review Pending）
+- 状态：M8 Design Review Approved / Final；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Implementation Complete / Review Pending；M8-06 Not Started
 - 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
 - GitHub Issue：#9 `M8: 挂机控制与办公模式闭环` — Open
 - 前置完成状态：M0～M7 Completed / Approved / merged；Issue #8 Closed / Completed
@@ -289,7 +289,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 - M8-02：Completed / Approved；GitHub Issue #9 保持 Open，M8-02 checkbox 由人工同步为已勾选。
 - M8-03：Completed / Approved；implementation checkpoint `700c30ed4ec8ab259664a03cdc4a8d3953808bb7`。`OfflineService` 已复用正式 `FarmingStageResolver` 与完整 progression snapshot，显式已通关 Normal selection 优先于 highest stable 且不受 online mode 影响；selection 0 保持 M7 highest stable 行为；非法 positive selection 在 RNG / Combat 前失败；合法 no-clear state 以正 elapsed / 零收益完成。Production Main 既有 Load → restore → Offline → immediate Save 链路已验证保留 selection、消费 anchor 且重启不重复结算，无需修改 Main。
 - M8-04：Completed / Approved；implementation checkpoint `b1d1f286f5361889ce5f59a45ac15826c5a06cf5`；Code Review Fix checkpoint `4a32173122aab1b718854459b2fb77cc43295d99`。Main 独立紧凑 FarmingPanel、长期 progression truth、正式 StageRepository / UITextCatalog、`FarmingStageResolver`、Normal-only selection 与正式 Session API 转发均已确认；active battle selection 仅在 response `pending_route_changed` 为 true 时声明本场后生效，preference-only selection 不误报 route，pending route 消费 / 替换后 next-encounter feedback 失效，普通 transient feedback 不永久残留，新的 Normal / Elite progression defeat 可显示挂机建议。Session routing implementation 未修改。
-- M8-05～M8-07：Not Started。
+- M8-05：Implementation Complete / Review Pending。新增独立 `ClientSettingsService` 与 `PresentationRuntimeAdapter`：`user://settings.cfg` 的 `[presentation]` 三字段以单一完整默认值、严格整组 fallback 和显式修改才保存为契约；Main startup 安全读取并只用 `Engine.max_fps` 应用 60 / 30 / 10 FPS，F10 仅在按下且非 echo 时切换 office mode，static 当前只作为 presentation runtime flag。Client Settings failure 为非致命错误，不进入 gameplay Save / Session technical stop，也不改变既有 `Session.advance(delta)`、Loot、Save event、periodic Save、Combat event 与 presentation refresh 顺序。
+- M8-06～M8-07：Not Started。
 - Progression / Farming truth 已拆分；manual farming 只允许已通关 Normal。
 - Save v2 精确 shape 已冻结：不新增 navigation object；v2 progression 只保存 highest clear、highest stable normal、completion、selected farming 与 online mode，不保存 `current_stage_number`。
 - v1→v2 narrow migration、primary / backup recovery、apply / rollback 与首次 v2 写入时机已冻结；不建设通用 migration framework。
@@ -299,8 +300,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 
 ## 当前下一步
 
-M8-04 Code Review 已 Approved，当前为 **Completed / Approved**。GitHub Issue #9 保持 Open 且本次不修改；M8-04 checkbox 待用户 Push 后由 ChatGPT 同步勾选。**M8-05 Not Started**，本次不开始 M8-05。
+M8-05 当前为 **Implementation Complete / Review Pending**；**M8-06 Not Started**。GitHub Issue #9 保持 Open 且本次不修改；等待 M8-05 Code Review，不开始 M8-06。
 
 ## 验证策略
 
-M2～M7 已冻结。M8-04 最终验证基线为：初始实现 targeted 1 suite / 67 assertions、related regression 4 suites / 902 assertions；Code Review Fix targeted 1 suite / 96 assertions、related regression 2 suites / 397 assertions，均 0 failures。未发现跨系统影响，因此未运行 ordinary full regression，也未运行 M8-07 soak 或 FPS matrix。M8-05 Not Started。
+M2～M7 与 M8-00～M8-04 已冻结。M8-05 targeted Client Settings + Main integration 为 2 suites / 143 assertions / 0 failures；Main UI / process、BattleSession determinism 10 / 30 / 60、Save v2 schema 直接相关 regression 为 3 suites / 1587 assertions / 0 failures。未发现跨系统影响，因此未运行 ordinary full regression；未运行 M8-07 final FPS matrix 或 soak。
