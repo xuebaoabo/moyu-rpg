@@ -4,6 +4,14 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-02 Code Review Approved
+
+- 正式状态：**M8-02A Completed / Approved**；**M8-02B Completed / Approved**；**M8-02 Completed / Approved**；**M8-03 Not Started**。
+- implementation checkpoint：`84c0bfd01f0108c37a01990d4a3d48e6e38e3836`；Code Review Fix checkpoint：`6589c503e9b88026f70fc315ea8e8f0ec33303f3`。
+- M8-02B 原实现验证：targeted 1 suite / 240 assertions / 0 failures；related regression 10 suites / 2642 assertions / 0 failures；ordinary full regression 60 suites / 7426 assertions / 0 failures。
+- Code Review Fix 验证：M8-02B targeted 1 suite / 291 assertions / 0 failures；related regression 5 suites / 2279 assertions / 0 failures；未发现跨系统影响，因此未重复运行 full regression。
+- Issue #9 保持 Open；M8-02 checkbox 由人工同步为已勾选，M8-03～M8-07 保持未勾选。本次只同步正式文档，不修改 runtime 或 GitHub Issue。
+
 ### M8-02B Code Review Fix Complete / Review Pending
 
 - 修复 active final Stage 50 中合法 `request_continue_progression()` 在当前胜利使 `progression_complete=true` 后被误判为 routing corruption：只有 route request 早于正式 completion、当前 victory 已排定 final terminal repeat 的 stale route 会被消费为 Stage 50；不创建 Stage 51 或 active challenge return，其他 complete-state progression route 仍为 technical failure。

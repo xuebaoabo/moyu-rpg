@@ -12,7 +12,7 @@
 
 **跟踪：GitHub Issue #9 `M8: 挂机控制与办公模式闭环`**
 
-**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Code Review Fix Complete / Review Pending；M8-02 Review Pending；M8-03 Not Started**
+**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Not Started**
 
 ---
 
@@ -768,7 +768,7 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ### M8-02 — Session Farming Routing + Boss Fallback Compatibility
 
-- **M8-02A Completed / Approved；M8-02B Code Review Fix Complete / Review Pending；M8-02 Review Pending**；
+- **M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved**；
 - M8-02A 已完成 0-RNG selection / go farming / continue progression 请求入口、runtime-only pending route、最后合法 intent 覆盖、continue challenge return context 捕获与长期 change events；
 - M8-02B 已完成 next-encounter pending route 应用、boundary-time progression target 重派生、farming-origin challenge failure return、Boss fallback / retry precedence、legacy `continue_challenge()` 桥接与 large-delta 完整处理；
 - active progression challenge return context 为 runtime-only，Save v2 / progression snapshot 排除，Load 清空，Save restore rollback 覆盖；
@@ -858,4 +858,4 @@ M8-01 的文档门槛已由 M8-00 完成：
 4. pending breakthrough / farming / progression routing boundary 顺序冻结；
 5. 架构 Review 通过。
 
-当前执行状态为：**M8-02B Code Review Fix Complete / Review Pending**。两个确认问题已修复，限定 targeted / related regression 全绿且未暴露跨系统影响，因此未重复运行 ordinary full regression。**M8-02 Review Pending**；Issue #9 保持 Open，M8-02 checkbox 不勾选；**M8-03 Not Started**。
+当前执行状态为：**M8-02B Completed / Approved；M8-02 Completed / Approved**。implementation checkpoint 为 `84c0bfd01f0108c37a01990d4a3d48e6e38e3836`，Code Review Fix checkpoint 为 `6589c503e9b88026f70fc315ea8e8f0ec33303f3`；Code Review 最终结论为 Approved。Issue #9 保持 Open，M8-02 checkbox 待人工同步为已勾选；**M8-03 Not Started**。

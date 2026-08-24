@@ -4,8 +4,8 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M8 — 挂机控制与办公模式闭环
-- 当前阶段：M8-02B — Next-Encounter Farming Routing + Boss Fallback Compatibility（Code Review Fix Complete / Review Pending）
-- 状态：M8 Design Review Approved / Final；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Code Review Fix Complete / Review Pending；M8-02 Review Pending；M8-03 Not Started
+- 当前阶段：M8-02 — Session Farming Routing + Boss Fallback Compatibility（Completed / Approved）
+- 状态：M8 Design Review Approved / Final；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Not Started
 - 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
 - GitHub Issue：#9 `M8: 挂机控制与办公模式闭环` — Open
 - 前置完成状态：M0～M7 Completed / Approved / merged；Issue #8 Closed / Completed
@@ -280,8 +280,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 - M8-00 Truth Source Sync + Architecture Review：Completed / Approved。
 - M8-01：Completed / Approved；已实现并通过 Code Review 的长期 Progression / Farming state、Save v2 exact validation、v1→v2 narrow migration、version-aware primary / backup recovery 与 transactional restore。
 - M8-02A：Completed / Approved；Code Review 无 blocker，已实现 farming selection、go farming、continue progression 的 0-RNG 请求入口，runtime-only pending route 与长期 selection / mode change events；未应用 next-encounter route。
-- M8-02B：Code Review Fix Complete / Review Pending；已实现 pending explicit route 的 next-encounter 应用、farming-origin progression challenge return、统一 resolved farming Boss fallback、legacy `continue_challenge()` 桥接、large-delta / pre-flight / seed 顺序与 runtime-only return context Save / rollback 边界；Review Fix 修正 final Stage 合法 stale progression route terminal repeat 与 legacy mirror 被 explicit route 覆盖后的清理 / compatibility event 判定。
-- M8-02：Review Pending；整体 checkbox 仍不勾选，尚未 Completed / Approved。
+- M8-02B：Completed / Approved；已实现 pending explicit route 的 next-encounter 应用、farming-origin progression challenge return、统一 resolved farming Boss fallback、legacy `continue_challenge()` 桥接、large-delta / pre-flight / seed 顺序与 runtime-only return context Save / rollback 边界；Review Fix 修正 final Stage 合法 stale progression route terminal repeat 与 legacy mirror 被 explicit route 覆盖后的清理 / compatibility event 判定。
+- M8-02：Completed / Approved；GitHub Issue #9 保持 Open，M8-02 checkbox 由人工同步为已勾选。
 - M8-03～M8-07：Not Started。
 - Progression / Farming truth 已拆分；manual farming 只允许已通关 Normal。
 - Save v2 精确 shape 已冻结：不新增 navigation object；v2 progression 只保存 highest clear、highest stable normal、completion、selected farming 与 online mode，不保存 `current_stage_number`。
@@ -292,8 +292,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 
 ## 当前下一步
 
-M8-02B Code Review Fix Complete / Review Pending，下一步仅为 M8-02B re-review。M8-02 整体保持 Review Pending；GitHub Issue #9 保持 Open，M8-02 checkbox 不勾选；M8-03 Not Started。
+M8-02A、M8-02B 与 M8-02 已完成 Code Review 状态收口，均为 Completed / Approved。GitHub Issue #9 保持 Open，M8-02 checkbox 待人工同步为已勾选；M8-03 Not Started。
 
 ## 验证策略
 
-M2～M7 已冻结。本次 M8-02B Review Fix 只修改 final Stage stale route 与 legacy mirror 覆盖路径；按 D-024 已执行 M8-02B / M8-02A targeted 及 Session routing / Boss / breakthrough / determinism 直接相关回归。验证未暴露跨系统影响，因此未重复运行 ordinary full regression，也未运行 M8-07 soak 或 FPS matrix。
+M2～M7 已冻结。本次只同步 M8-02 Code Review 正式状态，不修改 runtime，按 D-024 不运行 Godot tests；仅检查 5 份正式文档一致性、`git diff --check` 与 `git status -sb`。M8-03 Not Started。
