@@ -4,8 +4,8 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M8 — 挂机控制与办公模式闭环
-- 当前阶段：M8-06A — Office Mode UI + Presentation Controls（Implementation Complete / Review Pending）
-- 状态：M8 Design Review Approved / Final；M8-00～M8-05 Completed / Approved；M8-06 overall In Progress；M8-06A Implementation Complete / Review Pending；M8-06B Not Started；M8-07 Not Started
+- 当前阶段：M8-06A — Office Mode UI + Presentation Controls（Completed / Approved）
+- 状态：M8 Design Review Approved / Final；M8-00～M8-06A Completed / Approved；M8-06 overall In Progress；M8-06B Not Started；M8-07 Not Started
 - 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
 - GitHub Issue：#9 `M8: 挂机控制与办公模式闭环` — Open
 - 前置完成状态：M0～M7 Completed / Approved / merged；Issue #8 Closed / Completed
@@ -292,9 +292,10 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 - M8-05：Completed / Approved；implementation checkpoint `a79cc36d878b297b9e03b39d7aa389fb653a1fce`。Code Review 确认独立 `ClientSettingsService` 与 `PresentationRuntimeAdapter`：正式路径 `user://settings.cfg`，`[presentation]` 只含 office / FPS / static 三个正式字段，唯一 defaults 为 false / 60 / false；missing file 合法且不创建，任一 parse / section / field / type / FPS enum 非法时严格整组 fallback，fallback 不修文件，unknown keys 不进入正式 snapshot。
 - M8-05 显式有效修改才保存；invalid FPS 不改 runtime / 文件；save failure 为非致命错误，当前进程 presentation 设置可继续生效且不禁用 gameplay persistence。Production adapter 只写 `Engine.max_fps`；Main `Session.advance(delta)` 与 simulation pipeline 未修改，static 仅为 runtime flag。F10 只响应非 echo press，不依赖 InputMap 或 `project.godot`。Client Settings 不进入 Save v2、不触发 gameplay Save dirty，也不影响 Character / progression / wallet / equipment / gameplay RNG。M8-06 office 可视 UI / low-refresh presentation 尚未实现。
 - M8-06 内部正式拆分：M8-06A — Office Mode UI + Presentation Controls；M8-06B — Low-Refresh / Static Presentation Scheduler。
-- M8-06A：Implementation Complete / Review Pending。Main 新增始终可见的独立 PresentationPanel（office toggle、60 / 30 / 10 metadata FPS option、static toggle、非致命 feedback、F10 hint）与紧凑 OfficePanel；office truth 只来自正式 Client Settings，F10 / visible toggle 立即切换同一 layout。Normal 隐藏规则只覆盖 Content / FarmingPanel / ControlsPanel，关键 persistence / technical / runtime error 仍留在共享 RootVBox。
-- Office summary 复用正式 online mode、current encounter Stage + regions、M8-04 progression helper、`FarmingStageResolver`、Character / Wallet、last combat result、last reward settlement 与既有 growth formatter。最近重大事件仅以独立 runtime-only cursor + 一条中文摘要保存，不写 Save、不建立长期 statistics；突破可用保持可见。
-- M8-06A 保持现有逐帧 presentation refresh；未加入 refresh cadence / accumulator、CombatLog throttling 或 static scheduler，未修改 `_process()` pipeline / `Session.advance(delta)`。M8-06B：Not Started；M8-06 overall：In Progress；M8-07：Not Started。
+- M8-06A：Completed / Approved；implementation checkpoint `3b4dbbb133267c698a29e9311b06ff19e6044c79`。Code Review 确认 PresentationPanel 在 Normal / Office 均可见；visible office toggle 与 F10 共用正式 `office_mode_enabled` truth；controls 程序同步受 refresh guard 保护。FPS Option 使用正式 int metadata，并继续通过 Main setter → `PresentationRuntimeAdapter` → `Engine.max_fps`；Static Presentation 在 M8-06A 仍只更新正式 Client Settings runtime flag；Client Settings save failure 保持非致命。
+- OfficePanel 只承担紧凑 presentation projection。office=false 时 Content / FarmingPanel / ControlsPanel 可见且 OfficePanel 隐藏；office=true 时反向切换；StartupPersistenceStatus / TechnicalReason / RuntimeError 不因 Office layout 隐藏。Office activity 使用 `online_activity_mode`，location 使用实际 `current_stage_number` + 正式 region；progression target 复用 M8-04 derived helper 且 completion 不生成 Stage 51；farming target 复用 `FarmingStageResolver`。Character / Wallet / Equipment Essence、最近 CombatResult、last reward settlement 与既有 growth formatter 均读取正式 runtime state，瞬时结果使用“瞬杀”语义。
+- Office major event 使用独立 runtime-only cursor + 最近一条中文摘要，不写 Save、不修改 Session events，也未新增长期 statistics / history / analytics subsystem。Office / FPS / static 操作不触发 gameplay Save dirty，不改变 Character / progression / wallet / equipment / Combat / RNG；Session routing 与 Save schema 均未修改。
+- M8-06B 冻结边界仍包括 low-refresh scheduler、presentation refresh accumulator、Office / Static refresh interval、CombatLog redraw throttling、static CombatLog visual freeze、major-event immediate presentation bypass 与 non-essential animation suppression。Main `_process(delta)` 仍保持 Session.advance(delta) → Loot runtime → Session Save events → periodic Save → Combat events → presentation refresh；`Session.advance(delta)` 与 delta 未修改，没有 `Engine.time_scale`、SceneTree pause 或第二套 simulation loop。M8-06B：Not Started；M8-06 overall：In Progress；M8-07：Not Started。
 - Progression / Farming truth 已拆分；manual farming 只允许已通关 Normal。
 - Save v2 精确 shape 已冻结：不新增 navigation object；v2 progression 只保存 highest clear、highest stable normal、completion、selected farming 与 online mode，不保存 `current_stage_number`。
 - v1→v2 narrow migration、primary / backup recovery、apply / rollback 与首次 v2 写入时机已冻结；不建设通用 migration framework。
@@ -304,8 +305,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 
 ## 当前下一步
 
-M8-06A 当前为 **Implementation Complete / Review Pending**；M8-06 overall 为 **In Progress**；**M8-06B Not Started**；**M8-07 Not Started**。GitHub Issue #9 保持 Open 且本次不修改；M8-06 checkbox 仍保持未勾选。不开始 M8-06B 或 M8-07。
+M8-06A 当前为 **Completed / Approved**；M8-06 overall 为 **In Progress**；**M8-06B Not Started**；**M8-07 Not Started**。GitHub Issue #9 保持 Open 且本次不修改；M8-06 checkbox 因 M8-06B 尚未完成而保持未勾选，M8-07 checkbox 同样保持未勾选。不开始 M8-06B 或 M8-07。
 
 ## 验证策略
 
-M2～M7 与 M8-00～M8-05 已冻结。M8-06A targeted：1 suite / 138 assertions / 0 failures；Main UI、M8-05 Client Settings / Main integration 与 M8-04 Farming UI directly related regression：4 suites / 499 assertions / 0 failures。未发现跨系统影响，因此未运行 ordinary full regression；未运行 M8-06B scheduler tests、M8-07 final FPS matrix 或 soak。
+M2～M7 与 M8-00～M8-06A 已冻结。M8-06A 最终验证：targeted 1 suite / 138 assertions / 0 failures；Main UI、M8-05 Client Settings / Main integration 与 M8-04 Farming UI directly related regression 4 suites / 499 assertions / 0 failures。未发现跨系统影响，因此未运行 ordinary full regression；未运行 M8-06B scheduler tests、M8-07 final FPS matrix 或 M8-07 soak。

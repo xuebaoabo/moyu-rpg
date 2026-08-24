@@ -4,6 +4,15 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-06A Code Review Approved
+
+- 正式状态：**M8-06A Completed / Approved**；implementation checkpoint：`3b4dbbb133267c698a29e9311b06ff19e6044c79`。**M8-06B Not Started**；**M8-06 overall In Progress**；**M8-07 Not Started**。
+- Review 确认 PresentationPanel 始终可见，visible toggle / F10 共用 `office_mode_enabled` truth，controls 同步有 refresh guard；FPS Option 使用 int metadata 并经 Main setter → `PresentationRuntimeAdapter` → `Engine.max_fps`，static 仍只更新 Client Settings runtime flag，保存失败保持非致命。OfficePanel 只做紧凑 projection，Normal / Office visibility 与关键 persistence / technical / runtime error 可见性符合契约。
+- Office activity / location / progression / farming / Character / Wallet / Equipment Essence / efficiency / reward / growth 均使用正式 runtime truth 与既有 resolver / formatter；progression complete 不生成 Stage 51，instant result 使用“瞬杀”。重大事件只保留独立 runtime-only cursor + 最近一条中文摘要，不写 Save、不修改 Session events，不新增长期 statistics / history / analytics。
+- Office / FPS / static 不触发 gameplay Save dirty，不改变 Character / progression / wallet / equipment / Combat / RNG；Session routing 与 Save schema 未修改。Main pipeline 仍为 Session.advance(delta) → Loot runtime → Session Save events → periodic Save → Combat events → presentation refresh；delta 未修改，没有 `Engine.time_scale`、SceneTree pause 或第二套 simulation loop。
+- M8-06B 仍冻结 low-refresh scheduler、presentation refresh accumulator、Office / Static refresh interval、CombatLog redraw throttling、static CombatLog visual freeze、major-event immediate presentation bypass 与 non-essential animation suppression。最终验证：targeted 1 suite / 138 assertions / 0 failures；directly related regression 4 suites / 499 assertions / 0 failures。未发现跨系统影响；未运行 ordinary full regression、M8-06B scheduler tests、M8-07 final FPS matrix 或 M8-07 soak。
+- Issue #9 保持 Open；M8-06 checkbox 因 M8-06B 尚未完成而保持未勾选，M8-07 同样未勾选。Codex 不修改 Issue，待用户 Push 后由 ChatGPT 同步。
+
 ### M8-06A Office Mode UI + Presentation Controls — Implementation Complete / Review Pending
 
 - M8-06 正式拆分为 M8-06A Office Mode UI + Presentation Controls 与 M8-06B Low-Refresh / Static Presentation Scheduler；当前 M8-06 overall In Progress，M8-06B / M8-07 Not Started。

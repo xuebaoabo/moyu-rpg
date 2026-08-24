@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-24**
 
-**状态：M8-01～M8-05 Completed / Approved；M8-06 overall In Progress；M8-06A Implementation Complete / Review Pending；M8-06B Not Started；M8-07 Not Started**
+**状态：M8-01～M8-06A Completed / Approved；M8-06 overall In Progress；M8-06B Not Started；M8-07 Not Started**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -816,9 +816,11 @@ M8-05 Code Review 已 Approved，正式状态为 Completed / Approved；implemen
 
 Production presentation adapter 只通过 `Engine.max_fps` 应用 60 / 30 / 10 外层帧率上限，Main 仍把调用方实际 `delta` 原样传给 `BattleSessionController.advance(delta)`，simulation pipeline 未修改；static flag 与 office toggle 都不暂停 SceneTree、Session、Loot 或 Save pipeline。F10 只处理非 echo press，release / echo 不重复，不依赖 InputMap 且未修改 `project.godot`。Client Settings 不进入 Save v2、不触发 gameplay Save dirty，也不影响 Character / progression / wallet / equipment / gameplay RNG。M8-05 checkpoint 不包含 Office 可视 UI 或 low-refresh scheduler；后续分别由 M8-06A / M8-06B 承担。
 
-M8-06 内部正式拆分为 M8-06A（Office Mode UI + Presentation Controls）与 M8-06B（Low-Refresh / Static Presentation Scheduler）。M8-06A 提供 Normal / Office 共用的 PresentationPanel，以及只在 office=true 时显示的紧凑 OfficePanel；Normal 的完整 Content / FarmingPanel / ControlsPanel 在 Office mode 隐藏，但 persistence、technical stop 与 runtime error 仍在共享布局中可见。Visible toggle 与 F10 共享 `office_mode_enabled` truth；FPS 选项以 metadata 转发 60 / 30 / 10，static toggle 当前只更新正式 runtime flag。
+M8-06 内部正式拆分为 M8-06A（Office Mode UI + Presentation Controls）与 M8-06B（Low-Refresh / Static Presentation Scheduler）。M8-06A 已 Completed / Approved，implementation checkpoint 为 `3b4dbbb133267c698a29e9311b06ff19e6044c79`。PresentationPanel 在 Normal / Office 均可见；visible toggle 与 F10 共享 `office_mode_enabled` truth，程序同步由 refresh guard 防止重复保存。FPS Option 使用正式 int metadata，并经 Main setter → `PresentationRuntimeAdapter` → `Engine.max_fps`；static toggle 在 M8-06A 仍只更新 Client Settings runtime flag。Client Settings save failure 继续是非致命 presentation error。
 
-Office 第一版摘要读取正式 online activity mode、当前 encounter Stage / region、derived progression target、`FarmingStageResolver`、Character / Wallet、last combat result、last reward settlement 与既有 growth feedback。资源增速 / 趋势暂以当前资源、最近结算、最近战斗效率、最近成长和最近一条重大事件表达；重大事件只保存独立 runtime-only cursor 与一条中文文本，不新增长期 history / statistics / Save 字段。M8-06A 继续每帧执行现有 presentation refresh，未实现 cadence、CombatLog throttling、animation scheduler 或 static refresh bypass；这些属于 M8-06B。当前状态：M8-06A Implementation Complete / Review Pending；M8-06B Not Started；M8-06 overall In Progress；M8-07 Not Started。
+OfficePanel 只承担紧凑 projection：office=false 时 Content / FarmingPanel / ControlsPanel 可见、OfficePanel 隐藏，office=true 时反向切换；StartupPersistenceStatus / TechnicalReason / RuntimeError 始终可发现。Office activity 使用 `online_activity_mode`，location 使用实际 `current_stage_number` + 正式 region，progression / farming 分别复用 M8-04 derived helper / `FarmingStageResolver`，completion 不生成 Stage 51。Character、Wallet、Equipment Essence、最近 CombatResult、last reward settlement 与 growth formatter 均读取正式 runtime state，instant result 使用“瞬杀”语义。重大事件只保留独立 runtime-only cursor 与最近一条中文摘要，不写 Save、不修改 Session events，也不新增长期 history / statistics / analytics subsystem。
+
+M8-06A Review 确认 Office / FPS / static 操作不触发 gameplay Save dirty，不改变 Character / progression / wallet / equipment / Combat / RNG，Session routing 与 Save schema 未修改。Main `_process(delta)` 继续保持 Session.advance(delta) → Loot runtime → Session Save events → periodic Save → Combat events → presentation refresh；实际 delta 原样进入 Session，没有 `Engine.time_scale`、SceneTree pause 或第二套 simulation loop。M8-06B 仍负责且尚未实现 low-refresh scheduler、presentation refresh accumulator、Office / Static refresh interval、CombatLog redraw throttling、static CombatLog visual freeze、major-event immediate presentation bypass 与 non-essential animation suppression。最终验证为 targeted 1 suite / 138 assertions / 0 failures、directly related regression 4 suites / 499 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-06B scheduler tests、M8-07 final FPS matrix 或 soak。当前状态：M8-06A Completed / Approved；M8-06B Not Started；M8-06 overall In Progress；M8-07 Not Started。
 
 ---
 

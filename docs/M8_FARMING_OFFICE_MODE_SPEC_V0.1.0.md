@@ -12,7 +12,7 @@
 
 **跟踪：GitHub Issue #9 `M8: 挂机控制与办公模式闭环`**
 
-**实现状态：M8-00～M8-05 Completed / Approved；M8-06 overall In Progress；M8-06A Implementation Complete / Review Pending；M8-06B Not Started；M8-07 Not Started**
+**实现状态：M8-00～M8-06A Completed / Approved；M8-06 overall In Progress；M8-06B Not Started；M8-07 Not Started**
 
 ---
 
@@ -818,20 +818,23 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ### M8-06A — Office Mode UI + Presentation Controls
 
-- **Implementation Complete / Review Pending**；M8-06 overall **In Progress**；
-- 始终可见的 PresentationPanel 提供 office toggle、FPS metadata option、static toggle、nonfatal feedback 与 F10 hint；F10 / visible toggle 共用正式 Client Settings truth；
-- OfficePanel 在 office=true 时显示并隐藏 Normal Content / FarmingPanel / ControlsPanel；critical persistence / technical / runtime errors 仍可见；
-- compact summary 使用正式 online activity mode、actual current Stage / region、derived progression helper、`FarmingStageResolver`、Character / Wallet、last combat result / reward settlement / growth feedback；
-- major event 使用独立 runtime-only cursor，只保留最近一条中文摘要；突破可用保持可见，不新增长期 statistics / history / Save 字段；
-- static 在本阶段仍只更新 runtime flag；`_process()` cadence、`Session.advance(delta)`、CombatLog refresh 均未修改；
-- targeted 1 suite / 138 assertions / 0 failures；Main UI、M8-05 Client Settings / Main integration、M8-04 Farming UI related regression 4 suites / 499 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-06B scheduler tests、M8-07 final FPS matrix 或 soak。
+- **Completed / Approved**；implementation checkpoint `3b4dbbb133267c698a29e9311b06ff19e6044c79`；M8-06 overall **In Progress**；
+- PresentationPanel 在 Normal / Office 均可见；F10 / visible toggle 共用正式 `office_mode_enabled` truth，controls 程序同步使用 refresh guard。FPS Option 使用正式 int metadata，并经 Main setter → `PresentationRuntimeAdapter` → `Engine.max_fps`；static 在本阶段仍只更新正式 Client Settings runtime flag；Client Settings save failure 为非致命 presentation error；
+- OfficePanel 只承担紧凑 projection。office=false 时 Content / FarmingPanel / ControlsPanel 可见、OfficePanel 隐藏；office=true 时反向切换；StartupPersistenceStatus / TechnicalReason / RuntimeError 不因 Office layout 隐藏；
+- compact summary 使用正式 `online_activity_mode`、实际 `current_stage_number` + region、M8-04 progression derived helper、`FarmingStageResolver`、Character / Wallet / Equipment Essence、last combat result / reward settlement / growth formatter；progression complete 不生成 Stage 51，instant result 使用“瞬杀”语义；
+- major event 使用独立 runtime-only cursor，只保留最近一条中文摘要；不写 Save、不修改 Session events，不新增长期 statistics / history / analytics subsystem；
+- Office / FPS / static 不触发 gameplay Save dirty，不改变 Character / progression / wallet / equipment / Combat / RNG；Session routing 与 Save schema 未修改；
+- Main `_process(delta)` pipeline 仍为 Session.advance(delta) → Loot runtime → Session Save events → periodic Save → Combat events → presentation refresh；`Session.advance(delta)` 与 delta 未修改，没有 `Engine.time_scale`、SceneTree pause 或第二套 simulation loop，CombatLog refresh 策略未修改；
+- 最终验证：targeted 1 suite / 138 assertions / 0 failures；Main UI、M8-05 Client Settings / Main integration、M8-04 Farming UI directly related regression 4 suites / 499 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-06B scheduler tests、M8-07 final FPS matrix 或 soak。
 
 ### M8-06B — Low-Refresh / Static Presentation Scheduler
 
 - **Not Started**；
-- low-refresh scheduler / UI refresh interval；
-- CombatLog redraw throttling / static visual policy；
-- non-essential animation suppression / major-event presentation cadence。
+- low-refresh scheduler / presentation refresh accumulator；
+- Office refresh interval / Static refresh interval；
+- CombatLog redraw throttling / static CombatLog visual freeze；
+- major-event immediate presentation bypass；
+- non-essential animation suppression。
 
 ### M8-07 — Finalization
 
@@ -878,4 +881,4 @@ M8-01 的文档门槛已由 M8-00 完成：
 4. pending breakthrough / farming / progression routing boundary 顺序冻结；
 5. 架构 Review 通过。
 
-当前执行状态为：**M8-00～M8-05 Completed / Approved；M8-06 overall In Progress；M8-06A Implementation Complete / Review Pending；M8-06B Not Started；M8-07 Not Started**。Issue #9 保持 Open 且本次不修改；M8-06 checkbox 因 M8-06B 尚未完成而保持未勾选。不开始 M8-06B 或 M8-07。
+当前执行状态为：**M8-00～M8-06A Completed / Approved；M8-06 overall In Progress；M8-06B Not Started；M8-07 Not Started**。Issue #9 保持 Open 且本次不修改；M8-06 checkbox 因 M8-06B 尚未完成而保持未勾选，M8-07 同样保持未勾选。不开始 M8-06B 或 M8-07。
