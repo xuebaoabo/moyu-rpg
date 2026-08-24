@@ -102,9 +102,9 @@
 - M8-00 Truth Source Sync + Architecture Review：Completed / Approved
 - M8-01：Completed / Approved
 - M8-02A：Completed / Approved；implementation checkpoint `421c5eaea9b20278c68ec21c6059fe0bb0a0b323`
-- M8-02B：Implementation Complete / Review Pending；M8-02：Review Pending
+- M8-02B：Code Review Fix Complete / Review Pending；M8-02：Review Pending
 - M8-03～M8-07：Not Started
-- 当前项目状态：**M0～M7 Completed / Approved / merged；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Implementation Complete / Review Pending；M8-02 Review Pending；M8-03 Not Started**
+- 当前项目状态：**M0～M7 Completed / Approved / merged；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Code Review Fix Complete / Review Pending；M8-02 Review Pending；M8-03 Not Started**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -127,7 +127,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M7 已完成 / Approved / merged。M8 Design Review、M8-00 Architecture Review、M8-01 Code Review 与 M8-02A Code Review 均已 Approved；M8-02B Implementation Complete / Review Pending，M8-02 整体 Review Pending，M8-03 Not Started；M7 Offline settlement 规则继续冻结。
+M2 已冻结，M3～M7 已完成 / Approved / merged。M8 Design Review、M8-00 Architecture Review、M8-01 Code Review 与 M8-02A Code Review 均已 Approved；M8-02B Code Review Fix Complete / Review Pending，M8-02 整体 Review Pending，M8-03 Not Started；M7 Offline settlement 规则继续冻结。
 
 ## 4. 目录约定
 
@@ -427,9 +427,9 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M8-00 Truth Source Sync + Architecture Review：**Completed / Approved**
 - M8-01：**Completed / Approved**
 - M8-02A：**Completed / Approved**
-- M8-02B：**Implementation Complete / Review Pending**
+- M8-02B：**Code Review Fix Complete / Review Pending**
 - M8-02：**Review Pending**；M8-03～M8-07：**Not Started**
-- 当前 M8-02B 等待 Code Review；Issue #9 保持 Open，M8-02 checkbox 不勾选；M8-03 Not Started。
+- 当前 M8-02B Review Fix 已完成并等待 re-review；Issue #9 保持 Open，M8-02 checkbox 不勾选；M8-03 Not Started。
 
 ## 13. 每次代码改动前
 

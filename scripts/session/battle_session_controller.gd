@@ -741,6 +741,7 @@ func _replace_pending_route(
 	if _state.pending_route == next_route:
 		return false
 	var previous_route: Dictionary = _state.pending_route.duplicate(true)
+	_state.pending_challenge_stage = 0
 	_state.pending_route = next_route
 	_state.append_event(
 		"route_requested",
@@ -811,7 +812,7 @@ func continue_challenge() -> bool:
 	):
 		return true
 	if _state.pending_challenge_stage != 0:
-		return false
+		_state.pending_challenge_stage = 0
 	var response := request_continue_progression()
 	if not bool(response.get("accepted", false)):
 		return false
@@ -1503,7 +1504,11 @@ func _apply_pending_explicit_route() -> bool:
 		route.get("return_farming_stage_number", 0)
 	)
 	var target_stage_number := 0
-	var legacy_challenge: bool = int(_state.pending_challenge_stage) > 0
+	var legacy_challenge: bool = (
+		route_kind == ROUTE_KIND_PROGRESSION
+		and int(_state.pending_challenge_stage)
+		== request_target_stage_number
+	)
 
 	if route_kind == ROUTE_KIND_FARMING:
 		var resolver = FarmingStageResolverScript.new()
@@ -1535,10 +1540,19 @@ func _apply_pending_explicit_route() -> bool:
 		_state.active_progression_challenge_return.clear()
 		_change_current_stage(target_stage_number, "explicit_farming")
 	elif route_kind == ROUTE_KIND_PROGRESSION:
+		var completed_terminal_repeat := false
 		if _state.progression_complete:
+			completed_terminal_repeat = (
+				_is_stale_completed_final_progression_route(route)
+			)
+		if _state.progression_complete and not completed_terminal_repeat:
 			_enter_technical_stop(REASON_INVALID_ROUTING_STATE)
 			return false
-		target_stage_number = int(_state.highest_cleared_stage) + 1
+		target_stage_number = (
+			_get_final_stage_number()
+			if completed_terminal_repeat
+			else int(_state.highest_cleared_stage) + 1
+		)
 		var progression_stage := _get_stage(target_stage_number)
 		if not _valid_stage(progression_stage, target_stage_number):
 			_enter_technical_stop(REASON_INVALID_ROUTING_STATE)
@@ -1558,7 +1572,7 @@ func _apply_pending_explicit_route() -> bool:
 		_state.progression_blocked_by_boss = false
 		_state.boss_failure_stage = 0
 		_state.consecutive_boss_failures = 0
-		if return_farming_stage_number > 0:
+		if return_farming_stage_number > 0 and not completed_terminal_repeat:
 			_state.active_progression_challenge_return = {
 				"challenge_stage_number": target_stage_number,
 				"return_farming_stage_number": return_farming_stage_number,
@@ -1587,6 +1601,48 @@ func _apply_pending_explicit_route() -> bool:
 			"challenge_applied", {"stage_number": target_stage_number}
 		)
 	return true
+
+
+func _is_stale_completed_final_progression_route(
+	route: Dictionary
+) -> bool:
+	var final_stage_number := _get_final_stage_number()
+	if (
+		final_stage_number <= 0
+		or int(route.get("target_stage_number", 0)) != final_stage_number
+		or int(_state.highest_cleared_stage) != final_stage_number
+		or int(_state.current_stage_number) != final_stage_number
+		or _next_encounter_stage_number != final_stage_number
+		or String(_state.last_combat_result.get("outcome", "")) != "victory"
+	):
+		return false
+	var last_route_request_sequence := 0
+	var matching_route_request_sequence := 0
+	var completion_sequence := 0
+	for event_value in _state.get_events():
+		var event: Dictionary = event_value
+		var payload: Dictionary = _dictionary_copy(event.get("payload"))
+		if String(event.get("type", "")) == "route_requested":
+			last_route_request_sequence = int(event.get("sequence", 0))
+			if (
+				String(payload.get("route_kind", ""))
+				== ROUTE_KIND_PROGRESSION
+				and int(payload.get("target_stage_number", 0))
+				== final_stage_number
+				and int(payload.get("return_farming_stage_number", 0))
+				== int(route.get("return_farming_stage_number", 0))
+			):
+				matching_route_request_sequence = last_route_request_sequence
+		elif (
+			String(event.get("type", "")) == "progression_completed"
+			and int(payload.get("stage_number", 0)) == final_stage_number
+		):
+			completion_sequence = int(event.get("sequence", 0))
+	return (
+		matching_route_request_sequence > 0
+		and matching_route_request_sequence == last_route_request_sequence
+		and completion_sequence > matching_route_request_sequence
+	)
 
 
 func _apply_progression_challenge_return() -> bool:

@@ -116,6 +116,7 @@ func run() -> void:
 	_test_runtime_context_save_and_rollback_contract()
 	_test_breakthrough_ordering_and_technical_failure()
 	_test_large_delta_determinism_rng_and_preflight()
+	_test_final_stage_stale_progression_route()
 	_test_legacy_continue_challenge_bridge()
 
 
@@ -479,6 +480,46 @@ func _test_large_delta_determinism_rng_and_preflight() -> void:
 
 
 func _test_legacy_continue_challenge_bridge() -> void:
+	var override_character = _new_character()
+	_set_instant_victory_profile(override_character)
+	var override := _new_fixture(
+		_progression(9, 8, false, 1, "farming"), override_character
+	)
+	var override_controller = override["controller"]
+	assert_true(override_controller.start_auto_battle(), "legacy override farming encounter starts")
+	assert_true(override_controller.continue_challenge(), "legacy override first challenge is accepted")
+	assert_true(override_controller.request_go_farming()["accepted"], "explicit farming replaces legacy progression route")
+	assert_equal(override_controller.get_state()["pending_challenge_stage"], 0, "farming replacement clears legacy mirror immediately")
+	override_controller.advance(0.0)
+	_set_persistent_battle_profile(override_character)
+	override_controller.advance(0.5)
+	_assert_active_stage(override_controller, 1, "farming override after legacy challenge")
+	assert_equal(override_controller.get_state()["pending_route"], {}, "farming override consumes the single route truth")
+	assert_equal(_events_of_type(override_controller.get_session_events(), "challenge_applied").size(), 0, "farming override emits no false challenge_applied event")
+
+	var final_intent_character = _new_character()
+	_set_instant_victory_profile(final_intent_character)
+	var final_intent := _new_fixture(
+		_progression(9, 8, false, 1, "farming"), final_intent_character
+	)
+	var final_intent_controller = final_intent["controller"]
+	assert_true(final_intent_controller.start_auto_battle(), "legacy last-intent farming encounter starts")
+	assert_true(final_intent_controller.continue_challenge(), "legacy last-intent first challenge is accepted")
+	assert_true(final_intent_controller.request_go_farming()["accepted"], "legacy last-intent farming override is accepted")
+	assert_true(final_intent_controller.continue_challenge(), "legacy continue can replace the farming override again")
+	assert_equal(final_intent_controller.get_state()["pending_challenge_stage"], 10, "last legacy progression intent owns a fresh mirror")
+	assert_equal(final_intent_controller.get_state()["pending_route"]["kind"], "progression", "last legacy progression intent is the formal route truth")
+	final_intent_controller.advance(0.0)
+	_set_persistent_battle_profile(final_intent_character)
+	final_intent_controller.advance(0.5)
+	_assert_active_stage(final_intent_controller, 10, "last legacy progression intent")
+	var final_intent_events := _events_of_type(
+		final_intent_controller.get_session_events(), "challenge_applied"
+	)
+	assert_equal(final_intent_events.size(), 1, "last legacy progression intent emits one compatibility event")
+	assert_equal(final_intent_events[0]["payload"]["stage_number"], 10, "last legacy compatibility event names the Boss target")
+	assert_equal(final_intent_controller.get_state()["pending_challenge_stage"], 0, "last legacy mirror is consumed once")
+
 	var character = _new_character()
 	_set_instant_victory_profile(character)
 	var fixture := _new_fixture(
@@ -499,6 +540,61 @@ func _test_legacy_continue_challenge_bridge() -> void:
 	_assert_active_stage(controller, 10, "legacy bridged challenge")
 	assert_equal(controller.get_state()["pending_challenge_stage"], 0, "legacy mirror clears when route is consumed")
 	assert_equal(controller.get_state()["active_progression_challenge_return"], {"challenge_stage_number": 10, "return_farming_stage_number": 1}, "legacy bridge activates formal challenge return context")
+	var compatibility_events := _events_of_type(
+		controller.get_session_events(), "challenge_applied"
+	)
+	assert_equal(compatibility_events.size(), 1, "normal legacy challenge emits one compatibility event")
+	assert_equal(compatibility_events[0]["payload"]["stage_number"], 10, "normal legacy compatibility event names the true Boss target")
+
+
+func _test_final_stage_stale_progression_route() -> void:
+	var character = _new_character()
+	_set_instant_victory_profile(character)
+	var fixture := _new_fixture(
+		_progression(49, 48, false, 0, "progression"), character
+	)
+	var controller = fixture["controller"]
+	assert_true(controller.start_auto_battle(), "active final Stage fixture starts")
+	var response: Dictionary = controller.request_continue_progression()
+	assert_true(response["accepted"], "active final Stage accepts the still-valid progression request")
+	assert_equal(response["pending_route"]["target_stage_number"], 50, "final Stage request captures Stage 50")
+	assert_equal(fixture["session_rng"].call_count, 1, "final Stage request consumes zero RNG")
+	controller.advance(0.0)
+	var completed: Dictionary = controller.get_state()
+	assert_true(completed["progression_complete"], "Stage 50 victory completes progression before route boundary")
+	assert_equal(completed["highest_cleared_stage"], 50, "Stage 50 victory commits final clear")
+	assert_false(completed["pending_route"].is_empty(), "stale final route remains pending through intermission")
+	assert_equal(fixture["session_rng"].call_count, 1, "completed encounter and pending route apply no new seed before boundary")
+	_set_persistent_battle_profile(character)
+	controller.advance(0.5)
+	_assert_active_stage(controller, 50, "stale final progression route terminal repeat")
+	var repeated: Dictionary = controller.get_state()
+	assert_equal(repeated["technical_stop_reason"], "", "legal final stale route does not technical-stop")
+	assert_equal(repeated["battle_serial"], 2, "terminal repeat increments serial only after Engine accepts")
+	assert_equal(repeated["start_attempt_serial"], 2, "terminal repeat creates one accepted start attempt")
+	assert_equal(fixture["session_rng"].call_count, 2, "terminal repeat allocates exactly its final target seed")
+	assert_equal(repeated["pending_route"], {}, "terminal repeat consumes pending route once")
+	assert_equal(repeated["pending_challenge_stage"], 0, "terminal repeat leaves no legacy mirror")
+	assert_equal(repeated["active_progression_challenge_return"], {}, "terminal repeat creates no challenge return context")
+	var route_events := _events_of_type(controller.get_session_events(), "route_applied")
+	assert_equal(route_events.size(), 1, "terminal stale route applies once")
+	assert_equal(route_events[0]["payload"]["target_stage_number"], 50, "terminal stale route resolves to Stage 50")
+	for event in _events_of_type(controller.get_session_events(), "stage_changed"):
+		assert_true(int(event["payload"].get("to_stage_number", 0)) <= 50, "terminal stale route never creates Stage 51")
+
+	var invalid := _new_fixture(
+		_progression(50, 48, true, 0, "progression")
+	)
+	var invalid_controller = invalid["controller"]
+	invalid_controller.get("_state").pending_route = {
+		"kind": "progression",
+		"target_stage_number": 50,
+		"return_farming_stage_number": 0,
+	}
+	assert_false(invalid_controller.start_auto_battle(), "pre-existing complete progression route remains invalid")
+	assert_equal(invalid_controller.get_state()["technical_stop_reason"], BattleSessionControllerScript.REASON_INVALID_ROUTING_STATE, "illegal complete route keeps strict technical failure")
+	assert_equal(invalid["session_rng"].call_count, 0, "illegal complete route fails before seed allocation")
+	assert_equal(invalid_controller.get_state()["battle_serial"], 0, "illegal complete route starts no Engine")
 
 
 func _run_large_delta_route(single_advance: bool) -> Dictionary:

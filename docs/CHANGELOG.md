@@ -4,6 +4,14 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-02B Code Review Fix Complete / Review Pending
+
+- 修复 active final Stage 50 中合法 `request_continue_progression()` 在当前胜利使 `progression_complete=true` 后被误判为 routing corruption：只有 route request 早于正式 completion、当前 victory 已排定 final terminal repeat 的 stale route 会被消费为 Stage 50；不创建 Stage 51 或 active challenge return，其他 complete-state progression route 仍为 technical failure。
+- 修复 legacy `pending_challenge_stage` mirror 覆盖：正式 `pending_route` 被替换时立即清除 mirror；`continue_challenge()` 不再被不匹配的 stale mirror 阻止；只有 mirror 与当前 progression route target 精确匹配时才产生 `challenge_applied`，farming override 不再产生 false compatibility event。
+- M8-02B targeted：1 suite / 291 assertions / 0 failures；M8-02A targeted：1 / 137；Session routing / Boss / breakthrough / determinism：4 / 2142；相关验证合计 5 suites / 2279 assertions / 0 failures。
+- 限定验证未暴露跨系统影响，因此未重复运行已通过的 ordinary full regression 60 suites / 7426 assertions / 0 failures；未运行 M8-07 soak 或 FPS matrix。
+- 正式状态：**M8-02B Code Review Fix Complete / Review Pending**；**M8-02 Review Pending**；**M8-03 Not Started**。Issue #9 保持 Open，M8-02 checkbox 不勾选。
+
 ### M8-02B Next-Encounter Farming Routing + Boss Fallback Compatibility — Implementation Complete / Review Pending
 
 - 正式状态：**M8-02B Implementation Complete / Review Pending**；**M8-02 Review Pending**；**M8-03 Not Started**。Issue #9 保持 Open，M8-02 checkbox 不勾选。
