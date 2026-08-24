@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-24**
 
-**状态：M8-01～M8-06A Completed / Approved；M8-06 overall In Progress；M8-06B Not Started；M8-07 Not Started**
+**状态：M8-01～M8-06A Completed / Approved；M8-06B Implementation Complete / Review Pending；M8-06 overall Implementation Complete / Review Pending；M8-07 Not Started**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -820,7 +820,11 @@ M8-06 内部正式拆分为 M8-06A（Office Mode UI + Presentation Controls）�
 
 OfficePanel 只承担紧凑 projection：office=false 时 Content / FarmingPanel / ControlsPanel 可见、OfficePanel 隐藏，office=true 时反向切换；StartupPersistenceStatus / TechnicalReason / RuntimeError 始终可发现。Office activity 使用 `online_activity_mode`，location 使用实际 `current_stage_number` + 正式 region，progression / farming 分别复用 M8-04 derived helper / `FarmingStageResolver`，completion 不生成 Stage 51。Character、Wallet、Equipment Essence、最近 CombatResult、last reward settlement 与 growth formatter 均读取正式 runtime state，instant result 使用“瞬杀”语义。重大事件只保留独立 runtime-only cursor 与最近一条中文摘要，不写 Save、不修改 Session events，也不新增长期 history / statistics / analytics subsystem。
 
-M8-06A Review 确认 Office / FPS / static 操作不触发 gameplay Save dirty，不改变 Character / progression / wallet / equipment / Combat / RNG，Session routing 与 Save schema 未修改。Main `_process(delta)` 继续保持 Session.advance(delta) → Loot runtime → Session Save events → periodic Save → Combat events → presentation refresh；实际 delta 原样进入 Session，没有 `Engine.time_scale`、SceneTree pause 或第二套 simulation loop。M8-06B 仍负责且尚未实现 low-refresh scheduler、presentation refresh accumulator、Office / Static refresh interval、CombatLog redraw throttling、static CombatLog visual freeze、major-event immediate presentation bypass 与 non-essential animation suppression。最终验证为 targeted 1 suite / 138 assertions / 0 failures、directly related regression 4 suites / 499 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-06B scheduler tests、M8-07 final FPS matrix 或 soak。当前状态：M8-06A Completed / Approved；M8-06B Not Started；M8-06 overall In Progress；M8-07 Not Started。
+M8-06A Review 确认 Office / FPS / static 操作不触发 gameplay Save dirty，不改变 Character / progression / wallet / equipment / Combat / RNG，Session routing 与 Save schema 未修改。M8-06B 在 MainController 内以 runtime-only accumulator / force-refresh flag 完成 automatic presentation scheduler：Normal non-static 每 frame，Office non-static 每 0.5 秒，Static 每 2.0 秒且 Static 覆盖 Office；target FPS 不决定 cadence。一次 `_process()` 最多一次 full visual refresh，large delta 不补画；office / static 有效变化 immediate refresh，FPS 有效变化重置 accumulator，`refresh_from_session()` 继续是立即完整刷新。
+
+Main `_process(delta)` 仍每 frame 按 Session.advance(delta) → Loot runtime → Session Save events → periodic Save → Combat event drain → presentation observation → conditional visual refresh 执行，Session 收到原始 delta，Loot / Save / Combat event consumption 不被 throttle。重大 Session event、Main runtime error 与 persistence error bypass interval 并在当 frame gameplay pipeline 完成后 force refresh；event stream、Save dirty 与 RNG 不变。CombatEvent 始终 drain / format 到 capped 100 buffer；Office / Static 冻结 CombatLog visual redraw，返回 Normal non-static 后一次 flush 最新 buffer，explicit clear 始终同时清 buffer / visual / dirty。
+
+重要装备事件在 Loot collection、Inventory ownership、Safe Auto Salvage 与既有 Save dirty 顺序完成后，通过最终 `EquipmentInventory.has_item()` 统计本 batch retained ids；至少一件保留时形成 bounded runtime-only“获得新装备 ×N”并 force refresh，全部已自动分解时不提示。该 observer 0 mutation、0 RNG，不新增长期 history / statistics / analytics 或 Save 字段。当前 Main / Office 没有 AnimationPlayer、Tween 或持续非必要动画，因此没有建立 speculative animation framework；static low-refresh 与 CombatLog visual freeze 覆盖现有高频 presentation。验证：targeted 1 suite / 115 assertions / 0 failures；directly related regression 7 suites / 1925 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression 或任何 M8-07 matrix / soak / final smoke。当前状态：M8-06A Completed / Approved；M8-06B Implementation Complete / Review Pending；M8-06 overall Implementation Complete / Review Pending；M8-07 Not Started。
 
 ---
 

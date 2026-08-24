@@ -91,6 +91,22 @@ class FakePresentationRuntime:
 		return apply_succeeds
 
 
+class FakeFinalEquipmentInventory:
+	extends RefCounted
+
+	var owned_instance_ids: Dictionary = {}
+
+	func _init(instance_ids: Array[String] = []) -> void:
+		for instance_id in instance_ids:
+			owned_instance_ids[instance_id] = true
+
+	func has_item(instance_id: String) -> bool:
+		return owned_instance_ids.has(instance_id)
+
+	func snapshot() -> Dictionary:
+		return owned_instance_ids.duplicate(true)
+
+
 class FakeSessionController:
 	extends RefCounted
 
@@ -121,6 +137,8 @@ class FakeSessionController:
 	var character_state
 	var advance_calls: int = 0
 	var last_advance_delta: float = 0.0
+	var advance_deltas: Array[float] = []
+	var combat_event_drain_calls: int = 0
 	var start_calls: int = 0
 	var pause_calls: int = 0
 	var resume_calls: int = 0
@@ -141,6 +159,7 @@ class FakeSessionController:
 	func advance(delta_seconds: float) -> void:
 		advance_calls += 1
 		last_advance_delta = delta_seconds
+		advance_deltas.append(delta_seconds)
 
 	func start_auto_battle() -> bool:
 		start_calls += 1
@@ -320,6 +339,7 @@ class FakeSessionController:
 		return combat_state.duplicate(true)
 
 	func drain_pending_combat_events() -> Array[Dictionary]:
+		combat_event_drain_calls += 1
 		var drained: Array[Dictionary] = []
 		for envelope in pending_envelopes:
 			drained.append(envelope.duplicate(true))
@@ -823,6 +843,337 @@ func prepare_m8_office_ui_tests() -> bool:
 		_configs[config_id] = balance.get_config(config_id)
 	_main_scene = load(MAIN_SCENE_PATH)
 	return _main_scene != null
+
+
+func prepare_m8_presentation_scheduler_tests() -> bool:
+	return prepare_m8_office_ui_tests()
+
+
+func test_m8_presentation_scheduler_intervals_and_gameplay_pipeline() -> void:
+	var normal_fixture := _new_fake_main()
+	var normal_main = normal_fixture["main"]
+	var normal_fake = normal_fixture["fake"]
+	var normal_refreshes_before: int = normal_fake.evaluate_breakthrough_calls
+	var normal_drains_before: int = normal_fake.combat_event_drain_calls
+	assert_approx(
+		float(normal_main.call("_automatic_presentation_refresh_interval_seconds")),
+		0.0,
+		"Normal non-static presentation refreshes every frame",
+	)
+	normal_main._process(0.1)
+	normal_main._process(0.1)
+	assert_equal(normal_fake.advance_deltas, [0.1, 0.1], "Normal scheduler forwards every original delta")
+	assert_equal(normal_fake.evaluate_breakthrough_calls, normal_refreshes_before + 2, "Normal scheduler performs one full refresh per frame")
+	assert_equal(normal_fake.combat_event_drain_calls, normal_drains_before + 2, "Normal scheduler drains CombatEvent every frame")
+	_free_main(normal_main)
+
+	var office_fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{"office_mode_enabled": true}
+			),
+		}
+	)
+	var office_main = office_fixture["main"]
+	var office_fake = office_fixture["fake"]
+	var office_refreshes_before: int = office_fake.evaluate_breakthrough_calls
+	assert_approx(
+		float(office_main.call("_automatic_presentation_refresh_interval_seconds")),
+		0.5,
+		"Office non-static policy uses 0.5 seconds",
+	)
+	office_main._process(0.25)
+	office_main._process(0.24)
+	assert_equal(office_fake.evaluate_breakthrough_calls, office_refreshes_before, "Office presentation stays stale below 0.5 seconds")
+	office_main._process(0.01)
+	assert_equal(office_fake.evaluate_breakthrough_calls, office_refreshes_before + 1, "Office presentation refreshes at 0.5 seconds")
+	assert_equal(office_fake.advance_deltas, [0.25, 0.24, 0.01], "Office scheduler advances gameplay on every frame")
+	_free_main(office_main)
+
+	var static_fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{"static_presentation_enabled": true}
+			),
+		}
+	)
+	var static_main = static_fixture["main"]
+	var static_fake = static_fixture["fake"]
+	var static_refreshes_before: int = static_fake.evaluate_breakthrough_calls
+	assert_approx(
+		float(static_main.call("_automatic_presentation_refresh_interval_seconds")),
+		2.0,
+		"Static policy uses 2.0 seconds",
+	)
+	static_main._process(1.0)
+	static_main._process(0.99)
+	assert_equal(static_fake.evaluate_breakthrough_calls, static_refreshes_before, "Static presentation stays stale below 2.0 seconds")
+	static_main._process(0.01)
+	assert_equal(static_fake.evaluate_breakthrough_calls, static_refreshes_before + 1, "Static presentation refreshes at 2.0 seconds")
+	assert_equal(static_fake.advance_deltas, [1.0, 0.99, 0.01], "Static scheduler advances gameplay on every frame")
+	_free_main(static_main)
+
+	var combined_fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{
+					"office_mode_enabled": true,
+					"static_presentation_enabled": true,
+				}
+			),
+		}
+	)
+	var combined_main = combined_fixture["main"]
+	var combined_fake = combined_fixture["fake"]
+	var combined_refreshes_before: int = combined_fake.evaluate_breakthrough_calls
+	assert_approx(
+		float(combined_main.call("_automatic_presentation_refresh_interval_seconds")),
+		2.0,
+		"Static policy overrides Office policy",
+	)
+	combined_main._process(0.5)
+	assert_equal(combined_fake.evaluate_breakthrough_calls, combined_refreshes_before, "Office plus Static does not refresh at the Office interval")
+	combined_main._process(1.5)
+	assert_equal(combined_fake.evaluate_breakthrough_calls, combined_refreshes_before + 1, "Office plus Static refreshes at the Static interval")
+
+	var refreshes_before_large_delta: int = combined_fake.evaluate_breakthrough_calls
+	var advances_before_large_delta: int = combined_fake.advance_calls
+	var drains_before_large_delta: int = combined_fake.combat_event_drain_calls
+	combined_main._process(5.0)
+	assert_equal(combined_fake.advance_calls, advances_before_large_delta + 1, "large delta advances Session exactly once")
+	assert_approx(combined_fake.last_advance_delta, 5.0, "large delta reaches Session unchanged")
+	assert_equal(combined_fake.combat_event_drain_calls, drains_before_large_delta + 1, "large delta drains CombatEvent exactly once")
+	assert_equal(combined_fake.evaluate_breakthrough_calls, refreshes_before_large_delta + 1, "large delta performs at most one full visual refresh")
+	assert_approx(float(combined_main.get("_presentation_refresh_elapsed")), 0.0, "large-delta refresh resets rather than catches up accumulator")
+
+	for target_fps in [30, 10, 60]:
+		assert_true(bool(combined_main.set_target_presentation_fps(target_fps).get("accepted", false)), "%d FPS remains a valid presentation setting" % target_fps)
+		assert_approx(float(combined_main.call("_automatic_presentation_refresh_interval_seconds")), 2.0, "target FPS does not change Static cadence")
+	_free_main(combined_main)
+
+
+func test_m8_presentation_major_event_bypass_and_breakthrough_schedule() -> void:
+	var fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{
+					"office_mode_enabled": true,
+					"static_presentation_enabled": true,
+				}
+			),
+		}
+	)
+	var main = fixture["main"]
+	var fake = fixture["fake"]
+	var dirty_before: bool = main.is_save_dirty()
+	var event_cases := [
+		["battle_finished", {"outcome": "defeat"}, "本场战斗失败"],
+		["stage_cleared", {"stage_number": 11}, "已通关第 11 关"],
+		["character_level_changed", {"level_after": 24}, "角色升级至 Lv.24"],
+		["breakthrough_succeeded", {}, "突破成功"],
+		["boss_fallback_applied", {}, "Boss 连续失败，已返回挂机"],
+		["progression_challenge_return_applied", {}, "推进失败，已返回挂机"],
+		["technical_stop", {}, "运行遇到技术问题"],
+	]
+	var sequence := 0
+	for event_case in event_cases:
+		sequence += 1
+		fake.session_events.append(
+			_session_event(sequence, String(event_case[0]), event_case[1])
+		)
+		fake.state["session_event_sequence"] = sequence
+		var refreshes_before: int = fake.evaluate_breakthrough_calls
+		main._process(0.1)
+		assert_equal(fake.evaluate_breakthrough_calls, refreshes_before + 1, "%s bypasses the 2-second interval" % event_case[0])
+		assert_contains(_label(main, "OfficeMajorEventValue").text, String(event_case[2]), "%s updates the localized summary in the same frame" % event_case[0])
+		assert_approx(float(main.get("_presentation_refresh_elapsed")), 0.0, "major-event refresh resets the automatic accumulator")
+	assert_equal(fake.advance_calls, event_cases.size(), "major-event bypass never skips Session.advance")
+	assert_equal(fake.session_events.size(), event_cases.size(), "presentation observer never mutates Session events")
+	assert_equal(main.is_save_dirty(), dirty_before, "presentation observer never dirties gameplay Save")
+	var refreshes_before_runtime_error: int = fake.evaluate_breakthrough_calls
+	main.call("_record_runtime_error", "scheduler runtime failure")
+	main._process(0.1)
+	assert_equal(fake.evaluate_breakthrough_calls, refreshes_before_runtime_error + 1, "Main runtime error forces a same-frame presentation refresh")
+	assert_contains(_label(main, "RuntimeError").text, "scheduler runtime failure", "forced refresh keeps Main runtime errors visible")
+	var refreshes_before_persistence_error: int = fake.evaluate_breakthrough_calls
+	main.call(
+		"_record_persistence_error",
+		{"error": "scheduler_save_failure", "message": "test"},
+	)
+	main._process(0.1)
+	assert_equal(fake.evaluate_breakthrough_calls, refreshes_before_persistence_error + 1, "Main persistence error forces a same-frame presentation refresh")
+	assert_contains(_label(main, "RuntimeError").text, "scheduler_save_failure", "forced refresh keeps persistence errors visible")
+	_free_main(main)
+
+	var breakthrough_fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{
+					"office_mode_enabled": true,
+					"static_presentation_enabled": true,
+				}
+			),
+		}
+	)
+	var breakthrough_main = breakthrough_fixture["main"]
+	var breakthrough_fake = breakthrough_fixture["fake"]
+	var character = breakthrough_fixture["character"]
+	breakthrough_fake.evaluation = _breakthrough_evaluation(
+		character, "minor", 2, "mortal_body", 2, 0, [], {}, []
+	)
+	breakthrough_main._process(1.9)
+	assert_false(_label(breakthrough_main, "OfficeGrowthValue").text.contains("突破已可用"), "Static mode does not full-refresh eligibility early")
+	breakthrough_main._process(0.1)
+	assert_contains(_label(breakthrough_main, "OfficeGrowthValue").text, "突破已可用", "next scheduled Static refresh exposes breakthrough availability")
+	_free_main(breakthrough_main)
+
+
+func test_m8_presentation_combat_log_freeze_and_resume() -> void:
+	var normal_fixture := _new_fake_main()
+	var normal_main = normal_fixture["main"]
+	var normal_log := normal_main.find_child("CombatLog", true, false) as RichTextLabel
+	normal_main.consume_combat_event_envelopes(
+		[FakeSessionController._envelope(1, 1, "normal_visible")]
+	)
+	assert_equal(normal_main.get_visible_log_lines().size(), 1, "Normal CombatEvent enters the bounded buffer")
+	assert_contains(normal_log.text, "normal_visible", "Normal non-static CombatLog redraws immediately")
+	assert_false(bool(normal_main.get("_combat_log_visual_dirty")), "Normal redraw clears visual dirty state")
+	_free_main(normal_main)
+
+	var office_fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{"office_mode_enabled": true}
+			),
+		}
+	)
+	var office_main = office_fixture["main"]
+	var office_log := office_main.find_child("CombatLog", true, false) as RichTextLabel
+	office_log.text = "旧日志画面"
+	var office_events: Array[Dictionary] = []
+	for event_index in range(105):
+		office_events.append(
+			FakeSessionController._envelope(
+				1, 1, "office_%d" % event_index
+			)
+		)
+	office_main.consume_combat_event_envelopes(office_events)
+	assert_equal(office_main.get_visible_log_lines().size(), 100, "Office CombatLog buffer remains capped at 100")
+	assert_equal(office_log.text, "旧日志画面", "Office mode freezes CombatLog visual text")
+	assert_true(bool(office_main.get("_combat_log_visual_dirty")), "Office events mark the frozen visual dirty")
+	office_main._process(0.5)
+	assert_equal(office_log.text, "旧日志画面", "Office scheduled full refresh still does not rewrite hidden CombatLog")
+	assert_true(bool(office_main.set_office_mode_enabled(false).get("accepted", false)), "leaving Office mode is accepted")
+	assert_contains(office_log.text, "office_104", "returning to Normal flushes the latest bounded buffer once")
+	assert_contains(office_main.get_visible_log_lines()[0], "office_5", "resume flush starts from the oldest retained bounded entry")
+	assert_false(bool(office_main.get("_combat_log_visual_dirty")), "resume flush clears visual dirty state")
+	_free_main(office_main)
+
+	var static_fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{"static_presentation_enabled": true}
+			),
+		}
+	)
+	var static_main = static_fixture["main"]
+	var static_log := static_main.find_child("CombatLog", true, false) as RichTextLabel
+	static_log.text = "静态旧日志"
+	static_main.consume_combat_event_envelopes(
+		[FakeSessionController._envelope(1, 1, "static_buffered")]
+	)
+	assert_equal(static_main.get_visible_log_lines().size(), 1, "Static CombatEvent still enters the buffer")
+	assert_equal(static_log.text, "静态旧日志", "Static mode freezes CombatLog visual text")
+	static_main._process(2.0)
+	assert_equal(static_log.text, "静态旧日志", "Static scheduled full refresh does not redraw CombatLog")
+	static_main.clear_visible_combat_log()
+	assert_true(static_main.get_visible_log_lines().is_empty(), "explicit clear empties the buffer in Static mode")
+	assert_equal(static_log.text, "", "explicit clear removes stale visible text in Static mode")
+	assert_false(bool(static_main.get("_combat_log_visual_dirty")), "explicit clear clears visual dirty state")
+	_free_main(static_main)
+
+
+func test_m8_presentation_retained_equipment_uses_final_ownership() -> void:
+	var fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{
+					"office_mode_enabled": true,
+					"static_presentation_enabled": true,
+				}
+			),
+		}
+	)
+	var main = fixture["main"]
+	var fake = fixture["fake"]
+	var inventory := FakeFinalEquipmentInventory.new(
+		["retained_a", "retained_b"] as Array[String]
+	)
+	main.set("_equipment_inventory", inventory)
+	var inventory_before := inventory.snapshot()
+	var dirty_before: bool = main.is_save_dirty()
+	fake.session_events.append(
+		_session_event(1, "stage_cleared", {"stage_number": 11})
+	)
+	main.call(
+		"_observe_retained_equipment_from_final_ownership",
+		["retained_a", "auto_salvaged", "retained_b"],
+	)
+	var refreshes_before: int = fake.evaluate_breakthrough_calls
+	main._process(0.1)
+	assert_equal(fake.evaluate_breakthrough_calls, refreshes_before + 1, "retained equipment bypasses the Static interval")
+	assert_contains(_label(main, "OfficeMajorEventValue").text, "获得新装备 ×2", "retained-equipment event counts only final Inventory ownership")
+	assert_equal(inventory.snapshot(), inventory_before, "presentation ownership observation does not mutate Inventory")
+	assert_equal(main.is_save_dirty(), dirty_before, "retained-equipment presentation adds no gameplay Save dirty")
+	assert_equal(fake.session_events.size(), 1, "retained-equipment presentation does not mutate Session events")
+
+	main.set("_office_major_event_text", "既有重大事件")
+	main.set("_presentation_force_refresh_pending", false)
+	inventory.owned_instance_ids.clear()
+	main.call(
+		"_observe_retained_equipment_from_final_ownership",
+		["auto_salvaged"],
+	)
+	assert_equal(main.get("_office_major_event_text"), "既有重大事件", "fully auto-salvaged equipment creates no obtained-equipment event")
+	assert_false(bool(main.get("_presentation_force_refresh_pending")), "fully auto-salvaged equipment requests no presentation bypass")
+	_free_main(main)
+
+
+func test_m8_presentation_settings_reset_and_explicit_refresh() -> void:
+	var fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{"static_presentation_enabled": true}
+			),
+		}
+	)
+	var main = fixture["main"]
+	var fake = fixture["fake"]
+	main.set("_presentation_refresh_elapsed", 1.5)
+	var refreshes_before_fps: int = fake.evaluate_breakthrough_calls
+	assert_true(bool(main.set_target_presentation_fps(30).get("changed", false)), "effective FPS change is accepted")
+	assert_approx(float(main.get("_presentation_refresh_elapsed")), 0.0, "FPS change resets the presentation accumulator")
+	assert_equal(fake.evaluate_breakthrough_calls, refreshes_before_fps, "FPS change does not force an unrelated full refresh")
+
+	main.set("_presentation_refresh_elapsed", 1.0)
+	var refreshes_before_office: int = fake.evaluate_breakthrough_calls
+	assert_true(bool(main.set_office_mode_enabled(true).get("changed", false)), "effective Office change is accepted")
+	assert_true((main.find_child("OfficePanel", true, false) as Control).visible, "Office layout changes immediately")
+	assert_equal(fake.evaluate_breakthrough_calls, refreshes_before_office + 1, "Office change forces one immediate full refresh")
+	assert_approx(float(main.get("_presentation_refresh_elapsed")), 0.0, "Office immediate refresh resets the accumulator")
+
+	var refreshes_before_static: int = fake.evaluate_breakthrough_calls
+	assert_true(bool(main.set_static_presentation_enabled(false).get("changed", false)), "effective Static change is accepted")
+	assert_equal(fake.evaluate_breakthrough_calls, refreshes_before_static + 1, "Static change forces one immediate full refresh")
+	assert_approx(float(main.call("_automatic_presentation_refresh_interval_seconds")), 0.5, "Office cadence applies after Static is disabled")
+
+	fake.state["highest_cleared_stage"] = 10
+	fake.state["current_stage_number"] = 11
+	var refreshes_before_explicit: int = fake.evaluate_breakthrough_calls
+	main.refresh_from_session()
+	assert_equal(fake.evaluate_breakthrough_calls, refreshes_before_explicit + 1, "refresh_from_session remains an immediate full refresh")
+	assert_contains(_label(main, "OfficeProgressionTargetValue").text, "第 11 关", "explicit refresh uses the current runtime snapshot without waiting")
+	_free_main(main)
 
 
 func test_m8_office_scene_defaults_and_persisted_layout() -> void:

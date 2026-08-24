@@ -4,6 +4,15 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-06B Low-Refresh / Static Presentation Scheduler — Implementation Complete / Review Pending
+
+- MainController 新增最小 runtime-only presentation accumulator / force-refresh scheduler：Normal non-static 每 frame，Office non-static 0.5 秒，Static 2.0 秒且覆盖 Office；target FPS 只控制 `Engine.max_fps`，不决定 cadence。large delta 每 process 最多一次 full visual refresh；office / static 有效变化立即刷新，FPS 有效变化重置 accumulator；`refresh_from_session()` 仍为立即完整刷新。
+- `_process(delta)` 每 frame继续执行 Session.advance(raw delta) → Loot → Session Save events → periodic Save → CombatEvent drain → presentation observation，再条件 visual refresh。重大 Session event、Main runtime / persistence error force same-frame refresh；不跳 gameplay pipeline、不修改 delta、event stream、Save dirty、gameplay state 或 RNG。
+- CombatEvent 始终 drain / format 到 capped 100 buffer；Office / Static 冻结 CombatLog visual text，返回 Normal non-static 后一次 flush 最新 buffer，explicit clear 始终同步清 buffer / visual / dirty。最终 retained equipment 只在 Auto Salvage 与 Save dirty 顺序完成后按 `EquipmentInventory.has_item()` 观察；保留时显示“获得新装备 ×N”，全部已自动分解时不提示，0 mutation / 0 RNG。
+- 未新增 history / statistics / analytics / Save 字段。当前 Main / Office 无 AnimationPlayer、Tween 或实际持续非必要动画，因此未建立 speculative animation framework。
+- 验证：M8-06B targeted 1 suite / 115 assertions / 0 failures；Main UI / process、M8-06A、M8-05、CombatLog、BattleSession 10 / 30 / 60 determinism、M6 Auto Salvage ownership / RNG isolation directly related regression 7 suites / 1925 assertions / 0 failures。未发现跨系统影响，未运行 ordinary full regression、M8-07 final FPS matrix、soak 或 Production Main final smoke。
+- 正式状态：**M8-06A Completed / Approved**；**M8-06B Implementation Complete / Review Pending**；**M8-06 overall Implementation Complete / Review Pending**；**M8-07 Not Started**。Issue #9 保持 Open 且本次不修改，M8-06 / M8-07 checkbox 均保持未勾选；不开始 M8-07。
+
 ### M8-06A Code Review Approved
 
 - 正式状态：**M8-06A Completed / Approved**；implementation checkpoint：`3b4dbbb133267c698a29e9311b06ff19e6044c79`。**M8-06B Not Started**；**M8-06 overall In Progress**；**M8-07 Not Started**。

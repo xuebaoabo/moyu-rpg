@@ -104,6 +104,8 @@ const OfflineSummaryDialogScene = preload(
 
 const MAX_VISIBLE_LOG_LINES := 100
 const DEFAULT_PERIODIC_SAVE_INTERVAL_SECONDS := 60.0
+const OFFICE_PRESENTATION_REFRESH_INTERVAL_SECONDS := 0.5
+const STATIC_PRESENTATION_REFRESH_INTERVAL_SECONDS := 2.0
 
 @export_range(10.0, 3600.0, 1.0) var periodic_save_interval_seconds: float = (
 	DEFAULT_PERIODIC_SAVE_INTERVAL_SECONDS
@@ -248,6 +250,7 @@ var _skills_config: Dictionary = {}
 var _offline_config: Dictionary = {}
 
 var _visible_log_lines: Array[String] = []
+var _combat_log_visual_dirty: bool = false
 var _pending_profession_hint_id: String = ""
 var _debug_panel
 var _debug_toggle_button: Button
@@ -285,6 +288,9 @@ var _refreshing_presentation_controls: bool = false
 var _presentation_settings_feedback_text: String = ""
 var _office_event_cursor: int = 0
 var _office_major_event_text: String = ""
+var _pending_retained_equipment_count: int = 0
+var _presentation_refresh_elapsed: float = 0.0
+var _presentation_force_refresh_pending: bool = false
 
 
 func configure_for_testing(dependencies: Dictionary) -> bool:
@@ -328,7 +334,8 @@ func _process(delta: float) -> void:
 	_observe_session_save_events()
 	_process_periodic_save(delta)
 	_drain_and_display_combat_events()
-	refresh_from_session()
+	_observe_presentation_events()
+	_process_automatic_presentation_refresh(delta)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -387,7 +394,7 @@ func set_target_presentation_fps(target_fps: int) -> Dictionary:
 	var result := _request_client_settings_change(
 		"set_target_presentation_fps", [target_fps], true
 	)
-	_handle_presentation_settings_result(result)
+	_handle_presentation_settings_result(result, false)
 	return result
 
 
@@ -395,7 +402,7 @@ func set_static_presentation_enabled(enabled: bool) -> Dictionary:
 	var result := _request_client_settings_change(
 		"set_static_presentation_enabled", [enabled]
 	)
-	_handle_presentation_settings_result(result)
+	_handle_presentation_settings_result(result, true)
 	return result
 
 
@@ -403,13 +410,13 @@ func set_office_mode_enabled(enabled: bool) -> Dictionary:
 	var result := _request_client_settings_change(
 		"set_office_mode_enabled", [enabled]
 	)
-	_handle_presentation_settings_result(result)
+	_handle_presentation_settings_result(result, true)
 	return result
 
 
 func toggle_office_mode() -> Dictionary:
 	var result := _request_client_settings_change("toggle_office_mode")
-	_handle_presentation_settings_result(result)
+	_handle_presentation_settings_result(result, true)
 	return result
 
 
@@ -463,6 +470,7 @@ func clear_visible_combat_log() -> void:
 func consume_combat_event_envelopes(envelopes: Array) -> void:
 	if _log_formatter == null or not _log_formatter.has_method("format_envelope"):
 		return
+	var appended_line := false
 	for envelope_value in envelopes:
 		if typeof(envelope_value) != TYPE_DICTIONARY:
 			continue
@@ -474,9 +482,13 @@ func consume_combat_event_envelopes(envelopes: Array) -> void:
 		if line.is_empty():
 			continue
 		_visible_log_lines.append(line)
+		appended_line = true
 	while _visible_log_lines.size() > MAX_VISIBLE_LOG_LINES:
 		_visible_log_lines.pop_front()
-	_update_combat_log_text()
+	if not appended_line:
+		return
+	_combat_log_visual_dirty = true
+	_flush_combat_log_visual_if_allowed()
 
 
 func refresh_from_session() -> void:
@@ -495,7 +507,7 @@ func refresh_from_session() -> void:
 		_session_controller.call("evaluate_breakthrough")
 	)
 	_consume_breakthrough_events()
-	_consume_office_major_events()
+	_observe_presentation_events()
 
 	_refresh_player_panel(
 		character_snapshot,
@@ -521,6 +533,8 @@ func refresh_from_session() -> void:
 	_refresh_equipment_panel()
 	_refresh_runtime_error()
 	_refresh_presentation_controls_and_layout()
+	_flush_combat_log_visual_if_allowed()
+	_complete_full_presentation_refresh()
 
 
 func _initialize_client_settings() -> void:
@@ -646,7 +660,10 @@ func _select_presentation_fps_option(target_fps: int) -> void:
 			return
 
 
-func _handle_presentation_settings_result(result: Dictionary) -> void:
+func _handle_presentation_settings_result(
+	result: Dictionary,
+	immediate_full_refresh_on_change: bool,
+) -> void:
 	if result.is_empty():
 		_presentation_settings_feedback_text = "显示设置未更新"
 	elif (
@@ -664,6 +681,58 @@ func _handle_presentation_settings_result(result: Dictionary) -> void:
 	else:
 		_presentation_settings_feedback_text = ""
 	_refresh_presentation_controls_and_layout()
+	if not (
+		bool(result.get("accepted", false))
+		and bool(result.get("changed", false))
+	):
+		return
+	_reset_presentation_refresh_accumulator()
+	if immediate_full_refresh_on_change and _runtime_ready:
+		refresh_from_session()
+
+
+func _process_automatic_presentation_refresh(delta: float) -> void:
+	_presentation_refresh_elapsed += maxf(0.0, delta)
+	var interval_seconds := _automatic_presentation_refresh_interval_seconds()
+	var refresh_due := _presentation_force_refresh_pending
+	if interval_seconds <= 0.0:
+		refresh_due = true
+	elif (
+		_presentation_refresh_elapsed > interval_seconds
+		or is_equal_approx(_presentation_refresh_elapsed, interval_seconds)
+	):
+		refresh_due = true
+	if refresh_due:
+		refresh_from_session()
+
+
+func _automatic_presentation_refresh_interval_seconds() -> float:
+	var snapshot := get_client_settings_snapshot()
+	if not _valid_client_settings_snapshot(snapshot):
+		snapshot = ClientSettingsServiceScript.default_snapshot()
+	if bool(snapshot[ClientSettingsServiceScript.STATIC_PRESENTATION_KEY]):
+		return STATIC_PRESENTATION_REFRESH_INTERVAL_SECONDS
+	if bool(snapshot[ClientSettingsServiceScript.OFFICE_MODE_KEY]):
+		return OFFICE_PRESENTATION_REFRESH_INTERVAL_SECONDS
+	return 0.0
+
+
+func _request_immediate_presentation_refresh() -> void:
+	_presentation_force_refresh_pending = true
+
+
+func _reset_presentation_refresh_accumulator() -> void:
+	_presentation_refresh_elapsed = 0.0
+
+
+func _complete_full_presentation_refresh() -> void:
+	_reset_presentation_refresh_accumulator()
+	_presentation_force_refresh_pending = false
+
+
+func _observe_presentation_events() -> void:
+	_consume_office_major_events()
+	_consume_pending_retained_equipment_event()
 
 
 func _on_office_mode_toggled(enabled: bool) -> void:
@@ -1737,6 +1806,9 @@ func _process_auto_salvage_runtime() -> void:
 				"自动分解异常：%s%s"
 				% [error, " — " + diagnostic if not diagnostic.is_empty() else ""]
 			)
+		_observe_retained_equipment_from_final_ownership(
+			collection.get("instance_ids", [])
+		)
 
 
 func _observe_session_save_events() -> void:
@@ -1922,6 +1994,7 @@ func _record_persistence_error(result: Dictionary) -> void:
 		_error_message_suffix(result),
 	]
 	_refresh_runtime_error()
+	_request_immediate_presentation_refresh()
 
 
 func _auto_salvage_changed_long_term_state(feedback: Dictionary) -> bool:
@@ -1957,6 +2030,7 @@ func _record_runtime_error(message: String) -> void:
 		return
 	_runtime_operation_error = message
 	_refresh_runtime_error()
+	_request_immediate_presentation_refresh()
 	if _equipment_panel != null:
 		_equipment_panel.call("set_runtime_error", message)
 
@@ -2550,6 +2624,44 @@ func _consume_office_major_events() -> void:
 		)
 		if not message.is_empty():
 			_office_major_event_text = message
+			_request_immediate_presentation_refresh()
+
+
+func _observe_retained_equipment_from_final_ownership(
+	instance_ids_value: Variant
+) -> void:
+	if (
+		typeof(instance_ids_value) != TYPE_ARRAY
+		or not _object_has_method(_equipment_inventory, "has_item")
+	):
+		return
+	var retained_count := 0
+	var observed_ids: Dictionary = {}
+	for instance_id_value in instance_ids_value as Array:
+		if (
+			typeof(instance_id_value) != TYPE_STRING
+			and typeof(instance_id_value) != TYPE_STRING_NAME
+		):
+			continue
+		var instance_id := String(instance_id_value)
+		if instance_id.is_empty() or observed_ids.has(instance_id):
+			continue
+		observed_ids[instance_id] = true
+		if bool(_equipment_inventory.call("has_item", instance_id)):
+			retained_count += 1
+	if retained_count > 0:
+		_pending_retained_equipment_count += retained_count
+		_request_immediate_presentation_refresh()
+
+
+func _consume_pending_retained_equipment_event() -> void:
+	if _pending_retained_equipment_count <= 0:
+		return
+	_office_major_event_text = "获得新装备 ×%d" % (
+		_pending_retained_equipment_count
+	)
+	_pending_retained_equipment_count = 0
+	_request_immediate_presentation_refresh()
 
 
 func _office_major_event_message(
@@ -2952,6 +3064,25 @@ func _update_combat_log_text() -> void:
 	if not is_instance_valid(_combat_log):
 		return
 	_combat_log.text = "\n".join(_visible_log_lines)
+	_combat_log_visual_dirty = false
+
+
+func _flush_combat_log_visual_if_allowed() -> void:
+	if not _combat_log_visual_dirty or not _combat_log_visual_updates_allowed():
+		return
+	_update_combat_log_text()
+
+
+func _combat_log_visual_updates_allowed() -> bool:
+	var snapshot := get_client_settings_snapshot()
+	if not _valid_client_settings_snapshot(snapshot):
+		snapshot = ClientSettingsServiceScript.default_snapshot()
+	return (
+		not bool(snapshot[ClientSettingsServiceScript.OFFICE_MODE_KEY])
+		and not bool(
+			snapshot[ClientSettingsServiceScript.STATIC_PRESENTATION_KEY]
+		)
+	)
 
 
 func _on_start_pressed() -> void:
