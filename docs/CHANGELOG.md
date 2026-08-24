@@ -4,6 +4,14 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-04 Code Review Approved
+
+- 正式状态：**M8-04 Completed / Approved**；**M8-05 Not Started**。
+- implementation checkpoint：`b1d1f286f5361889ce5f59a45ac15826c5a06cf5`；Code Review Fix checkpoint：`4a32173122aab1b718854459b2fb77cc43295d99`。
+- 最终验证基线：初始实现 targeted 1 suite / 67 assertions / 0 failures、related regression 4 suites / 902 assertions / 0 failures；Code Review Fix targeted 1 suite / 96 assertions / 0 failures、related regression 2 suites / 397 assertions / 0 failures。未发现跨系统影响，未运行 ordinary full regression、M8-07 soak 或 FPS matrix。
+- Review 确认 selection 只在 `pending_route_changed` 为 true 时声明 next-encounter，preference-only selection 不误报，pending route 消费 / 替换后旧提示失效，普通 transient feedback 不永久残留，新的 Normal / Elite progression defeat 可显示挂机建议；Session routing implementation 未修改。
+- Issue #9 保持 Open；M8-04 checkbox 应勾选，M8-05～M8-07 保持未勾选。Codex 不修改 Issue，待用户 Push 后由 ChatGPT 同步。
+
 ### M8-04 Code Review Fix — Complete / Review Pending
 
 - Active battle 中修改 farming selection 时，只有正式 Session response 的 `pending_route_changed` 为 true 才显示“挂机目标已更新，本场结束后生效”；仅修改长期 preference 时继续显示普通更新反馈。

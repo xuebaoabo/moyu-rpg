@@ -12,7 +12,7 @@
 
 **跟踪：GitHub Issue #9 `M8: 挂机控制与办公模式闭环`**
 
-**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Code Review Fix Complete / Review Pending；M8-05 Not Started**
+**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Not Started**
 
 ---
 
@@ -795,13 +795,14 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ### M8-04 — Minimal Farming UI
 
-- **Code Review Fix Complete / Review Pending**；
+- **Completed / Approved**；implementation checkpoint `b1d1f286f5361889ce5f59a45ac15826c5a06cf5`；Code Review Fix checkpoint `4a32173122aab1b718854459b2fb77cc43295d99`；
 - Main 新增独立紧凑 FarmingPanel，progression target 只由 highest cleared + 1 派生，完成态固定显示第 50 关；current farming 严格复用正式 `FarmingStageResolver`；
 - OptionButton 只列自动项与已通关 Normal，保存 Stage number metadata，并仅在候选集合或 selection 变化时刷新；
 - 选择、前往挂机、继续推进只调用 M8-02 Approved Session API；正式 UI 不调用 legacy `continue_challenge()`，Session routing implementation 未修改；
 - active battle selection 仅在正式 response `pending_route_changed` 为 true 时显示本场结束后生效；go farming / continue progression 的 next-encounter feedback 绑定 response pending route；普通 feedback 绑定 Session event sequence；route 被替换 / 消费或新的合法 progression defeat 出现后旧 feedback 自动失效；
 - Normal / Elite progression defeat 只显示轻量挂机建议；Session routing implementation 未修改；
-- Code Review Fix targeted 1 suite / 96 assertions / 0 failures；Main UI + M8-02A related regression 2 suites / 397 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-07 soak 或 FPS matrix。
+- 初始实现 targeted 1 suite / 67 assertions / 0 failures；related regression 4 suites / 902 assertions / 0 failures；
+- Code Review Fix targeted 1 suite / 96 assertions / 0 failures；related regression 2 suites / 397 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-07 soak 或 FPS matrix。
 
 ### M8-05 — Client Settings + FPS / Static Runtime Control
 
@@ -863,4 +864,4 @@ M8-01 的文档门槛已由 M8-00 完成：
 4. pending breakthrough / farming / progression routing boundary 顺序冻结；
 5. 架构 Review 通过。
 
-当前执行状态为：**M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Code Review Fix Complete / Review Pending；M8-05 Not Started**。M8-04 已完成两个 FarmingHint Code Review Fix 与限定 targeted / related regression；Issue #9 保持 Open 且本次不修改。等待 M8-04 Code Review 收口，不开始 M8-05。
+当前执行状态为：**M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Not Started**。M8-04 Code Review 已确认两个 FarmingHint 修复与既有 Minimal Farming UI 行为；Issue #9 保持 Open 且本次不修改，M8-04 checkbox 待用户 Push 后由 ChatGPT 同步勾选；不开始 M8-05。

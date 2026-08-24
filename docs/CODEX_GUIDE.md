@@ -104,8 +104,8 @@
 - M8-02A：Completed / Approved；implementation checkpoint `421c5eaea9b20278c68ec21c6059fe0bb0a0b323`
 - M8-02B：Completed / Approved；M8-02：Completed / Approved
 - M8-03：Completed / Approved；implementation checkpoint `700c30ed4ec8ab259664a03cdc4a8d3953808bb7`
-- M8-04：Code Review Fix Complete / Review Pending；M8-05～M8-07：Not Started
-- 当前项目状态：**M0～M7 Completed / Approved / merged；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Code Review Fix Complete / Review Pending；M8-05 Not Started**
+- M8-04：Completed / Approved；implementation checkpoint `b1d1f286f5361889ce5f59a45ac15826c5a06cf5`；Code Review Fix checkpoint `4a32173122aab1b718854459b2fb77cc43295d99`；M8-05～M8-07：Not Started
+- 当前项目状态：**M0～M7 Completed / Approved / merged；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Not Started**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -128,7 +128,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M7 已完成 / Approved / merged。M8 Design Review、M8-00 Architecture Review、M8-01 Code Review、M8-02A Code Review、M8-02B Code Review 与 M8-03 Code Review 均已 Approved；M8-02 / M8-03 Completed / Approved，M8-04 Code Review Fix Complete / Review Pending，M8-05 Not Started；M7 Offline settlement 规则继续冻结。
+M2 已冻结，M3～M7 已完成 / Approved / merged。M8 Design Review、M8-00 Architecture Review、M8-01 Code Review、M8-02A Code Review、M8-02B Code Review、M8-03 Code Review 与 M8-04 Code Review 均已 Approved；M8-02～M8-04 Completed / Approved，M8-05 Not Started；M7 Offline settlement 规则继续冻结。
 
 ## 4. 目录约定
 
@@ -431,8 +431,8 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M8-02B：**Completed / Approved**
 - M8-02：**Completed / Approved**
 - M8-03：**Completed / Approved**；implementation checkpoint `700c30ed4ec8ab259664a03cdc4a8d3953808bb7`
-- M8-04：**Code Review Fix Complete / Review Pending**；M8-05～M8-07：**Not Started**
-- M8-04 Review Fix 已使 selection next-encounter 文案严格读取 response `pending_route_changed`，并让 FarmingHint 通过 Session event sequence、response pending route 与新 defeat 状态自动失效 / 切换；Session routing implementation 未修改。Targeted 1 suite / 96 assertions、Main UI + M8-02A related regression 2 suites / 397 assertions，均 0 failures；未运行 ordinary full regression、M8-07 soak 或 FPS matrix。Issue #9 保持 Open 且本次不修改；等待 Code Review 收口，不开始 M8-05。
+- M8-04：**Completed / Approved**；implementation checkpoint `b1d1f286f5361889ce5f59a45ac15826c5a06cf5`；Code Review Fix checkpoint `4a32173122aab1b718854459b2fb77cc43295d99`；M8-05～M8-07：**Not Started**
+- M8-04 最终验证：初始实现 targeted 1 suite / 67 assertions、related regression 4 suites / 902 assertions；Code Review Fix targeted 1 suite / 96 assertions、related regression 2 suites / 397 assertions，均 0 failures。Review 最终确认 next-encounter / transient / defeat feedback 行为正确，Session routing implementation 未修改；未运行 ordinary full regression、M8-07 soak 或 FPS matrix。Issue #9 保持 Open 且本次不修改，M8-04 checkbox 待用户 Push 后由 ChatGPT 同步；不开始 M8-05。
 
 ## 13. 每次代码改动前
 
@@ -503,7 +503,7 @@ BattleSessionController、encounter boundary、Reward settlement timing、Combat
 - 不让 M8 routing 绕过 pending breakthrough、target pre-flight 或 seed allocation 边界。
 - 不建设超出 M8 需要的通用 Save migration framework，也不在 migration / restore 完成前写盘。
 - 不把 Office / FPS / static presentation 写入 gameplay Save 或用于改变 simulation timestep / RNG。
-- M8-04 Code Review 收口前不得开始 M8-05～M8-07 范围。
+- 未经用户明确指令不得开始 M8-05～M8-07 范围。
 - 不未经文档批准重写核心公式。
 - 不添加体力、签到、充值战力等项目红线设计。
 - 不为了测试压缩正式长期成长曲线。

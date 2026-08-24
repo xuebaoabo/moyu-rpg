@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-24**
 
-**状态：M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Code Review Fix Complete / Review Pending；M8-05 Not Started**
+**状态：M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Completed / Approved；M8-05 Not Started**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -281,7 +281,7 @@ M8 farming victory 是正常 repeat-clear：Character EXP、Cultivation、Gold�
 
 Active battle 中的 farming / progression route 只登记下一 encounter intent，不修改当前 CombatState。正式 boundary 顺序为：当前 encounter fact 与 Reward / Stage progression 完成并固定不可变 Loot metadata → intermission / revive → pending breakthrough → 显式 route → challenge-failure / Boss fallback / scheduled route → target validation → no-RNG pre-flight → seed allocation / accepted start。实际 Loot ownership 继续由既有 Main post-advance pipeline 在同帧 Save 前完成，不新增 Session↔Main acknowledgement。Rejected selection 与 no-op 本身 0 RNG；large delta 不得越过 pending intent。
 
-M8-04 Main 产品 UI 使用独立紧凑 FarmingPanel：推进目标只由 `highest_cleared_stage + 1` 派生并读取正式 Stage 类型，完成时明确停在第 50 关；当前挂机严格复用 `FarmingStageResolver`。选择器只提供自动项与已通关 Normal，并以 Stage number metadata 调用正式 Session request API；“前往挂机”与“继续推进”在 active battle 中只登记下一 encounter。selection 只有在正式 response `pending_route_changed` 为 true 时才声明本场结束后生效；next-encounter feedback 绑定 response pending route，普通 feedback 绑定 Session event sequence，route 被替换 / 消费或新 progression defeat 出现后旧反馈失效。自然 progression 的 Normal / Elite defeat 只显示轻量挂机建议，不自动切换，不新增失败计数。
+M8-04 Main 产品 UI 使用独立紧凑 FarmingPanel：推进目标只由 `highest_cleared_stage + 1` 派生并读取正式 Stage 类型，完成时明确停在第 50 关；当前挂机严格复用 `FarmingStageResolver`。选择器只提供自动项与已通关 Normal，并以 Stage number metadata 调用正式 Session request API；“前往挂机”与“继续推进”在 active battle 中只登记下一 encounter。selection 只有在正式 response `pending_route_changed` 为 true 时才声明本场结束后生效；next-encounter feedback 绑定 response pending route，普通 feedback 绑定 Session event sequence，route 被替换 / 消费或新 progression defeat 出现后旧反馈失效。自然 progression 的 Normal / Elite defeat 只显示轻量挂机建议，不自动切换，不新增失败计数。M8-04 已 Completed / Approved；implementation checkpoint 为 `b1d1f286f5361889ce5f59a45ac15826c5a06cf5`，Code Review Fix checkpoint 为 `4a32173122aab1b718854459b2fb77cc43295d99`。
 
 ---
 
