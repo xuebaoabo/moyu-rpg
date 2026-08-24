@@ -12,7 +12,7 @@
 
 **跟踪：GitHub Issue #9 `M8: 挂机控制与办公模式闭环`**
 
-**实现状态：M8-00～M8-06A Completed / Approved；M8-06B Code Review Fix Complete / Review Pending；M8-06 overall Code Review Fix Complete / Review Pending；M8-07 Not Started**
+**实现状态：M8-00～M8-06 Completed / Approved；M8-06A Completed / Approved；M8-06B Completed / Approved；M8-07 Not Started**
 
 ---
 
@@ -818,7 +818,7 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ### M8-06A — Office Mode UI + Presentation Controls
 
-- **Completed / Approved**；implementation checkpoint `3b4dbbb133267c698a29e9311b06ff19e6044c79`；M8-06 overall **In Progress**；
+- **Completed / Approved**；implementation checkpoint `3b4dbbb133267c698a29e9311b06ff19e6044c79`；status-close checkpoint `f5aaad4404bd4a75c198d7bc07a141ec7d64f79c`；M8-06 overall **Completed / Approved**；
 - PresentationPanel 在 Normal / Office 均可见；F10 / visible toggle 共用正式 `office_mode_enabled` truth，controls 程序同步使用 refresh guard。FPS Option 使用正式 int metadata，并经 Main setter → `PresentationRuntimeAdapter` → `Engine.max_fps`；static 在本阶段仍只更新正式 Client Settings runtime flag；Client Settings save failure 为非致命 presentation error；
 - OfficePanel 只承担紧凑 projection。office=false 时 Content / FarmingPanel / ControlsPanel 可见、OfficePanel 隐藏；office=true 时反向切换；StartupPersistenceStatus / TechnicalReason / RuntimeError 不因 Office layout 隐藏；
 - compact summary 使用正式 `online_activity_mode`、实际 `current_stage_number` + region、M8-04 progression derived helper、`FarmingStageResolver`、Character / Wallet / Equipment Essence、last combat result / reward settlement / growth formatter；progression complete 不生成 Stage 51，instant result 使用“瞬杀”语义；
@@ -829,7 +829,7 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ### M8-06B — Low-Refresh / Static Presentation Scheduler
 
-- **Code Review Fix Complete / Review Pending**；M8-06 overall **Code Review Fix Complete / Review Pending**；implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37`；
+- **Completed / Approved**；M8-06 overall **Completed / Approved**；implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37`；Code Review Fix checkpoint `f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648`；
 - automatic full presentation policy：Normal non-static 每 frame（interval 0.0），Office non-static 每 0.5 秒，Static 每 2.0 秒且覆盖 Office；target FPS 不参与 cadence；
 - MainController 持有 runtime-only accumulator / force-refresh flag；一次 `_process()` 最多一次 full visual refresh，large delta 不 catch up 中间画面；office / static 有效变化 immediate refresh，FPS 有效变化 reset accumulator；`refresh_from_session()` 仍为立即完整刷新；
 - gameplay pipeline 每 frame 继续为 Session.advance(raw delta) → Loot runtime → Session Save events → periodic Save → CombatEvent drain → presentation observation → conditional visual refresh；无 delta 改写、`Engine.time_scale`、SceneTree pause、physics tick 修改或第二套 simulation loop；
@@ -839,6 +839,7 @@ Farming routing 只能改变 encounter target，不能绕过：
 - Code Review Fix 在 OfficePanel 外的共享 RootVBox 增加 `StaticMajorEventValue`：只在 office=false + static=true 且存在最近事件时显示，与 `OfficeMajorEventValue` 复用同一 `_office_major_event_text` / cursor / event mapping；Office 模式隐藏 Static surface 且 OfficePanel 仍只由 office setting 控制。Normal + Static 的 Session major event 与 retained equipment 在 forced refresh 当 frame 可见，fully auto-salvaged 不误报；scheduler、CombatLog 与 gameplay pipeline 未修改；
 - 当前 Main / Office 不存在 AnimationPlayer、Tween 或其它持续 presentation animation，故不新建 speculative animation framework；static low-refresh + CombatLog visual freeze 已覆盖当前实际高频 presentation；
 - implementation checkpoint 验证：targeted 1 suite / 115 assertions / 0 failures；Main UI / process、M8-06A、M8-05 Client Settings / Main integration、CombatLog formatter、BattleSession 10 / 30 / 60 determinism、M6 Auto Salvage post-Inventory ownership / RNG isolation directly related regression 7 suites / 1925 assertions / 0 failures。Code Review Fix 验证：targeted 1 suite / 143 assertions / 0 failures；Main UI + M8-06A directly related regression 2 suites / 398 assertions / 0 failures；未发现跨系统影响，未扩大到 BattleSession determinism、M6 Auto Salvage、M8-05、ordinary full regression 或任何 M8-07 验证。
+- M8-06 overall **Completed / Approved**：正式完成 Office Mode UI、Presentation controls、独立 FPS / Static settings、compact Office summary、low-refresh scheduler、CombatLog visual throttling、major-event immediate visibility、important retained-equipment visibility 与 simulation / presentation isolation。Issue #9 保持 Open；用户 Push status-close commit 后由 ChatGPT 勾选 M8-06，M8-07 保持未勾选。
 
 ### M8-07 — Finalization
 
@@ -885,4 +886,4 @@ M8-01 的文档门槛已由 M8-00 完成：
 4. pending breakthrough / farming / progression routing boundary 顺序冻结；
 5. 架构 Review 通过。
 
-当前执行状态为：**M8-00～M8-06A Completed / Approved；M8-06B Code Review Fix Complete / Review Pending；M8-06 overall Code Review Fix Complete / Review Pending；M8-07 Not Started**。Issue #9 保持 Open 且本次不修改；M8-06 checkbox 必须等待 independent Code Review / docs status close 后再同步，当前仍未勾选，M8-07 同样保持未勾选。不开始 M8-07。
+当前执行状态为：**M8-00～M8-06 Completed / Approved；M8-06A Completed / Approved；M8-06B Completed / Approved；M8-07 Not Started**。Issue #9 保持 Open 且本次不修改；用户 Push 本次 status-close commit 后由 ChatGPT 核对远端并勾选 M8-06，M8-07 保持未勾选。不开始 M8-07。

@@ -4,6 +4,14 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-06B Code Review Approved / M8-06 Completed / Approved
+
+- 正式状态：**M8-06A Completed / Approved**；**M8-06B Completed / Approved**；**M8-06 overall Completed / Approved**；**M8-07 Not Started**。
+- M8-06B implementation checkpoint：`fe9a5a6d3a54dc89165fc396a91fde96f43a1c37`；Code Review Fix checkpoint：`f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648`。
+- Code Review 最终确认 automatic cadence、逐 frame gameplay pipeline、CombatLog bounded buffer / visual freeze、major-event / error bypass、final-ownership retained-equipment 提示与 Normal + Static 共享重大事件 surface 均符合正式契约；scheduler、CombatLog 与 gameplay state / Save / RNG 隔离保持成立。
+- 最终验证基线：implementation targeted 1 suite / 115 assertions / 0 failures、directly related regression 7 suites / 1925 assertions / 0 failures；Review Fix targeted 1 suite / 143 assertions / 0 failures、directly related regression 2 suites / 398 assertions / 0 failures。未运行 ordinary full regression 或任何 M8-07 validation。
+- Issue #9 保持 Open；Codex 不修改 Issue。用户 Push 本次 status-close commit 后，由 ChatGPT 核对远端并勾选 M8-06，M8-07 保持未勾选。
+
 ### M8-06B Code Review Fix Complete / Review Pending
 
 - 修复 Normal + Static 下重大 Session event 与 retained-equipment event 缺少正式可见 surface：在共享 RootVBox 新增低干扰 `StaticMajorEventValue`，仅在 office=false + static=true 且已有事件时显示；Office 模式继续只显示 `OfficeMajorEventValue`，OfficePanel 仍只由 `office_mode_enabled` 控制。

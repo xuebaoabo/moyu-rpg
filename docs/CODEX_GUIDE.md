@@ -108,8 +108,8 @@
 - M8-05：Completed / Approved；implementation checkpoint `a79cc36d878b297b9e03b39d7aa389fb653a1fce`
 - M8-06 拆分：M8-06A Office Mode UI + Presentation Controls；M8-06B Low-Refresh / Static Presentation Scheduler
 - M8-06A：Completed / Approved；implementation checkpoint `3b4dbbb133267c698a29e9311b06ff19e6044c79`；status-close checkpoint `f5aaad4404bd4a75c198d7bc07a141ec7d64f79c`
-- M8-06B：Code Review Fix Complete / Review Pending；implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37`；M8-06 overall：Code Review Fix Complete / Review Pending；M8-07：Not Started
-- 当前项目状态：**M0～M7 Completed / Approved / merged；M8-00～M8-06A Completed / Approved；M8-06B Code Review Fix Complete / Review Pending；M8-06 overall Code Review Fix Complete / Review Pending；M8-07 Not Started**
+- M8-06B：Completed / Approved；implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37`；Code Review Fix checkpoint `f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648`；M8-06 overall：Completed / Approved；M8-07：Not Started
+- 当前项目状态：**M0～M7 Completed / Approved / merged；M8-00～M8-06 Completed / Approved；M8-06A Completed / Approved；M8-06B Completed / Approved；M8-07 Not Started**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -132,7 +132,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M7 已完成 / Approved / merged。M8-00～M8-06A 均已 Completed / Approved；M8-06B 与 M8-06 overall 当前为 Code Review Fix Complete / Review Pending；M8-07 Not Started。M7 Offline settlement 规则继续冻结。
+M2 已冻结，M3～M7 已完成 / Approved / merged。M8-00～M8-06 均已 Completed / Approved；M8-07 Not Started。M7 Offline settlement 规则继续冻结。
 
 ## 4. 目录约定
 
@@ -289,7 +289,7 @@ docs/
 - `_process(delta)` 必须每 frame 保持 Session.advance(raw delta) → Loot → Session Save events → periodic Save → CombatEvent drain → presentation observation → conditional visual refresh。重大 Session event、Main runtime / persistence error bypass interval；不得改 event stream、Save dirty、gameplay state 或 RNG。
 - CombatEvent 永远 drain / format 到 capped 100 buffer；Office / Static 只冻结 RichTextLabel redraw，返回 Normal non-static 时一次 flush 最新 buffer，explicit clear 必须同步清 buffer / visual / dirty。Retained-equipment event 只能在 Auto Salvage 完成后按最终 `EquipmentInventory.has_item()` 观察，不得在 final ownership 前提示、改变 ownership / Save / RNG 或建立 history。
 - Normal + Static 的重大事件必须投影到 OfficePanel 外的共享 `StaticMajorEventValue`，并与 Office surface 复用同一 `_office_major_event_text` / cursor / mapping。该 surface 仅在 office=false + static=true 且有事件时可见；office=true 时只显示 `OfficeMajorEventValue`，不得展示整个 OfficePanel 来模拟 Static，也不得新增第二观察器、history 或 retained-equipment state。
-- 当前 Main / Office 无实际 AnimationPlayer、Tween 或持续非必要 animation；不得为 M8-06B 新建 speculative animation framework。M8-06B 完成后仍不得开始 M8-07，必须先 independent Code Review / 必要 Review Fix / docs status close。
+- 当前 Main / Office 无实际 AnimationPlayer、Tween 或持续非必要 animation；M8-06B 未建立 speculative animation framework。M8-06 已 Completed / Approved；未收到正式 M8-07 任务时不得开始 M8-07。
 
 ## 6. 数值实现规则
 
@@ -450,8 +450,8 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M8-04：**Completed / Approved**；implementation checkpoint `b1d1f286f5361889ce5f59a45ac15826c5a06cf5`；Code Review Fix checkpoint `4a32173122aab1b718854459b2fb77cc43295d99`
 - M8-05：**Completed / Approved**；implementation checkpoint `a79cc36d878b297b9e03b39d7aa389fb653a1fce`
 - M8-06A：**Completed / Approved**；implementation checkpoint `3b4dbbb133267c698a29e9311b06ff19e6044c79`；status-close checkpoint `f5aaad4404bd4a75c198d7bc07a141ec7d64f79c`
-- M8-06B：**Code Review Fix Complete / Review Pending**；M8-06 overall：**Code Review Fix Complete / Review Pending**；M8-07：**Not Started**
-- M8-06B implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37` 验证保持 targeted 1 suite / 115 assertions / 0 failures 与 directly related regression 7 suites / 1925 assertions / 0 failures。Code Review Fix 验证：targeted 1 suite / 143 assertions / 0 failures；Main UI / M8-06A Office UI directly related regression 2 suites / 398 assertions / 0 failures。未发现跨系统影响，未重复 BattleSession determinism、M6 Auto Salvage、M8-05 或 ordinary full regression，也未运行任何 M8-07 matrix / soak / final smoke；Issue #9 保持 Open 且未修改，M8-06 / M8-07 checkbox 均未勾选，不开始 M8-07。
+- M8-06B：**Completed / Approved**；M8-06 overall：**Completed / Approved**；M8-07：**Not Started**
+- M8-06B implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37` 验证为 targeted 1 suite / 115 assertions / 0 failures 与 directly related regression 7 suites / 1925 assertions / 0 failures；Code Review Fix checkpoint `f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648` 验证为 targeted 1 suite / 143 assertions / 0 failures、Main UI / M8-06A Office UI directly related regression 2 suites / 398 assertions / 0 failures。Review Fix 未发现跨系统影响；按 D-024 未机械重复 BattleSession determinism、M6 Auto Salvage、M8-05 或 ordinary full regression，也未运行任何 M8-07 matrix / soak / final smoke。Issue #9 保持 Open；用户 Push status-close commit 后由 ChatGPT 勾选 M8-06，M8-07 保持未勾选。
 - M8-06A 历史 checkpoint 最终验证：targeted 1 suite / 138 assertions / 0 failures；Main UI、M8-05 Client Settings / Main integration、M8-04 Farming UI directly related regression 4 suites / 499 assertions / 0 failures。当时未运行 ordinary full regression、M8-06B scheduler tests、M8-07 final FPS matrix 或 soak；该记录不覆盖当前 M8-06B 状态。
 - M8-05 Code Review 确认：独立 Client Settings、strict whole-group fallback、explicit-save / nonfatal save-failure、`Engine.max_fps` adapter、unchanged `Session.advance(delta)` pipeline、static runtime-only flag、F10 non-echo press 与 Save v2 / gameplay state / RNG 隔离均符合正式契约；M8-06 可视 UI / low-refresh presentation 未实现。
 - M8-05 最终验证：Client Settings + Main integration targeted 2 suites / 143 assertions / 0 failures；Main UI / process、BattleSession determinism 10 / 30 / 60、Save v2 schema directly related regression 3 suites / 1587 assertions / 0 failures。未发现跨系统影响，未运行 ordinary full regression、M8-07 final FPS matrix 或 soak。Issue #9 保持 Open 且本次不修改；M8-05 checkbox 应勾选，M8-06～M8-07 保持未勾选，待用户 Push 后由 ChatGPT 同步；不开始 M8-06。
