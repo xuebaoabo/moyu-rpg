@@ -4,6 +4,13 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-04 Code Review Fix — Complete / Review Pending
+
+- Active battle 中修改 farming selection 时，只有正式 Session response 的 `pending_route_changed` 为 true 才显示“挂机目标已更新，本场结束后生效”；仅修改长期 preference 时继续显示普通更新反馈。
+- FarmingHint 改为 Main transient / state-aware feedback：next-encounter 文案绑定 response pending route，普通反馈绑定 Session event sequence；route 被替换 / 消费或出现新的合法 progression defeat 后旧反馈失效，挂机建议不再被永久遮挡。
+- Session routing、Save schema、Combat / Reward / Loot / RNG 均未修改。验证：targeted 1 suite / 96 assertions / 0 failures；Main UI + M8-02A related regression 2 suites / 397 assertions / 0 failures。未运行 ordinary full regression、M8-07 soak 或 FPS matrix。
+- 正式状态：**M8-04 Code Review Fix Complete / Review Pending**；**M8-05 Not Started**。未 push，未修改 GitHub Issue #9，不开始 M8-05。
+
 ### M8-04 Minimal Farming UI — Implementation Complete / Review Pending
 
 - Main 在主要 Content 与底部 ControlsPanel 之间新增独立紧凑 FarmingPanel，显示长期 progression target 与通过正式 `FarmingStageResolver` 得出的 current farming target；progression complete 明确显示第 50 关，不生成 Stage 51。

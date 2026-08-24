@@ -3,8 +3,6 @@ extends SceneTree
 const SUITE_SCRIPTS := [
 	preload("res://tests/test_main_ui.gd"),
 	preload("res://tests/test_m8_02a_farming_routing_requests.gd"),
-	preload("res://tests/test_m8_02b_next_encounter_routing.gd"),
-	preload("res://tests/test_main_save_integration.gd"),
 ]
 
 

@@ -26,6 +26,7 @@ func _run_tests() -> void:
 			suite.test_m8_farming_scene_and_new_game()
 			suite.test_m8_farming_targets_and_filtered_options()
 			suite.test_m8_farming_requests_use_session_api_and_preserve_combat()
+			suite.test_m8_farming_feedback_lifecycle()
 			suite.test_m8_farming_defeat_hint_and_progression_complete()
 		total_assertions += suite.assertion_count
 		total_failures += suite.failures.size()

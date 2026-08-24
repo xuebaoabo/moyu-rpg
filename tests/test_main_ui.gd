@@ -55,6 +55,7 @@ class FakeSessionController:
 	var last_profession_change_id: String = ""
 	var evaluation: Dictionary = {}
 	var request_response: Dictionary = {}
+	var last_routing_response: Dictionary = {}
 	var request_breakthrough_calls: int = 0
 	var evaluate_breakthrough_calls: int = 0
 	var session_events: Array[Dictionary] = []
@@ -105,43 +106,90 @@ class FakeSessionController:
 		if int(state.get("selected_farming_stage_number", 0)) == stage_number:
 			return _routing_response("no_op")
 		state["selected_farming_stage_number"] = stage_number
-		return _routing_response("accepted")
+		_advance_session_event_sequence()
+		var pending_route_changed := false
+		if String(state.get("online_activity_mode", "")) == "farming":
+			var target_stage_number := (
+				stage_number
+				if stage_number > 0
+				else int(state.get("highest_stable_normal_stage", 0))
+			)
+			var desired_route := _farming_route(target_stage_number)
+			pending_route_changed = state.get("pending_route", {}) != desired_route
+			if pending_route_changed:
+				state["pending_route"] = desired_route
+				_advance_session_event_sequence()
+		return _routing_response("accepted", pending_route_changed)
 
 	func request_go_farming() -> Dictionary:
 		go_farming_calls += 1
-		state["online_activity_mode"] = "farming"
-		state["pending_route"] = {
-			"kind": "farming",
-			"target_stage_number": int(
-				state.get("selected_farming_stage_number", 0)
-				if int(state.get("selected_farming_stage_number", 0)) > 0
-				else state.get("highest_stable_normal_stage", 0)
-			),
-			"return_farming_stage_number": 0,
-		}
-		return _routing_response("accepted")
+		var mode_changed := String(state.get("online_activity_mode", "")) != "farming"
+		if mode_changed:
+			state["online_activity_mode"] = "farming"
+			_advance_session_event_sequence()
+		var target_stage_number := int(
+			state.get("selected_farming_stage_number", 0)
+			if int(state.get("selected_farming_stage_number", 0)) > 0
+			else state.get("highest_stable_normal_stage", 0)
+		)
+		var desired_route := _farming_route(target_stage_number)
+		var pending_route_changed: bool = state.get("pending_route", {}) != desired_route
+		if pending_route_changed:
+			state["pending_route"] = desired_route
+			_advance_session_event_sequence()
+		if not mode_changed and not pending_route_changed:
+			return _routing_response("no_op")
+		return _routing_response("accepted", pending_route_changed)
 
 	func request_continue_progression() -> Dictionary:
 		continue_progression_calls += 1
-		state["online_activity_mode"] = "progression"
-		state["pending_route"] = {
+		var mode_changed := String(state.get("online_activity_mode", "")) != "progression"
+		if mode_changed:
+			state["online_activity_mode"] = "progression"
+			_advance_session_event_sequence()
+		var desired_route := {
 			"kind": "progression",
 			"target_stage_number": int(state.get("highest_cleared_stage", 0)) + 1,
 			"return_farming_stage_number": int(
 				state.get("highest_stable_normal_stage", 0)
 			),
 		}
-		return _routing_response("accepted")
+		var pending_route_changed: bool = state.get("pending_route", {}) != desired_route
+		if pending_route_changed:
+			state["pending_route"] = desired_route
+			_advance_session_event_sequence()
+		if not mode_changed and not pending_route_changed:
+			return _routing_response("no_op")
+		return _routing_response("accepted", pending_route_changed)
 
-	func _routing_response(status: String) -> Dictionary:
-		return {
+	func _routing_response(
+		status: String,
+		pending_route_changed: bool = false,
+	) -> Dictionary:
+		var response := {
 			"status": status,
 			"accepted": status in ["accepted", "no_op"],
 			"gameplay_rejection": false,
 			"technical_failure": false,
 			"idempotent": status == "no_op",
 			"error": "",
+			"pending_route_changed": pending_route_changed,
+			"pending_route": (state.get("pending_route", {}) as Dictionary).duplicate(true),
 		}
+		last_routing_response = response.duplicate(true)
+		return response
+
+	func _farming_route(target_stage_number: int) -> Dictionary:
+		return {
+			"kind": "farming",
+			"target_stage_number": target_stage_number,
+			"return_farming_stage_number": 0,
+		}
+
+	func _advance_session_event_sequence() -> void:
+		state["session_event_sequence"] = int(
+			state.get("session_event_sequence", 0)
+		) + 1
 
 	func evaluate_breakthrough() -> Dictionary:
 		evaluate_breakthrough_calls += 1
@@ -394,6 +442,91 @@ func test_m8_farming_requests_use_session_api_and_preserve_combat() -> void:
 	assert_equal(fake.combat_state, combat_before, "continue progression does not modify active combat snapshot")
 	assert_contains(_label(main, "FarmingHint").text, "本场结束后生效", "active continue reports next-encounter timing")
 	_free_main(main)
+
+
+func test_m8_farming_feedback_lifecycle() -> void:
+	var farming_fixture := _new_fake_main()
+	var farming_main = farming_fixture["main"]
+	var farming_fake = farming_fixture["fake"]
+	_set_fake_farming_state(
+		farming_fake, 10, 8, 7, "farming", false, 7
+	)
+	farming_fake.state["phase"] = "battle"
+	farming_fake.combat_state = FakeSessionController._sample_combat_state()
+	var farming_combat_before: Dictionary = farming_fake.combat_state.duplicate(true)
+	farming_main.refresh_from_session()
+	var farming_option := _option(farming_main, "FarmingStageOption")
+	var stage_eight_index := _option_index_for_stage(farming_option, 8)
+	assert_true(stage_eight_index >= 0, "farming mode can select another cleared Normal")
+	farming_option.select(stage_eight_index)
+	farming_option.emit_signal("item_selected", stage_eight_index)
+	assert_equal(farming_fake.farming_selection_calls, 1, "farming selection uses formal request")
+	assert_true(bool(farming_fake.last_routing_response["accepted"]), "farming selection is accepted")
+	assert_true(bool(farming_fake.last_routing_response["pending_route_changed"]), "farming selection reports changed pending route")
+	assert_equal(farming_fake.state["pending_route"]["target_stage_number"], 8, "farming selection replaces pending farming route")
+	assert_contains(_label(farming_main, "FarmingHint").text, "挂机目标已更新，本场结束后生效", "changed pending route reports next-encounter timing")
+	assert_equal(farming_fake.combat_state, farming_combat_before, "selection leaves active combat unchanged")
+	farming_main.refresh_from_session()
+	assert_contains(_label(farming_main, "FarmingHint").text, "本场结束后生效", "request feedback survives its immediate refresh")
+	_free_main(farming_main)
+
+	var progression_fixture := _new_fake_main()
+	var progression_main = progression_fixture["main"]
+	var progression_fake = progression_fixture["fake"]
+	_set_fake_farming_state(
+		progression_fake, 10, 8, 0, "progression", false, 8
+	)
+	progression_fake.state["phase"] = "battle"
+	progression_fake.combat_state = FakeSessionController._sample_combat_state()
+	var progression_combat_before: Dictionary = (
+		progression_fake.combat_state.duplicate(true)
+	)
+	progression_main.refresh_from_session()
+	var progression_option := _option(progression_main, "FarmingStageOption")
+	var stage_seven_index := _option_index_for_stage(progression_option, 7)
+	progression_option.select(stage_seven_index)
+	progression_option.emit_signal("item_selected", stage_seven_index)
+	assert_true(bool(progression_fake.last_routing_response["accepted"]), "preference-only selection is accepted")
+	assert_false(bool(progression_fake.last_routing_response["pending_route_changed"]), "preference-only selection reports no pending route change")
+	assert_true(progression_fake.state["pending_route"].is_empty(), "progression selection changes preference without pending route")
+	assert_contains(_label(progression_main, "FarmingHint").text, "挂机目标已更新", "preference-only selection reports normal feedback")
+	assert_false(_label(progression_main, "FarmingHint").text.contains("本场结束后生效"), "preference-only selection does not claim a route")
+	assert_equal(progression_fake.combat_state, progression_combat_before, "preference-only selection preserves combat")
+
+	_button(progression_main, "GoFarmingButton").emit_signal("pressed")
+	assert_contains(_label(progression_main, "FarmingHint").text, "本场结束后生效", "active go farming reports pending route")
+	progression_fake.state["pending_route"] = {}
+	progression_fake._advance_session_event_sequence()
+	progression_main.refresh_from_session()
+	assert_false(_label(progression_main, "FarmingHint").text.contains("本场结束后生效"), "consumed go farming route clears stale feedback")
+
+	_button(progression_main, "ContinueChallengeButton").emit_signal("pressed")
+	assert_contains(_label(progression_main, "FarmingHint").text, "本场结束后生效", "active continue progression reports pending route")
+	progression_fake.state["pending_route"] = {}
+	progression_fake._advance_session_event_sequence()
+	progression_main.refresh_from_session()
+	assert_false(_label(progression_main, "FarmingHint").text.contains("本场结束后生效"), "consumed progression route clears stale feedback")
+	assert_equal(progression_fake.combat_state, progression_combat_before, "routing feedback lifecycle never mutates combat")
+	_free_main(progression_main)
+
+	var defeat_fixture := _new_fake_main()
+	var defeat_main = defeat_fixture["main"]
+	var defeat_fake = defeat_fixture["fake"]
+	_set_fake_farming_state(defeat_fake, 10, 8, 0, "progression", false, 8)
+	defeat_main.refresh_from_session()
+	var defeat_option := _option(defeat_main, "FarmingStageOption")
+	var defeat_stage_index := _option_index_for_stage(defeat_option, 7)
+	defeat_option.select(defeat_stage_index)
+	defeat_option.emit_signal("item_selected", defeat_stage_index)
+	assert_contains(_label(defeat_main, "FarmingHint").text, "挂机目标已更新", "action feedback is initially visible")
+	defeat_fake.state["phase"] = "revive"
+	defeat_fake.state["last_combat_result"] = {"outcome": "defeat"}
+	defeat_fake._advance_session_event_sequence()
+	defeat_main.refresh_from_session()
+	assert_contains(_label(defeat_main, "FarmingHint").text, "推进受阻，可选择已通关普通关挂机获得成长", "new progression defeat replaces stale action feedback")
+	assert_false(_label(defeat_main, "FarmingHint").text.contains("挂机目标已更新"), "old action feedback does not mask defeat advice")
+	assert_equal(defeat_fake.go_farming_calls, 0, "defeat advice does not auto-route")
+	_free_main(defeat_main)
 
 
 func test_m8_farming_defeat_hint_and_progression_complete() -> void:

@@ -227,6 +227,9 @@ var _runtime_operation_error: String = ""
 var _breakthrough_event_cursor: int = 0
 var _breakthrough_feedback_text: String = ""
 var _farming_feedback_text: String = ""
+var _farming_feedback_event_sequence: int = -1
+var _farming_feedback_pending_route: Dictionary = {}
+var _farming_feedback_last_result: Dictionary = {}
 var _farming_option_stage_numbers: Array[int] = []
 var _refreshing_farming_option: bool = false
 var _last_auto_salvage_feedback: Dictionary = {}
@@ -2164,6 +2167,7 @@ func _refresh_farming_hint(
 	last_result: Dictionary,
 	has_farming_stage: bool,
 ) -> void:
+	_expire_farming_feedback(session_state, last_result, has_farming_stage)
 	var hint_text := _farming_feedback_text
 	if hint_text.is_empty() and _should_suggest_farming_after_defeat(
 		session_state, last_result, has_farming_stage
@@ -2171,6 +2175,39 @@ func _refresh_farming_hint(
 		hint_text = "推进受阻，可选择已通关普通关挂机获得成长"
 	_farming_hint.text = hint_text
 	_farming_hint.visible = not hint_text.is_empty()
+
+
+func _expire_farming_feedback(
+	session_state: Dictionary,
+	last_result: Dictionary,
+	has_farming_stage: bool,
+) -> void:
+	if _farming_feedback_text.is_empty():
+		return
+	if (
+		_should_suggest_farming_after_defeat(
+			session_state, last_result, has_farming_stage
+		)
+		and (
+			last_result != _farming_feedback_last_result
+			or int(session_state.get("session_event_sequence", 0))
+			!= _farming_feedback_event_sequence
+		)
+	):
+		_clear_farming_feedback()
+		return
+	if not _farming_feedback_pending_route.is_empty():
+		var pending_route := _dictionary_copy(
+			session_state.get("pending_route", {})
+		)
+		if pending_route != _farming_feedback_pending_route:
+			_clear_farming_feedback()
+		return
+	if (
+		int(session_state.get("session_event_sequence", 0))
+		!= _farming_feedback_event_sequence
+	):
+		_clear_farming_feedback()
 
 
 func _should_suggest_farming_after_defeat(
@@ -2345,35 +2382,75 @@ func _handle_farming_request_response(
 	was_active_battle: bool,
 ) -> void:
 	if response.is_empty() or bool(response.get("technical_failure", false)):
-		_farming_feedback_text = ""
+		_clear_farming_feedback()
 		_record_runtime_error("挂机控制请求失败，请检查长期状态与关卡配置")
 		return
 	if bool(response.get("gameplay_rejection", false)):
-		_farming_feedback_text = _farming_rejection_text(
-			String(response.get("error", ""))
+		_set_farming_feedback(
+			_farming_rejection_text(String(response.get("error", "")))
 		)
 		return
 	if bool(response.get("idempotent", false)):
-		_farming_feedback_text = _farming_no_op_text(action)
+		_set_farming_feedback(_farming_no_op_text(action))
 		return
 	if not bool(response.get("accepted", false)):
-		_farming_feedback_text = "当前状态不能执行该操作"
+		_set_farming_feedback("当前状态不能执行该操作")
 		return
+	var pending_route_changed := bool(
+		response.get("pending_route_changed", false)
+	)
+	var pending_route := _dictionary_copy(response.get("pending_route", {}))
+	var applies_after_active_battle := (
+		was_active_battle
+		and not pending_route.is_empty()
+		and (action != "selection" or pending_route_changed)
+	)
+	var feedback_text := ""
 	match action:
 		"selection":
-			_farming_feedback_text = "挂机目标已更新"
+			feedback_text = (
+				"挂机目标已更新，本场结束后生效"
+				if applies_after_active_battle
+				else "挂机目标已更新"
+			)
 		"go_farming":
-			_farming_feedback_text = (
+			feedback_text = (
 				"已登记前往挂机，本场结束后生效"
-				if was_active_battle
+				if applies_after_active_battle
 				else "已登记前往挂机"
 			)
 		"continue_progression":
-			_farming_feedback_text = (
+			feedback_text = (
 				"已登记继续推进，本场结束后生效"
-				if was_active_battle
+				if applies_after_active_battle
 				else "已登记继续推进"
 			)
+	_set_farming_feedback(
+		feedback_text,
+		pending_route if applies_after_active_battle else {},
+	)
+
+
+func _set_farming_feedback(
+	feedback_text: String,
+	pending_route: Dictionary = {},
+) -> void:
+	var session_state := _dictionary_copy(_session_controller.call("get_state"))
+	_farming_feedback_text = feedback_text
+	_farming_feedback_event_sequence = int(
+		session_state.get("session_event_sequence", 0)
+	)
+	_farming_feedback_pending_route = pending_route.duplicate(true)
+	_farming_feedback_last_result = _dictionary_copy(
+		session_state.get("last_combat_result", {})
+	)
+
+
+func _clear_farming_feedback() -> void:
+	_farming_feedback_text = ""
+	_farming_feedback_event_sequence = -1
+	_farming_feedback_pending_route.clear()
+	_farming_feedback_last_result.clear()
 
 
 func _farming_rejection_text(error_id: String) -> String:

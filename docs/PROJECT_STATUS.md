@@ -4,8 +4,8 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M8 — 挂机控制与办公模式闭环
-- 当前阶段：M8-04 — Minimal Farming UI（Implementation Complete / Review Pending）
-- 状态：M8 Design Review Approved / Final；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Implementation Complete / Review Pending；M8-05 Not Started
+- 当前阶段：M8-04 — Minimal Farming UI（Code Review Fix Complete / Review Pending）
+- 状态：M8 Design Review Approved / Final；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Code Review Fix Complete / Review Pending；M8-05 Not Started
 - 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
 - GitHub Issue：#9 `M8: 挂机控制与办公模式闭环` — Open
 - 前置完成状态：M0～M7 Completed / Approved / merged；Issue #8 Closed / Completed
@@ -49,7 +49,7 @@
 - M8-02B Code Review Fix 当前验证：M8-02B targeted 1 suite / 291 assertions / 0 failures；M8-02A targeted 1 / 137；Session routing / Boss / breakthrough / determinism 4 / 2142；相关合计 5 suites / 2279 assertions / 0 failures。未扩大验证范围，未重复运行 ordinary full regression
 - M8-03 implementation checkpoint：`700c30ed4ec8ab259664a03cdc4a8d3953808bb7`
 - M8-03 最终验证：Godot 4.7.2；targeted 1 suite / 74 assertions / 0 failures；OfflineService / Main Offline startup、rollback、duplicate prevention / v1→v2 migration related regression 3 suites / 359 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-07 soak 或 FPS matrix
-- M8-04 当前验证：Godot 4.7.2；targeted 1 suite / 67 assertions / 0 failures；Main UI、M8-02A request routing、M8-02B next-encounter / last-intent、Main Save dirty-event related regression 4 suites / 902 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-07 soak 或 FPS matrix
+- M8-04 Code Review Fix 当前验证：Godot 4.7.2；targeted 1 suite / 96 assertions / 0 failures；Main UI、M8-02A request / pending-route semantics related regression 2 suites / 397 assertions / 0 failures；未发现跨系统影响，未运行 ordinary full regression、M8-07 soak 或 FPS matrix
 
 ## 已完成里程碑
 
@@ -286,7 +286,7 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 - M8-02B：Completed / Approved；已实现 pending explicit route 的 next-encounter 应用、farming-origin progression challenge return、统一 resolved farming Boss fallback、legacy `continue_challenge()` 桥接、large-delta / pre-flight / seed 顺序与 runtime-only return context Save / rollback 边界；Review Fix 修正 final Stage 合法 stale progression route terminal repeat 与 legacy mirror 被 explicit route 覆盖后的清理 / compatibility event 判定。
 - M8-02：Completed / Approved；GitHub Issue #9 保持 Open，M8-02 checkbox 由人工同步为已勾选。
 - M8-03：Completed / Approved；implementation checkpoint `700c30ed4ec8ab259664a03cdc4a8d3953808bb7`。`OfflineService` 已复用正式 `FarmingStageResolver` 与完整 progression snapshot，显式已通关 Normal selection 优先于 highest stable 且不受 online mode 影响；selection 0 保持 M7 highest stable 行为；非法 positive selection 在 RNG / Combat 前失败；合法 no-clear state 以正 elapsed / 零收益完成。Production Main 既有 Load → restore → Offline → immediate Save 链路已验证保留 selection、消费 anchor 且重启不重复结算，无需修改 Main。
-- M8-04：Implementation Complete / Review Pending；Main 新增独立紧凑 FarmingPanel，使用长期 progression truth、正式 StageRepository / UITextCatalog 与 `FarmingStageResolver` 显示推进 / 挂机目标，只列出自动项和已通关 Normal；选择、前往挂机、继续推进全部转发 M8-02 正式 Session API，并提供 active-battle next-encounter 与 Normal / Elite defeat 轻量反馈。Session routing implementation 未修改。
+- M8-04：Code Review Fix Complete / Review Pending；Main 独立紧凑 FarmingPanel、长期 progression truth、正式 StageRepository / UITextCatalog、`FarmingStageResolver`、Normal-only selection 与正式 Session API 转发均保持不变。Review Fix 使 selection 仅在 response `pending_route_changed` 为 true 且 active battle 时声明本场后生效，并将 FarmingHint 绑定 Session event sequence / response pending route；route 被替换或消费、或出现新的合法 progression defeat 后清理旧 feedback。Session routing implementation 未修改。
 - M8-05～M8-07：Not Started。
 - Progression / Farming truth 已拆分；manual farming 只允许已通关 Normal。
 - Save v2 精确 shape 已冻结：不新增 navigation object；v2 progression 只保存 highest clear、highest stable normal、completion、selected farming 与 online mode，不保存 `current_stage_number`。
@@ -297,8 +297,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 
 ## 当前下一步
 
-M8-04 已完成限定实现与验证，当前为 **Implementation Complete / Review Pending**。GitHub Issue #9 保持 Open 且本次不修改。**M8-05 Not Started**，等待 M8-04 Code Review，不开始 M8-05。
+M8-04 已完成 Code Review Fix 与限定验证，当前为 **Code Review Fix Complete / Review Pending**。GitHub Issue #9 保持 Open 且本次不修改。**M8-05 Not Started**，等待 M8-04 Code Review 收口，不开始 M8-05。
 
 ## 验证策略
 
-M2～M7 已冻结。M8-04 按 D-024 仅运行 targeted 1 suite / 67 assertions 与直接相关 regression 4 suites / 902 assertions，均 0 failures；未发现跨系统影响，因此未运行 ordinary full regression，也未运行 M8-07 soak 或 FPS matrix。M8-05 Not Started。
+M2～M7 已冻结。M8-04 Code Review Fix 按 D-024 仅运行 targeted 1 suite / 96 assertions 与 Main UI、M8-02A request / pending-route semantics related regression 2 suites / 397 assertions，均 0 failures；未发现跨系统影响，因此未运行 ordinary full regression，也未运行 M8-07 soak 或 FPS matrix。M8-05 Not Started。
