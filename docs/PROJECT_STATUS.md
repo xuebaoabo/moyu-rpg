@@ -4,11 +4,11 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M8 — 挂机控制与办公模式闭环
-- 当前阶段：M8-07 — Finalization（Finalization Complete / Review Pending）
-- 状态：M8 Design Review Approved / Final；M8-00～M8-06 Completed / Approved；M8-06A Completed / Approved；M8-06B Completed / Approved；M8-07 Finalization Complete / Review Pending；M8 overall Finalization Complete / Review Pending
+- 当前阶段：M8-07 — Finalization（Completed / Approved）
+- 状态：M8 Design Review Approved / Final；M8-00～M8-07 Completed / Approved；M8 overall Completed / Approved；M9 Not Started
 - 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
 - GitHub Issue：#9 `M8: 挂机控制与办公模式闭环` — Open
-- 前置完成状态：M0～M7 Completed / Approved / merged；Issue #8 Closed / Completed
+- 完成状态：M0～M8 Completed / Approved；Issue #8 Closed / Completed
 - GDD 当前结构基线：v0.1.7
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M8 架构 / 产品决策：`docs/DECISIONS.md` D-033～D-037
@@ -56,6 +56,7 @@
 - M8-06B Code Review Fix checkpoint：`f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648`
 - M8-06B Code Review Fix 验证：targeted 1 suite / 143 assertions / 0 failures；Main UI 与 M8-06A Office UI directly related regression 2 suites / 398 assertions / 0 failures；未发现跨系统影响，未扩大到 BattleSession determinism、M6 Auto Salvage、M8-05、ordinary full regression 或任何 M8-07 验证
 - M8-07 Finalization 验证：Godot 4.7.2；M8 final acceptance 13 suites / 2696 assertions / 0 failures；M8 ordinary functional / integration regression 49 suites / 6360 assertions / 0 failures；Production Main final smoke PASS（35 assertions / 0 failures）
+- M8-07 Finalization checkpoint：`410cf159e6c130e1f44e08939ef664dfa7918c31`；Independent Final Review：Approved；未要求 production runtime fix、第二次 Finalization Fix、additional ordinary regression 或 historical heavy soak
 
 ## 已完成里程碑
 
@@ -67,6 +68,7 @@
 - M5：Completed / Approved / merged
 - M6：Completed / Approved / merged
 - M7：Completed / Approved / merged
+- M8：Completed / Approved
 
 ### M4 最终完成状态
 
@@ -305,12 +307,12 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 - Code Review Fix 在共享 RootVBox 增加 `StaticMajorEventValue`：只在 office=false + static=true 且已有重大事件时显示，复用现有 `_office_major_event_text`、event cursor 与事件映射；Office 模式继续只显示 `OfficeMajorEventValue`，不显示重复 surface，也不通过展示整个 OfficePanel 解决。Session major event 与最终 retained equipment 在 Normal + Static 的 forced refresh 当 frame 可见，fully auto-salvaged 不误报；scheduler、CombatLog 与 gameplay pipeline 未修改。
 - M8-06B 未新增长期 history、statistics、analytics、Save 字段或 gameplay RNG。当前 Main / Office 无 AnimationPlayer、Tween 或其它实际持续非必要动画，因此未建立 speculative animation framework；现阶段的 static low-refresh 与 CombatLog visual freeze 已覆盖实际高频 presentation 工作。
 - M8-06 overall：Completed / Approved。正式完成 Office Mode UI、Presentation controls、独立 FPS / Static settings、紧凑 Office summary、low-refresh scheduler、CombatLog visual throttling、重大事件 immediate visibility、retained-equipment visibility 与 simulation / presentation isolation。
-- M8-07：Finalization Complete / Review Pending。新增独立 13-suite M8 final acceptance runner、49-suite ordinary regression runner、cross-contract finalization suite 与两阶段 Production Main smoke；未修改 production runtime。
+- M8-07：Completed / Approved；M8 overall：Completed / Approved。Finalization checkpoint `410cf159e6c130e1f44e08939ef664dfa7918c31` 已获 Independent Final Review Approved。新增独立 13-suite M8 final acceptance runner、49-suite ordinary regression runner、cross-contract finalization suite 与两阶段 Production Main smoke；未修改 production runtime。
 - Final matrix 以两层证据完成：实际 `BattleSessionController` 在 60 / 30 / 10 FPS 与 same-seed replay 下的 Session、Stage progression、routing、battle serial / seed、CombatResult、Character、Reward / Wallet 与 Session RNG fingerprint 一致；Main 12-cell Normal / Office / Static × 60 / 30 / 10 presentation matrix 证明 settings 只影响外层 FPS、projection 与 redraw cadence，原始 delta 与逐 frame gameplay pipeline 不变。Static precedence 与 large-delta 每 process 最多一次 visual refresh PASS。
 - Farming final acceptance 已覆盖 cleared Normal-only explicit selection、selection 0 的 highest stable resolution、safe next-encounter boundary、last legal route wins、rejection / no-op 0 RNG、farming challenge return、Boss 三连败 fallback 与 explicit route precedence。Online / Offline 对 explicit Stage 7 与 automatic Stage 8 使用同一 resolver，非法 persisted positive selection 均硬失败且不静默 fallback。
 - Save final acceptance 已覆盖 exact Save v2 shape、v1→v2 narrow migration、primary / backup、persistence validation、transactional restore / apply failure rollback，以及 Client Settings 与 gameplay Save 隔离；Office / FPS / static 不进入 Save v2，损坏 settings 整组 fallback 不改变 gameplay document。
-- `test_main_loot_runtime.gd` 仅现代化旧 FakeRuntimeSession 的 M8 state / request contract，原 Loot、ownership 与 RNG assertions 未删除或放宽；`test_equipment_session_integration.gd` 的 Production Main fixture 改用隔离 Save / Client Settings 路径，避免读取或覆盖玩家真实 `user://` 文件。未修改 scripts / scenes / data / Save schema / gameplay RNG。
-- 未运行历史 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd`，也未新增 generic long soak；当前正式验证未暴露需要扩大 stress 范围的 production defect。
+- `test_main_loot_runtime.gd` 仅现代化旧 FakeRuntimeSession 的 M8 state / farming routing request contract，原 Loot、ownership 与 RNG assertions 未删除或放宽；`test_equipment_session_integration.gd` 仅为两处 Production Main fixture 增加隔离的 Save / backup / temp / backup temp / Client Settings 路径与 artifact cleanup。未修改 scripts / scenes / data / Save schema / gameplay RNG。
+- 按 D-024 已完成当前里程碑广覆盖 acceptance 与 ordinary regression；未运行历史 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd`，也未新增 generic long soak。正式验证未发现 ownership leak、RNG drift、unbounded state 或 accumulated routing corruption，Final Review 未要求扩大验证范围。
 - Progression / Farming truth 已拆分；manual farming 只允许已通关 Normal。
 - Save v2 精确 shape 已冻结：不新增 navigation object；v2 progression 只保存 highest clear、highest stable normal、completion、selected farming 与 online mode，不保存 `current_stage_number`。
 - v1→v2 narrow migration、primary / backup recovery、apply / rollback 与首次 v2 写入时机已冻结；不建设通用 migration framework。
@@ -320,8 +322,8 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 
 ## 当前下一步
 
-M8-06A、M8-06B 与 M8-06 overall 均为 **Completed / Approved**；**M8-07 Finalization Complete / Review Pending**；**M8 overall Finalization Complete / Review Pending**。GitHub Issue #9 保持 Open，M8-07 checkbox 保持未勾选，Codex 本次不修改 Issue。下一步是用户 Push 后由 ChatGPT 执行 independent Final Review；不开始 M9。
+M8-00～M8-07 与 M8 overall 均为 **Completed / Approved**；M0～M8 当前正式状态为 **Completed / Approved**；**M9 Not Started**。GitHub Issue #9 在本次 final status-close push 后应勾选 M8-07、完成全部 checklist 并关闭为 Completed；Codex 不修改 Issue，用户 Push 后由 ChatGPT 核对远端并同步。
 
 ## 验证策略
 
-M2～M7 与 M8-00～M8-06 已冻结。M8-07 按 D-024 使用独立正式入口：`tests/m8_07_test_runner.gd` 为 13-suite acceptance，`tests/m8_07_regression_runner.gd` 为 49-suite ordinary functional / integration regression，`tests/test_m8_07_production_smoke.gd` 为真实 Main 两阶段 smoke。当前结果分别为 2696 / 0、6360 / 0 与 PASS（35 / 0）。最终验证未运行历史 equipment Loot soak 或 M6 finalization，也未新增 generic long soak。
+M2～M8 已冻结。M8-07 按 D-024 使用独立正式入口：`tests/m8_07_test_runner.gd` 为 13-suite acceptance，`tests/m8_07_regression_runner.gd` 为 49-suite ordinary functional / integration regression，`tests/test_m8_07_production_smoke.gd` 为真实 Main 两阶段 smoke。最终结果分别为 2696 / 0、6360 / 0 与 PASS（35 / 0）。Independent Final Review 已 Approved，本次 docs-only 状态收口不重复测试；最终验证未运行历史 equipment Loot soak 或 M6 finalization，也未新增 generic long soak。

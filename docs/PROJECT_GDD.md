@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-24**
 
-**状态：M8-01～M8-06 Completed / Approved；M8-06A Completed / Approved；M8-06B Completed / Approved；M8-07 Finalization Complete / Review Pending；M8 overall Finalization Complete / Review Pending**
+**状态：M8-00～M8-07 Completed / Approved；M8 overall Completed / Approved；M0～M8 Completed / Approved；M9 Not Started**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -828,11 +828,17 @@ Main `_process(delta)` 仍每 frame 按 Session.advance(delta) → Loot runtime 
 
 M8-07 Finalization 已建立独立、可重复的正式验证入口。M8 final acceptance 为 13 suites / 2696 assertions / 0 failures；M8 ordinary functional / integration regression 为 49 suites / 6360 assertions / 0 failures；两阶段 Production Main final smoke 为 PASS（35 assertions / 0 failures）。实际 `BattleSessionController` 60 / 30 / 10 FPS 与 same-seed gameplay fingerprint 一致，覆盖 Session / progression / routing、battle serial / seed、CombatResult、Character、Reward / Wallet 与 Session RNG；actual large-delta 与 incremental gameplay 的 encounter boundary、seed、route、revive / intermission leftover delta 证据 PASS。
 
+M8-07 Finalization checkpoint 为 `410cf159e6c130e1f44e08939ef664dfa7918c31`；Independent Final Review 已 Approved，未要求 production runtime fix、第二次 Finalization Fix、additional ordinary regression 或 historical heavy soak。
+
 Final presentation acceptance 采用清晰的两层证据：真实 BattleSession 负责 gameplay determinism，Main presentation boundary matrix 负责 Normal non-static、Office non-static、Normal Static、Office Static 与 60 / 30 / 10 FPS 的 12-cell isolation。Normal 为每 frame、Office 为 0.5 秒、Static 为 2.0 秒且覆盖 Office，target FPS 不决定 cadence；每 process 仍只把 raw delta 传给 Session 一次，large delta 最多一次 full visual refresh且不补画。Fake Main Session 证据仅用于 presentation boundary，不替代真实 gameplay determinism。
 
-Final acceptance 同时确认 farming Normal-only selection、automatic highest stable、safe next-encounter routing、last legal route wins、0-RNG rejection / no-op、farming challenge return、Boss 三连败 fallback / explicit selection precedence、Online / Offline resolver 一致性与 farming reward 边界；Save v1→v2 exact migration、primary / backup、persistence validation、transactional restore / rollback 与 Client Settings / Save isolation均 PASS。`test_main_loot_runtime` 只补旧 FakeRuntimeSession 的 M8 contract；另将 equipment-session Production Main fixture 改为隔离测试路径，避免接触玩家真实 Save / settings。production runtime、Save schema、Combat、Reward、Loot、routing 与 gameplay RNG 均未修改；未运行历史 heavy soak，也未新增 generic long soak。
+Final acceptance 同时确认 farming Normal-only selection、automatic highest stable、safe next-encounter routing、last legal route wins、0-RNG rejection / no-op、farming challenge return、Boss 三连败 fallback / explicit selection precedence、Online / Offline resolver 一致性与 farming reward 边界；Save v1→v2 exact migration、primary / backup、persistence validation、transactional restore / rollback 与 Client Settings / Save isolation均 PASS。`test_main_loot_runtime` 只补旧 FakeRuntimeSession 的 M8 state fields 与 farming routing request contract，原 Loot / ownership / RNG assertions 未删除或放宽；equipment-session 的两处 Production Main fixture 只增加测试 persistence / Client Settings 隔离。production runtime、Save schema、Combat、Reward、Loot、routing 与 gameplay RNG 均未修改。
 
-当前状态：M8-06A Completed / Approved；M8-06B Completed / Approved；M8-06 overall Completed / Approved；M8-07 Finalization Complete / Review Pending；M8 overall Finalization Complete / Review Pending。Issue #9 保持 Open，M8-07 checkbox 在 independent Final Review 前保持未勾选；不开始 M9。
+Production smoke 实际实例化 `scenes/main/main.tscn`，使用 isolated Save / backup / temp / Client Settings，覆盖 new game defaults false / 60 / false、Office + 10 FPS + Static、`Engine.max_fps == 10`、presentation 修改不 dirty gameplay Save、normal exit 建立 Save、restart 加载 gameplay Save 与 Client Settings、Office + Static 下真实 Session gameplay 继续；结束时恢复 `Engine.max_fps` 并清理测试 artifacts。
+
+M8 正式完成范围为 Progression / Farming truth split、manual cleared-Normal farming、automatic farming resolution、online next-encounter routing、farming challenge return、Boss fallback compatibility、Save v2 与 v1→v2 migration、primary / backup / rollback、Online / Offline farming consistency、独立 Client Settings、Office Mode UI、60 / 30 / 10 FPS、Static Presentation、low-refresh scheduler、CombatLog visual throttling、major-event / retained-equipment visibility，以及最终 gameplay / presentation invariance acceptance。按 D-024 未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd` 或新的 generic long soak，因为正式验证未发现 ownership leak、RNG drift、unbounded state 或 accumulated routing corruption。
+
+当前状态：M8-00～M8-07 Completed / Approved；M8-06A、M8-06B 与 M8 overall Completed / Approved；M0～M8 Completed / Approved；M9 Not Started。Issue #9 在 final status-close push 后应勾选 M8-07、完成全部 checklist 并关闭为 Completed；Codex 不修改 Issue，用户 Push 后由 ChatGPT 核对远端并同步。
 
 ---
 

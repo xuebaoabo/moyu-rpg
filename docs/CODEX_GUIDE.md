@@ -109,9 +109,9 @@
 - M8-06 拆分：M8-06A Office Mode UI + Presentation Controls；M8-06B Low-Refresh / Static Presentation Scheduler
 - M8-06A：Completed / Approved；implementation checkpoint `3b4dbbb133267c698a29e9311b06ff19e6044c79`；status-close checkpoint `f5aaad4404bd4a75c198d7bc07a141ec7d64f79c`
 - M8-06B：Completed / Approved；implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37`；Code Review Fix checkpoint `f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648`；M8-06 overall：Completed / Approved
-- M8-07：Finalization Complete / Review Pending；M8 overall：Finalization Complete / Review Pending
+- M8-07：Completed / Approved；M8 overall：Completed / Approved；Finalization checkpoint `410cf159e6c130e1f44e08939ef664dfa7918c31`；Independent Final Review Approved
 - M8-07 正式验证：Godot 4.7.2；final acceptance 13 suites / 2696 assertions / 0 failures；ordinary functional / integration regression 49 suites / 6360 assertions / 0 failures；Production Main final smoke PASS（35 assertions / 0 failures）
-- 当前项目状态：**M0～M7 Completed / Approved / merged；M8-00～M8-06 Completed / Approved；M8-06A Completed / Approved；M8-06B Completed / Approved；M8-07 Finalization Complete / Review Pending；M8 overall Finalization Complete / Review Pending**
+- 当前项目状态：**M0～M8 Completed / Approved；M8-00～M8-07 Completed / Approved；M8 overall Completed / Approved；M9 Not Started**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -134,7 +134,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M7 已完成 / Approved / merged。M8-00～M8-06 均已 Completed / Approved；M8-07 与 M8 overall 当前为 Finalization Complete / Review Pending。M7 Offline settlement 规则继续冻结。下一步仅为用户 Push 后的 ChatGPT independent Final Review；Issue #9 保持 Open、M8-07 unchecked，不开始 M9。
+M2 已冻结，M3～M8 已 Completed / Approved，M8-00～M8-07 与 M8 overall 均已正式收口；M7 Offline settlement 规则继续冻结。M9 Not Started。Issue #9 在 final status-close push 后应勾选 M8-07、完成全部 checklist 并关闭为 Completed；Codex 不修改 Issue，用户 Push 后由 ChatGPT 核对远端并同步。
 
 M8-07 正式入口为：
 
@@ -143,7 +143,11 @@ M8-07 正式入口为：
 - `tests/test_m8_07_finalization.gd`：actual BattleSession 10 / 30 / 60 same-seed / large-delta、12-cell presentation boundary、Online / Offline farming 与 Client Settings / Save cross-contract；
 - `tests/test_m8_07_production_smoke.gd`：隔离 Save / backup / Client Settings 的两阶段 Production Main smoke。
 
-Finalization 未修改 production runtime。`test_main_loot_runtime.gd` 只现代化 FakeRuntimeSession 的 M8 contract，原 Loot / RNG / ownership assertions 保持；`test_equipment_session_integration.gd` 只补 Production Main fixture 的测试路径隔离。未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd`，未新增 generic long soak。
+Finalization 未修改 production runtime。`test_main_loot_runtime.gd` 只补 FakeRuntimeSession 的 M8 state fields 与 farming routing request contract，原 Loot / RNG / ownership assertions 未删除或放宽。
+
+第一次 M8 ordinary regression 暴露 `test_equipment_session_integration.gd` 的旧 Production Main fixture 未隔离 persistence path；该测试运行曾触碰本机真实 `user://save.json` 与 `user://save.bak`，并推进 Save anchor。这是 test fixture isolation defect，不是 production M8 Save runtime defect。因运行前没有备份，未进行猜测性恢复，也不得声称玩家原 Save 已恢复。最终修复仅在两处 fixture 将独立 `save_path`、`backup_path`、`temporary_path`、`backup_temporary_path` 与 `client_settings_path` 于 Main 加入 SceneTree 前注入，并清理各自 test artifacts；当前 committed fixture 不再依赖玩家默认 persistence path。
+
+Final Review 未要求 production runtime fix、第二次 Finalization Fix、additional ordinary regression 或 historical heavy soak。按 D-024 已完成 M8 广覆盖 acceptance + ordinary regression；未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd`，未新增 generic long soak，因为正式验证未发现 ownership leak、RNG drift、unbounded state 或 accumulated routing corruption。
 
 ## 4. 目录约定
 
@@ -536,7 +540,7 @@ BattleSessionController、encounter boundary、Reward settlement timing、Combat
 - 不让 M8 routing 绕过 pending breakthrough、target pre-flight 或 seed allocation 边界。
 - 不建设超出 M8 需要的通用 Save migration framework，也不在 migration / restore 完成前写盘。
 - 不把 Office / FPS / static presentation 写入 gameplay Save 或用于改变 simulation timestep / RNG。
-- 未经用户明确指令不得开始 M8-07 范围。
+- 未经用户明确指令不得开始 M9 范围。
 - 不未经文档批准重写核心公式。
 - 不添加体力、签到、充值战力等项目红线设计。
 - 不为了测试压缩正式长期成长曲线。

@@ -4,6 +4,17 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-07 Final Review Approved / M8 Completed / Approved
+
+- 正式状态：**M8-07 Completed / Approved**；**M8 overall Completed / Approved**；M8-00～M8-06 保持 Completed / Approved。M8-07 Finalization checkpoint：`410cf159e6c130e1f44e08939ef664dfa7918c31`；Independent Final Review：Approved。
+- Final Review 未要求 production runtime fix、第二次 Finalization Fix、additional ordinary regression 或 historical heavy soak。Godot 4.7.2 最终证据保持：M8 final acceptance 13 suites / 2696 assertions / 0 failures；ordinary functional / integration regression 49 suites / 6360 assertions / 0 failures；Production Main final smoke PASS（35 assertions / 0 failures）。
+- Final matrix 的 gameplay determinism 使用实际 `BattleSessionController` 验证 60 / 30 / 10 FPS、same-seed replay 与 large delta；Main presentation harness 只验证 Normal non-static / Office non-static / Normal Static / Office Static × 60 / 30 / 10 的 boundary isolation，不将 Fake Session 描述为实际 gameplay determinism。
+- Production smoke 实际实例化 `scenes/main/main.tscn`，使用 isolated Save / backup / temp / Client Settings，覆盖 new game defaults false / 60 / false、Office + 10 FPS + Static、`Engine.max_fps == 10`、presentation 不 dirty gameplay Save、normal exit / restart restore 与 Office + Static 下真实 Session gameplay；结束恢复 FPS 并清理 artifacts。
+- 第一次 ordinary regression 暴露 `test_equipment_session_integration.gd` 的旧 Production Main fixture 未隔离 persistence path；测试曾触碰本机真实 `user://save.json` / `user://save.bak` 并推进 Save anchor。该问题属于 test fixture isolation defect，不是 production M8 Save runtime defect；运行前没有备份，因此未进行猜测性恢复，也不声称玩家原 Save 已恢复。
+- 最终 test-only 修复为两处 equipment-session fixture 在 Main 加入 SceneTree 前注入独立 Save / backup / temp / backup temp / Client Settings path 并清理 artifacts；当前 committed fixture 不再依赖玩家默认 persistence path。`test_main_loot_runtime.gd` 仅补 M8 state fields / farming routing request contract，原 Loot / ownership / RNG assertions 未删除或放宽；production runtime 未修改。
+- 按 D-024 未运行历史 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd` 或新的 generic long soak；正式验证未发现 ownership leak、RNG drift、unbounded state 或 accumulated routing corruption。M9 Not Started。
+- Issue #9 在本次 final status-close push 后应勾选 M8-07、完成全部 checklist 并关闭为 Completed；Codex 不修改 Issue，用户 Push 后由 ChatGPT 核对远端并同步。
+
 ### M8-07 Finalization Complete / Review Pending
 
 - 新增独立 `m8_07_test_runner.gd`、`m8_07_regression_runner.gd`、cross-contract finalization suite 与隔离的两阶段 Production Main smoke；未改写历史 `test_runner.gd`，未修改 production runtime。

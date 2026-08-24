@@ -12,7 +12,7 @@
 
 **跟踪：GitHub Issue #9 `M8: 挂机控制与办公模式闭环`**
 
-**实现状态：M8-00～M8-06 Completed / Approved；M8-06A Completed / Approved；M8-06B Completed / Approved；M8-07 Finalization Complete / Review Pending；M8 overall Finalization Complete / Review Pending**
+**实现状态：M8-00～M8-07 Completed / Approved；M8-06A Completed / Approved；M8-06B Completed / Approved；M8 overall Completed / Approved；M9 Not Started**
 
 ---
 
@@ -843,17 +843,18 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ### M8-07 — Finalization
 
-- **Finalization Complete / Review Pending**；M8 overall **Finalization Complete / Review Pending**；M8-00～M8-06 保持 **Completed / Approved**；
+- **Completed / Approved**；M8 overall **Completed / Approved**；M8-00～M8-06 保持 **Completed / Approved**；Finalization checkpoint：`410cf159e6c130e1f44e08939ef664dfa7918c31`；Independent Final Review：Approved；
 - 新增独立 `tests/m8_07_test_runner.gd`：13-suite M8 final acceptance，结果 2696 assertions / 0 failures；新增 `tests/m8_07_regression_runner.gd`：以 M7 Approved 44-suite ordinary runner 为基础并加入 reward / breakthrough / Loot bridge / equipment-session / Main-Loot 五个 M8 相关 integration suites，结果 49 suites / 6360 assertions / 0 failures；runner 对无法 instantiate 的 suite 计 failure；
 - `tests/test_m8_07_finalization.gd` 以两层证据验证 final matrix：实际 `BattleSessionController` 的 60 / 30 / 10 FPS、same-seed replay 与 large-delta gameplay fingerprint 一致，fingerprint 覆盖 Session phase / progression / farming state / routing、battle serial / seed、CombatResult、Character、Reward / Wallet、Session event / Combat bridge 与 Session RNG；Main 12-cell presentation matrix只验证 Normal / Office / Static / FPS 边界 isolation，不将 Fake Session 冒充 actual gameplay determinism；
 - presentation cadence final acceptance 为 Normal non-static 每 frame、Office non-static 0.5 秒、Static 2.0 秒、Office + Static 2.0 秒，Static 覆盖 Office，60 / 30 / 10 target FPS 不决定 cadence；每 `_process(raw delta)` gameplay pipeline 仍逐 frame执行，large delta 只调用一次 Session.advance(raw delta) 且最多一次 full visual refresh，不 catch up 中间 UI frame；
 - farming routing final acceptance 覆盖 cleared Normal-only explicit selection、selection 0 的 highest stable resolution、safe next-encounter application、last legal route wins、rejected / no-op 0 RNG、farming-origin progression challenge return、Boss 三连败 resolved-farming fallback、explicit selection precedence 与 active Boss battle explicit route override；farming repeat-clear 的 Character EXP / Cultivation / Gold / active Profession EXP / Loot / Safe Auto Salvage / Equipment Essence 保持，且不产生 first progression clear / Boss Core / progression rollback / 自动突破；
 - Online / Offline 对 explicit selected Stage 7 与 automatic highest stable Stage 8 使用相同正式 resolver；非法 positive persisted selection在两侧均硬失败且不静默 fallback，player request rejection 与 persisted-invalid failure 语义继续分离；
 - Save acceptance 覆盖 exact v2 shape、`selected_farming_stage_number` / `online_activity_mode`、不持久化 `current_stage_number`、v1 automatic default / narrow Boss inference、invalid migration preservation、valid primary、primary failure + backup、persistence validation、transactional restore / apply failure rollback；Client Settings 的 office / FPS / static只存在独立 settings，损坏整组 fallback，不能进入或改变 gameplay Save；
-- 新增 `tests/test_m8_07_production_smoke.gd`，使用隔离 Save / backup / temp / Client Settings path 执行两阶段真实 Main scene：默认 new game → Office + 10 FPS + Static → normal exit → restart restore → bounded gameplay progression；结果 PASS（35 assertions / 0 failures），并恢复测试开始前 `Engine.max_fps`；
-- `test_main_loot_runtime.gd` 只补旧 FakeRuntimeSession 的 M8 state fields 与 routing request no-op contract，原 Loot / ownership / RNG assertions 未删除或放宽；`test_equipment_session_integration.gd` 的两处 Production Main fixture只补隔离 Save / Client Settings 路径，避免读取或覆盖玩家真实 `user://` 文件；
-- production scripts / scenes / data / Save schema / routing / Combat / Reward / Loot / gameplay RNG均未修改；未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd`，未新增 generic long soak；正式验证未暴露需要扩大 stress validation 的 production defect；
-- Issue #9 保持 Open，M8-07 checkbox 在 independent Final Review 前保持未勾选；Codex 不修改 GitHub Issue，不开始 M9。
+- 新增 `tests/test_m8_07_production_smoke.gd`，实际实例化 `scenes/main/main.tscn`，使用隔离 Save / backup / temp / Client Settings path 执行两阶段真实 Main scene：默认 new game（false / 60 / false）→ Office + 10 FPS + Static（`Engine.max_fps == 10`，presentation 不 dirty gameplay Save）→ normal exit 建立 Save → restart 加载 gameplay Save / Client Settings → Office + Static 下 bounded gameplay 继续；结果 PASS（35 assertions / 0 failures），并恢复测试开始前 `Engine.max_fps`、清理 test artifacts；
+- `test_main_loot_runtime.gd` 只补旧 FakeRuntimeSession 的 M8 state fields 与 farming routing request contract，原 Loot / ownership / RNG assertions 未删除或放宽；`test_equipment_session_integration.gd` 的两处 Production Main fixture只增加隔离 Save / backup / temp / backup temp / Client Settings 路径与 artifact cleanup；
+- production scripts / scenes / data / Save schema / routing / Combat / Reward / Loot / gameplay RNG均未修改。按 D-024 未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd`，未新增 generic long soak；正式验证未发现 ownership leak、RNG drift、unbounded state 或 accumulated routing corruption，Final Review 未要求 production runtime fix、第二次 Finalization Fix、additional ordinary regression 或 historical heavy soak；
+- M8 正式完成 Progression / Farming truth split、manual cleared-Normal / automatic farming、online boundary / challenge return / Boss fallback、Save v2 / v1→v2 / primary-backup-rollback、Online / Offline consistency、Client Settings、Office / FPS / Static、low-refresh / CombatLog、major-event / retained-equipment visibility 与 final gameplay / presentation invariance acceptance；未新增范围；
+- Issue #9 在本次 final status-close push 后应勾选 M8-07、完成全部 checklist 并关闭为 Completed；Codex 不修改 GitHub Issue。M9 Not Started。
 
 ---
 
@@ -890,4 +891,4 @@ M8-01 的文档门槛已由 M8-00 完成：
 4. pending breakthrough / farming / progression routing boundary 顺序冻结；
 5. 架构 Review 通过。
 
-当前执行状态为：**M8-00～M8-06 Completed / Approved；M8-06A Completed / Approved；M8-06B Completed / Approved；M8-07 Finalization Complete / Review Pending；M8 overall Finalization Complete / Review Pending**。Issue #9 保持 Open 且本次不修改，M8-07 checkbox 保持未勾选；用户 Push 后由 ChatGPT 进行 independent Final Review。M8-07 尚未 Completed / Approved；不开始 M9。
+当前执行状态为：**M8-00～M8-07 Completed / Approved；M8-06A Completed / Approved；M8-06B Completed / Approved；M8 overall Completed / Approved；M0～M8 Completed / Approved**。Issue #9 在本次 final status-close push 后应勾选 M8-07、完成全部 checklist 并关闭为 Completed；Codex 不修改 Issue，用户 Push 后由 ChatGPT 核对远端并同步。**M9 Not Started**。
