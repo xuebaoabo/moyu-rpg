@@ -896,6 +896,34 @@ func test_post_m8_layout_scene_contract_is_compact_and_expandable() -> void:
 		(combat_log.size_flags_vertical & Control.SIZE_EXPAND) != 0,
 		"CombatLog retains vertical expand",
 	)
+	var player_scroll := main.get_node("%PlayerScroll") as ScrollContainer
+	var stats_scroll := main.get_node("%StatsScroll") as ScrollContainer
+	for scroll in [player_scroll, stats_scroll]:
+		assert_true(scroll != null, "side panel owns an internal ScrollContainer")
+		assert_equal(
+			scroll.horizontal_scroll_mode,
+			ScrollContainer.SCROLL_MODE_DISABLED,
+			"side panel disables horizontal scrolling",
+		)
+		assert_equal(
+			scroll.vertical_scroll_mode,
+			ScrollContainer.SCROLL_MODE_AUTO,
+			"side panel enables automatic vertical scrolling",
+		)
+		assert_true(
+			(scroll.size_flags_vertical & Control.SIZE_EXPAND) != 0,
+			"side panel scroll expands vertically",
+		)
+	assert_equal(
+		main.get_node("%LastRewardValue").get_parent().get_parent().get_parent(),
+		player_scroll,
+		"Player content is contained by PlayerScroll",
+	)
+	assert_equal(
+		main.get_node("%BreakthroughBlockersValue").get_parent().get_parent().get_parent(),
+		stats_scroll,
+		"Stats content is contained by StatsScroll",
+	)
 
 	var farming_summary := main.get_node(
 		"MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingSummary"
@@ -925,6 +953,125 @@ func test_post_m8_layout_scene_contract_is_compact_and_expandable() -> void:
 		farming_summary,
 		"current farming target remains unique truth in FarmingSummary",
 	)
+	_free_main(main)
+
+
+func test_post_m8_project_stretch_contract_uses_expand() -> void:
+	assert_equal(
+		ProjectSettings.get_setting("display/window/size/viewport_width"),
+		1280,
+		"formal logical viewport width remains 1280",
+	)
+	assert_equal(
+		ProjectSettings.get_setting("display/window/size/viewport_height"),
+		720,
+		"formal logical viewport height remains 720",
+	)
+	assert_equal(
+		ProjectSettings.get_setting("display/window/stretch/mode"),
+		"canvas_items",
+		"responsive layout retains canvas_items stretch mode",
+	)
+	assert_equal(
+		ProjectSettings.get_setting("display/window/stretch/aspect"),
+		"expand",
+		"responsive layout expands logical space with the window aspect",
+	)
+
+
+func test_post_m8_long_player_text_scrolls_inside_1280x720() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"] as Control
+	await _settle_post_m8_layout(main, Vector2(1280, 720))
+	var content := main.find_child("Content", true, false) as Control
+	var player_panel := main.find_child("PlayerPanel", true, false) as Control
+	var player_scroll := main.get_node("%PlayerScroll") as ScrollContainer
+	var player_vbox := main.find_child("PlayerVBox", true, false) as VBoxContainer
+	var baseline_content_height := content.size.y
+	var baseline_panel_height := player_panel.size.y
+	_label(main, "LastRewardValue").text = _post_m8_long_lines("奖励结算", 8)
+	_label(main, "GrowthFeedbackValue").text = _post_m8_long_lines("成长反馈", 8)
+	await _settle_post_m8_layout(main, Vector2(1280, 720))
+	assert_true(
+		player_vbox.get_combined_minimum_size().y > player_scroll.size.y,
+		"long reward and growth text exceeds the PlayerScroll viewport",
+	)
+	var player_scrollbar := player_scroll.get_v_scroll_bar()
+	assert_true(
+		player_scrollbar.max_value > player_scrollbar.page,
+		"PlayerScroll exposes a usable vertical scroll range",
+	)
+	print(
+		"Post-M8 responsive Player 720: Content=%.1f Scroll=%.1f ChildMin=%.1f Range=%.1f/%.1f"
+		% [
+			content.size.y,
+			player_scroll.size.y,
+			player_vbox.get_combined_minimum_size().y,
+			player_scrollbar.max_value,
+			player_scrollbar.page,
+		]
+	)
+	assert_approx(
+		content.size.y,
+		baseline_content_height,
+		"long Player text does not increase Content height",
+	)
+	assert_approx(
+		player_panel.size.y,
+		baseline_panel_height,
+		"long Player text remains bounded by PlayerPanel",
+	)
+	_assert_post_m8_core_layout_inside(main)
+	_free_main(main)
+
+
+func test_post_m8_long_stats_text_scrolls_inside_1280x720() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"] as Control
+	await _settle_post_m8_layout(main, Vector2(1280, 720))
+	var content := main.find_child("Content", true, false) as Control
+	var stats_panel := main.find_child("StatsPanel", true, false) as Control
+	var stats_scroll := main.get_node("%StatsScroll") as ScrollContainer
+	var stats_vbox := main.find_child("StatsVBox", true, false) as VBoxContainer
+	var baseline_content_height := content.size.y
+	var baseline_panel_height := stats_panel.size.y
+	_label(main, "BreakthroughMaterialsValue").text = _post_m8_long_lines(
+		"突破材料", 6
+	)
+	_label(main, "BreakthroughBlockersValue").text = _post_m8_long_lines(
+		"突破条件", 6
+	)
+	await _settle_post_m8_layout(main, Vector2(1280, 720))
+	assert_true(
+		stats_vbox.get_combined_minimum_size().y > stats_scroll.size.y,
+		"long breakthrough text exceeds the StatsScroll viewport",
+	)
+	var stats_scrollbar := stats_scroll.get_v_scroll_bar()
+	assert_true(
+		stats_scrollbar.max_value > stats_scrollbar.page,
+		"StatsScroll exposes a usable vertical scroll range",
+	)
+	print(
+		"Post-M8 responsive Stats 720: Content=%.1f Scroll=%.1f ChildMin=%.1f Range=%.1f/%.1f"
+		% [
+			content.size.y,
+			stats_scroll.size.y,
+			stats_vbox.get_combined_minimum_size().y,
+			stats_scrollbar.max_value,
+			stats_scrollbar.page,
+		]
+	)
+	assert_approx(
+		content.size.y,
+		baseline_content_height,
+		"long Stats text does not increase Content height",
+	)
+	assert_approx(
+		stats_panel.size.y,
+		baseline_panel_height,
+		"long Stats text remains bounded by StatsPanel",
+	)
+	_assert_post_m8_core_layout_inside(main)
 	_free_main(main)
 
 
@@ -1052,14 +1199,40 @@ func test_post_m8_taller_viewports_expand_content_and_combat_log() -> void:
 	)
 	var content_height_800 := content.size.y
 	var combat_log_height_800 := combat_log.size.y
-	await _settle_post_m8_layout(main, Vector2(1920, 1080))
+	await _settle_post_m8_layout(main, Vector2(1280, 900))
 	assert_true(
 		content.size.y > content_height_800,
-		"1920x1080 continues expanding Content",
+		"1280x900 continues expanding Content",
 	)
 	assert_true(
 		combat_log.size.y > combat_log_height_800,
+		"1280x900 continues expanding CombatLog",
+	)
+	var content_height_900 := content.size.y
+	var combat_log_height_900 := combat_log.size.y
+	await _settle_post_m8_layout(main, Vector2(1920, 1080))
+	var content_height_1080 := content.size.y
+	var combat_log_height_1080 := combat_log.size.y
+	assert_true(
+		content.size.y > content_height_900,
+		"1920x1080 continues expanding Content",
+	)
+	assert_true(
+		combat_log.size.y > combat_log_height_900,
 		"1920x1080 continues expanding CombatLog",
+	)
+	print(
+		"Post-M8 responsive heights: 720=%.1f/%.1f 800=%.1f/%.1f 900=%.1f/%.1f 1080=%.1f/%.1f"
+		% [
+			content_height_720,
+			combat_log_height_720,
+			content_height_800,
+			combat_log_height_800,
+			content_height_900,
+			combat_log_height_900,
+			content_height_1080,
+			combat_log_height_1080,
+		]
 	)
 	_assert_post_m8_control_inside(main, "ControlsPanel")
 	_free_main(main)
@@ -2885,6 +3058,19 @@ func _prime_post_m8_production_startup_row(main: Control) -> void:
 	var startup_status := _label(main, "StartupPersistenceStatus")
 	startup_status.text = "存档：新游戏"
 	startup_status.visible = true
+
+
+func _post_m8_long_lines(prefix: String, line_count: int) -> String:
+	var lines: Array[String] = []
+	for line_number in range(1, line_count + 1):
+		lines.append("%s第 %d 行：这是用于验证栏内纵向滚动的正式代表文本" % [prefix, line_number])
+	return "\n".join(lines)
+
+
+func _assert_post_m8_core_layout_inside(main: Control) -> void:
+	for node_name in ["PresentationPanel", "Content", "FarmingPanel"]:
+		_assert_post_m8_control_inside(main, node_name)
+	_assert_post_m8_bottom_controls_inside(main)
 
 
 func _print_post_m8_layout_metrics(label: String, main: Control) -> void:

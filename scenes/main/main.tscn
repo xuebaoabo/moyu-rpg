@@ -232,151 +232,160 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 0.9
 
-[node name="PlayerMargin" type="MarginContainer" parent="MainMargin/RootVBox/Content/PlayerPanel"]
+[node name="PlayerScroll" type="ScrollContainer" parent="MainMargin/RootVBox/Content/PlayerPanel"]
+unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="PlayerMargin" type="MarginContainer" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/margin_left = 14
 theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 14
 theme_override_constants/margin_bottom = 8
 
-[node name="PlayerVBox" type="VBoxContainer" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin"]
+[node name="PlayerVBox" type="VBoxContainer" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin"]
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="Header" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+[node name="Header" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "玩家"
 horizontal_alignment = 1
 
-[node name="PlayerGrid" type="GridContainer" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+[node name="PlayerGrid" type="GridContainer" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox"]
 layout_mode = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 2
 columns = 2
 
-[node name="LevelLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="LevelLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 layout_mode = 2
 text = "角色等级"
 
-[node name="LevelValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="LevelValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
 horizontal_alignment = 2
 
-[node name="RealmLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="RealmLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 layout_mode = 2
 text = "境界"
 
-[node name="RealmValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="RealmValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
 horizontal_alignment = 2
 
-[node name="ProfessionLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="ProfessionLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 layout_mode = 2
 text = "职业 / 等级"
 
-[node name="ProfessionValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="ProfessionValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
 horizontal_alignment = 2
 
-[node name="BattlePowerLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="BattlePowerLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 layout_mode = 2
 text = "当前配置战斗力"
 
-[node name="BattlePowerValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="BattlePowerValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
 horizontal_alignment = 2
 
-[node name="ExpLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="ExpLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 layout_mode = 2
 text = "角色经验"
 
-[node name="ExpValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="ExpValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
 horizontal_alignment = 2
 
-[node name="CultivationLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="CultivationLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 layout_mode = 2
 text = "修为"
 
-[node name="CultivationValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="CultivationValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
 horizontal_alignment = 2
 
-[node name="ProfessionExpLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="ProfessionExpLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 layout_mode = 2
 text = "职业经验"
 
-[node name="ProfessionExpValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="ProfessionExpValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
 horizontal_alignment = 2
 
-[node name="GoldLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="GoldLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 layout_mode = 2
 text = "金币"
 
-[node name="GoldValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="GoldValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
 horizontal_alignment = 2
 
-[node name="EquipmentEssenceLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="EquipmentEssenceLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "装备精华"
 
-[node name="EquipmentEssenceValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
+[node name="EquipmentEssenceValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox/PlayerGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
 horizontal_alignment = 2
 
-[node name="PlayerHPTitle" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+[node name="PlayerHPTitle" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox"]
 layout_mode = 2
 text = "玩家生命"
 
-[node name="PlayerHPLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+[node name="PlayerHPLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "-- / --"
 horizontal_alignment = 1
 
-[node name="PlayerHPBar" type="ProgressBar" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+[node name="PlayerHPBar" type="ProgressBar" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 show_percentage = false
 
-[node name="LastRewardTitle" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+[node name="LastRewardTitle" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox"]
 layout_mode = 2
 text = "最近奖励"
 
-[node name="LastRewardValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+[node name="LastRewardValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
 autowrap_mode = 2
 
-[node name="GrowthFeedbackTitle" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+[node name="GrowthFeedbackTitle" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox"]
 layout_mode = 2
 text = "成长反馈"
 
-[node name="GrowthFeedbackValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
+[node name="GrowthFeedbackValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
@@ -491,151 +500,160 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 0.9
 
-[node name="StatsMargin" type="MarginContainer" parent="MainMargin/RootVBox/Content/StatsPanel"]
+[node name="StatsScroll" type="ScrollContainer" parent="MainMargin/RootVBox/Content/StatsPanel"]
+unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="StatsMargin" type="MarginContainer" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/margin_left = 14
 theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 14
 theme_override_constants/margin_bottom = 12
 
-[node name="StatsVBox" type="VBoxContainer" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin"]
+[node name="StatsVBox" type="VBoxContainer" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Header" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
+[node name="Header" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "战斗统计"
 horizontal_alignment = 1
 
-[node name="StatsGrid" type="GridContainer" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
+[node name="StatsGrid" type="GridContainer" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox"]
 layout_mode = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 7
 columns = 2
 
-[node name="DpsLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="DpsLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 layout_mode = 2
 text = "上一场 DPS"
 
-[node name="DpsValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="DpsValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
 horizontal_alignment = 2
 
-[node name="BattleTimeLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="BattleTimeLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 layout_mode = 2
 text = "战斗时间"
 
-[node name="BattleTimeValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="BattleTimeValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0.00 秒"
 horizontal_alignment = 2
 
-[node name="OutcomeLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="OutcomeLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 layout_mode = 2
 text = "上一场结果"
 
-[node name="OutcomeValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="OutcomeValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
 horizontal_alignment = 2
 
-[node name="BasicAttackLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="BasicAttackLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 layout_mode = 2
 text = "玩家普攻次数"
 
-[node name="BasicAttackValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="BasicAttackValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 horizontal_alignment = 2
 
-[node name="SkillCastLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="SkillCastLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 layout_mode = 2
 text = "技能次数"
 
-[node name="SkillCastValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="SkillCastValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 horizontal_alignment = 2
 
-[node name="CriticalLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="CriticalLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 layout_mode = 2
 text = "暴击次数"
 
-[node name="CriticalValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="CriticalValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 horizontal_alignment = 2
 
-[node name="HighestClearedLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="HighestClearedLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 layout_mode = 2
 text = "最高通关"
 
-[node name="HighestClearedValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="HighestClearedValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 horizontal_alignment = 2
 
-[node name="BossFailureLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="BossFailureLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 layout_mode = 2
 text = "首领连续失败"
 
-[node name="BossFailureValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
+[node name="BossFailureValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/StatsGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 horizontal_alignment = 2
 
-[node name="BreakthroughHeader" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
+[node name="BreakthroughHeader" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "境界突破"
 horizontal_alignment = 1
 
-[node name="BreakthroughGrid" type="GridContainer" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
+[node name="BreakthroughGrid" type="GridContainer" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox"]
 layout_mode = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 6
 columns = 2
 
-[node name="BreakthroughReadinessLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/BreakthroughGrid"]
+[node name="BreakthroughReadinessLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/BreakthroughGrid"]
 layout_mode = 2
 text = "突破准备度"
 
-[node name="BreakthroughReadinessValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/BreakthroughGrid"]
+[node name="BreakthroughReadinessValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/BreakthroughGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--%"
 horizontal_alignment = 2
 
-[node name="BreakthroughMaterialsLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/BreakthroughGrid"]
+[node name="BreakthroughMaterialsLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/BreakthroughGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "突破材料"
 
-[node name="BreakthroughMaterialsValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/BreakthroughGrid"]
+[node name="BreakthroughMaterialsValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox/BreakthroughGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "--"
 horizontal_alignment = 2
 autowrap_mode = 2
 
-[node name="BreakthroughBlockersValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
+[node name="BreakthroughBlockersValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "突破条件暂不可用"
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="BreakthroughFeedbackValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
+[node name="BreakthroughFeedbackValue" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
@@ -643,7 +661,7 @@ text = ""
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="BreakthroughButton" type="Button" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
+[node name="BreakthroughButton" type="Button" parent="MainMargin/RootVBox/Content/StatsPanel/StatsScroll/StatsMargin/StatsVBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2

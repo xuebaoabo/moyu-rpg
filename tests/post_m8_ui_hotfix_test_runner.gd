@@ -17,6 +17,9 @@ func _run_tests() -> void:
 		return
 	if suite.prepare_post_m8_layout_hotfix_tests():
 		suite.test_post_m8_layout_scene_contract_is_compact_and_expandable()
+		suite.test_post_m8_project_stretch_contract_uses_expand()
+		await suite.test_post_m8_long_player_text_scrolls_inside_1280x720()
+		await suite.test_post_m8_long_stats_text_scrolls_inside_1280x720()
 		await suite.test_post_m8_normal_layout_fits_formal_1280x720()
 		await suite.test_post_m8_office_layout_fits_formal_1280x720()
 		await suite.test_post_m8_farming_hint_dynamic_geometry_fits_1280x720()
