@@ -12,7 +12,7 @@
 
 **跟踪：GitHub Issue #9 `M8: 挂机控制与办公模式闭环`**
 
-**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Implementation Complete / Review Pending；M8-04 Not Started**
+**实现状态：M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Not Started**
 
 ---
 
@@ -785,7 +785,7 @@ Farming routing 只能改变 encounter target，不能绕过：
 
 ### M8-03 — Offline Farming Selection Integration
 
-- **Implementation Complete / Review Pending**；
+- **Completed / Approved**；implementation checkpoint `700c30ed4ec8ab259664a03cdc4a8d3953808bb7`；
 - `OfflineService` 复用正式 `FarmingStageResolver`，positive explicit selection 优先于 highest stable normal，且与当前 online activity mode 无关；
 - selection 0 保持 M7 automatic highest stable normal；no-clear / stable 0 / selection 0 是合法 positive elapsed、零收益、零 representative Combat；
 - 非法未通关 / Elite / Boss positive selection 以 `invalid_farming_stage` 硬失败，不 fallback、不修改长期状态，并在 Offline RNG / Combat 创建前失败；
@@ -861,4 +861,4 @@ M8-01 的文档门槛已由 M8-00 完成：
 4. pending breakthrough / farming / progression routing boundary 顺序冻结；
 5. 架构 Review 通过。
 
-当前执行状态为：**M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Implementation Complete / Review Pending；M8-04 Not Started**。M8-03 已完成正式 Offline farming selection resolver 接入与定向 / 相关回归验证；Issue #9 保持 Open 且本次不修改。等待 M8-03 Code Review，不开始 M8-04。
+当前执行状态为：**M8-02B Completed / Approved；M8-02 Completed / Approved；M8-03 Completed / Approved；M8-04 Not Started**。M8-03 已完成正式 Offline farming selection resolver 接入、定向 / 相关回归验证并通过 Code Review；Issue #9 保持 Open，M8-03 checkbox 应勾选，M8-04～M8-07 保持未勾选。Codex 不修改 Issue，待用户 Push 后由 ChatGPT 同步。不开始 M8-04。

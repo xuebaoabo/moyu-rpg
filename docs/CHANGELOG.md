@@ -4,6 +4,13 @@
 
 ## M8 v0.1.0 — 2026-08-24
 
+### M8-03 Code Review Approved
+
+- 正式状态：**M8-03 Completed / Approved**；**M8-04 Not Started**。
+- implementation checkpoint：`700c30ed4ec8ab259664a03cdc4a8d3953808bb7`。
+- 验证：M8-03 targeted 1 suite / 74 assertions / 0 failures；related regression 3 suites / 359 assertions / 0 failures。未发现跨系统影响，因此未运行 ordinary full regression；未运行 M8-07 soak 或 FPS matrix。
+- Issue #9 保持 Open；M8-03 checkbox 应勾选，M8-04～M8-07 保持未勾选。Codex 不修改 Issue，待用户 Push 后由 ChatGPT 同步。
+
 ### M8-03 Offline Farming Selection Integration — Implementation Complete / Review Pending
 
 - `OfflineService` 的 farming-stage source 改为复用正式 `FarmingStageResolver` 与完整 progression snapshot：合法 positive selection 优先于 highest stable 且与 online mode 无关；selection 0 保持 M7 automatic highest stable 行为；合法 new-game no-clear state 以正 elapsed、零收益、零 representative Combat 完成。
