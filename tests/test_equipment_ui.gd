@@ -161,7 +161,7 @@ func run() -> void:
 	assert_true(_equipment_repository.is_valid(), "equipment UI Repository initializes")
 	assert_true(_affix_repository.is_valid(), "equipment UI Affix Repository initializes")
 	_test_overlay_structure_and_main_entry_do_not_pause()
-	_test_active_battle_rule_hint_is_permanent()
+	_test_active_battle_rule_uses_operation_feedback_only()
 	_test_empty_state_newest_first_and_selection_stability()
 	_test_noop_refresh_preserves_render_state()
 	_test_details_render_every_ordinary_affix()
@@ -174,20 +174,18 @@ func run() -> void:
 	_test_slot_enhancement_and_auto_salvage_ui()
 
 
-func _test_active_battle_rule_hint_is_permanent() -> void:
+func _test_active_battle_rule_uses_operation_feedback_only() -> void:
 	var session = DisplaySession.new()
 	var fixture := _new_panel_fixture(session)
 	var panel = fixture["panel"]
-	var hint := panel.get_node("%ActiveBattleHint") as Label
-	const EXPECTED_TEXT := "战斗中换装仅影响下一场战斗"
-
-	assert_true(hint.visible, "idle EquipmentPanel permanently shows the battle timing rule")
-	assert_equal(hint.text, EXPECTED_TEXT, "idle EquipmentPanel shows the fixed battle timing rule")
+	assert_true(
+		panel.find_child("ActiveBattleHint", true, false) == null,
+		"EquipmentPanel does not reserve a permanent active-battle hint row",
+	)
 	for phase in ["battle", "intermission", "revive", "idle", "settlement"]:
 		session.state["phase"] = phase
 		panel.refresh_view()
-		assert_true(hint.visible, "%s refresh keeps the battle timing rule visible" % phase)
-		assert_equal(hint.text, EXPECTED_TEXT, "%s refresh preserves the fixed battle timing rule" % phase)
+		assert_equal(panel.get_operation_hint(), "", "%s refresh does not create unsolicited feedback" % phase)
 	_free_node(panel)
 
 
@@ -402,7 +400,7 @@ func _test_noop_refresh_preserves_render_state() -> void:
 
 	session.state["phase"] = "battle"
 	panel.refresh_view()
-	assert_true((panel.get_node("%ActiveBattleHint") as Label).visible, "battle hint refreshes without a list rebuild")
+	assert_equal(panel.get_operation_hint(), "", "battle refresh does not add a permanent hint")
 	assert_equal(
 		int(panel.get("_inventory_render_revision")),
 		inventory_revision,
@@ -575,7 +573,7 @@ func _test_equip_swap_and_unequip_use_domain_ownership() -> void:
 	assert_true(panel.select_inventory_item("ui-swap-new"), "battle-time item can be selected")
 	assert_true(panel.equip_selected(), "normal/elite battle permits Loadout configuration")
 	assert_contains(panel.get_operation_hint(), "下一场战斗", "battle-time operation makes snapshot timing explicit")
-	assert_true((panel.get_node("%ActiveBattleHint") as Label).visible, "active battle notice is visible")
+	assert_contains(panel.get_operation_hint(), "下一场战斗", "active battle notice is operation-scoped")
 	_free_node(panel)
 
 
@@ -614,7 +612,7 @@ func _test_next_encounter_hint_tracks_battle_serial() -> void:
 	session.state["battle_serial"] = 8
 	panel.refresh_view()
 	assert_equal(panel.get_operation_hint(), "", "next battle serial clears the applied operation hint")
-	assert_true((panel.get_node("%ActiveBattleHint") as Label).visible, "general active-battle rule remains visible")
+	assert_equal(panel.get_operation_hint(), "", "no permanent rule remains after applied feedback expires")
 
 	assert_true(panel.select_loadout_slot(EquipmentSlotScript.WEAPON), "new battle equipped slot selects")
 	assert_true(panel.unequip_selected(), "new battle unequip creates a new pending lifecycle")
@@ -765,6 +763,11 @@ func _test_rarity_colors_and_manual_salvage_ui() -> void:
 	assert_contains(panel.get_detail_text(), "[史诗]", "detail keeps Epic text identity")
 	assert_false(panel.get_comparison_text().contains("[color"), "rarity color never enters comparison delta text")
 	assert_contains(panel.get_salvage_preview_text(), "装备精华 × 12", "manual preview reads formal Epic yield")
+	assert_contains(
+		(panel.get_node("%SalvageOneButton") as Button).text,
+		"+12 精华",
+		"manual salvage yield is compactly included in the action button",
+	)
 
 	assert_true(panel.select_inventory_item("ui-common-salvage"), "Common salvage selects")
 	assert_true(panel.salvage_selected(), "Common single salvage needs no confirmation")
@@ -1074,6 +1077,7 @@ func _test_slot_enhancement_and_auto_salvage_ui() -> void:
 	character.global_layer = 1
 	panel.refresh_view()
 	assert_true((panel.get_node("%SafeCommonAutoSalvageToggle") as CheckButton).disabled, "locked auto salvage toggle cannot open")
+	assert_true((panel.get_node("%AutoSalvageUnlockLabel") as Label).visible, "locked UI shows its concise requirement")
 	assert_contains((panel.get_node("%AutoSalvageUnlockLabel") as Label).text, "炼体境", "locked UI requirement comes from formal resolver data")
 	assert_false(panel.request_safe_common_enabled(true), "locked setting request is gameplay rejection")
 	assert_false(fixture["auto_salvage_settings"].is_safe_common_enabled(), "locked setting leaves Settings unchanged")
@@ -1082,7 +1086,7 @@ func _test_slot_enhancement_and_auto_salvage_ui() -> void:
 	assert_true(panel.request_safe_common_enabled(true), "炼体一层 enables setting through formal gateway")
 	assert_true(fixture["auto_salvage_settings"].is_safe_common_enabled(), "gateway updates formal Settings")
 	assert_true(fixture["inventory"].has_item("ui-historical-common"), "enabling toggle never scans historical Inventory")
-	assert_contains((panel.get_node("%AutoSalvageRuleLabel") as Label).text, "本次新掉落", "UI explains narrow newly-collected rule")
+	assert_false((panel.get_node("%AutoSalvageUnlockLabel") as Label).visible, "unlocked auto salvage needs no permanent status text")
 	var feedback_source = AutoFeedbackSource.new()
 	panel.set("_auto_salvage_feedback_source", feedback_source)
 	feedback_source.feedback = {

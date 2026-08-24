@@ -17,6 +17,10 @@ mouse_filter = 0
 theme_override_styles/panel = ExtResource("2_backdrop")
 script = ExtResource("1_panel")
 
+[node name="FeedbackOverlay" type="Control" parent="."]
+layout_mode = 2
+mouse_filter = 2
+
 [node name="ModalCenter" type="CenterContainer" parent="."]
 layout_mode = 2
 
@@ -183,12 +187,6 @@ custom_minimum_size = Vector2(150, 42)
 layout_mode = 2
 text = "分解"
 
-[node name="SalvagePreviewLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-horizontal_alignment = 1
-autowrap_mode = 2
-
 [node name="LoadoutPanel" type="PanelContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns"]
 custom_minimum_size = Vector2(250, 0)
 layout_mode = 2
@@ -245,51 +243,48 @@ text = "安全自动分解普通装备"
 
 [node name="AutoSalvageUnlockLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/AutoSalvageRow"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.72, 0.24, 1)
 
-[node name="AutoSalvageRuleLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
+[node name="EquipmentFeedbackRegion" type="ScrollContainer" parent="FeedbackOverlay"]
 unique_name_in_owner = true
-layout_mode = 2
-text = "仅自动分解本次新掉落、且主属性不优于当前同槽装备的普通装备。"
-horizontal_alignment = 1
-autowrap_mode = 2
-
-[node name="EquipmentFeedbackRegion" type="ScrollContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 64)
-layout_mode = 2
+z_index = 1
+layout_mode = 1
+anchors_preset = 12
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -72.0
+offset_right = -16.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
 horizontal_scroll_mode = 0
 vertical_scroll_mode = 1
 
-[node name="FeedbackVBox" type="VBoxContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/EquipmentFeedbackRegion"]
+[node name="FeedbackVBox" type="VBoxContainer" parent="FeedbackOverlay/EquipmentFeedbackRegion"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 2
 
-[node name="AutoSalvageFeedbackLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/EquipmentFeedbackRegion/FeedbackVBox"]
+[node name="AutoSalvageFeedbackLabel" type="Label" parent="FeedbackOverlay/EquipmentFeedbackRegion/FeedbackVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="EquipmentOperationHint" type="Label" parent="FeedbackOverlay/EquipmentFeedbackRegion/FeedbackVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="EquipmentOperationHint" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/EquipmentFeedbackRegion/FeedbackVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
-horizontal_alignment = 1
-autowrap_mode = 2
-
-[node name="ActiveBattleHint" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
-unique_name_in_owner = true
-visible = true
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.72, 0.24, 1)
-text = "战斗中换装仅影响下一场战斗"
-horizontal_alignment = 1
-
-[node name="EquipmentErrorLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/EquipmentFeedbackRegion/FeedbackVBox"]
+[node name="EquipmentErrorLabel" type="Label" parent="FeedbackOverlay/EquipmentFeedbackRegion/FeedbackVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2

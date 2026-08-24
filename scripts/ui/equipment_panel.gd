@@ -14,7 +14,6 @@ const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 const NO_PENDING_BATTLE_SERIAL := -1
 const FEATURE_AUTO_SALVAGE := "auto_salvage"
 const EQUIPMENT_ESSENCE_ID := "equipment_essence"
-const ACTIVE_BATTLE_HINT_TEXT := "战斗中换装仅影响下一场战斗"
 const HIGH_QUALITY_RARITIES := [
 	EquipmentRarityScript.EPIC,
 	EquipmentRarityScript.LEGENDARY,
@@ -53,7 +52,6 @@ const MAIN_STAT_DISPLAY := {
 @onready var _equip_button: Button = %EquipButton
 @onready var _unequip_button: Button = %UnequipButton
 @onready var _salvage_one_button: Button = %SalvageOneButton
-@onready var _salvage_preview_label: Label = %SalvagePreviewLabel
 @onready var _batch_mode_toggle: CheckButton = %BatchSalvageModeToggle
 @onready var _batch_salvage_button: Button = %BatchSalvageButton
 @onready var _salvage_confirmation_dialog: ConfirmationDialog = %SalvageConfirmationDialog
@@ -65,7 +63,6 @@ const MAIN_STAT_DISPLAY := {
 @onready var _auto_salvage_feedback_label: Label = %AutoSalvageFeedbackLabel
 @onready var _close_button: Button = %CloseButton
 @onready var _operation_hint: Label = %EquipmentOperationHint
-@onready var _active_battle_hint: Label = %ActiveBattleHint
 @onready var _error_label: Label = %EquipmentErrorLabel
 
 var _inventory
@@ -84,6 +81,7 @@ var _auto_salvage_service
 var _feature_unlock_resolver
 var _character_state
 var _auto_salvage_feedback_source
+var _salvage_preview_text: String = ""
 
 var _configured: bool = false
 var _m6_configured: bool = false
@@ -239,7 +237,6 @@ func refresh_view() -> void:
 		_refresh_enhancement()
 		_refresh_auto_salvage()
 	_refresh_operation_hint_lifecycle()
-	_refresh_battle_hint()
 	_refresh_error_label()
 
 
@@ -360,7 +357,7 @@ func get_enhancement_text() -> String:
 
 
 func get_salvage_preview_text() -> String:
-	return _salvage_preview_label.text if is_instance_valid(_salvage_preview_label) else ""
+	return _salvage_preview_text
 
 
 func get_salvage_confirmation_identity_text() -> String:
@@ -523,6 +520,7 @@ static func _sync_item_list_selection(
 
 func _refresh_detail() -> void:
 	var selected_item = _selected_item()
+	_salvage_one_button.text = "分解"
 	_equip_button.visible = _selected_kind == "inventory" and selected_item != null
 	_unequip_button.visible = _selected_kind == "loadout" and selected_item != null
 	_salvage_one_button.visible = (
@@ -539,7 +537,7 @@ func _refresh_detail() -> void:
 			else "请选择一件装备"
 		)
 		_comparison_text.text = ""
-		_salvage_preview_label.text = ""
+		_salvage_preview_text = ""
 		return
 	_detail_text.text = _equipment_detail_text(selected_item)
 	if _m6_configured:
@@ -547,11 +545,13 @@ func _refresh_detail() -> void:
 			"get_quality", int(selected_item.rarity)
 		)
 		var salvage_yield := int(quality.get("salvage_essence", 0))
-		_salvage_preview_label.text = (
+		_salvage_preview_text = (
 			"分解该装备可获得：装备精华 × %d" % salvage_yield
 			if _selected_kind == "inventory"
 			else ""
 		)
+		if _selected_kind == "inventory":
+			_salvage_one_button.text = "分解（+%d 精华）" % salvage_yield
 	if _selected_kind != "inventory":
 		_comparison_text.text = "当前已穿戴装备"
 		return
@@ -883,8 +883,9 @@ func _refresh_auto_salvage() -> void:
 	_auto_salvage_toggle.set_pressed_no_signal(enabled)
 	_auto_toggle_refreshing = false
 	_auto_salvage_toggle.disabled = not unlocked
+	_auto_salvage_unlock_label.visible = not unlocked
 	_auto_salvage_unlock_label.text = (
-		"已解锁" if unlocked else "未解锁：%s" % _feature_requirement_text(FEATURE_AUTO_SALVAGE)
+		"" if unlocked else "未解锁：%s" % _feature_requirement_text(FEATURE_AUTO_SALVAGE)
 	)
 	_refresh_auto_salvage_feedback()
 
@@ -932,7 +933,8 @@ func _perform_auto_salvage_setting_request(enabled: bool) -> bool:
 
 
 func _refresh_auto_salvage_feedback() -> void:
-	_auto_salvage_feedback_label.text = "最近自动分解：暂无记录"
+	_auto_salvage_feedback_label.text = ""
+	_auto_salvage_feedback_label.visible = false
 	if not _object_has_methods(_auto_salvage_feedback_source, ["get_last_auto_salvage_feedback"]):
 		return
 	var feedback_value: Variant = _auto_salvage_feedback_source.call(
@@ -965,6 +967,7 @@ func _refresh_auto_salvage_feedback() -> void:
 	if kept_failure_count > 0:
 		parts.append("%d 件处理失败，对应装备已保留" % kept_failure_count)
 	_auto_salvage_feedback_label.text = "；".join(parts) + "。"
+	_auto_salvage_feedback_label.visible = true
 
 
 func _equipment_detail_text(item) -> String:
@@ -1187,11 +1190,6 @@ func _slot_display_name(slot: int) -> String:
 	return slot_id if not slot_id.is_empty() else "未知槽位"
 
 
-func _refresh_battle_hint() -> void:
-	_active_battle_hint.visible = true
-	_active_battle_hint.text = ACTIVE_BATTLE_HINT_TEXT
-
-
 func _set_operation_hint_after_change() -> void:
 	var session_state := _session_state()
 	if String(session_state.get("phase", "")) == "battle":
@@ -1324,12 +1322,12 @@ func _apply_m6_visibility() -> void:
 	_batch_mode_toggle.visible = _m6_configured
 	_batch_salvage_button.visible = _m6_configured
 	_salvage_one_button.visible = false
-	_salvage_preview_label.visible = _m6_configured
 	_enhancement_detail.visible = _m6_configured
 	_enhance_button.visible = _m6_configured
 	_auto_salvage_toggle.get_parent().visible = _m6_configured
-	(%AutoSalvageRuleLabel as Label).visible = _m6_configured
-	_auto_salvage_feedback_label.visible = _m6_configured
+	_auto_salvage_feedback_label.visible = (
+		_m6_configured and not _auto_salvage_feedback_label.text.is_empty()
+	)
 
 
 static func _format_affix_value(
