@@ -4,8 +4,8 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M8 — 挂机控制与办公模式闭环
-- 当前阶段：M8-02A — Farming Routing Request Contract（Implementation Complete / Review Pending）
-- 状态：M8 Design Review Approved / Final；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Implementation Complete / Review Pending；M8-02B Not Started
+- 当前阶段：M8-02A — Farming Routing Request Contract（Completed / Approved）
+- 状态：M8 Design Review Approved / Final；M8-00 Completed / Approved；M8-01 Completed / Approved；M8-02A Completed / Approved；M8-02B Not Started
 - 正式规格：`docs/M8_FARMING_OFFICE_MODE_SPEC_V0.1.0.md`
 - GitHub Issue：#9 `M8: 挂机控制与办公模式闭环` — Open
 - 前置完成状态：M0～M7 Completed / Approved / merged；Issue #8 Closed / Completed
@@ -43,6 +43,7 @@
 - M7-04 implementation / Finalization checkpoint：`4e21b2d5612717ed30ff04b11edf35a5d0f8c708`
 - M7 Finalization 最终验证：Godot 4.7.2 / 54 suites / 6896 assertions / 0 failures；M7 Save / Offline / UI acceptance 10 / 1529、M0～M6 筛选后的普通 functional / integration regression 44 / 5367，Production Main headless smoke PASS
 - M8-01 当前验证：Godot 4.7.2 / 58 suites / 7049 assertions / 0 failures；M8-01 targeted 4 / 149、M7 Save / Offline / UI acceptance 10 / 1532、M0～M6 普通 functional / integration regression 44 / 5368
+- M8-02A implementation checkpoint：`421c5eaea9b20278c68ec21c6059fe0bb0a0b323`
 - M8-02A 当前验证：Godot 4.7.2 / 9 suites / 2428 assertions / 0 failures；M8-02A targeted 1 / 137、Session routing / Boss fallback / determinism 4 / 2142、M8-01 Save targeted 4 / 149
 
 ## 已完成里程碑
@@ -276,7 +277,7 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 - GitHub Issue #9：Open。
 - M8-00 Truth Source Sync + Architecture Review：Completed / Approved。
 - M8-01：Completed / Approved；已实现并通过 Code Review 的长期 Progression / Farming state、Save v2 exact validation、v1→v2 narrow migration、version-aware primary / backup recovery 与 transactional restore。
-- M8-02A：Implementation Complete / Review Pending；已实现 farming selection、go farming、continue progression 的 0-RNG 请求入口，runtime-only pending route 与长期 selection / mode change events；未应用 next-encounter route。
+- M8-02A：Completed / Approved；Code Review 无 blocker，已实现 farming selection、go farming、continue progression 的 0-RNG 请求入口，runtime-only pending route 与长期 selection / mode change events；未应用 next-encounter route。
 - M8-02B：Not Started；M8-02 整体尚未 Completed。
 - M8-03～M8-07：Not Started。
 - Progression / Farming truth 已拆分；manual farming 只允许已通关 Normal。
@@ -288,7 +289,7 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 
 ## 当前下一步
 
-下一步是 M8-02A Code Review。Review Approved 前不得标记 M8-02A Completed / Approved，也不得开始 M8-02B；GitHub Issue #9 保持 Open，M8-02 checkbox 不勾选。
+M8-02A Code Review 已 Approved，正式状态已收口为 Completed / Approved。本次在 M8-02A 停止，M8-02B Not Started；GitHub Issue #9 保持 Open，M8-02 checkbox 不勾选。
 
 ## 验证策略
 

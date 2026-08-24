@@ -2,9 +2,16 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
-## M8 v0.1.0 — 2026-08-23
+## M8 v0.1.0 — 2026-08-24
 
-### M8-02A Farming Routing Request Contract — Implementation Complete / Review Pending
+### M8-02A Code Review Approved
+
+- 正式状态：**M8-02A Completed / Approved**；**M8-02B Not Started**。M8-02 整体未标记 Completed，Issue #9 保持 Open 且 M8-02 checkbox 不勾选。
+- Code Review 结论为 Approved，无 blocker；本次只同步文档与 Issue 状态，不修改 runtime。
+- implementation checkpoint：`421c5eaea9b20278c68ec21c6059fe0bb0a0b323`。
+- 验证基线：M8-02A targeted 1 suite / 137 assertions / 0 failures；Session routing / Boss fallback / determinism 4 suites / 2142 assertions / 0 failures；M8-01 Save targeted 4 suites / 149 assertions / 0 failures；合计 9 suites / 2428 assertions / 0 failures。
+
+#### Implementation summary
 
 - `BattleSessionController` 新增 `request_farming_selection()`、`request_go_farming()` 与 `request_continue_progression()`；selection 0 表示自动，正数严格复用已通关 Normal validation，Elite / Boss / 未通关 / 不存在 Stage 均为 gameplay rejection。
 - `BattleSessionState` 新增 runtime-only `pending_route`。只保留最后一次合法显式 route；selection change 仅在当前已为 farming mode 时登记新的 farming target，单独改 selection 不会把 progression mode 切成 farming。
@@ -13,7 +20,7 @@
 - 所有请求均不调用 pre-flight、不分配 Session seed、不创建 CombatEngine、不改变 battle serial、active CombatState 或 encounter metadata；pending route 不进入 progression snapshot / Save v2，Load 后清空。
 - 未修改 Save v2 schema、OfflineService、UI scene、Office / FPS / static presentation；M8-02B Not Started，M8-02 整体未标记 Completed，Issue #9 保持 Open 且 M8-02 checkbox 不勾选。
 - D-024 验证：M8-02A targeted 1 suite / 137 assertions / 0 failures；Session routing / Boss fallback / determinism 4 suites / 2142 assertions / 0 failures；M8-01 Save targeted 4 suites / 149 assertions / 0 failures；合计 9 suites / 2428 assertions / 0 failures。未运行全量 regression。
-- 当前状态：**M8-02A Implementation Complete / Review Pending**；**M8-02B Not Started**。
+- 当前状态：**M8-02A Completed / Approved**；**M8-02B Not Started**。
 
 ### M8-01 Farming / Progression State Contract + Save v2 — Completed / Approved
 
