@@ -19,6 +19,11 @@ func _run_tests() -> void:
 		suite.test_post_m8_layout_scene_contract_is_compact_and_expandable()
 		await suite.test_post_m8_normal_layout_fits_formal_1280x720()
 		await suite.test_post_m8_office_layout_fits_formal_1280x720()
+		await suite.test_post_m8_farming_hint_dynamic_geometry_fits_1280x720()
+		await suite.test_post_m8_profession_hint_dynamic_geometry_fits_1280x720()
+		await suite.test_post_m8_bottleneck_hint_dynamic_geometry_fits_1280x720()
+		await suite.test_post_m8_normal_static_major_event_geometry_fits_1280x720()
+		await suite.test_post_m8_runtime_error_dynamic_geometry_fits_1280x720()
 		await suite.test_post_m8_taller_viewports_expand_content_and_combat_log()
 	_print_suite_result(suite)
 	print(

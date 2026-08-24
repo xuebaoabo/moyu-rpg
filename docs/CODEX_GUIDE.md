@@ -111,8 +111,8 @@
 - M8-06B：Completed / Approved；implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37`；Code Review Fix checkpoint `f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648`；M8-06 overall：Completed / Approved
 - M8-07：Completed / Approved；M8 overall：Completed / Approved；Finalization checkpoint `410cf159e6c130e1f44e08939ef664dfa7918c31`；Independent Final Review Approved
 - M8-07 正式验证：Godot 4.7.2；final acceptance 13 suites / 2696 assertions / 0 failures；ordinary functional / integration regression 49 suites / 6360 assertions / 0 failures；Production Main final smoke PASS（35 assertions / 0 failures）
-- Post-M8 UI Hotfix 跟踪：GitHub Issue #10，Open / Review Pending；Design Frozen；Implementation Complete / Review Pending
-- 当前项目状态：**M0～M8 Completed / Approved；M8 Issue #9 Closed / Completed；Post-M8 UI Hotfix Implementation Complete / Review Pending；M9 Not Started**
+- Post-M8 UI Hotfix 跟踪：GitHub Issue #10，Open / Review Pending；Design Frozen；Code Review Fix Complete / Review Pending
+- 当前项目状态：**M0～M8 Completed / Approved；M8 Issue #9 Closed / Completed；Post-M8 UI Hotfix Code Review Fix Complete / Review Pending；M9 Not Started**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -136,7 +136,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M8 已 Completed / Approved，M8-00～M8-07 与 M8 overall 均已正式收口，Issue #9 已 Closed / Completed；M7 Offline settlement 规则继续冻结。Post-M8 UI Hotfix 当前为 Implementation Complete / Review Pending，Issue #10 Open / Review Pending。M9 Not Started。
+M2 已冻结，M3～M8 已 Completed / Approved，M8-00～M8-07 与 M8 overall 均已正式收口，Issue #9 已 Closed / Completed；M7 Offline settlement 规则继续冻结。Post-M8 UI Hotfix 当前为 Code Review Fix Complete / Review Pending，Issue #10 Open / Review Pending。M9 Not Started。
 
 M8-07 正式入口为：
 
@@ -151,9 +151,13 @@ Finalization 未修改 production runtime。`test_main_loot_runtime.gd` 只补 F
 
 Final Review 未要求 production runtime fix、第二次 Finalization Fix、additional ordinary regression 或 historical heavy soak。按 D-024 已完成 M8 广覆盖 acceptance + ordinary regression；未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd`，未新增 generic long soak，因为正式验证未发现 ownership leak、RNG drift、unbounded state 或 accumulated routing corruption。
 
-Post-M8 UI Hotfix 只修复正式 1280×720 Main Normal layout。根因为旧 RootVBox combined minimum `1090×876`、含 MainMargin `1126×904`，大于 viewport；修复删除冗余 Main Title，将 MainMargin top/bottom 14→8、RootVBox separation 10→6、CombatLog minimum 250→120（保留 vertical expand/fill），把 ProgressionTargetValue / CurrentFarmingValue 放入一行 `FarmingSummary`，并只小幅压缩 Player / Stats / Farming 纯 spacing。最终 representative Fake Main 为 RootVBox `1090×667` / MainMargin `1126×683`；正式 Production Main 1280×720 为 `1090×696` / `1126×712`，ControlsPanel bottom 712，且 1280×800 / 1920×1080 的额外高度继续进入 Content / CombatLog。
+Post-M8 UI Hotfix 只修复正式 1280×720 Main Normal layout。根因为旧 RootVBox combined minimum `1090×876`、含 MainMargin `1126×904`，大于 viewport；第一版修复删除冗余 Main Title，将 MainMargin top/bottom 14→8、RootVBox separation 10→6、CombatLog minimum 250→120（保留 vertical expand/fill），把 ProgressionTargetValue / CurrentFarmingValue 放入一行 `FarmingSummary`，并只小幅压缩 Player / Stats / Farming 纯 spacing。第一版正式 Production Main 为 RootVBox `1090×696` / MainMargin `1126×712`，只剩 8 px 纵向余量。
 
-Hotfix targeted 正式入口为 `tests/post_m8_ui_hotfix_test_runner.gd`，结果 1 suite / 126 assertions / 0 failures；直接相关 `tests/m8_06b_review_fix_related_test_runner.gd` 为 2 suites / 398 assertions / 0 failures；isolated Production Main runtime layout check PASS。未修改 `scripts/main/main_controller.gd`、`project.godot`、gameplay / Session / Save / presentation scheduler semantics，也未扩大到 M8 final acceptance、ordinary regression、Production Main final smoke、Save / Offline / determinism 或 historical soak。
+Independent Review 指出第一版 geometry acceptance 未覆盖动态 feedback rows；旧布局在单个 FarmingHint 显示时会增长至 RootVBox `1090×724` / MainMargin `1126×740`，其余代表性 ProfessionChangeHint、BottleneckHint、StaticMajorEventValue 或 RuntimeError 状态为 `1090×725` / `1126×741`，ControlsPanel bottom 达到 722～722.5。Review Fix 只进一步压缩纯视觉 spacing：PresentationMargin top/bottom 7→4、ControlsMargin top/bottom 8→5、PlayerVBox / PlayerGrid separation 3→2、BattleMargin top/bottom 12→8、StatsGrid v_separation 8→7；BattleVBox / BattleGrid、StatsMargin 均未动，CombatLog minimum 仍为 120 且保留 vertical expand/fill。
+
+Review Fix 后，1280×720 的动态 acceptance 为：FarmingHint RootVBox `1090×702` / MainMargin `1126×718`；ProfessionChangeHint、BottleneckHint、Normal + Static major event 与 RuntimeError 均为 `1090×703` / `1126×719`；所有场景 ControlsPanel bottom 均为 712，底部核心控件完整位于 viewport。isolated Production Main runtime check 的 steady-state 为 `1090×674` / `1126×690`，实际职业切换提示为 `1090×703` / `1126×719`；1280×800 与 1920×1080 下 Content / CombatLog 继续自然扩展。
+
+Hotfix targeted 正式入口为 `tests/post_m8_ui_hotfix_test_runner.gd`，Review Fix 结果 1 suite / 353 assertions / 0 failures；直接相关 `tests/m8_06b_review_fix_related_test_runner.gd` 为 2 suites / 398 assertions / 0 failures。未修改 `scripts/main/main_controller.gd`、`project.godot`、gameplay / Session / Save / presentation scheduler semantics，也未扩大到 M8 final acceptance、ordinary regression、Production Main final smoke、Save / Offline / determinism 或 historical soak。
 
 ## 4. 目录约定
 

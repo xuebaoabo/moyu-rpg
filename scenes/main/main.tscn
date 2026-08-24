@@ -43,9 +43,9 @@ layout_mode = 2
 [node name="PresentationMargin" type="MarginContainer" parent="MainMargin/RootVBox/PresentationPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 7
+theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 7
+theme_override_constants/margin_bottom = 4
 
 [node name="PresentationControls" type="HBoxContainer" parent="MainMargin/RootVBox/PresentationPanel/PresentationMargin"]
 layout_mode = 2
@@ -241,7 +241,7 @@ theme_override_constants/margin_bottom = 8
 
 [node name="PlayerVBox" type="VBoxContainer" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin"]
 layout_mode = 2
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 
 [node name="Header" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
 layout_mode = 2
@@ -252,7 +252,7 @@ horizontal_alignment = 1
 [node name="PlayerGrid" type="GridContainer" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox"]
 layout_mode = 2
 theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 3
+theme_override_constants/v_separation = 2
 columns = 2
 
 [node name="LevelLabel" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerMargin/PlayerVBox/PlayerGrid"]
@@ -391,9 +391,9 @@ size_flags_stretch_ratio = 1.8
 [node name="BattleMargin" type="MarginContainer" parent="MainMargin/RootVBox/Content/BattlePanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 12
+theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 12
+theme_override_constants/margin_bottom = 8
 
 [node name="BattleVBox" type="VBoxContainer" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin"]
 layout_mode = 2
@@ -511,7 +511,7 @@ horizontal_alignment = 1
 [node name="StatsGrid" type="GridContainer" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox"]
 layout_mode = 2
 theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 8
+theme_override_constants/v_separation = 7
 columns = 2
 
 [node name="DpsLabel" type="Label" parent="MainMargin/RootVBox/Content/StatsPanel/StatsMargin/StatsVBox/StatsGrid"]
@@ -759,9 +759,9 @@ layout_mode = 2
 [node name="ControlsMargin" type="MarginContainer" parent="MainMargin/RootVBox/ControlsPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 8
+theme_override_constants/margin_top = 5
 theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 8
+theme_override_constants/margin_bottom = 5
 
 [node name="Controls" type="HBoxContainer" parent="MainMargin/RootVBox/ControlsPanel/ControlsMargin"]
 layout_mode = 2

@@ -1065,6 +1065,144 @@ func test_post_m8_taller_viewports_expand_content_and_combat_log() -> void:
 	_free_main(main)
 
 
+func test_post_m8_farming_hint_dynamic_geometry_fits_1280x720() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"] as Control
+	var fake = fixture["fake"]
+	_set_fake_farming_state(fake, 10, 8, 0, "progression", false, 8)
+	fake.state["phase"] = "revive"
+	fake.state["last_combat_result"] = {"outcome": "defeat"}
+	main.set("_farming_feedback_text", "")
+	main.refresh_from_session()
+	_prime_post_m8_production_startup_row(main)
+	assert_true(
+		_label(main, "FarmingHint").visible,
+		"formal progression defeat exposes FarmingHint",
+	)
+	assert_contains(
+		_label(main, "FarmingHint").text,
+		"推进受阻",
+		"FarmingHint uses the formal progression-defeat advice",
+	)
+	await _settle_post_m8_layout(main, Vector2(1280, 720))
+	_print_post_m8_layout_metrics("FarmingHint", main)
+	_assert_post_m8_dynamic_layout_fits(main, "FarmingHint")
+	for node_name in [
+		"FarmingPanel",
+		"FarmingStageOption",
+		"GoFarmingButton",
+		"ContinueChallengeButton",
+	]:
+		_assert_post_m8_control_inside(main, node_name)
+	_assert_post_m8_bottom_controls_inside(main)
+	_free_main(main)
+
+
+func test_post_m8_profession_hint_dynamic_geometry_fits_1280x720() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"] as Control
+	var option := _option(main, "ProfessionOption")
+	var mage_index := _profession_option_index(option, "mage")
+	option.select(mage_index)
+	option.emit_signal("item_selected", mage_index)
+	_prime_post_m8_production_startup_row(main)
+	assert_true(
+		_label(main, "ProfessionChangeHint").visible,
+		"formal profession request exposes ProfessionChangeHint",
+	)
+	assert_contains(
+		_label(main, "ProfessionChangeHint").text,
+		"下场战斗生效",
+		"profession hint keeps the approved next-encounter wording",
+	)
+	await _settle_post_m8_layout(main, Vector2(1280, 720))
+	_print_post_m8_layout_metrics("ProfessionChangeHint", main)
+	_assert_post_m8_dynamic_layout_fits(main, "ProfessionChangeHint")
+	_assert_post_m8_bottom_controls_inside(main)
+	_free_main(main)
+
+
+func test_post_m8_bottleneck_hint_dynamic_geometry_fits_1280x720() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"] as Control
+	var fake = fixture["fake"]
+	var boss_combat := FakeSessionController._sample_combat_state()
+	boss_combat["enemy"]["enemy_type_id"] = "boss"
+	boss_combat["simulation_time"] = 180.0
+	fake.state["phase"] = "battle"
+	fake.state["is_paused"] = false
+	fake.combat_state = boss_combat
+	main.refresh_from_session()
+	_prime_post_m8_production_startup_row(main)
+	assert_true(
+		_label(main, "BottleneckHint").visible,
+		"formal long-running Boss condition exposes BottleneckHint",
+	)
+	await _settle_post_m8_layout(main, Vector2(1280, 720))
+	_print_post_m8_layout_metrics("BottleneckHint", main)
+	_assert_post_m8_dynamic_layout_fits(main, "BottleneckHint")
+	_assert_post_m8_bottom_controls_inside(main)
+	_free_main(main)
+
+
+func test_post_m8_normal_static_major_event_geometry_fits_1280x720() -> void:
+	var fixture := _new_fake_main(
+		{
+			"client_settings_service": FakeClientSettingsService.new(
+				{
+					"office_mode_enabled": false,
+					"static_presentation_enabled": true,
+				}
+			),
+		}
+	)
+	var main = fixture["main"] as Control
+	var fake = fixture["fake"]
+	_prime_post_m8_production_startup_row(main)
+	fake.session_events.append(
+		_session_event(1, "stage_cleared", {"stage_number": 11})
+	)
+	fake.state["session_event_sequence"] = 1
+	main._process(0.1)
+	assert_true(
+		_label(main, "StaticMajorEventValue").visible,
+		"Normal Static major event exposes the shared surface",
+	)
+	assert_contains(
+		_label(main, "StaticMajorEventValue").text,
+		"已通关第 11 关",
+		"Normal Static surface uses the formal localized event",
+	)
+	await _settle_post_m8_layout(main, Vector2(1280, 720))
+	_print_post_m8_layout_metrics("StaticMajorEventValue", main)
+	_assert_post_m8_dynamic_layout_fits(main, "StaticMajorEventValue")
+	for node_name in ["Content", "FarmingPanel", "ControlsPanel"]:
+		_assert_post_m8_control_inside(main, node_name)
+	_free_main(main)
+
+
+func test_post_m8_runtime_error_dynamic_geometry_fits_1280x720() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"] as Control
+	_prime_post_m8_production_startup_row(main)
+	main.call("_record_runtime_error", "布局检查错误")
+	assert_true(
+		_label(main, "RuntimeError").visible,
+		"formal runtime error path exposes RuntimeError",
+	)
+	assert_contains(
+		_label(main, "RuntimeError").text,
+		"布局检查错误",
+		"runtime geometry uses visible representative error text",
+	)
+	await _settle_post_m8_layout(main, Vector2(1280, 720))
+	_print_post_m8_layout_metrics("RuntimeError", main)
+	_assert_post_m8_dynamic_layout_fits(main, "RuntimeError")
+	_assert_post_m8_control_inside(main, "FarmingPanel")
+	_assert_post_m8_bottom_controls_inside(main)
+	_free_main(main)
+
+
 func test_m8_presentation_scheduler_intervals_and_gameplay_pipeline() -> void:
 	var normal_fixture := _new_fake_main()
 	var normal_main = normal_fixture["main"]
@@ -2741,6 +2879,56 @@ func _settle_post_m8_layout(main: Control, viewport_size: Vector2) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	await tree.process_frame
 	await tree.process_frame
+
+
+func _prime_post_m8_production_startup_row(main: Control) -> void:
+	var startup_status := _label(main, "StartupPersistenceStatus")
+	startup_status.text = "存档：新游戏"
+	startup_status.visible = true
+
+
+func _print_post_m8_layout_metrics(label: String, main: Control) -> void:
+	var root_vbox := main.get_node("MainMargin/RootVBox") as VBoxContainer
+	var main_margin := main.get_node("MainMargin") as MarginContainer
+	var controls := main.find_child("ControlsPanel", true, false) as Control
+	print(
+		"Post-M8 %s: RootVBox=%s MainMargin=%s ControlsBottom=%.1f"
+		% [
+			label,
+			str(root_vbox.get_combined_minimum_size()),
+			str(main_margin.get_combined_minimum_size()),
+			controls.global_position.y + controls.size.y,
+		]
+	)
+
+
+func _assert_post_m8_dynamic_layout_fits(
+	main: Control, feedback_node_name: String
+) -> void:
+	var main_margin := main.get_node("MainMargin") as MarginContainer
+	var minimum := main_margin.get_combined_minimum_size()
+	assert_true(
+		minimum.x <= 1280.0,
+		"%s state Main minimum fits formal width (actual=%s)"
+		% [feedback_node_name, str(minimum)],
+	)
+	assert_true(
+		minimum.y <= 720.0,
+		"%s state Main minimum fits formal height (actual=%s)"
+		% [feedback_node_name, str(minimum)],
+	)
+	_assert_post_m8_control_inside(main, feedback_node_name)
+
+
+func _assert_post_m8_bottom_controls_inside(main: Control) -> void:
+	for node_name in [
+		"ControlsPanel",
+		"StartButton",
+		"PauseButton",
+		"EquipmentButton",
+		"ProfessionOption",
+	]:
+		_assert_post_m8_control_inside(main, node_name)
 
 
 func _assert_post_m8_control_inside(main: Control, node_name: String) -> void:
