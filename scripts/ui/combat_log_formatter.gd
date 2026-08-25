@@ -5,9 +5,12 @@ const UITextCatalogScript = preload("res://scripts/ui/ui_text_catalog.gd")
 
 var _skill_names: Dictionary = {}
 var _status_names: Dictionary = {}
+var _boss_mechanic_names: Dictionary = {}
 
 
-func _init(skills_config: Dictionary = {}) -> void:
+func _init(
+	skills_config: Dictionary = {}, boss_mechanics_config: Dictionary = {}
+) -> void:
 	for skill_value in skills_config.get("skills", []):
 		if typeof(skill_value) != TYPE_DICTIONARY:
 			continue
@@ -25,6 +28,15 @@ func _init(skills_config: Dictionary = {}) -> void:
 		if not status_id.is_empty():
 			_status_names[status_id] = String(
 				status.get("display_name_zh", status_id)
+			)
+	for mechanic_value in boss_mechanics_config.get("mechanics", []):
+		if typeof(mechanic_value) != TYPE_DICTIONARY:
+			continue
+		var mechanic: Dictionary = mechanic_value
+		var mechanic_id := String(mechanic.get("id", ""))
+		if not mechanic_id.is_empty():
+			_boss_mechanic_names[mechanic_id] = String(
+				mechanic.get("display_name_zh", mechanic_id)
 			)
 
 
@@ -89,6 +101,8 @@ func _format_message(
 				_status_name(String(payload.get("status_id", ""))),
 				int(payload.get("tick_number", 0)),
 			]
+		"boss_mechanic":
+			return _format_boss_mechanic(payload)
 		"unit_died":
 			return "%s倒下" % _unit_name(target_id)
 		"battle_ended":
@@ -100,6 +114,89 @@ func _format_message(
 			]
 		_:
 			return "未识别事件（%s）" % event_type
+
+
+func _format_boss_mechanic(payload: Dictionary) -> String:
+	var mechanic_name := _boss_mechanic_name(
+		String(payload.get("boss_mechanic_id", ""))
+	)
+	var mechanic_type := String(payload.get("mechanic_type", ""))
+	var action := String(payload.get("action", ""))
+	match action:
+		"stack_added":
+			var stat_name := (
+				"ATK" if mechanic_type == "periodic_atk_stack" else "DEF"
+			)
+			return "%s：%d层 / %s %s" % [
+				mechanic_name,
+				maxi(0, int(payload.get("stacks", 0))),
+				stat_name,
+				_format_multiplier_bonus(
+					float(
+						payload.get(
+							"effective_atk_multiplier",
+							payload.get(
+								"effective_def_multiplier",
+								payload.get("effective_modifier", 1.0),
+							),
+						)
+					)
+				),
+			]
+		"heal_tick":
+			return "%s：恢复 %.1f 生命（实际 %.1f）" % [
+				mechanic_name,
+				float(payload.get("requested_healing", 0.0)),
+				float(payload.get("effective_healing", 0.0)),
+			]
+		"phase_changed":
+			if String(payload.get("phase", "")) == "overload":
+				return "%s：进入过载 / 受到伤害 %s" % [
+					mechanic_name,
+					_format_multiplier_bonus(
+						float(
+							payload.get(
+								"incoming_damage_multiplier",
+								payload.get("effective_modifier", 1.0),
+							)
+						)
+					),
+				]
+		"stacks_refreshed":
+			return "%s：%d层持续时间已刷新" % [
+				mechanic_name,
+				maxi(0, int(payload.get("stacks", 0))),
+			]
+		"stacks_cleared":
+			return "%s结束：DEF 恢复正常" % mechanic_name
+		"shield_activated":
+			return "%s开启：受到伤害 %s" % [
+				mechanic_name,
+				_format_multiplier_bonus(
+					float(
+						payload.get(
+							"incoming_damage_multiplier",
+							payload.get("effective_modifier", 1.0),
+						)
+					)
+				),
+			]
+		"shield_expired":
+			return "%s结束" % mechanic_name
+	return "%s：状态更新" % mechanic_name
+
+
+func _format_multiplier_bonus(multiplier: float) -> String:
+	if not is_finite(multiplier):
+		multiplier = 1.0
+	var percentage := (multiplier - 1.0) * 100.0
+	var magnitude := absf(percentage)
+	var formatted := (
+		str(roundi(magnitude))
+		if is_equal_approx(magnitude, float(roundi(magnitude)))
+		else "%.1f" % magnitude
+	)
+	return "%s%s%%" % ["+" if percentage >= 0.0 else "-", formatted]
 
 
 func _format_attack(source_id: String, payload: Dictionary) -> String:
@@ -139,6 +236,12 @@ func _status_name(status_id: String) -> String:
 	if _status_names.has(status_id):
 		return String(_status_names[status_id])
 	return status_id if not status_id.is_empty() else "未知状态"
+
+
+func _boss_mechanic_name(mechanic_id: String) -> String:
+	if _boss_mechanic_names.has(mechanic_id):
+		return String(_boss_mechanic_names[mechanic_id])
+	return "首领机制"
 
 
 func _unit_name(unit_id: String) -> String:

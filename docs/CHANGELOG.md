@@ -2,6 +2,21 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M10 Boss Presentation — 2026-08-25
+
+### M10-04 — Implementation Complete / Review Pending
+
+- 在既有 BattlePanel / BattleVBox 内增加默认隐藏的紧凑 `BossMechanicSection`，包含 Boss header、正式 mechanic description 与当前 runtime state 三行。新增纯 `BossMechanicPresenter`，只消费 Stage fallback、active enemy detached snapshot 与 `combat_state["boss_mechanic"]`；不按 Stage number 分支，不累计 timer / stack / shield，不修改输入。Normal / Elite、technical stop 与不完整 / 不匹配 contract 均隐藏并清空旧文本。
+- 五种 current-state projection 分别显示 Black Wind stack / ATK、Tree King 持续再生、Guardian fortified / overload、Hunter stack / DEF、Warden shield on/off；百分比只从 runtime multiplier 格式化。Boss 名称来自 `enemy_display_name_zh`（Stage 仅作正式 fallback），静态说明来自 resolved mechanic `description_zh`，未复制五份 UI 描述常量。
+- `CombatLogFormatter` constructor 增加默认空字典的可选 `boss_mechanics_config`，production 注入正式 config 并建立 mechanic id → 中文名称映射。既有 `boss_mechanic` event 的 stack / heal / phase / refresh / clear / shield actions 均使用 payload 结果输出中文；未知 / malformed action 使用“机制名：状态更新”，真正未知 event type 仍保持原 fallback。formatter 不修改 event / payload / envelope。
+- Boss section 使用紧凑字号与 autowrap；可见时 CombatLog 最小高度从 Normal / Elite 的 120px 收敛为仍可显示约三行的 72px，离开 Boss 立即恢复。默认 1600×900 与缩放 1280×720 的 Boss 布局均为 MainMargin `1126×725` / RootVBox `1090×709`，section、三栏与底部 controls 无明显 clipping / overlap。
+- 新增 `tests/m10_04_test_runner.gd` 与 presentation suite：3 suites / 517 assertions / 0 failures；Post-M8 响应式布局直接回归 1 suite / 477 assertions / 0 failures；Godot 4.7.2 headless editor production scene / scripts parse PASS。当前 `project.godot` 正式默认 logical viewport 为 1600×900，既有陈旧的 1280×720 default 断言已同步；1280×720 继续作为明确缩放边界验证。
+- CombatEngine、五个 Boss runtime、`boss_mechanics.json`、`combat_runtime.json`、BalanceValidator、CombatEvent production、RNG、Save v2、Offline 与 Equipment Evaluation 均未修改；M10 Spec 未修改。Issue #12 保持 Open；M10-05 Not Started。
+
+### M10-03 Independent Review Approved
+
+- M10-03 已 Completed / Approved；final checkpoint `b65180f9a4c95a5e2af54b12960d297565d4dcb2`；Independent Review Approved。
+
 ## M10 Reactive / Protection Mechanics — 2026-08-25
 
 ### M10-03 — Implementation Complete / Review Pending

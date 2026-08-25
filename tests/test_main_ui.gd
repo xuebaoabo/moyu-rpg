@@ -419,6 +419,7 @@ func run() -> void:
 		"combat_runtime",
 		"session_runtime",
 		"skills",
+		"boss_mechanics",
 	]:
 		_configs[config_id] = balance.get_config(config_id)
 	_main_scene = load(MAIN_SCENE_PATH)
@@ -429,6 +430,7 @@ func run() -> void:
 	_test_breakthrough_ui_states_are_data_driven_and_localized()
 	_test_breakthrough_actions_and_event_feedback()
 	_test_phase_hp_statistics_and_boss_hint_refresh()
+	_test_boss_mechanic_projection_and_stale_cleanup()
 	_test_buttons_only_forward_to_session_api()
 	_test_profession_options_use_config_ids_and_forward_to_session()
 	_test_profession_controls_follow_session_rules_and_preserve_snapshot()
@@ -959,13 +961,13 @@ func test_post_m8_layout_scene_contract_is_compact_and_expandable() -> void:
 func test_post_m8_project_stretch_contract_uses_expand() -> void:
 	assert_equal(
 		ProjectSettings.get_setting("display/window/size/viewport_width"),
-		1280,
-		"formal logical viewport width remains 1280",
+		1600,
+		"formal default logical viewport width remains 1600",
 	)
 	assert_equal(
 		ProjectSettings.get_setting("display/window/size/viewport_height"),
-		720,
-		"formal logical viewport height remains 720",
+		900,
+		"formal default logical viewport height remains 900",
 	)
 	assert_equal(
 		ProjectSettings.get_setting("display/window/stretch/mode"),
@@ -1316,6 +1318,60 @@ func test_post_m8_bottleneck_hint_dynamic_geometry_fits_1280x720() -> void:
 	_assert_post_m8_dynamic_layout_fits(main, "BottleneckHint")
 	_assert_post_m8_bottom_controls_inside(main)
 	_free_main(main)
+
+
+func test_m10_04_boss_projection_layout_fits_supported_viewports() -> void:
+	for viewport_size in [Vector2(1600, 900), Vector2(1280, 720)]:
+		var fixture := _new_fake_main()
+		var main = fixture["main"] as Control
+		var fake = fixture["fake"]
+		fake.state["phase"] = "battle"
+		fake.state["is_paused"] = false
+		fake.state["current_stage_number"] = 40
+		fake.combat_state = _formal_boss_combat_state(
+			"深渊猎手",
+			"abyss_hunter_critical_guard",
+			{
+				"active": true,
+				"phase": "guarded",
+				"stacks": 3,
+				"effective_def_multiplier": 1.30,
+				"incoming_damage_multiplier": 1.0,
+			},
+		)
+		main.refresh_from_session()
+		await _settle_post_m8_layout(main, viewport_size)
+		var section := main.get_node("%BossMechanicSection") as VBoxContainer
+		var combat_log := main.get_node("%CombatLog") as RichTextLabel
+		print(
+			"M10-04 Boss layout %s: MainMargin=%s RootVBox=%s Section=%s"
+			% [
+				viewport_size,
+				str((main.get_node("MainMargin") as Control).get_combined_minimum_size()),
+				str((main.get_node("MainMargin/RootVBox") as Control).get_combined_minimum_size()),
+				str(section.get_combined_minimum_size()),
+			]
+		)
+		assert_true(section.visible, "Boss mechanic section is visible at %s" % viewport_size)
+		assert_approx(
+			combat_log.custom_minimum_size.y,
+			72.0,
+			"Boss layout retains a usable three-line CombatLog minimum",
+		)
+		_assert_post_m8_control_inside(main, "BossMechanicSection")
+		_assert_post_m8_core_layout_inside(main)
+		var battle_panel := main.find_child("BattlePanel", true, false) as Control
+		var section_bottom := section.get_global_rect().end.y
+		var battle_bottom := battle_panel.get_global_rect().end.y
+		assert_true(
+			section_bottom <= battle_bottom + 0.01,
+			"Boss mechanic section remains inside BattlePanel at %s" % viewport_size,
+		)
+		assert_true(
+			section.get_combined_minimum_size().x <= section.size.x + 0.01,
+			"wrapped Boss description does not horizontally clip at %s" % viewport_size,
+		)
+		_free_main(main)
 
 
 func test_post_m8_normal_static_major_event_geometry_fits_1280x720() -> void:
@@ -2160,6 +2216,22 @@ func _test_project_main_scene_and_scene_structure() -> void:
 	assert_true(main.find_child("BattlePanel", true, false) != null, "scene has battle panel")
 	assert_true(main.find_child("StatsPanel", true, false) != null, "scene has statistics panel")
 	assert_true(main.find_child("CombatLog", true, false) is RichTextLabel, "scene has combat log")
+	assert_true(
+		main.find_child("BossMechanicSection", true, false) is VBoxContainer,
+		"M10-04 scene has a compact Boss mechanic section",
+	)
+	assert_true(
+		main.find_child("BossMechanicHeader", true, false) is Label,
+		"M10-04 scene has a Boss mechanic header",
+	)
+	assert_true(
+		main.find_child("BossMechanicDescription", true, false) is Label,
+		"M10-04 scene has a Boss mechanic description",
+	)
+	assert_true(
+		main.find_child("BossMechanicState", true, false) is Label,
+		"M10-04 scene has a Boss mechanic state line",
+	)
 	assert_true(main.find_child("StartButton", true, false) is Button, "scene has Start button")
 	assert_true(main.find_child("PauseButton", true, false) is Button, "scene has Pause button")
 	assert_true(main.find_child("FarmingPanel", true, false) is PanelContainer, "scene has Farming panel")
@@ -2785,6 +2857,66 @@ func _test_phase_hp_statistics_and_boss_hint_refresh() -> void:
 	_free_main(main)
 
 
+func _test_boss_mechanic_projection_and_stale_cleanup() -> void:
+	var fixture := _new_fake_main()
+	var main = fixture["main"]
+	var fake: FakeSessionController = fixture["fake"]
+	fake.state["phase"] = "battle"
+	fake.state["is_paused"] = false
+	fake.state["current_stage_number"] = 40
+	fake.combat_state = _formal_boss_combat_state(
+		"深渊猎手",
+		"abyss_hunter_critical_guard",
+		{
+			"active": true,
+			"phase": "guarded",
+			"stacks": 3,
+			"effective_def_multiplier": 1.30,
+			"incoming_damage_multiplier": 1.0,
+		},
+	)
+	var combat_before := fake.combat_state.duplicate(true)
+	main.refresh_from_session()
+	var section := main.get_node("%BossMechanicSection") as VBoxContainer
+	assert_true(section.visible, "valid active Boss exposes mechanic projection")
+	assert_equal(_label(main, "BossMechanicHeader").text, "Boss · 深渊猎手", "Boss name comes from enemy snapshot")
+	assert_equal(
+		_label(main, "BossMechanicDescription").text,
+		"机制：受到玩家暴击后防御提高10%，持续2秒，最多5层，新的暴击刷新持续时间。",
+		"Boss description comes from resolved mechanic config",
+	)
+	assert_equal(_label(main, "BossMechanicState").text, "当前：3层 / DEF +30%", "current state comes from runtime snapshot")
+	assert_approx(
+		(main.get_node("%CombatLog") as RichTextLabel).custom_minimum_size.y,
+		72.0,
+		"visible Boss projection uses the compact usable CombatLog minimum",
+	)
+	assert_equal(fake.combat_state, combat_before, "Main projection does not modify combat truth")
+
+	for enemy_type_id in ["normal", "elite"]:
+		var non_boss := fake.combat_state.duplicate(true)
+		(non_boss["enemy"] as Dictionary)["enemy_type_id"] = enemy_type_id
+		fake.combat_state = non_boss
+		main.refresh_from_session()
+		assert_false(section.visible, "%s encounter hides injected Boss mechanic data" % enemy_type_id)
+		assert_equal(_label(main, "BossMechanicHeader").text, "", "hidden projection clears stale Boss name")
+		assert_equal(_label(main, "BossMechanicDescription").text, "", "hidden projection clears stale description")
+		assert_equal(_label(main, "BossMechanicState").text, "", "hidden projection clears stale runtime state")
+		assert_approx(
+			(main.get_node("%CombatLog") as RichTextLabel).custom_minimum_size.y,
+			120.0,
+			"non-Boss encounter restores the formal CombatLog minimum",
+		)
+
+	fake.state["phase"] = "technical_stop"
+	fake.state["technical_stop_reason"] = "max_processed_events"
+	fake.combat_state = {}
+	main.refresh_from_session()
+	assert_false(section.visible, "technical stop leaves no stale Boss projection")
+	assert_equal(_label(main, "BossMechanicHeader").text, "", "technical stop keeps Boss text cleared")
+	_free_main(main)
+
+
 func _test_buttons_only_forward_to_session_api() -> void:
 	var fixture := _new_fake_main()
 	var main = fixture["main"]
@@ -3182,7 +3314,10 @@ func _new_fake_main(extra_dependencies: Dictionary = {}) -> Dictionary:
 		"combat_runtime": _configs["combat_runtime"],
 		"session_runtime": _configs["session_runtime"],
 		"skills": _configs["skills"],
-		"log_formatter": CombatLogFormatterScript.new(_configs["skills"]),
+		"boss_mechanics": _configs.get("boss_mechanics", {}),
+		"log_formatter": CombatLogFormatterScript.new(
+			_configs["skills"], _configs.get("boss_mechanics", {})
+		),
 		"client_settings_service": client_settings,
 		"presentation_runtime": presentation_runtime,
 	}
@@ -3201,6 +3336,33 @@ func _new_fake_main(extra_dependencies: Dictionary = {}) -> Dictionary:
 		"client_settings": client_settings,
 		"presentation_runtime": presentation_runtime,
 	}
+
+
+func _formal_boss_combat_state(
+	enemy_display_name_zh: String,
+	mechanic_id: String,
+	runtime_fields: Dictionary
+) -> Dictionary:
+	var mechanic_config: Dictionary = {}
+	for mechanic_value in _configs.get("boss_mechanics", {}).get("mechanics", []):
+		if String(mechanic_value.get("id", "")) == mechanic_id:
+			mechanic_config = (mechanic_value as Dictionary).duplicate(true)
+			break
+	var combat_state := FakeSessionController._sample_combat_state()
+	combat_state["enemy"] = {
+		"stage_number": 40,
+		"enemy_type_id": "boss",
+		"enemy_display_name_zh": enemy_display_name_zh,
+		"boss_mechanic_id": mechanic_id,
+		"boss_mechanic": mechanic_config,
+		"max_hp": 100.0,
+		"current_hp": 100.0,
+	}
+	var runtime := runtime_fields.duplicate(true)
+	runtime["boss_mechanic_id"] = mechanic_id
+	runtime["mechanic_type"] = String(mechanic_config.get("type", ""))
+	combat_state["boss_mechanic"] = runtime
+	return combat_state
 
 
 func _breakthrough_evaluation(

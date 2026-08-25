@@ -125,9 +125,10 @@
 - M10-00 Design Freeze + Truth Source Sync：Completed / Approved
 - M10-01 Boss Mechanic Data Contract：Completed / Approved；final checkpoint `f3212c952057d713e85d70f42bc19e66dbb56732`
 - M10-02 Timed Boss Mechanic Runtime：Completed / Approved；final checkpoint `d8fda33a6fcc029d9a1b62ea6eb5785b8d54a449`；Independent Review Approved
-- M10-03 Reactive / Protection Mechanics：Implementation Complete / Review Pending
-- M10-04 Boss Presentation：Not Started
-- 当前项目状态：**M0～M9 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M10-00～M10-02 Completed / Approved；M10-03 Implementation Complete / Review Pending；当前交接入口为 M10-03 Independent Review**
+- M10-03 Reactive / Protection Mechanics：Completed / Approved；final checkpoint `b65180f9a4c95a5e2af54b12960d297565d4dcb2`；Independent Review Approved
+- M10-04 Boss Presentation：Implementation Complete / Review Pending
+- M10-05 Integration / Final Validation：Not Started
+- 当前项目状态：**M0～M9 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M10-00～M10-03 Completed / Approved；M10-04 Implementation Complete / Review Pending；当前交接入口为 M10-04 Independent Review**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -150,7 +151,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M9 已 Completed / Approved；M8-00～M8-07 与 M8 overall 均已正式收口，Issue #9 已 Closed / Completed；M7 Offline settlement 规则继续冻结。Post-M8 UI Hotfix 已 Completed / Approved，Issue #10 Closed / Completed。M9-00～M9-04 与 M9 overall 已 Completed / Approved，Final Validation checkpoint 为 `a6219c4b843f880371e8512b591e02b10fd3ea5d`，Issue #11 Closed / Completed。M10-00～M10-02 已 Completed / Approved，M10-02 final checkpoint 为 `d8fda33a6fcc029d9a1b62ea6eb5785b8d54a449`，Independent Review Approved；M10-03 已完成 reactive / protection 实现并等待 Independent Review；未收到明确任务前不得开始 M10-04。
+M2 已冻结，M3～M9 已 Completed / Approved；M8-00～M8-07 与 M8 overall 均已正式收口，Issue #9 已 Closed / Completed；M7 Offline settlement 规则继续冻结。Post-M8 UI Hotfix 已 Completed / Approved，Issue #10 Closed / Completed。M9-00～M9-04 与 M9 overall 已 Completed / Approved，Final Validation checkpoint 为 `a6219c4b843f880371e8512b591e02b10fd3ea5d`，Issue #11 Closed / Completed。M10-00～M10-03 已 Completed / Approved，M10-03 final checkpoint 为 `b65180f9a4c95a5e2af54b12960d297565d4dcb2`，Independent Review Approved；M10-04 已完成 Boss presentation 实现并等待 Independent Review；未收到明确任务前不得开始 M10-05。
 
 M8-07 正式入口为：
 
@@ -493,8 +494,11 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M10-00：**Completed / Approved**
 - M10-01：**Completed / Approved；final checkpoint `f3212c952057d713e85d70f42bc19e66dbb56732`；Independent Re-review Approved**
 - M10-02：**Completed / Approved；final checkpoint `d8fda33a6fcc029d9a1b62ea6eb5785b8d54a449`；Independent Review Approved**
-- M10-03：**Implementation Complete / Review Pending；当前交接入口为 Independent Review**
-- M10-04～M10-05：**Not Started**
+- M10-03：**Completed / Approved；final checkpoint `b65180f9a4c95a5e2af54b12960d297565d4dcb2`；Independent Review Approved**
+- M10-04：**Implementation Complete / Review Pending；当前交接入口为 Independent Review**
+- M10-05：**Not Started**
+
+M10-04 presentation 入口为 `scripts/ui/boss_mechanic_presenter.gd`、`scripts/ui/combat_log_formatter.gd` 与 Main BattlePanel 的 `BossMechanicSection`。UI 只消费 active enemy resolved config 与 detached `combat_state["boss_mechanic"]`：Boss 名称 / description 不按 Stage number 复制，stack / multiplier / phase / shield 不由 Main 累计；Normal / Elite / invalid contract 必须隐藏并清空。CombatLogFormatter 的第二个 Boss config 参数保持默认空字典兼容旧 caller，production 传正式 config；未知 boss action 使用中文状态更新 fallback。M10-04 不修改 CombatEngine、mechanic runtime、balance、CombatEvent production、RNG、Save 或 Offline。
 
 M8-06B implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37` 验证为 targeted 1 suite / 115 assertions / 0 failures 与 directly related regression 7 suites / 1925 assertions / 0 failures；Code Review Fix checkpoint `f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648` 验证为 targeted 1 suite / 143 assertions / 0 failures、Main UI / M8-06A Office UI directly related regression 2 suites / 398 assertions / 0 failures。该记录为历史子阶段验证；最终 M8 状态以上述 Completed / Approved 为准。
 - M8-06A 历史 checkpoint 最终验证：targeted 1 suite / 138 assertions / 0 failures；Main UI、M8-05 Client Settings / Main integration、M8-04 Farming UI directly related regression 4 suites / 499 assertions / 0 failures。当时未运行 ordinary full regression、M8-06B scheduler tests、M8-07 final FPS matrix 或 soak；该记录不覆盖当前 M8-06B 状态。
@@ -570,7 +574,7 @@ BattleSessionController、encounter boundary、Reward settlement timing、Combat
 - 不让 M8 routing 绕过 pending breakthrough、target pre-flight 或 seed allocation 边界。
 - 不建设超出 M8 需要的通用 Save migration framework，也不在 migration / restore 完成前写盘。
 - 不把 Office / FPS / static presentation 写入 gameplay Save 或用于改变 simulation timestep / RNG。
-- 未经用户明确指令不得开始 M10-04 或后续 M10 实现范围。
+- 未经用户明确指令不得开始 M10-05 或后续 M10 实现范围。
 - 不未经文档批准重写核心公式。
 - 不添加体力、签到、充值战力等项目红线设计。
 - 不为了测试压缩正式长期成长曲线。

@@ -1,6 +1,9 @@
 class_name MainController
 extends Control
 
+const DEFAULT_COMBAT_LOG_MINIMUM_HEIGHT := 120.0
+const BOSS_COMBAT_LOG_MINIMUM_HEIGHT := 72.0
+
 const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.gd")
 const BattleSessionControllerScript = preload(
 	"res://scripts/session/battle_session_controller.gd"
@@ -8,6 +11,9 @@ const BattleSessionControllerScript = preload(
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
 const CombatLogFormatterScript = preload(
 	"res://scripts/ui/combat_log_formatter.gd"
+)
+const BossMechanicPresenterScript = preload(
+	"res://scripts/ui/boss_mechanic_presenter.gd"
 )
 const CombatMathScript = preload("res://scripts/combat/combat_math.gd")
 const DebugPanelScene = preload("res://scenes/ui/debug_panel.tscn")
@@ -138,6 +144,10 @@ const STATIC_PRESENTATION_REFRESH_INTERVAL_SECONDS := 2.0
 @onready var _region_value: Label = %RegionValue
 @onready var _stage_value: Label = %StageValue
 @onready var _enemy_type_value: Label = %EnemyTypeValue
+@onready var _boss_mechanic_section: VBoxContainer = %BossMechanicSection
+@onready var _boss_mechanic_header: Label = %BossMechanicHeader
+@onready var _boss_mechanic_description: Label = %BossMechanicDescription
+@onready var _boss_mechanic_state: Label = %BossMechanicState
 @onready var _enemy_hp_label: Label = %EnemyHPLabel
 @onready var _enemy_hp_bar: ProgressBar = %EnemyHPBar
 @onready var _phase_value: Label = %PhaseValue
@@ -1117,7 +1127,9 @@ func _initialize_runtime() -> bool:
 			_equipment_evaluation_config
 		)
 	)
-	_log_formatter = CombatLogFormatterScript.new(_skills_config)
+	_log_formatter = CombatLogFormatterScript.new(
+		_skills_config, _boss_mechanics_config
+	)
 	_progression_math = ProgressionMathScript.new(_progression_config)
 	_breakthrough_ui_formatter = BreakthroughUIFormatterScript.new(
 		_progression_config, _resources_config
@@ -1241,7 +1253,8 @@ func _initialize_from_overrides() -> bool:
 			}
 		)
 	_log_formatter = _dependency_overrides.get(
-		"log_formatter", CombatLogFormatterScript.new(_skills_config)
+		"log_formatter",
+		CombatLogFormatterScript.new(_skills_config, _boss_mechanics_config),
 	)
 	_combat_math = _dependency_overrides.get(
 		"combat_math", CombatMathScript.new(_core_stats_config)
@@ -2523,6 +2536,11 @@ func _refresh_encounter_panel(
 			enemy_snapshot.get("enemy_type_id", enemy_type_id)
 		)
 	_enemy_type_value.text = UITextCatalogScript.enemy_type_name(enemy_type_id)
+	_refresh_boss_mechanic_projection(
+		stage,
+		enemy_snapshot,
+		_dictionary_copy(combat_state.get("boss_mechanic")),
+	)
 
 	var enemy_maximum_hp := maxf(0.0, float(stage.get("hp", 0.0)))
 	var enemy_current_hp := 0.0
@@ -2549,6 +2567,28 @@ func _refresh_encounter_panel(
 	_refresh_progression_status(session_state)
 	_refresh_technical_stop(phase_id, session_state)
 	_refresh_boss_hint(combat_state, enemy_type_id)
+
+
+func _refresh_boss_mechanic_projection(
+	stage: Dictionary,
+	enemy_snapshot: Dictionary,
+	runtime_snapshot: Dictionary
+) -> void:
+	var projection: Dictionary = BossMechanicPresenterScript.create_projection(
+		stage, enemy_snapshot, runtime_snapshot
+	)
+	_boss_mechanic_header.text = String(projection.get("header", ""))
+	_boss_mechanic_description.text = String(
+		projection.get("description", "")
+	)
+	_boss_mechanic_state.text = String(projection.get("state", ""))
+	var is_visible := bool(projection.get("visible", false))
+	_boss_mechanic_section.visible = is_visible
+	_combat_log.custom_minimum_size.y = (
+		BOSS_COMBAT_LOG_MINIMUM_HEIGHT
+		if is_visible
+		else DEFAULT_COMBAT_LOG_MINIMUM_HEIGHT
+	)
 
 
 func _refresh_statistics_panel(
