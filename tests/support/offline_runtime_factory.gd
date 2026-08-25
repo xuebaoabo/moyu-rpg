@@ -19,6 +19,7 @@ const CharacterProgressionServiceScript = preload(
 	"res://scripts/reward/character_progression_service.gd"
 )
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
+const CollectionStateScript = preload("res://scripts/collection/collection_state.gd")
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
 const EquipmentGeneratorScript = preload(
 	"res://scripts/equipment/equipment_generator.gd"
@@ -72,11 +73,18 @@ func create(options: Dictionary = {}) -> Dictionary:
 		var weights: Dictionary = configs["loot"]["quality_weights"]
 		for rarity_id in weights:
 			weights[rarity_id] = 1.0 if String(rarity_id) == "common" else 0.0
+	if bool(options.get("force_legendary_rarity", false)):
+		var weights: Dictionary = configs["loot"]["quality_weights"]
+		for rarity_id in weights:
+			weights[rarity_id] = 1.0 if String(rarity_id) == "legendary" else 0.0
 
 	var equipment_repository = EquipmentRepositoryScript.new(
 		configs["equipment"], configs["equipment_slots"]
 	)
 	var affix_repository = AffixRepositoryScript.new(configs["affixes"])
+	var collection_state = CollectionStateScript.new(
+		affix_repository.get_legendary_rule_ids()
+	)
 	var character_state = CharacterStateScript.create_default(
 		configs["core_stats"],
 		configs["progression"],
@@ -127,6 +135,7 @@ func create(options: Dictionary = {}) -> Dictionary:
 		"stage_repository": StageRepositoryScript.new(configs["stages"]),
 		"equipment_repository": equipment_repository,
 		"affix_repository": affix_repository,
+		"collection_state": collection_state,
 		"equipment_generator": EquipmentGeneratorScript.new(
 			equipment_repository, affix_repository
 		),
@@ -174,6 +183,7 @@ func create_service(
 		"equipment_repository": environment["equipment_repository"],
 		"equipment_generator": environment["equipment_generator"],
 		"equipment_inventory": environment["inventory"],
+		"collection_state": environment["collection_state"],
 		"equipment_instance_serial": environment["equipment_instance_serial"],
 		"auto_salvage_service": environment["auto_salvage_service"],
 	}

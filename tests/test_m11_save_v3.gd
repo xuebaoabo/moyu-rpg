@@ -10,6 +10,7 @@ const EquipmentRarityScript = preload(
 	"res://scripts/equipment/equipment_rarity.gd"
 )
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
+const LootResultScript = preload("res://scripts/loot/loot_result.gd")
 const SaveRuntimeFactoryScript = preload(
 	"res://tests/support/save_runtime_factory.gd"
 )
@@ -48,6 +49,7 @@ func run() -> void:
 		return
 	_document = (build["data"] as Dictionary).duplicate(true)
 	_test_exact_schema_rejections()
+	_test_configured_permanent_pill_caps()
 	_test_new_game_file_round_trip()
 	_test_historical_validation_and_chain_migration()
 	_test_legacy_legendary_fnv_migration()
@@ -220,6 +222,52 @@ func _test_new_game_file_round_trip() -> void:
 			"Save v3 -> Load -> Save preserves canonical facts",
 		)
 	_cleanup_paths(paths)
+
+
+func _test_configured_permanent_pill_caps() -> void:
+	var dependencies: Dictionary = _environment["save_dependencies"].duplicate(true)
+	var alchemy: Dictionary = dependencies["alchemy_config"]
+	for pill_value in alchemy["pills"] as Array:
+		var pill: Dictionary = pill_value
+		if String(pill["resource_id"]) == "body_tempering_pill":
+			pill["maximum_consumptions_per_major_realm"] = 2
+		elif String(pill["resource_id"]) == "bone_forging_pill":
+			pill["maximum_consumptions_per_major_realm"] = 7
+	var validator = SaveV3ValidatorScript.new(dependencies)
+	var configured := _copy_document()
+	configured["cultivation"]["pill_consumed_counts"] = {
+		"body_tempering_pill": 2,
+		"bone_forging_pill": 7,
+	}
+	assert_true(
+		validator.validate_and_normalize(configured).get("success", false),
+		"Save v3 follows each permanent pill's configured per-realm cap",
+	)
+	var body_over_cap := configured.duplicate(true)
+	body_over_cap["cultivation"]["pill_consumed_counts"]["body_tempering_pill"] = 3
+	assert_equal(
+		validator.validate_and_normalize(body_over_cap).get("error"),
+		SaveV3ValidatorScript.ERROR_INVALID_VALUE,
+		"body pill rejects a count above its independently configured cap",
+	)
+	var bone_over_cap := configured.duplicate(true)
+	bone_over_cap["cultivation"]["pill_consumed_counts"]["bone_forging_pill"] = 8
+	assert_equal(
+		validator.validate_and_normalize(bone_over_cap).get("error"),
+		SaveV3ValidatorScript.ERROR_INVALID_VALUE,
+		"bone pill rejects a count above its independently configured cap",
+	)
+	var missing_definition_dependencies := dependencies.duplicate(true)
+	var missing_pills: Array = missing_definition_dependencies["alchemy_config"]["pills"]
+	for index in range(missing_pills.size() - 1, -1, -1):
+		if String((missing_pills[index] as Dictionary)["resource_id"]) == "bone_forging_pill":
+			missing_pills.remove_at(index)
+	var missing_validator = SaveV3ValidatorScript.new(missing_definition_dependencies)
+	assert_equal(
+		missing_validator.validate_and_normalize(configured).get("error"),
+		SaveV3ValidatorScript.ERROR_INVALID_CONFIGURATION,
+		"Save v3 requires every permanent pill cap definition",
+	)
 
 
 func _test_historical_validation_and_chain_migration() -> void:
@@ -411,7 +459,11 @@ func _add_legendary(environment: Dictionary, instance_id: String, seed: int) -> 
 	var instance = _generate_item(
 		environment, instance_id, EquipmentRarityScript.LEGENDARY, seed
 	)
-	return instance != null and environment["runtime"]["inventory"].add_item(instance)
+	if instance == null:
+		return false
+	return environment["loot_inventory_collector"].apply_results(
+		[LootResultScript.new(1, 1, 1, "test", seed, [instance])]
+	)
 
 
 func _generate_item(
@@ -420,7 +472,6 @@ func _generate_item(
 	var generator = EquipmentGeneratorScript.new(
 		environment["equipment_repository"],
 		environment["affix_repository"],
-		environment["runtime"]["collection_state"],
 	)
 	return generator.generate(
 		instance_id,

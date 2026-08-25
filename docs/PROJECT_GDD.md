@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-25**
 
-**状态：M0～M10 Completed / Approved；M10 final checkpoint `98a9c42dff34a28961f2c4d89a9d0d762a288af8`；Issue #12 Closed / Completed；M11 Design Frozen；Batch A Implementation Complete / Independent Review Pending；Issue #13 Open**
+**状态：M0～M10 Completed / Approved；M10 final checkpoint `98a9c42dff34a28961f2c4d89a9d0d762a288af8`；Issue #12 Closed / Completed；M11 Design Frozen；Batch A Independent Review #1 Fix Complete / Re-review Pending；Issue #13 Open**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -851,7 +851,7 @@ Production smoke 实际实例化 `scenes/main/main.tscn`，使用 isolated Save 
 
 M8 正式完成范围为 Progression / Farming truth split、manual cleared-Normal farming、automatic farming resolution、online next-encounter routing、farming challenge return、Boss fallback compatibility、Save v2 与 v1→v2 migration、primary / backup / rollback、Online / Offline farming consistency、独立 Client Settings、Office Mode UI、60 / 30 / 10 FPS、Static Presentation、low-refresh scheduler、CombatLog visual throttling、major-event / retained-equipment visibility，以及最终 gameplay / presentation invariance acceptance。按 D-024 未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd` 或新的 generic long soak，因为正式验证未发现 ownership leak、RNG drift、unbounded state 或 accumulated routing corruption。
 
-当前状态：M0～M10 Completed / Approved。M9 Final Validation checkpoint 为 `a6219c4b843f880371e8512b591e02b10fd3ea5d`，Issue #11 Closed / Completed；M10-05 与 M10 overall 已 Completed / Approved，final checkpoint 为 `98a9c42dff34a28961f2c4d89a9d0d762a288af8`，Issue #12 Closed / Completed。M11 已完成 Design Freeze；Batch A 当前为 Implementation Complete / Independent Review Pending，Issue #13 保持 Open。
+当前状态：M0～M10 Completed / Approved。M9 Final Validation checkpoint 为 `a6219c4b843f880371e8512b591e02b10fd3ea5d`，Issue #11 Closed / Completed；M10-05 与 M10 overall 已 Completed / Approved，final checkpoint 为 `98a9c42dff34a28961f2c4d89a9d0d762a288af8`，Issue #12 Closed / Completed。M11 已完成 Design Freeze；Batch A 当前为 Independent Review #1 Fix Complete / Re-review Pending，Issue #13 保持 Open。
 
 M9-03 将 Approved 的 Comparison → Evaluation → Recommendation 链路接入 EquipmentPanel。Inventory badge、值得关注筛选和候选详情均只消费结构化 recommendation / evaluation 数据；recommendation 不自动装备、不保护或触发分解，也不保存。常驻品质 selector 是 panel-local runtime state，初始只选 Common；一键分解目标严格为完整 Inventory × 选中品质，并通过一次 `salvage_batch()` 立即执行。Epic / Legendary 的 one-click 路径不确认，单件 Epic / Legendary 继续确认，Safe Common Auto Salvage 继续独立；旧手选批量入口已删除。
 

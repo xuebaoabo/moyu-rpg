@@ -62,6 +62,7 @@ func run() -> void:
 	_test_partial_chunk_boundary_and_aggregate_rewards()
 	_test_multi_hour_and_seven_day_bounds()
 	_test_loot_serial_auto_salvage_and_safe_failure()
+	_test_legendary_rule_discovery_uses_formal_offline_ownership()
 	_test_level_cap_overflow_and_no_forbidden_progression()
 	_test_fixed_snapshot_reproducibility_and_online_rng_isolation()
 
@@ -309,6 +310,32 @@ func _test_level_cap_overflow_and_no_forbidden_progression() -> void:
 	_assert_no_boss_core(environment, "cap Offline")
 
 
+func _test_legendary_rule_discovery_uses_formal_offline_ownership() -> void:
+	var environment := _environment(
+		{}, {"force_normal_drop": true, "force_legendary_rarity": true}
+	)
+	if environment.is_empty():
+		return
+	assert_equal(
+		environment["collection_state"].to_dictionary()["discovered_legendary_rule_ids"],
+		[],
+		"Offline Legendary fixture starts undiscovered",
+	)
+	var result: Dictionary = environment["service"].settle(
+		SAVED_AT, SAVED_AT + 1800
+	)
+	assert_true(result["success"], "forced Offline Legendary acquisition settles")
+	assert_equal(environment["inventory"].get_count(), 1, "Offline Legendary gains Inventory ownership")
+	if environment["inventory"].get_count() == 1:
+		var legendary = environment["inventory"].get_items()[0]
+		assert_equal(legendary.rarity, EquipmentRarityScript.LEGENDARY, "Offline fixture owns a Legendary")
+		assert_equal(
+			environment["collection_state"].to_dictionary()["discovered_legendary_rule_ids"],
+			[legendary.legendary_rule_id],
+			"Offline formal ownership discovers through the same collector semantics",
+		)
+
+
 func _test_fixed_snapshot_reproducibility_and_online_rng_isolation() -> void:
 	var first := _environment(
 		{}, {"force_normal_drop": true, "force_common_rarity": true}
@@ -396,6 +423,7 @@ func _snapshot(environment: Dictionary) -> Dictionary:
 		"wallet": environment["wallet"].to_dictionary(),
 		"inventory": item_snapshots,
 		"loadout": loadout_snapshot,
+		"collection": environment["collection_state"].to_dictionary(),
 		"next_serial": environment["equipment_instance_serial"].next_serial_snapshot(),
 	}
 

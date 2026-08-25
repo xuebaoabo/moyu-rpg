@@ -1022,7 +1022,7 @@ func _initialize_runtime() -> bool:
 	)
 	_loot_repository = LootRepositoryScript.new(_loot_config)
 	_equipment_generator = EquipmentGeneratorScript.new(
-		_equipment_repository, _affix_repository, _collection_state
+		_equipment_repository, _affix_repository
 	)
 	if not _loot_repository.is_valid() or not _equipment_generator.is_valid():
 		_initialization_error = "掉落配置或装备生成器无效"
@@ -1054,6 +1054,7 @@ func _initialize_runtime() -> bool:
 			"inventory": _equipment_inventory,
 			"loadout": _equipment_loadout,
 			"equipment_repository": _equipment_repository,
+			"collection_state": _collection_state,
 		}
 	)
 	_auto_salvage_settings = AutoSalvageSettingsScript.new()
@@ -1115,6 +1116,7 @@ func _initialize_runtime() -> bool:
 				"equipment_repository": _equipment_repository,
 				"equipment_generator": _equipment_generator,
 				"equipment_inventory": _equipment_inventory,
+				"collection_state": _collection_state,
 				"equipment_instance_serial": _equipment_instance_serial,
 				"auto_salvage_service": _auto_salvage_service,
 			}
@@ -3750,6 +3752,7 @@ func _initialize_debug_tools() -> void:
 				"equipment_repository": _equipment_repository,
 				"affix_repository": _affix_repository,
 				"equipment_generator": _equipment_generator,
+				"loot_inventory_collector": _loot_inventory_collector,
 				"equipment_inventory": _equipment_inventory,
 				"equipment_loadout": _equipment_loadout,
 				"equipment_manager": _equipment_manager,

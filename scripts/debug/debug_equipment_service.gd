@@ -9,6 +9,7 @@ const EquipmentInstanceScript = preload(
 )
 const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
+const LootResultScript = preload("res://scripts/loot/loot_result.gd")
 
 const AUTO_FIXTURE_SALVAGED := "salvaged"
 const AUTO_FIXTURE_KEPT := "kept"
@@ -20,6 +21,7 @@ var last_error: String = ""
 var _equipment_repository
 var _affix_repository
 var _equipment_generator
+var _loot_inventory_collector
 var _inventory
 var _loadout
 var _manager
@@ -37,6 +39,7 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_equipment_repository = dependencies.get("equipment_repository")
 	_affix_repository = dependencies.get("affix_repository")
 	_equipment_generator = dependencies.get("equipment_generator")
+	_loot_inventory_collector = dependencies.get("loot_inventory_collector")
 	_inventory = dependencies.get("equipment_inventory")
 	_loadout = dependencies.get("equipment_loadout")
 	_manager = dependencies.get("equipment_manager")
@@ -63,6 +66,9 @@ func is_valid() -> bool:
 			["is_valid", "validate_generation", "generate", "get_last_error"]
 		)
 		and bool(_equipment_generator.call("is_valid"))
+		and _object_has_methods(
+			_loot_inventory_collector, ["apply_results", "get_last_error"]
+		)
 		and _object_has_methods(
 			_inventory, ["has_item", "add_item", "get_last_error"]
 		)
@@ -310,8 +316,9 @@ func generate_to_inventory(
 			if not generation_error.is_empty()
 			else "Debug equipment generation failed"
 		)
-	if not bool(_inventory.call("add_item", generated)):
-		var inventory_error := String(_inventory.call("get_last_error"))
+	var loot_result = LootResultScript.new(0, 0, 0, "debug", seed_value, [generated])
+	if not bool(_loot_inventory_collector.call("apply_results", [loot_result])):
+		var inventory_error := String(_loot_inventory_collector.call("get_last_error"))
 		return _fail(
 			inventory_error
 			if not inventory_error.is_empty()

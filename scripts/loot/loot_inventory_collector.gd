@@ -12,6 +12,7 @@ var _session_loot_bridge
 var _inventory
 var _loadout
 var _equipment_repository
+var _collection_state
 var _pending_errors: Array[Dictionary] = []
 var _pending_newly_collected: Array[Dictionary] = []
 
@@ -21,6 +22,7 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_inventory = dependencies.get("inventory")
 	_loadout = dependencies.get("loadout")
 	_equipment_repository = dependencies.get("equipment_repository")
+	_collection_state = dependencies.get("collection_state")
 
 
 func process() -> bool:
@@ -85,6 +87,7 @@ func _apply_result(result, result_index: int) -> bool:
 		return _append_error(result, result_index, "LootResult drops are not an Array")
 	var drops: Array = drops_value
 	var batch_ids: Dictionary = {}
+	var legendary_rule_ids: Array = []
 	for drop_index in range(drops.size()):
 		var drop: Variant = drops[drop_index]
 		if not EquipmentInventoryScript.is_equipment_instance(drop):
@@ -118,15 +121,62 @@ func _apply_result(result, result_index: int) -> bool:
 			)
 		if not _validate_drop_template(drop, result, result_index):
 			return false
+		if int(drop.rarity) == EquipmentRarityScript.LEGENDARY:
+			legendary_rule_ids.append(String(drop.legendary_rule_id))
 		batch_ids[instance_id] = true
 
 	if drops.is_empty():
 		return true
+	if not legendary_rule_ids.is_empty():
+		if not _object_has_methods(
+			_collection_state,
+			[
+				"to_dictionary",
+				"restore_snapshot",
+				"can_discover_legendary_rules",
+				"discover_legendary_rules",
+			],
+		):
+			return _append_error(
+				result, result_index, "CollectionState is unavailable for Legendary ownership"
+			)
+		if not bool(
+			_collection_state.call("can_discover_legendary_rules", legendary_rule_ids)
+		):
+			return _append_error(
+				result, result_index, "LootResult contains an invalid Legendary Rule"
+			)
+	var inventory_snapshot_value: Variant = _inventory.call("get_items")
+	if typeof(inventory_snapshot_value) != TYPE_ARRAY:
+		return _append_error(result, result_index, "Inventory snapshot is unavailable")
+	var inventory_snapshot: Array = inventory_snapshot_value
+	var collection_snapshot: Dictionary = {}
+	if not legendary_rule_ids.is_empty():
+		var collection_snapshot_value: Variant = _collection_state.call("to_dictionary")
+		if typeof(collection_snapshot_value) != TYPE_DICTIONARY:
+			return _append_error(result, result_index, "Collection snapshot is unavailable")
+		collection_snapshot = (collection_snapshot_value as Dictionary).duplicate(true)
 	if not bool(_inventory.call("add_items", drops)):
 		var inventory_error := String(_inventory.call("get_last_error"))
 		if inventory_error.is_empty():
 			inventory_error = "Inventory rejected the LootResult batch"
 		return _append_error(result, result_index, inventory_error)
+	if (
+		not legendary_rule_ids.is_empty()
+		and not bool(
+			_collection_state.call("discover_legendary_rules", legendary_rule_ids)
+		)
+	):
+		var collection_rollback_succeeded := bool(
+			_collection_state.call("restore_snapshot", collection_snapshot)
+		)
+		var inventory_rollback_succeeded := bool(
+			_inventory.call("restore_snapshot", inventory_snapshot)
+		)
+		var error_message := "CollectionState rejected Legendary Rule discovery"
+		if not collection_rollback_succeeded or not inventory_rollback_succeeded:
+			error_message += "; acquisition rollback failed"
+		return _append_error(result, result_index, error_message)
 	var instance_ids: Array[String] = []
 	for drop in drops:
 		instance_ids.append(String(drop.instance_id))
@@ -143,7 +193,8 @@ func _apply_result(result, result_index: int) -> bool:
 
 func _validate_dependencies() -> bool:
 	if not _object_has_methods(
-		_inventory, ["get_items", "has_item", "add_items", "get_last_error"]
+		_inventory,
+		["get_items", "has_item", "add_items", "restore_snapshot", "get_last_error"],
 	):
 		return _append_error(null, -1, "EquipmentInventory is unavailable")
 	if not _object_has_methods(

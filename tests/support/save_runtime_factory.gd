@@ -31,6 +31,9 @@ const EquipmentRepositoryScript = preload(
 )
 const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
+const LootInventoryCollectorScript = preload(
+	"res://scripts/loot/loot_inventory_collector.gd"
+)
 const ResourceWalletScript = preload("res://scripts/reward/resource_wallet.gd")
 const SaveServiceScript = preload("res://scripts/save/save_service.gd")
 const SlotEnhancementStateScript = preload(
@@ -109,6 +112,14 @@ func create(populated: bool = false, path_overrides: Dictionary = {}) -> Diction
 		"stage_repository": stage_repository,
 		"save_dependencies": service_dependencies.duplicate(),
 		"runtime": runtime,
+		"loot_inventory_collector": LootInventoryCollectorScript.new(
+			{
+				"inventory": inventory,
+				"loadout": loadout,
+				"equipment_repository": equipment_repository,
+				"collection_state": collection_state,
+			}
+		),
 		"service": SaveServiceScript.new(service_dependencies),
 	}
 	if populated and not _populate(environment):
@@ -164,7 +175,6 @@ func _populate(environment: Dictionary) -> bool:
 	var generator = EquipmentGeneratorScript.new(
 		environment["equipment_repository"],
 		environment["affix_repository"],
-		runtime["collection_state"],
 	)
 	var weapon = generator.generate(
 		serial.next_id(99, 7, 10, 0),

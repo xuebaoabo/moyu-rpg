@@ -57,6 +57,7 @@ var _loot_repository
 var _equipment_repository
 var _equipment_generator
 var _equipment_inventory
+var _collection_state
 var _equipment_instance_serial
 var _auto_salvage_service
 
@@ -87,6 +88,7 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_equipment_repository = dependencies.get("equipment_repository")
 	_equipment_generator = dependencies.get("equipment_generator")
 	_equipment_inventory = dependencies.get("equipment_inventory")
+	_collection_state = dependencies.get("collection_state")
 	_equipment_instance_serial = dependencies.get("equipment_instance_serial")
 	_auto_salvage_service = dependencies.get("auto_salvage_service")
 
@@ -159,6 +161,7 @@ func settle(saved_at_unix: int, now_unix: int) -> Dictionary:
 			"inventory": _equipment_inventory,
 			"loadout": _equipment_loadout,
 			"equipment_repository": _equipment_repository,
+			"collection_state": _collection_state,
 		}
 	)
 
@@ -621,6 +624,15 @@ func _runtime_error() -> String:
 		[_equipment_repository, ["is_valid"]],
 		[_equipment_generator, ["is_valid", "generate"]],
 		[_equipment_inventory, ["has_item"]],
+		[
+			_collection_state,
+			[
+				"to_dictionary",
+				"restore_snapshot",
+				"can_discover_legendary_rules",
+				"discover_legendary_rules",
+			],
+		],
 		[_equipment_instance_serial, ["next_id"]],
 		[_auto_salvage_service, ["process_newly_collected"]],
 	]

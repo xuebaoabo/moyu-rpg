@@ -2,6 +2,7 @@ extends "res://tests/support/test_suite.gd"
 
 const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.gd")
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
+const CollectionStateScript = preload("res://scripts/collection/collection_state.gd")
 const CombatLogFormatterScript = preload(
 	"res://scripts/ui/combat_log_formatter.gd"
 )
@@ -24,6 +25,7 @@ const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 const EquipmentRepositoryScript = preload(
 	"res://scripts/equipment/equipment_repository.gd"
 )
+const LootInventoryCollectorScript = preload("res://scripts/loot/loot_inventory_collector.gd")
 const EquipmentSalvageServiceScript = preload("res://scripts/equipment/equipment_salvage_service.gd")
 const AutoSalvageSettingsScript = preload("res://scripts/equipment/auto_salvage_settings.gd")
 const AutoSalvageServiceScript = preload("res://scripts/equipment/auto_salvage_service.gd")
@@ -791,6 +793,17 @@ func _new_panel(
 	)
 	var equipment_inventory = EquipmentInventoryScript.new()
 	var equipment_loadout = EquipmentLoadoutScript.new()
+	var collection_state = CollectionStateScript.new(
+		affix_repository.get_legendary_rule_ids()
+	)
+	var loot_inventory_collector = LootInventoryCollectorScript.new(
+		{
+			"inventory": equipment_inventory,
+			"loadout": equipment_loadout,
+			"equipment_repository": equipment_repository,
+			"collection_state": collection_state,
+		}
+	)
 	var resource_wallet = ResourceWalletScript.new(_configs["resources"])
 	var equipment_manager = EquipmentManagerScript.new(
 		{
@@ -853,6 +866,7 @@ func _new_panel(
 		"equipment_repository": equipment_repository,
 		"affix_repository": affix_repository,
 		"equipment_generator": equipment_generator,
+		"loot_inventory_collector": loot_inventory_collector,
 		"equipment_inventory": equipment_inventory,
 		"equipment_loadout": equipment_loadout,
 		"equipment_manager": equipment_manager,

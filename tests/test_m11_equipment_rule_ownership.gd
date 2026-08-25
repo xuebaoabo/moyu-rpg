@@ -3,6 +3,12 @@ extends "res://tests/support/test_suite.gd"
 const EquipmentGeneratorScript = preload(
 	"res://scripts/equipment/equipment_generator.gd"
 )
+const EquipmentInventoryScript = preload(
+	"res://scripts/equipment/equipment_inventory.gd"
+)
+const EquipmentLoadoutScript = preload(
+	"res://scripts/equipment/equipment_loadout.gd"
+)
 const EquipmentManagerScript = preload(
 	"res://scripts/equipment/equipment_manager.gd"
 )
@@ -13,10 +19,33 @@ const EquipmentSalvageServiceScript = preload(
 	"res://scripts/equipment/equipment_salvage_service.gd"
 )
 const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
+const LootInventoryCollectorScript = preload(
+	"res://scripts/loot/loot_inventory_collector.gd"
+)
+const LootResultScript = preload("res://scripts/loot/loot_result.gd")
 const SaveRuntimeFactoryScript = preload(
 	"res://tests/support/save_runtime_factory.gd"
 )
 const ScriptedRNGScript = preload("res://tests/support/scripted_rng.gd")
+
+
+class RejectingCollectionState:
+	extends RefCounted
+
+	var snapshot := {"discovered_legendary_rule_ids": []}
+
+	func to_dictionary() -> Dictionary:
+		return snapshot.duplicate(true)
+
+	func restore_snapshot(value: Dictionary) -> bool:
+		snapshot = value.duplicate(true)
+		return true
+
+	func can_discover_legendary_rules(_rule_ids: Array) -> bool:
+		return true
+
+	func discover_legendary_rules(_rule_ids: Array) -> bool:
+		return false
 
 
 func run() -> void:
@@ -29,7 +58,6 @@ func run() -> void:
 	var generator = EquipmentGeneratorScript.new(
 		source["equipment_repository"],
 		source["affix_repository"],
-		runtime["collection_state"],
 	)
 	var legendary_rng = ScriptedRNGScript.new(
 		[0.0, 0.5, 0.1, 0.5, 0.2, 0.5, 0.3, 0.5, 0.74]
@@ -62,8 +90,72 @@ func run() -> void:
 		runtime["collection_state"].to_dictionary()[
 			"discovered_legendary_rule_ids"
 		],
+		[],
+		"generating a temporary Legendary alone does not discover its Rule",
+	)
+	var collector = source["loot_inventory_collector"]
+	assert_false(
+		collector.apply_results(
+			[
+				LootResultScript.new(
+					1, 1, 1, "boss", 1, [legendary, null], "later drop failed"
+				)
+			]
+		),
+		"a failed complete LootResult is rejected after an earlier Legendary generation",
+	)
+	assert_false(runtime["inventory"].has_item(legendary_id), "failed LootResult owns no Legendary")
+	assert_equal(
+		runtime["collection_state"].to_dictionary()["discovered_legendary_rule_ids"],
+		[],
+		"failed multi-drop generation cannot leave a ghost Rule discovery",
+	)
+	assert_false(
+		collector.apply_results(
+			[LootResultScript.new(2, 2, 1, "boss", 2, [legendary, legendary])]
+		),
+		"a rejected duplicate ownership batch is atomic",
+	)
+	assert_equal(
+		runtime["collection_state"].to_dictionary()["discovered_legendary_rule_ids"],
+		[],
+		"rejected collection does not discover an unowned Rule",
+	)
+	var rejecting_inventory = EquipmentInventoryScript.new()
+	var rejecting_collection = RejectingCollectionState.new()
+	var rejecting_collector = LootInventoryCollectorScript.new(
+		{
+			"inventory": rejecting_inventory,
+			"loadout": EquipmentLoadoutScript.new(),
+			"equipment_repository": source["equipment_repository"],
+			"collection_state": rejecting_collection,
+		}
+	)
+	assert_false(
+		rejecting_collector.apply_results(
+			[LootResultScript.new(3, 3, 1, "boss", 3, [legendary])]
+		),
+		"a post-Inventory Rule discovery rejection fails the acquisition",
+	)
+	assert_true(
+		rejecting_inventory.is_empty(),
+		"Rule discovery failure rolls Inventory back to its exact snapshot",
+	)
+	assert_equal(
+		rejecting_collection.to_dictionary()["discovered_legendary_rule_ids"],
+		[],
+		"Rule discovery failure rolls Collection back to its exact snapshot",
+	)
+	assert_true(
+		collector.apply_results(
+			[LootResultScript.new(4, 4, 1, "boss", 4, [legendary])]
+		),
+		"successful formal Loot Inventory acquisition commits the Legendary",
+	)
+	assert_equal(
+		runtime["collection_state"].to_dictionary()["discovered_legendary_rule_ids"],
 		["boss_opening_damage"],
-		"acquiring a Rule records it in CollectionState",
+		"formal Inventory ownership discovers the acquired Legendary Rule",
 	)
 
 	var epic_rng = ScriptedRNGScript.new([0.0, 0.5, 0.1, 0.5, 0.2, 0.5, 0.99])
@@ -91,7 +183,6 @@ func run() -> void:
 		"non-Legendary generation does not change CollectionState",
 	)
 
-	assert_true(runtime["inventory"].add_item(legendary), "Legendary enters Inventory")
 	var manager = EquipmentManagerScript.new(
 		{
 			"inventory": runtime["inventory"],
@@ -150,7 +241,12 @@ func run() -> void:
 	assert_true(locked_item != null, "locked salvage fixture generates")
 	if locked_item == null:
 		return
-	assert_true(runtime["inventory"].add_item(locked_item), "locked fixture enters Inventory")
+	assert_true(
+		collector.apply_results(
+			[LootResultScript.new(5, 5, 1, "boss", 5, [locked_item])]
+		),
+		"locked fixture enters Inventory through formal acquisition",
+	)
 	var salvage = EquipmentSalvageServiceScript.new(
 		{
 			"inventory": runtime["inventory"],

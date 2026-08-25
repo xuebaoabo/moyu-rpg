@@ -7,6 +7,7 @@ const EquipmentRarityScript = preload(
 	"res://scripts/equipment/equipment_rarity.gd"
 )
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
+const LootResultScript = preload("res://scripts/loot/loot_result.gd")
 const SaveRuntimeFactoryScript = preload(
 	"res://tests/support/save_runtime_factory.gd"
 )
@@ -160,7 +161,6 @@ func _customize_source(environment: Dictionary) -> bool:
 	var generator = EquipmentGeneratorScript.new(
 		environment["equipment_repository"],
 		environment["affix_repository"],
-		runtime["collection_state"],
 	)
 	var instance_id: String = runtime["equipment_instance_serial"].next_id(
 		11, 7, 28, 0
@@ -172,7 +172,11 @@ func _customize_source(environment: Dictionary) -> bool:
 		EquipmentRarityScript.LEGENDARY,
 		GameRNGScript.new(1107),
 	)
-	return legendary != null and runtime["inventory"].add_item(legendary)
+	if legendary == null:
+		return false
+	return environment["loot_inventory_collector"].apply_results(
+		[LootResultScript.new(1, 1, 1, "test", 1107, [legendary])]
+	)
 
 
 func _runtime_document(environment: Dictionary, saved_at: int) -> Variant:

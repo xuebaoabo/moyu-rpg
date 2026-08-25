@@ -8,6 +8,8 @@ const SUITE_SCRIPTS := [
 	preload("res://tests/test_equipment_generator.gd"),
 	preload("res://tests/test_equipment_inventory.gd"),
 	preload("res://tests/test_equipment_manager.gd"),
+	preload("res://tests/test_loot_inventory_collector.gd"),
+	preload("res://tests/test_debug_equipment_service.gd"),
 	preload("res://tests/test_auto_salvage_settings.gd"),
 	preload("res://tests/test_auto_salvage_service.gd"),
 	preload("res://tests/test_equipment_salvage_service.gd"),

@@ -10,17 +10,14 @@ var last_error: String = ""
 
 var _equipment_repository
 var _affix_repository
-var _collection_state
 
 
 func _init(
 	equipment_repository = null,
-	affix_repository = null,
-	collection_state = null
+	affix_repository = null
 ) -> void:
 	_equipment_repository = equipment_repository
 	_affix_repository = affix_repository
-	_collection_state = collection_state
 
 
 func is_valid() -> bool:
@@ -184,12 +181,6 @@ func generate(
 		legendary_rule_id,
 		locked
 	)
-	if (
-		not legendary_rule_id.is_empty()
-		and _collection_state != null
-		and _collection_state.has_method("discover_legendary_rule")
-	):
-		_collection_state.call("discover_legendary_rule", legendary_rule_id)
 	return instance
 
 

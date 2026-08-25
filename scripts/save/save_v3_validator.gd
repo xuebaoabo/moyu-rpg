@@ -95,6 +95,7 @@ var _techniques_by_id: Dictionary = {}
 var _technique_ids: Array[String] = []
 var _inheritance_technique_ids: Dictionary = {}
 var _crops_by_id: Dictionary = {}
+var _permanent_pill_caps: Dictionary = {}
 var _garden_plot_feature_ids: Array = []
 var _feature_minimum_layers: Dictionary = {}
 var _legendary_rule_ids: Array[String] = []
@@ -460,9 +461,12 @@ func _normalize_pill_counts(value: Variant, realm_mapping: Dictionary) -> Dictio
 	if not exact_error.is_empty():
 		return exact_error
 	var realm_index := int(_major_realm_index.get(String(realm_mapping["major_realm_id"]), -1))
-	var maximum := (realm_index + 1) * 5
+	var reached_major_realm_count := realm_index + 1
 	var normalized: Dictionary = {}
 	for pill_id in PERMANENT_PILL_IDS:
+		var maximum := (
+			reached_major_realm_count * int(_permanent_pill_caps[pill_id])
+		)
 		var count_value: Variant = _integer_value(counts.get(pill_id), 0, maximum)
 		if count_value == null:
 			return _failure(ERROR_INVALID_VALUE, PATH + "." + pill_id, "Pill count exceeds the current cumulative cap")
@@ -539,6 +543,19 @@ func _index_configuration() -> void:
 		if typeof(crop_value) == TYPE_DICTIONARY:
 			var crop: Dictionary = crop_value
 			_crops_by_id[String(crop.get("id", ""))] = crop.duplicate(true)
+	for pill_value in _alchemy_config.get("pills", []) as Array:
+		if typeof(pill_value) != TYPE_DICTIONARY:
+			continue
+		var pill: Dictionary = pill_value
+		var pill_id := String(pill.get("resource_id", ""))
+		if not pill_id in PERMANENT_PILL_IDS:
+			continue
+		var cap_value: Variant = pill.get("maximum_consumptions_per_major_realm")
+		var normalized_cap: Variant = _integer_value(
+			cap_value, 1, MAX_SAFE_JSON_INTEGER
+		)
+		if normalized_cap != null:
+			_permanent_pill_caps[pill_id] = int(normalized_cap)
 	for plot_value in _alchemy_config.get("garden_plots", []) as Array:
 		if typeof(plot_value) == TYPE_DICTIONARY:
 			_garden_plot_feature_ids.append((plot_value as Dictionary).get("unlock_feature_id"))
@@ -562,6 +579,7 @@ func _configuration_valid() -> bool:
 		and _technique_ids.size() == 8
 		and _inheritance_technique_ids.size() == 5
 		and _crops_by_id.size() == 3
+		and _permanent_pill_caps.size() == PERMANENT_PILL_IDS.size()
 		and _garden_plot_feature_ids.size() == 3
 		and _legendary_rule_ids.size() == 8
 		and _array_caps.size() == _major_realm_index.size()

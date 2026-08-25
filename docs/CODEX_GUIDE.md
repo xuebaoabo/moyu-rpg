@@ -130,8 +130,8 @@
 - M10-05 / M10 overall：Completed / Approved；final checkpoint `98a9c42dff34a28961f2c4d89a9d0d762a288af8`；Issue #12 Closed / Completed
 - M11 正式规格：`docs/M11_CULTIVATION_BUILD_SPEC_V0.1.0.md`
 - M11 架构决策：D-039～D-043
-- M11 Batch A：Implementation Complete / Independent Review Pending；Issue #13 Open
-- 当前项目状态：**M0～M10 Completed / Approved；M11 Design Frozen；Batch A Implementation Complete / Independent Review Pending；当前交接入口为用户 push 后基于 remote 真实代码执行 Independent Review**
+- M11 Batch A：Independent Review #1 Fix Complete / Re-review Pending；Issue #13 Open
+- 当前项目状态：**M0～M10 Completed / Approved；M11 Design Frozen；Batch A Independent Review #1 Fix Complete / Re-review Pending；当前交接入口为用户 push 后基于 remote 真实代码执行 re-review**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -500,7 +500,7 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M10-03：**Completed / Approved；final checkpoint `b65180f9a4c95a5e2af54b12960d297565d4dcb2`；Independent Review Approved**
 - M10-04：**Completed / Approved；final checkpoint `da0369a98fa24594543e26cd10a9840c39c40dd9`；Independent Review Approved**
 - M10-05 / M10 overall：**Completed / Approved；final checkpoint `98a9c42dff34a28961f2c4d89a9d0d762a288af8`；Issue #12 Closed / Completed**
-- M11 Batch A：**Implementation Complete / Independent Review Pending；Issue #13 Open**
+- M11 Batch A：**Independent Review #1 Fix Complete / Re-review Pending；Issue #13 Open**
 
 M10-04 presentation 入口为 `scripts/ui/boss_mechanic_presenter.gd`、`scripts/ui/combat_log_formatter.gd` 与 Main BattlePanel 的 `BossMechanicSection`。UI 只消费 active enemy resolved config 与 detached `combat_state["boss_mechanic"]`：Boss 名称 / description 不按 Stage number 复制，stack / multiplier / phase / shield 不由 Main 累计；Normal / Elite / invalid contract 必须隐藏并清空。CombatLogFormatter 的第二个 Boss config 参数保持默认空字典兼容旧 caller，production 传正式 config；未知 boss action 使用中文状态更新 fallback。M10-04 不修改 CombatEngine、mechanic runtime、balance、CombatEvent production、RNG、Save 或 Offline。
 

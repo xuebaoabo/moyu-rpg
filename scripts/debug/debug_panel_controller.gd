@@ -89,6 +89,7 @@ var _debug_character_state
 var _equipment_repository
 var _affix_repository
 var _equipment_generator
+var _loot_inventory_collector
 var _equipment_inventory
 var _equipment_loadout
 var _resource_wallet
@@ -503,6 +504,7 @@ func _initialize_dependencies() -> bool:
 	_equipment_repository = _dependency_overrides.get("equipment_repository")
 	_affix_repository = _dependency_overrides.get("affix_repository")
 	_equipment_generator = _dependency_overrides.get("equipment_generator")
+	_loot_inventory_collector = _dependency_overrides.get("loot_inventory_collector")
 	_equipment_inventory = _dependency_overrides.get("equipment_inventory")
 	_equipment_loadout = _dependency_overrides.get("equipment_loadout")
 	_equipment_manager = _dependency_overrides.get("equipment_manager")
@@ -532,6 +534,7 @@ func _initialize_dependencies() -> bool:
 				"equipment_repository": _equipment_repository,
 				"affix_repository": _affix_repository,
 				"equipment_generator": _equipment_generator,
+				"loot_inventory_collector": _loot_inventory_collector,
 				"equipment_inventory": _equipment_inventory,
 				"equipment_loadout": _equipment_loadout,
 				"equipment_manager": _equipment_manager,

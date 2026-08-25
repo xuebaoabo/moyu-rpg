@@ -2,6 +2,7 @@ extends "res://tests/support/test_suite.gd"
 
 const AffixRepositoryScript = preload("res://scripts/equipment/affix_repository.gd")
 const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.gd")
+const CollectionStateScript = preload("res://scripts/collection/collection_state.gd")
 const DebugEquipmentServiceScript = preload(
 	"res://scripts/debug/debug_equipment_service.gd"
 )
@@ -31,6 +32,7 @@ const FailingEquipmentInventoryScript = preload(
 )
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
 const LootGeneratorScript = preload("res://scripts/loot/loot_generator.gd")
+const LootInventoryCollectorScript = preload("res://scripts/loot/loot_inventory_collector.gd")
 const LootRepositoryScript = preload("res://scripts/loot/loot_repository.gd")
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
 
@@ -271,11 +273,23 @@ func _test_debug_rng_isolated_from_formal_random_streams() -> void:
 
 
 func _new_service(inventory, loadout, generator = null):
+	var collection_state = CollectionStateScript.new(
+		_affix_repository.get_legendary_rule_ids()
+	)
+	var collector = LootInventoryCollectorScript.new(
+		{
+			"inventory": inventory,
+			"loadout": loadout,
+			"equipment_repository": _equipment_repository,
+			"collection_state": collection_state,
+		}
+	)
 	return DebugEquipmentServiceScript.new(
 		{
 			"equipment_repository": _equipment_repository,
 			"affix_repository": _affix_repository,
 			"equipment_generator": _equipment_generator if generator == null else generator,
+			"loot_inventory_collector": collector,
 			"equipment_inventory": inventory,
 			"equipment_loadout": loadout,
 		}

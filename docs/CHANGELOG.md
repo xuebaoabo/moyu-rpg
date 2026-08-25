@@ -4,13 +4,13 @@
 
 ## M11 Batch A — 数据、长期状态与 Save v3 — 2026-08-25
 
-### Implementation Complete / Independent Review Pending
+### Independent Review #1 Fix Complete / Re-review Pending
 
 - 新增正式 `cultivation_domain.json` / `alchemy.json`，扩展 progression feature gates 与 ResourceWallet material contract；balance bundle 升至 `0.2.0`。本批只接入数据与长期状态，不实现修炼推进、功法成长、药园时间、炼丹、职业双技能、Legendary combat effect 或 M11 UI。
-- 新增独立 `CultivationDomainState` 与 `CollectionState`；EquipmentInstance 持久化 `legendary_rule_id / locked`，gameplay settings 持久化 `safe_common_enabled / rare_clear_downgrade_enabled`。新 Legendary 在普通 affix 完成后恰好使用一次 per-item Loot RNG 等权选择 Rule，默认 locked，并写入 Collection；非 Legendary 不消费 Rule roll。
+- 新增独立 `CultivationDomainState` 与 `CollectionState`；EquipmentInstance 持久化 `legendary_rule_id / locked`，gameplay settings 持久化 `safe_common_enabled / rare_clear_downgrade_enabled`。新 Legendary 在普通 affix 完成后恰好使用一次 per-item Loot RNG 等权选择 Rule 并默认 locked；只有通过共享 `LootInventoryCollector` 正式取得 Inventory ownership 后才写入 Collection，生成失败、LootResult 失败或 ownership 拒绝均不产生 ghost discovery；非 Legendary 不消费 Rule roll。
 - SaveService 正式写入 strict exact-field Save v3。v1 / v2 historical validator 永久固定 legacy 4-resource schema；显式支持 v1→v2→v3、v2→v3 与 v3 direct restore。旧 Legendary 以 UTF-8 FNV-1a 32-bit 确定性分配 Rule，migration 0 RNG 且不写盘。
 - restore transaction 已覆盖 cultivation、collection、扩展 Wallet、Equipment Rule / lock、两项 settings 与 serial / ownership；apply / final validation failure 完整 rollback，rollback failure 继续返回既有 safety-stop signal。invalid primary + valid backup v1 / v2 / v3 均保持只在内存迁移的恢复语义。
-- `tests/m11_batch_a_test_runner.gd` 实际执行 17 个定向 / 直接相关 suite、2336 assertions / 0 failures；`tests/m8_01_test_runner.gd` 为 4 suites / 152 assertions / 0 failures。Godot 4.7.2 headless editor production parse 与 project startup smoke PASS；Independent Review 尚未执行，Issue #13 保持 Open。
+- Independent Review #1 指出的 discovery acquisition boundary 与 permanent-pill Save cap 已完成本地修复；Save v3 现按 `alchemy.json` 中每种永久丹独立的 `maximum_consumptions_per_major_realm` 校验累计上限。`tests/m11_batch_a_test_runner.gd` 实际执行 19 个定向 / 直接相关 suite、2472 assertions / 0 failures；当前为 re-review pending，未标记 Approved，Issue #13 保持 Open。
 
 ### M10 final status sync
 

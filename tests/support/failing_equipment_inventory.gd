@@ -10,11 +10,15 @@ var restore_call_count: int = 0
 
 
 func add_item(item) -> bool:
+	return add_items([item])
+
+
+func add_items(items: Array) -> bool:
 	if fail_next_add:
 		fail_next_add = false
 		last_error = "Injected Inventory add failure"
 		return false
-	return super.add_item(item)
+	return super.add_items(items)
 
 
 func _take_item_for_transfer(instance_id: String):

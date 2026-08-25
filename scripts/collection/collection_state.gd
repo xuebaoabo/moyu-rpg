@@ -21,9 +21,23 @@ func is_valid() -> bool:
 
 
 func discover_legendary_rule(rule_id: String) -> bool:
-	if not _legendary_rule_id_set.has(rule_id):
+	return discover_legendary_rules([rule_id])
+
+
+func can_discover_legendary_rules(rule_ids: Array) -> bool:
+	for rule_id_value in rule_ids:
+		if typeof(rule_id_value) != TYPE_STRING:
+			return false
+		if not _legendary_rule_id_set.has(String(rule_id_value)):
+			return false
+	return true
+
+
+func discover_legendary_rules(rule_ids: Array) -> bool:
+	if not can_discover_legendary_rules(rule_ids):
 		return false
-	_discovered[rule_id] = true
+	for rule_id_value in rule_ids:
+		_discovered[String(rule_id_value)] = true
 	return true
 
 
