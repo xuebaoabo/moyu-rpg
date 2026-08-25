@@ -4,6 +4,9 @@ const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.g
 const BattleSessionControllerScript = preload(
 	"res://scripts/session/battle_session_controller.gd"
 )
+const BossMechanicRepositoryScript = preload(
+	"res://scripts/combat/boss_mechanic_repository.gd"
+)
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
 const CountingSeedRNGScript = preload("res://tests/support/counting_seed_rng.gd")
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
@@ -42,6 +45,7 @@ func run() -> void:
 		"equipment_slots",
 		"professions",
 		"stages",
+		"boss_mechanics",
 		"combat_runtime",
 		"session_runtime",
 		"skills",
@@ -472,6 +476,9 @@ func _new_fixture(
 	var reward_runtime := RewardRuntimeFactoryScript.create(
 		_configs, wallet_override
 	)
+	var boss_mechanic_repository = BossMechanicRepositoryScript.new(
+		_configs["boss_mechanics"]
+	)
 	var dependencies := {
 		"character_state": character,
 		"core_stats": _configs["core_stats"],
@@ -479,7 +486,10 @@ func _new_fixture(
 		"combat_runtime": _configs["combat_runtime"],
 		"session_runtime": _configs["session_runtime"],
 		"stage_repository": StageRepositoryScript.new(_configs["stages"]),
-		"enemy_factory": EnemyFactoryScript.new(_configs["combat_runtime"]),
+		"boss_mechanic_repository": boss_mechanic_repository,
+		"enemy_factory": EnemyFactoryScript.new(
+			_configs["combat_runtime"], boss_mechanic_repository
+		),
 		"skill_repository": SkillRepositoryScript.new(_configs["skills"]),
 		"session_rng": CountingSeedRNGScript.new(1357911),
 		"combat_rng_factory": Callable(self, "_create_scripted_combat_rng"),

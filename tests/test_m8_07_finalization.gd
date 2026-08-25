@@ -4,6 +4,9 @@ const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.g
 const BattleSessionControllerScript = preload(
 	"res://scripts/session/battle_session_controller.gd"
 )
+const BossMechanicRepositoryScript = preload(
+	"res://scripts/combat/boss_mechanic_repository.gd"
+)
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
 const ClientSettingsServiceScript = preload(
 	"res://scripts/presentation/client_settings_service.gd"
@@ -59,6 +62,7 @@ func _load_configs() -> bool:
 		"equipment_slots",
 		"professions",
 		"stages",
+		"boss_mechanics",
 		"combat_runtime",
 		"session_runtime",
 		"skills",
@@ -347,6 +351,9 @@ func _run_actual_session(
 	character.set_active_profession_progress(20, 0)
 	var reward_runtime: Dictionary = RewardRuntimeFactoryScript.create(_configs)
 	var session_rng = CountingSeedRNGScript.new(PRIMARY_SESSION_SEED)
+	var boss_mechanic_repository = BossMechanicRepositoryScript.new(
+		_configs["boss_mechanics"]
+	)
 	var controller = BattleSessionControllerScript.new(
 		{
 			"character_state": character,
@@ -355,7 +362,10 @@ func _run_actual_session(
 			"combat_runtime": _configs["combat_runtime"],
 			"session_runtime": _configs["session_runtime"],
 			"stage_repository": StageRepositoryScript.new(_configs["stages"]),
-			"enemy_factory": EnemyFactoryScript.new(_configs["combat_runtime"]),
+			"boss_mechanic_repository": boss_mechanic_repository,
+			"enemy_factory": EnemyFactoryScript.new(
+				_configs["combat_runtime"], boss_mechanic_repository
+			),
 			"skill_repository": SkillRepositoryScript.new(_configs["skills"]),
 			"session_rng": session_rng,
 			"reward_settlement_service": reward_runtime["settlement_service"],

@@ -1,6 +1,9 @@
 extends SceneTree
 
 const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.gd")
+const BossMechanicRepositoryScript = preload(
+	"res://scripts/combat/boss_mechanic_repository.gd"
+)
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
 const CombatEngineScript = preload("res://scripts/combat/combat_engine.gd")
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
@@ -52,7 +55,12 @@ func _run_demo() -> void:
 		_fail("Unable to calculate player stats for profession: %s" % profession_id)
 		return
 
-	var enemy_factory = EnemyFactoryScript.new(balance.get_config("combat_runtime"))
+	var boss_mechanic_repository = BossMechanicRepositoryScript.new(
+		balance.get_config("boss_mechanics")
+	)
+	var enemy_factory = EnemyFactoryScript.new(
+		balance.get_config("combat_runtime"), boss_mechanic_repository
+	)
 	var enemy = enemy_factory.create_from_stage(stage)
 	if enemy == null:
 		_fail("Unable to create enemy for stage: %d" % stage_number)

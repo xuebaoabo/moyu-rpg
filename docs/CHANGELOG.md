@@ -4,6 +4,12 @@
 
 ## M10 Boss Mechanic Data Contract — 2026-08-25
 
+### M10-01 Independent Review Fix — Complete / Re-review Pending
+
+- 修复 EnemyFactory 新增 Boss mechanic dependency 后的旧 caller compatibility：`tools/m1_battle_demo.gd` 现在从正式 `boss_mechanics` config 构造 `BossMechanicRepository` 并注入 EnemyFactory，不解析 Stage number、不复制 mechanic 参数；默认 Stage 1 与 `--stage=10` 均能完成原有 CombatEngine battle。
+- 全量审计 `tools/`、`scripts/`、`tests/` 与 `tests/support/` 的 EnemyFactory 直接构造点；为奖励、职业 Boss 限制、M8-02A / M8-02B Boss routing 及会跨越 Boss Stage 的 M8-07 gameplay fixture 注入同一正式 repository。明确只构造 Normal / synthetic non-Boss 或 Offline resolved Normal 的 caller 保持原状。
+- 验证：M10-01 targeted 6 suites / 1870 assertions / 0 failures；direct-caller regression 4 suites + M8-07 gameplay subset / 684 assertions / 0 failures。`combat_runtime.json` 保持既有五级 priority，CombatEngine 未新增 Boss behavior、scheduler、event、modifier 或 UI；M10-02 仍为 Not Started。
+
 ### M10-01 — Implementation Complete / Review Pending
 
 - 新增 `data/balance/boss_mechanics.json` 与只读 `BossMechanicRepository`。五类 mechanic 的 id、type、中文名称 / 描述及冻结参数由独立 balance config 提供；Repository 只按 id 返回 detached config，不维护 runtime state、不访问 Stage number、RNG、Save、Session 或 UI。

@@ -4,6 +4,9 @@ const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.g
 const BattleSessionControllerScript = preload(
 	"res://scripts/session/battle_session_controller.gd"
 )
+const BossMechanicRepositoryScript = preload(
+	"res://scripts/combat/boss_mechanic_repository.gd"
+)
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
 const ScriptedRNGScript = preload("res://tests/support/scripted_rng.gd")
@@ -37,6 +40,7 @@ func run() -> void:
 		"equipment_slots",
 		"professions",
 		"stages",
+		"boss_mechanics",
 		"combat_runtime",
 		"session_runtime",
 		"skills",
@@ -295,6 +299,9 @@ func _test_technical_stop_rejects_change() -> void:
 
 
 func _new_controller(character, overrides: Dictionary = {}):
+	var boss_mechanic_repository = BossMechanicRepositoryScript.new(
+		_configs["boss_mechanics"]
+	)
 	var dependencies := {
 		"character_state": character,
 		"core_stats": _configs["core_stats"],
@@ -302,7 +309,10 @@ func _new_controller(character, overrides: Dictionary = {}):
 		"combat_runtime": _configs["combat_runtime"],
 		"session_runtime": _configs["session_runtime"],
 		"stage_repository": StageRepositoryScript.new(_configs["stages"]),
-		"enemy_factory": EnemyFactoryScript.new(_configs["combat_runtime"]),
+		"boss_mechanic_repository": boss_mechanic_repository,
+		"enemy_factory": EnemyFactoryScript.new(
+			_configs["combat_runtime"], boss_mechanic_repository
+		),
 		"skill_repository": SkillRepositoryScript.new(_configs["skills"]),
 		"session_rng": ScriptedSeedRNGScript.new([]),
 		"combat_rng_factory": Callable(self, "_create_scripted_combat_rng"),
