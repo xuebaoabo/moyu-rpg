@@ -50,6 +50,10 @@ func _test_positive_result_displays_player_fields_and_cap() -> void:
 		"修为：+456",
 		"Gold：+789",
 		"职业经验：+42",
+		"洞府修为：+321",
+		"功法参悟：+654",
+		"功法升级：+2",
+		"药园收获：insight_fruit +1，spirit_gathering_herb +3",
 		"获得装备数量：7",
 		"保留装备数量：3",
 		"自动分解装备数量：4",
@@ -104,6 +108,10 @@ func _test_no_farming_stage_explains_zero_rewards() -> void:
 			"equipment_retained": 0,
 			"equipment_auto_salvaged": 0,
 			"equipment_essence_gained": 0,
+			"cave_cultivation_gained": 600,
+			"insight_generated": 375,
+			"technique_levels_gained": 0,
+			"harvested_materials": {"spirit_gathering_herb": 2},
 		},
 		true,
 	)
@@ -117,10 +125,15 @@ func _test_no_farming_stage_explains_zero_rewards() -> void:
 		dialog.get_node("%OfflineNoFarmingNotice").visible,
 		"no-farming summary shows its explanation",
 	)
+	assert_contains(
+		dialog.get_node("%OfflineSummaryText").text,
+		"洞府修为：+600",
+		"no-farming summary still exposes cave growth",
+	)
 	assert_equal(
 		dialog.get_node("%OfflineNoFarmingNotice").text,
-		"尚未通关可离线刷取的普通关，本次无离线收益",
-		"no-farming explanation uses the approved wording",
+		"尚未通关可离线刷取的普通关，本次无离线战斗收益；洞府成长照常结算",
+		"no-farming explanation distinguishes combat rewards from cave growth",
 	)
 	assert_false(
 		dialog.get_node("%OfflineCapNotice").visible,
@@ -159,6 +172,13 @@ func _sample_result() -> Dictionary:
 		"cultivation_gained": 456,
 		"gold_gained": 789,
 		"profession_exp_gained": 42,
+		"cave_cultivation_gained": 321,
+		"insight_generated": 654,
+		"technique_levels_gained": 2,
+		"harvested_materials": {
+			"spirit_gathering_herb": 3,
+			"insight_fruit": 1,
+		},
 		"loot_opportunities": 51,
 		"equipment_generated": 7,
 		"equipment_retained": 3,

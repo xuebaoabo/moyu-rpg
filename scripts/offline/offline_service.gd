@@ -60,6 +60,10 @@ var _equipment_inventory
 var _collection_state
 var _equipment_instance_serial
 var _auto_salvage_service
+var _cultivation_state
+var _cultivation_contribution_calculator
+var _settlement_cultivation_contribution: Dictionary = {}
+var _settlement_profession_exp_multiplier := 1.0
 
 var _combat_rng_factory: Callable
 var _combat_engine_factory: Callable
@@ -91,6 +95,10 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_collection_state = dependencies.get("collection_state")
 	_equipment_instance_serial = dependencies.get("equipment_instance_serial")
 	_auto_salvage_service = dependencies.get("auto_salvage_service")
+	_cultivation_state = dependencies.get("cultivation_state")
+	_cultivation_contribution_calculator = dependencies.get(
+		"cultivation_contribution_calculator"
+	)
 
 	var combat_rng_factory_value: Variant = dependencies.get("combat_rng_factory")
 	_combat_rng_factory = (
@@ -142,6 +150,12 @@ func settle(saved_at_unix: int, now_unix: int) -> Dictionary:
 		)
 	if not bool(farming.get("has_farming_stage", false)):
 		return result
+	if not _prepare_cultivation_snapshot():
+		return _fail(
+			result,
+			ERROR_INVALID_RUNTIME,
+			"Offline cultivation contribution snapshot is invalid",
+		)
 	var farming_stage: Dictionary = farming["stage"]
 	var farming_stage_number := int(farming_stage["number"])
 	result["farming_stage"] = farming_stage_number
@@ -262,6 +276,7 @@ func _settle_growth(stage: Dictionary, victory_count: int) -> Dictionary:
 		profession_id,
 		profession_level,
 		stage,
+		_settlement_profession_exp_multiplier,
 	)
 	var grant = _reward_resolver.call("resolve", context)
 	if not _object_has_methods(grant, ["to_dictionary"]):
@@ -271,6 +286,16 @@ func _settle_growth(stage: Dictionary, victory_count: int) -> Dictionary:
 			% String(_reward_resolver.call("get_last_error")),
 		)
 	var grant_data: Dictionary = grant.call("to_dictionary")
+	var scaled_profession_exp := _scaled_profession_exp(
+		int(grant_data.get("profession_exp", -1)),
+		_settlement_profession_exp_multiplier,
+	)
+	if scaled_profession_exp < 0:
+		return _failure_data(
+			ERROR_NUMERIC_OVERFLOW,
+			"Offline Profession EXP multiplier overflowed",
+		)
+	grant_data["profession_exp"] = scaled_profession_exp
 	if (
 		int(grant_data.get("boss_first_clear_exp_bonus", 0)) != 0
 		or not _dictionary_copy(grant_data.get("materials")).is_empty()
@@ -471,6 +496,7 @@ func _run_representative_combat(stage: Dictionary, combat_seed: int) -> Dictiona
 		_core_stats_config,
 		_professions_config,
 		(contribution_value as Dictionary).duplicate(true),
+		_settlement_cultivation_contribution,
 	)
 	if not _valid_player_stats(player_stats):
 		return _failure_data(
@@ -646,6 +672,45 @@ func _runtime_error() -> String:
 	return ""
 
 
+func _prepare_cultivation_snapshot() -> bool:
+	_settlement_cultivation_contribution = {}
+	_settlement_profession_exp_multiplier = 1.0
+	if _cultivation_state == null and _cultivation_contribution_calculator == null:
+		return true
+	if (
+		not _object_has_methods(_cultivation_state, ["to_dictionary"])
+		or not _object_has_methods(
+			_cultivation_contribution_calculator,
+			["calculate", "profession_exp_multiplier"]
+		)
+	):
+		return false
+	var cultivation_value: Variant = _cultivation_state.call("to_dictionary")
+	if typeof(cultivation_value) != TYPE_DICTIONARY:
+		return false
+	var cultivation: Dictionary = (cultivation_value as Dictionary).duplicate(true)
+	var contribution_value: Variant = _cultivation_contribution_calculator.call(
+		"calculate", cultivation
+	)
+	var multiplier := float(
+		_cultivation_contribution_calculator.call(
+			"profession_exp_multiplier", cultivation
+		)
+	)
+	if (
+		typeof(contribution_value) != TYPE_DICTIONARY
+		or (contribution_value as Dictionary).is_empty()
+		or not is_finite(multiplier)
+		or multiplier <= 0.0
+	):
+		return false
+	_settlement_cultivation_contribution = (
+		(contribution_value as Dictionary).duplicate(true)
+	)
+	_settlement_profession_exp_multiplier = multiplier
+	return true
+
+
 func _create_loot_generator(loot_seed_stream):
 	var dependencies := {
 		"loot_repository": _loot_repository,
@@ -694,6 +759,15 @@ static func _checked_multiply(value: int, count: int) -> Dictionary:
 	if value > 0 and count > MAX_INTEGER / value:
 		return {"success": false}
 	return {"success": true, "value": value * count}
+
+
+static func _scaled_profession_exp(base_amount: int, multiplier: float) -> int:
+	if base_amount < 0 or not is_finite(multiplier) or multiplier <= 0.0:
+		return -1
+	var scaled := float(base_amount) * multiplier
+	if not is_finite(scaled) or scaled > float(MAX_INTEGER):
+		return -1
+	return floori(scaled)
 
 
 static func _checked_add_result(

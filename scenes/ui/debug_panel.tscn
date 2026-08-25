@@ -419,6 +419,44 @@ custom_minimum_size = Vector2(0, 150)
 layout_mode = 2
 fit_content = false
 
+[node name="M11CultivationHeader" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "M11 Batch B Production Cultivation Bridge"
+
+[node name="M11CultivationHelp" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
+layout_mode = 2
+text = "Commands: path/study/array/root/reset_roots/equip/unequip/crop/craft/pill/advance"
+autowrap_mode = 2
+
+[node name="M11CommandRow" type="HBoxContainer" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="M11CommandEdit" type="LineEdit" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M11CommandRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "example: advance 60 | root fire 2 | craft insight_pill_recipe"
+
+[node name="M11ExecuteButton" type="Button" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content/M11CommandRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Execute"
+
+[node name="M11CultivationStateText" type="RichTextLabel" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 240)
+layout_mode = 2
+fit_content = false
+autowrap_mode = 2
+
+[node name="M11CultivationResult" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "M11 bridge not initialized"
+autowrap_mode = 2
+
 [node name="SimulationHeader" type="Label" parent="ModalCenter/DebugModalBody/Margin/VBox/Scroll/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18

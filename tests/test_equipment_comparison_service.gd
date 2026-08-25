@@ -10,6 +10,15 @@ const BattleSessionControllerScript = preload(
 )
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
 const CombatMathScript = preload("res://scripts/combat/combat_math.gd")
+const CultivationContributionCalculatorScript = preload(
+	"res://scripts/cultivation/cultivation_contribution_calculator.gd"
+)
+const CultivationDomainStateScript = preload(
+	"res://scripts/cultivation/cultivation_domain_state.gd"
+)
+const CultivationRulesScript = preload(
+	"res://scripts/cultivation/cultivation_rules.gd"
+)
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
 const EquipmentComparisonServiceScript = preload(
 	"res://scripts/equipment/equipment_comparison_service.gd"
@@ -58,6 +67,8 @@ func run() -> void:
 		"combat_runtime",
 		"session_runtime",
 		"skills",
+		"cultivation_domain",
+		"alchemy",
 	]:
 		_configs[config_id] = balance.get_config(config_id)
 	_equipment_repository = EquipmentRepositoryScript.new(
@@ -79,6 +90,7 @@ func run() -> void:
 	_test_empty_slot_preview_uses_formal_math()
 	_test_replacement_preview_is_detached()
 	_test_current_and_preview_share_slot_enhancement_state()
+	_test_current_and_preview_share_cultivation_contribution()
 	_test_build_only_affix_keeps_battle_power_formula()
 	_test_preview_is_pure_and_consumes_no_rng()
 	_test_invalid_candidate_fails_without_mutation()
@@ -230,6 +242,54 @@ func _test_current_and_preview_share_slot_enhancement_state() -> void:
 	)
 
 
+func _test_current_and_preview_share_cultivation_contribution() -> void:
+	var character = _new_character("warrior", 1)
+	var loadout = EquipmentLoadoutScript.new()
+	var cultivation = CultivationDomainStateScript.new(
+		_configs["cultivation_domain"], _configs["alchemy"]
+	)
+	var cultivation_state: Dictionary = cultivation.to_dictionary()
+	cultivation_state["pill_consumed_counts"]["body_tempering_pill"] = 2
+	assert_true(cultivation.restore_snapshot(cultivation_state), "comparison cultivation fixture restores")
+	var rules = CultivationRulesScript.new(
+		_configs["cultivation_domain"],
+		_configs["alchemy"],
+		_configs["progression"],
+	)
+	var calculator = CultivationContributionCalculatorScript.new(rules)
+	var contribution: Dictionary = calculator.calculate(cultivation_state)
+	var service = _new_service(
+		character,
+		loadout,
+		null,
+		null,
+		cultivation,
+		calculator,
+	)
+	var candidate = _common_item("cultivation-preview", "weapon", {"hp": 10.0})
+	var result: Dictionary = service.preview(candidate)
+	assert_false(result.is_empty(), "cultivation-aware comparison produces preview")
+	var preview_loadout = EquipmentLoadoutScript.new()
+	assert_true(preview_loadout._set_item_for_transfer(EquipmentSlotScript.WEAPON, candidate), "cultivation expected preview equips detached candidate")
+	var expected_current := StatCalculator.calculate(
+		character,
+		_configs["core_stats"],
+		_configs["professions"],
+		_aggregator.aggregate(loadout),
+		contribution,
+	)
+	var expected_preview := StatCalculator.calculate(
+		character,
+		_configs["core_stats"],
+		_configs["professions"],
+		_aggregator.aggregate(preview_loadout),
+		contribution,
+	)
+	assert_equal(result["current_final_stats"], expected_current, "M9 current uses formal cultivation contribution")
+	assert_equal(result["preview_final_stats"], expected_preview, "M9 preview uses the same formal cultivation contribution")
+	assert_approx(result["stat_deltas"]["hp"], 12.036, "candidate HP delta includes the shared cultivation layer on both sides")
+
+
 func _test_build_only_affix_keeps_battle_power_formula() -> void:
 	var character = _new_character("", 1)
 	var loadout = EquipmentLoadoutScript.new()
@@ -329,7 +389,9 @@ func _new_service(
 	character,
 	loadout,
 	aggregator = null,
-	slot_enhancement_state = null
+	slot_enhancement_state = null,
+	cultivation_state = null,
+	cultivation_contribution_calculator = null,
 ):
 	if aggregator == null:
 		aggregator = _aggregator
@@ -346,6 +408,8 @@ func _new_service(
 			"core_stats": _configs["core_stats"],
 			"professions": _configs["professions"],
 			"combat_math": _combat_math,
+			"cultivation_state": cultivation_state,
+			"cultivation_contribution_calculator": cultivation_contribution_calculator,
 		}
 	)
 

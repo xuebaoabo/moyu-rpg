@@ -16,6 +16,9 @@ const DebugEquipmentServiceScript = preload(
 const DebugProgressionServiceScript = preload(
 	"res://scripts/debug/debug_progression_service.gd"
 )
+const DebugCultivationServiceScript = preload(
+	"res://scripts/debug/debug_cultivation_service.gd"
+)
 const EquipmentRarityScript = preload(
 	"res://scripts/equipment/equipment_rarity.gd"
 )
@@ -73,6 +76,10 @@ const DEFAULT_DEBUG_SESSION_SEED := 12345
 @onready var _m6_keep_common_button: Button = %M6KeepCommonButton
 @onready var _m6_auto_salvage_toggle: CheckButton = %M6AutoSalvageToggle
 @onready var _m6_state_text: RichTextLabel = %M6StateText
+@onready var _m11_command_edit: LineEdit = %M11CommandEdit
+@onready var _m11_execute_button: Button = %M11ExecuteButton
+@onready var _m11_state_text: RichTextLabel = %M11CultivationStateText
+@onready var _m11_result_label: Label = %M11CultivationResult
 @onready var _status_label: Label = %DebugStatusLabel
 
 var _dependency_overrides: Dictionary = {}
@@ -85,6 +92,7 @@ var _builder
 var _batch_service
 var _debug_equipment_service
 var _debug_progression_service
+var _debug_cultivation_service
 var _debug_character_state
 var _equipment_repository
 var _affix_repository
@@ -119,6 +127,7 @@ var _last_generated_equipment_snapshot: Dictionary = {}
 var _last_auto_salvage_fixture_result: Dictionary = {}
 var _debug_equipment_ready: bool = false
 var _debug_m6_ready: bool = false
+var _debug_cultivation_ready: bool = false
 var _m6_toggle_refreshing: bool = false
 var _material_target_spins: Dictionary = {}
 var _maximum_character_level: int = 1
@@ -145,6 +154,7 @@ func _ready() -> void:
 	_configure_controls()
 	_set_equipment_controls_disabled(not _debug_equipment_ready)
 	_set_m6_controls_disabled(not _debug_m6_ready)
+	_set_m11_controls_disabled(not _debug_cultivation_ready)
 	_initialize_debug_state_from_live()
 
 
@@ -162,6 +172,10 @@ func is_debug_equipment_available() -> bool:
 
 func is_debug_m6_available() -> bool:
 	return _debug_enabled and _runtime_ready and _debug_m6_ready
+
+
+func is_debug_cultivation_available() -> bool:
+	return _debug_enabled and _runtime_ready and _debug_cultivation_ready
 
 
 func rebuild_debug_character(request: Dictionary) -> bool:
@@ -571,6 +585,37 @@ func _initialize_dependencies() -> bool:
 		and _object_has_method(_debug_equipment_service, "request_safe_common_enabled")
 		and bool(_debug_equipment_service.call("is_m6_valid"))
 	)
+	_debug_cultivation_service = _dependency_overrides.get(
+		"debug_cultivation_service"
+	)
+	if _debug_cultivation_service == null:
+		_debug_cultivation_service = DebugCultivationServiceScript.new(
+			{
+				"character_state": _live_character_state,
+				"cultivation_state": _dependency_overrides.get("cultivation_state"),
+				"wallet": _resource_wallet,
+				"rules": _dependency_overrides.get("cultivation_rules"),
+				"gameplay_service": _dependency_overrides.get(
+					"cultivation_gameplay_service"
+				),
+				"alchemy_service": _dependency_overrides.get("alchemy_service"),
+				"time_settlement_service": _dependency_overrides.get(
+					"cultivation_time_settlement_service"
+				),
+				"contribution_calculator": _dependency_overrides.get(
+					"cultivation_contribution_calculator"
+				),
+				"final_stats_provider": _dependency_overrides.get(
+					"final_stats_provider"
+				),
+			}
+		)
+	_debug_cultivation_ready = (
+		_object_has_method(_debug_cultivation_service, "is_valid")
+		and _object_has_method(_debug_cultivation_service, "snapshot")
+		and _object_has_method(_debug_cultivation_service, "execute")
+		and bool(_debug_cultivation_service.call("is_valid"))
+	)
 	return (
 		_object_has_method(_live_character_state, "to_dictionary")
 		and _object_has_method(_live_session_controller, "get_state")
@@ -629,6 +674,10 @@ func _connect_controls() -> void:
 		func() -> void: execute_debug_auto_salvage_fixture(false)
 	)
 	_m6_auto_salvage_toggle.toggled.connect(_on_m6_auto_salvage_toggled)
+	_m11_execute_button.pressed.connect(_on_m11_execute_pressed)
+	_m11_command_edit.text_submitted.connect(
+		func(_text: String) -> void: _on_m11_execute_pressed()
+	)
 
 
 func _configure_controls() -> void:
@@ -817,6 +866,7 @@ func _initialize_debug_state_from_live() -> void:
 	)
 	_sync_live_m5_controls()
 	_refresh_m6_state()
+	_refresh_m11_state()
 
 
 func _request_from_controls(
@@ -1074,6 +1124,36 @@ func _refresh_m6_state() -> void:
 		)
 
 
+func _on_m11_execute_pressed() -> void:
+	if not _debug_cultivation_ready:
+		return
+	var result_value: Variant = _debug_cultivation_service.call(
+		"execute", _m11_command_edit.text
+	)
+	var result: Dictionary = (
+		(result_value as Dictionary).duplicate(true)
+		if typeof(result_value) == TYPE_DICTIONARY
+		else {"success": false, "changed": false, "error": "invalid_result"}
+	)
+	_m11_result_label.text = JSON.stringify(result)
+	if bool(result.get("changed", false)):
+		live_progression_changed.emit()
+	_refresh_m11_state()
+
+
+func _refresh_m11_state() -> void:
+	if not is_node_ready():
+		return
+	if not _debug_cultivation_ready:
+		_m11_state_text.text = "M11 cultivation bridge unavailable"
+		return
+	var snapshot_value: Variant = _debug_cultivation_service.call("snapshot")
+	if typeof(snapshot_value) != TYPE_DICTIONARY:
+		_m11_state_text.text = "M11 cultivation snapshot unavailable"
+		return
+	_m11_state_text.text = JSON.stringify(snapshot_value, "  ")
+
+
 func _set_m6_error(prefix: String) -> void:
 	var diagnostic := String(_debug_equipment_service.call("get_last_error"))
 	_status_label.text = "%s：%s" % [
@@ -1127,6 +1207,7 @@ func _set_controls_disabled(disabled: bool) -> void:
 		material_spin.editable = not disabled
 	_set_equipment_controls_disabled(disabled or not _debug_equipment_ready)
 	_set_m6_controls_disabled(disabled or not _debug_m6_ready)
+	_set_m11_controls_disabled(disabled or not _debug_cultivation_ready)
 
 
 func _set_equipment_controls_disabled(disabled: bool) -> void:
@@ -1155,6 +1236,11 @@ func _set_m6_controls_disabled(disabled: bool) -> void:
 	]:
 		button.disabled = disabled
 	_m6_auto_salvage_toggle.disabled = disabled
+
+
+func _set_m11_controls_disabled(disabled: bool) -> void:
+	_m11_command_edit.editable = not disabled
+	_m11_execute_button.disabled = disabled
 
 
 func _item_level_bounds() -> Dictionary:

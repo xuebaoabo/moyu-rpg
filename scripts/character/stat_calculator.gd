@@ -6,7 +6,8 @@ static func calculate(
 	state: CharacterState,
 	core_stats_config: Dictionary,
 	professions_config: Dictionary,
-	equipment_contribution: Dictionary = {}
+	equipment_contribution: Dictionary = {},
+	cultivation_contribution: Dictionary = {}
 ) -> Dictionary:
 	var initial_stats: Dictionary = core_stats_config.get("initial_stats", {})
 	var stats := {
@@ -34,6 +35,7 @@ static func calculate(
 		"profession_parameters": {},
 	}
 	_apply_equipment_contribution(stats, equipment_contribution)
+	_apply_cultivation_contribution(stats, cultivation_contribution)
 	if state.profession_id.is_empty():
 		return stats
 	var profession := _find_profession(state.profession_id, professions_config)
@@ -57,6 +59,29 @@ static func calculate(
 			parameters[parameter_id] = milestone_parameters[parameter_id]
 	stats["profession_parameters"] = parameters
 	return stats
+
+
+static func _apply_cultivation_contribution(
+	stats: Dictionary, contribution: Dictionary
+) -> void:
+	stats["hp"] = float(stats["hp"]) * (
+		1.0 + float(contribution.get("hp_percent", 0.0))
+	)
+	stats["def"] = float(stats["def"]) * (
+		1.0 + float(contribution.get("defense_percent", 0.0))
+	)
+	stats["penetration"] = float(stats["penetration"]) + float(
+		contribution.get("penetration_flat", 0.0)
+	)
+	stats["haste"] = float(stats["haste"]) + float(
+		contribution.get("haste", 0.0)
+	)
+	stats["skill_damage_multiplier"] = float(stats["skill_damage_multiplier"]) * (
+		1.0 + float(contribution.get("skill_damage", 0.0))
+	)
+	stats["crit_heal_max_hp_ratio"] = float(stats["crit_heal_max_hp_ratio"]) + float(
+		contribution.get("crit_heal_max_hp_ratio", 0.0)
+	)
 
 
 static func _apply_equipment_contribution(

@@ -12,6 +12,8 @@ const ERROR_INVALID_DEPENDENCIES := "invalid_dependencies"
 const ERROR_WALLET_PREFLIGHT_FAILED := "wallet_preflight_failed"
 const ERROR_WALLET_COMMIT_FAILED := "wallet_commit_failed"
 const ERROR_PREVIEW_COMMIT_MISMATCH := "preview_commit_mismatch"
+const ERROR_INVALID_PROFESSION_EXP_MULTIPLIER := "invalid_profession_exp_multiplier"
+const MAX_INTEGER := 9223372036854775807
 
 var _resolver
 var _progression_service
@@ -45,6 +47,20 @@ func settle_victory(character_state, context) -> RewardSettlementResultScript:
 			wallet_before,
 		)
 	var grant_snapshot: Dictionary = grant.to_dictionary()
+	var scaled_profession_exp := _scaled_profession_exp(
+		int(grant.profession_exp), float(context.profession_exp_multiplier_snapshot)
+	)
+	if scaled_profession_exp < 0:
+		return _failure_result(
+			ERROR_INVALID_PROFESSION_EXP_MULTIPLIER,
+			"profession",
+			metadata,
+			grant_snapshot,
+			{},
+			{},
+			wallet_before,
+		)
+	grant_snapshot["profession_exp"] = scaled_profession_exp
 
 	var character_preview = _progression_service.preview_character_growth(
 		character_state,
@@ -65,7 +81,7 @@ func settle_victory(character_state, context) -> RewardSettlementResultScript:
 	var profession_preview = _progression_service.preview_profession_growth(
 		character_state,
 		String(context.profession_id_snapshot),
-		int(grant.profession_exp),
+		scaled_profession_exp,
 	)
 	if not profession_preview.is_success():
 		return _failure_result(
@@ -125,7 +141,7 @@ func settle_victory(character_state, context) -> RewardSettlementResultScript:
 	var profession_result = _progression_service.apply_profession_growth(
 		character_state,
 		String(context.profession_id_snapshot),
-		int(grant.profession_exp),
+		scaled_profession_exp,
 	)
 	if not profession_result.is_success():
 		_restore_growth_state(character_state, state_before)
@@ -222,7 +238,17 @@ static func _context_metadata(context) -> Dictionary:
 		"first_progression_clear": context.first_progression_clear,
 		"profession_id_snapshot": context.profession_id_snapshot,
 		"profession_level_snapshot": context.profession_level_snapshot,
+		"profession_exp_multiplier_snapshot": context.profession_exp_multiplier_snapshot,
 	}
+
+
+static func _scaled_profession_exp(base_amount: int, multiplier: float) -> int:
+	if base_amount < 0 or not is_finite(multiplier) or multiplier <= 0.0:
+		return -1
+	var scaled := float(base_amount) * multiplier
+	if not is_finite(scaled) or scaled > float(MAX_INTEGER):
+		return -1
+	return floori(scaled)
 
 
 static func _snapshot_growth_state(character_state) -> Dictionary:

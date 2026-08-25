@@ -88,6 +88,21 @@ const BreakthroughServiceScript = preload(
 const CultivationDomainStateScript = preload(
 	"res://scripts/cultivation/cultivation_domain_state.gd"
 )
+const CultivationRulesScript = preload(
+	"res://scripts/cultivation/cultivation_rules.gd"
+)
+const CultivationContributionCalculatorScript = preload(
+	"res://scripts/cultivation/cultivation_contribution_calculator.gd"
+)
+const CultivationGameplayServiceScript = preload(
+	"res://scripts/cultivation/cultivation_gameplay_service.gd"
+)
+const CultivationTimeSettlementServiceScript = preload(
+	"res://scripts/cultivation/cultivation_time_settlement_service.gd"
+)
+const AlchemyServiceScript = preload(
+	"res://scripts/cultivation/alchemy_service.gd"
+)
 const FeatureUnlockResolverScript = preload(
 	"res://scripts/cultivation/feature_unlock_resolver.gd"
 )
@@ -261,6 +276,11 @@ var _loot_inventory_collector
 var _equipment_panel
 var _save_service
 var _offline_service
+var _cultivation_rules
+var _cultivation_contribution_calculator
+var _cultivation_gameplay_service
+var _cultivation_time_settlement_service
+var _alchemy_service
 var _client_settings_service
 var _presentation_runtime
 
@@ -363,6 +383,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not _runtime_ready:
 		return
+	_process_cultivation_time(delta)
 	_session_controller.call("advance", delta)
 	_process_loot_runtime()
 	_observe_session_save_events()
@@ -370,6 +391,26 @@ func _process(delta: float) -> void:
 	_drain_and_display_combat_events()
 	_observe_presentation_events()
 	_process_automatic_presentation_refresh(delta)
+
+
+func _process_cultivation_time(delta: float) -> void:
+	if _cultivation_time_settlement_service == null:
+		return
+	var result_value: Variant = _cultivation_time_settlement_service.call(
+		"settle_elapsed", maxf(0.0, delta)
+	)
+	if typeof(result_value) != TYPE_DICTIONARY:
+		_record_runtime_error("Cultivation time settlement returned an invalid result")
+		return
+	var result: Dictionary = result_value
+	if not bool(result.get("success", false)):
+		_record_runtime_error(
+			"Cultivation time settlement failed: %s"
+			% String(result.get("error", "unknown_error"))
+		)
+		return
+	if bool(result.get("changed", false)):
+		_mark_continuous_save_dirty()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -984,6 +1025,15 @@ func _initialize_runtime() -> bool:
 	_skill_repository = SkillRepositoryScript.new(_skills_config)
 	_session_rng = GameRNGScript.new(_create_session_seed())
 	_resource_wallet = ResourceWalletScript.new(_resources_config)
+	_feature_unlock_resolver = FeatureUnlockResolverScript.new(
+		_progression_config
+	)
+	_cultivation_rules = CultivationRulesScript.new(
+		_cultivation_config, _alchemy_config, _progression_config
+	)
+	_cultivation_contribution_calculator = (
+		CultivationContributionCalculatorScript.new(_cultivation_rules)
+	)
 	_character_progression_service = CharacterProgressionServiceScript.new(
 		_core_stats_config,
 		_progression_config,
@@ -1015,10 +1065,45 @@ func _initialize_runtime() -> bool:
 			"equipment_loadout": _equipment_loadout,
 			"equipment_stat_aggregator": _equipment_stat_aggregator,
 			"slot_enhancement_state": _slot_enhancement_state,
+			"cultivation_state": _cultivation_state,
+			"cultivation_contribution_calculator": (
+				_cultivation_contribution_calculator
+			),
 			"reward_settlement_service": _battle_reward_settlement_service,
 			"breakthrough_service": _breakthrough_service,
 			"resource_wallet": _resource_wallet,
 		}
+	)
+	_cultivation_gameplay_service = CultivationGameplayServiceScript.new(
+		{
+			"character_state": _character_state,
+			"cultivation_state": _cultivation_state,
+			"wallet": _resource_wallet,
+			"rules": _cultivation_rules,
+			"active_battle_query": Callable(_session_controller, "has_active_battle"),
+		}
+	)
+	_alchemy_service = AlchemyServiceScript.new(
+		{
+			"character_state": _character_state,
+			"cultivation_state": _cultivation_state,
+			"wallet": _resource_wallet,
+			"rules": _cultivation_rules,
+			"feature_unlock_resolver": _feature_unlock_resolver,
+			"character_progression_service": _character_progression_service,
+		}
+	)
+	_cultivation_time_settlement_service = (
+		CultivationTimeSettlementServiceScript.new(
+			{
+				"character_state": _character_state,
+				"cultivation_state": _cultivation_state,
+				"wallet": _resource_wallet,
+				"rules": _cultivation_rules,
+				"feature_unlock_resolver": _feature_unlock_resolver,
+				"character_progression_service": _character_progression_service,
+			}
+		)
 	)
 	_loot_repository = LootRepositoryScript.new(_loot_config)
 	_equipment_generator = EquipmentGeneratorScript.new(
@@ -1058,9 +1143,6 @@ func _initialize_runtime() -> bool:
 		}
 	)
 	_auto_salvage_settings = AutoSalvageSettingsScript.new()
-	_feature_unlock_resolver = FeatureUnlockResolverScript.new(
-		_progression_config
-	)
 	_slot_enhancement_service = SlotEnhancementServiceScript.new(
 		{
 			"equipment_repository": _equipment_repository,
@@ -1094,6 +1176,22 @@ func _initialize_runtime() -> bool:
 		}
 	)
 	_offline_service = _dependency_overrides.get("offline_service")
+	if _dependency_overrides.has("cultivation_rules"):
+		_cultivation_rules = _dependency_overrides["cultivation_rules"]
+	if _dependency_overrides.has("cultivation_contribution_calculator"):
+		_cultivation_contribution_calculator = _dependency_overrides[
+			"cultivation_contribution_calculator"
+		]
+	if _dependency_overrides.has("cultivation_gameplay_service"):
+		_cultivation_gameplay_service = _dependency_overrides[
+			"cultivation_gameplay_service"
+		]
+	if _dependency_overrides.has("cultivation_time_settlement_service"):
+		_cultivation_time_settlement_service = _dependency_overrides[
+			"cultivation_time_settlement_service"
+		]
+	if _dependency_overrides.has("alchemy_service"):
+		_alchemy_service = _dependency_overrides["alchemy_service"]
 	if _offline_service == null:
 		_offline_service = OfflineServiceScript.new(
 			{
@@ -1119,6 +1217,10 @@ func _initialize_runtime() -> bool:
 				"collection_state": _collection_state,
 				"equipment_instance_serial": _equipment_instance_serial,
 				"auto_salvage_service": _auto_salvage_service,
+				"cultivation_state": _cultivation_state,
+				"cultivation_contribution_calculator": (
+					_cultivation_contribution_calculator
+				),
 			}
 		)
 	_equipment_comparison_service = EquipmentComparisonServiceScript.new(
@@ -1132,6 +1234,10 @@ func _initialize_runtime() -> bool:
 			"core_stats": _core_stats_config,
 			"professions": _professions_config,
 			"combat_math": _combat_math,
+			"cultivation_state": _cultivation_state,
+			"cultivation_contribution_calculator": (
+				_cultivation_contribution_calculator
+			),
 		}
 	)
 	_equipment_evaluation_service = EquipmentEvaluationServiceScript.new(
@@ -1253,6 +1359,17 @@ func _initialize_from_overrides() -> bool:
 	)
 	_save_service = _dependency_overrides.get("save_service")
 	_offline_service = _dependency_overrides.get("offline_service")
+	_cultivation_rules = _dependency_overrides.get("cultivation_rules")
+	_cultivation_contribution_calculator = _dependency_overrides.get(
+		"cultivation_contribution_calculator"
+	)
+	_cultivation_gameplay_service = _dependency_overrides.get(
+		"cultivation_gameplay_service"
+	)
+	_cultivation_time_settlement_service = _dependency_overrides.get(
+		"cultivation_time_settlement_service"
+	)
+	_alchemy_service = _dependency_overrides.get("alchemy_service")
 	_auto_salvage_settings = _dependency_overrides.get("auto_salvage_settings")
 	_feature_unlock_resolver = _dependency_overrides.get("feature_unlock_resolver")
 	_equipment_salvage_service = _dependency_overrides.get(
@@ -1262,6 +1379,10 @@ func _initialize_from_overrides() -> bool:
 		"safe_common_auto_salvage_policy"
 	)
 	_auto_salvage_service = _dependency_overrides.get("auto_salvage_service")
+	if _feature_unlock_resolver == null and not _progression_config.is_empty():
+		_feature_unlock_resolver = FeatureUnlockResolverScript.new(
+			_progression_config
+		)
 	if (
 		_collection_state == null
 		and _object_has_method(_affix_repository, "get_legendary_rule_ids")
@@ -1276,6 +1397,78 @@ func _initialize_from_overrides() -> bool:
 	):
 		_cultivation_state = CultivationDomainStateScript.new(
 			_cultivation_config, _alchemy_config
+		)
+	if (
+		_cultivation_rules == null
+		and not _cultivation_config.is_empty()
+		and not _alchemy_config.is_empty()
+		and not _progression_config.is_empty()
+	):
+		_cultivation_rules = CultivationRulesScript.new(
+			_cultivation_config, _alchemy_config, _progression_config
+		)
+	if _cultivation_contribution_calculator == null and _cultivation_rules != null:
+		_cultivation_contribution_calculator = (
+			CultivationContributionCalculatorScript.new(_cultivation_rules)
+		)
+	if (
+		_cultivation_gameplay_service == null
+		and _character_state != null
+		and _cultivation_state != null
+		and _resource_wallet != null
+		and _cultivation_rules != null
+		and _session_controller != null
+	):
+		_cultivation_gameplay_service = CultivationGameplayServiceScript.new(
+			{
+				"character_state": _character_state,
+				"cultivation_state": _cultivation_state,
+				"wallet": _resource_wallet,
+				"rules": _cultivation_rules,
+				"active_battle_query": Callable(
+					_session_controller, "has_active_battle"
+				),
+			}
+		)
+	if (
+		_alchemy_service == null
+		and _character_state != null
+		and _cultivation_state != null
+		and _resource_wallet != null
+		and _cultivation_rules != null
+		and _feature_unlock_resolver != null
+		and _character_progression_service != null
+	):
+		_alchemy_service = AlchemyServiceScript.new(
+			{
+				"character_state": _character_state,
+				"cultivation_state": _cultivation_state,
+				"wallet": _resource_wallet,
+				"rules": _cultivation_rules,
+				"feature_unlock_resolver": _feature_unlock_resolver,
+				"character_progression_service": _character_progression_service,
+			}
+		)
+	if (
+		_cultivation_time_settlement_service == null
+		and _character_state != null
+		and _cultivation_state != null
+		and _resource_wallet != null
+		and _cultivation_rules != null
+		and _feature_unlock_resolver != null
+		and _character_progression_service != null
+	):
+		_cultivation_time_settlement_service = (
+			CultivationTimeSettlementServiceScript.new(
+				{
+					"character_state": _character_state,
+					"cultivation_state": _cultivation_state,
+					"wallet": _resource_wallet,
+					"rules": _cultivation_rules,
+					"feature_unlock_resolver": _feature_unlock_resolver,
+					"character_progression_service": _character_progression_service,
+				}
+			)
 		)
 	if (
 		_slot_enhancement_service == null
@@ -1453,6 +1646,17 @@ func _initialize_persistence() -> bool:
 	var before_offline: Dictionary = (
 		(before_offline_value as Dictionary).get("data", {}) as Dictionary
 	).duplicate(true)
+	var before_offline_remainders: Dictionary = {}
+	if _object_has_method(
+		_cultivation_time_settlement_service, "runtime_remainder_snapshot"
+	):
+		var remainder_value: Variant = _cultivation_time_settlement_service.call(
+			"runtime_remainder_snapshot"
+		)
+		if typeof(remainder_value) != TYPE_DICTIONARY:
+			_initialization_error = "Offline pre-settlement cultivation remainder snapshot failed"
+			return false
+		before_offline_remainders = (remainder_value as Dictionary).duplicate(true)
 	var startup_now := _current_unix_time()
 	var offline_result_value: Variant = _offline_service.call(
 		"settle", _startup_saved_at_unix, startup_now
@@ -1462,24 +1666,65 @@ func _initialize_persistence() -> bool:
 		_startup_offline_result["success"] = false
 		_startup_offline_result["error"] = "invalid_offline_result"
 		_startup_offline_result["message"] = "OfflineService 返回无效结果"
-		return _fail_offline_startup(before_offline)
+		return _fail_offline_startup(before_offline, before_offline_remainders)
 	_startup_offline_result = (offline_result_value as Dictionary).duplicate(true)
 	if not bool(_startup_offline_result.get("success", false)):
-		return _fail_offline_startup(before_offline)
+		return _fail_offline_startup(before_offline, before_offline_remainders)
+	var settled_seconds := int(
+		_startup_offline_result.get("settled_offline_seconds", 0)
+	)
+	if settled_seconds > 0 and _cultivation_time_settlement_service != null:
+		var cave_result_value: Variant = _cultivation_time_settlement_service.call(
+			"settle_elapsed", float(settled_seconds)
+		)
+		if (
+			typeof(cave_result_value) != TYPE_DICTIONARY
+			or not bool((cave_result_value as Dictionary).get("success", false))
+		):
+			var cave_result: Dictionary = (
+				(cave_result_value as Dictionary).duplicate(true)
+				if typeof(cave_result_value) == TYPE_DICTIONARY
+				else {}
+			)
+			_startup_offline_result["success"] = false
+			_startup_offline_result["error"] = String(
+				cave_result.get("error", "cultivation_settlement_failed")
+			)
+			_startup_offline_result["message"] = "Offline cultivation settlement failed"
+			return _fail_offline_startup(
+				before_offline, before_offline_remainders
+			)
+		var cave_result: Dictionary = cave_result_value
+		_startup_offline_result["cave_cultivation_gained"] = int(
+			cave_result.get("cultivation_gained", 0)
+		)
+		_startup_offline_result["insight_generated"] = int(
+			cave_result.get("insight_generated", 0)
+		)
+		_startup_offline_result["technique_levels_gained"] = int(
+			cave_result.get("technique_levels_gained", 0)
+		)
+		_startup_offline_result["harvested_materials"] = _dictionary_copy(
+			cave_result.get("harvested_materials")
+		)
 	_persistence_enabled = true
-	if int(_startup_offline_result.get("settled_offline_seconds", 0)) > 0:
+	if settled_seconds > 0:
 		if not _save_runtime_now("offline_settlement", startup_now):
 			_startup_offline_result["success"] = false
 			_startup_offline_result["error"] = "post_offline_save_failed"
 			_startup_offline_result["message"] = (
 				"Offline 已应用，但立即保存失败"
 			)
-			return _fail_offline_startup(before_offline)
+			return _fail_offline_startup(
+				before_offline, before_offline_remainders
+			)
 	_save_event_cursor = _current_session_event_sequence()
 	return true
 
 
-func _fail_offline_startup(before_offline: Dictionary) -> bool:
+func _fail_offline_startup(
+	before_offline: Dictionary, before_offline_remainders: Dictionary = {}
+) -> bool:
 	var rollback_value: Variant = _save_service.call(
 		"restore_data", before_offline, _save_runtime
 	)
@@ -1487,6 +1732,18 @@ func _fail_offline_startup(before_offline: Dictionary) -> bool:
 		typeof(rollback_value) == TYPE_DICTIONARY
 		and bool((rollback_value as Dictionary).get("success", false))
 	)
+	if (
+		rollback_succeeded
+		and not before_offline_remainders.is_empty()
+		and _object_has_method(
+			_cultivation_time_settlement_service, "restore_runtime_remainders"
+		)
+	):
+		rollback_succeeded = bool(
+			_cultivation_time_settlement_service.call(
+				"restore_runtime_remainders", before_offline_remainders
+			)
+		)
 	_persistence_enabled = false
 	_save_dirty = false
 	_save_flush_scheduled = false
@@ -1569,6 +1826,35 @@ func _validate_runtime_dependencies() -> bool:
 	):
 		_initialization_error = "MainController 运行依赖不完整"
 		return false
+	var m11_batch_b_dependencies := [
+		_cultivation_rules,
+		_cultivation_contribution_calculator,
+		_cultivation_gameplay_service,
+		_cultivation_time_settlement_service,
+		_alchemy_service,
+	]
+	var provided_m11_batch_b_count := 0
+	for dependency in m11_batch_b_dependencies:
+		if dependency != null:
+			provided_m11_batch_b_count += 1
+	var requires_m11_batch_b := _dependency_overrides.is_empty()
+	if (
+		(requires_m11_batch_b and provided_m11_batch_b_count != m11_batch_b_dependencies.size())
+		or (
+			provided_m11_batch_b_count > 0
+			and provided_m11_batch_b_count != m11_batch_b_dependencies.size()
+		)
+	):
+		_initialization_error = "MainController M11 Batch B runtime dependencies are incomplete"
+		return false
+	if provided_m11_batch_b_count == m11_batch_b_dependencies.size():
+		for dependency in m11_batch_b_dependencies:
+			if (
+				not _object_has_method(dependency, "is_valid")
+				or not bool(dependency.call("is_valid"))
+			):
+				_initialization_error = "MainController M11 Batch B runtime dependency is invalid"
+				return false
 	var m4_dependencies := [
 		_resource_wallet,
 		_character_progression_service,
@@ -1682,7 +1968,6 @@ func _validate_runtime_dependencies() -> bool:
 			return false
 	var m6_05_dependencies := [
 		_auto_salvage_settings,
-		_feature_unlock_resolver,
 		_equipment_salvage_service,
 		_safe_common_auto_salvage_policy,
 		_auto_salvage_service,
@@ -2054,6 +2339,11 @@ func _mark_save_dirty() -> void:
 	call_deferred("_flush_deferred_save")
 
 
+func _mark_continuous_save_dirty() -> void:
+	if _persistence_enabled:
+		_save_dirty = true
+
+
 func _flush_deferred_save() -> void:
 	_save_flush_scheduled = false
 	if not _save_dirty or not _persistence_enabled:
@@ -2140,6 +2430,10 @@ static func _empty_startup_offline_result() -> Dictionary:
 		"cultivation_gained": 0,
 		"gold_gained": 0,
 		"profession_exp_gained": 0,
+		"cave_cultivation_gained": 0,
+		"insight_generated": 0,
+		"technique_levels_gained": 0,
+		"harvested_materials": {},
 		"loot_opportunities": 0,
 		"equipment_generated": 0,
 		"equipment_retained": 0,
@@ -2310,11 +2604,33 @@ func _calculate_final_stats() -> Dictionary:
 		):
 			return {}
 		equipment_contribution = (contribution_value as Dictionary).duplicate(true)
+	var cultivation_contribution: Dictionary = {}
+	if (
+		_cultivation_state != null
+		and _cultivation_contribution_calculator != null
+	):
+		var cultivation_value: Variant = _cultivation_state.call("to_dictionary")
+		if typeof(cultivation_value) != TYPE_DICTIONARY:
+			return {}
+		var cultivation_contribution_value: Variant = (
+			_cultivation_contribution_calculator.call(
+				"calculate", (cultivation_value as Dictionary).duplicate(true)
+			)
+		)
+		if (
+			typeof(cultivation_contribution_value) != TYPE_DICTIONARY
+			or (cultivation_contribution_value as Dictionary).is_empty()
+		):
+			return {}
+		cultivation_contribution = (
+			(cultivation_contribution_value as Dictionary).duplicate(true)
+		)
 	return StatCalculatorScript.calculate(
 		_character_state,
 		_core_stats_config,
 		_professions_config,
-		equipment_contribution
+		equipment_contribution,
+		cultivation_contribution,
 	)
 
 
@@ -3560,6 +3876,11 @@ func _on_gameplay_settings_changed() -> void:
 	refresh_from_session()
 
 
+func _on_debug_live_progression_changed() -> void:
+	_mark_save_dirty()
+	refresh_from_session()
+
+
 func _on_profession_selected(item_index: int) -> void:
 	if not _runtime_ready or item_index < 0 or item_index >= _profession_option.item_count:
 		return
@@ -3763,6 +4084,17 @@ func _initialize_debug_tools() -> void:
 				"feature_unlock_resolver": _feature_unlock_resolver,
 				"auto_salvage_settings": _auto_salvage_settings,
 				"auto_salvage_service": _auto_salvage_service,
+				"cultivation_state": _cultivation_state,
+				"cultivation_rules": _cultivation_rules,
+				"cultivation_gameplay_service": _cultivation_gameplay_service,
+				"cultivation_time_settlement_service": (
+					_cultivation_time_settlement_service
+				),
+				"alchemy_service": _alchemy_service,
+				"cultivation_contribution_calculator": (
+					_cultivation_contribution_calculator
+				),
+				"final_stats_provider": Callable(self, "_calculate_final_stats"),
 			},
 		)
 	):
@@ -3772,7 +4104,9 @@ func _initialize_debug_tools() -> void:
 	add_child(_debug_panel)
 	_debug_panel.visible = false
 	_debug_panel.close_requested.connect(_on_debug_panel_close_requested)
-	_debug_panel.live_progression_changed.connect(refresh_from_session)
+	_debug_panel.live_progression_changed.connect(
+		_on_debug_live_progression_changed
+	)
 	_debug_toggle_button = Button.new()
 	_debug_toggle_button.name = "DebugPanelToggle"
 	_debug_toggle_button.text = "Debug Panel"

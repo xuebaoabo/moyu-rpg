@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-25**
 
-**状态：M0～M10 Completed / Approved；M10 final checkpoint `98a9c42dff34a28961f2c4d89a9d0d762a288af8`；Issue #12 Closed / Completed；M11 Design Frozen；Batch A Independent Review #1 Fix Complete / Re-review Pending；Issue #13 Open**
+**状态：M0～M10 Completed / Approved；M10 final checkpoint `98a9c42dff34a28961f2c4d89a9d0d762a288af8`；Issue #12 Closed / Completed；M11 Design Frozen；Batch A Completed / Approved，checkpoint `4ffcff188d59dc901ef6f1711a434f335f82bdcf`；Batch B Implementation Complete / Quick Risk Review + Human Acceptance Pending；Issue #13 Open**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -851,7 +851,7 @@ Production smoke 实际实例化 `scenes/main/main.tscn`，使用 isolated Save 
 
 M8 正式完成范围为 Progression / Farming truth split、manual cleared-Normal farming、automatic farming resolution、online next-encounter routing、farming challenge return、Boss fallback compatibility、Save v2 与 v1→v2 migration、primary / backup / rollback、Online / Offline farming consistency、独立 Client Settings、Office Mode UI、60 / 30 / 10 FPS、Static Presentation、low-refresh scheduler、CombatLog visual throttling、major-event / retained-equipment visibility，以及最终 gameplay / presentation invariance acceptance。按 D-024 未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd` 或新的 generic long soak，因为正式验证未发现 ownership leak、RNG drift、unbounded state 或 accumulated routing corruption。
 
-当前状态：M0～M10 Completed / Approved。M9 Final Validation checkpoint 为 `a6219c4b843f880371e8512b591e02b10fd3ea5d`，Issue #11 Closed / Completed；M10-05 与 M10 overall 已 Completed / Approved，final checkpoint 为 `98a9c42dff34a28961f2c4d89a9d0d762a288af8`，Issue #12 Closed / Completed。M11 已完成 Design Freeze；Batch A 当前为 Independent Review #1 Fix Complete / Re-review Pending，Issue #13 保持 Open。
+当前状态：M0～M10 Completed / Approved。M9 Final Validation checkpoint 为 `a6219c4b843f880371e8512b591e02b10fd3ea5d`，Issue #11 Closed / Completed；M10-05 与 M10 overall 已 Completed / Approved，final checkpoint 为 `98a9c42dff34a28961f2c4d89a9d0d762a288af8`，Issue #12 Closed / Completed。M11 已完成 Design Freeze；Batch A Completed / Approved，Independent Review #1 Approved，checkpoint `4ffcff188d59dc901ef6f1711a434f335f82bdcf`；Batch B 当前为 Implementation Complete / Quick Risk Review + Human Acceptance Pending；Issue #13 保持 Open。
 
 M9-03 将 Approved 的 Comparison → Evaluation → Recommendation 链路接入 EquipmentPanel。Inventory badge、值得关注筛选和候选详情均只消费结构化 recommendation / evaluation 数据；recommendation 不自动装备、不保护或触发分解，也不保存。常驻品质 selector 是 panel-local runtime state，初始只选 Common；一键分解目标严格为完整 Inventory × 选中品质，并通过一次 `salvage_batch()` 立即执行。Epic / Legendary 的 one-click 路径不确认，单件 Epic / Legendary 继续确认，Safe Common Auto Salvage 继续独立；旧手选批量入口已删除。
 
@@ -867,7 +867,9 @@ M10-04 在既有 BattlePanel 内增加默认隐藏的紧凑 Boss mechanic sectio
 
 M10-05 Final Validation 通过正式五 Boss repository pipeline 建立统一 integration fingerprint，确认 same-seed、run-to-completion、10 / 30 / 60 FPS 与 large-delta 一致；通过真实 Session 验证 Boss retry、三败 fallback、challenge return、Stage 50 first completion / terminal repeat 与每场 fresh mechanic runtime。最终直接回归继续证明 invalid mechanic preflight 0 seed consumption、Normal / Elite 无 mechanic、Save v2 exact schema、Offline Normal-only settlement，以及真实 CombatEngine mechanic event 可被中文 Formatter / Presenter 发现。M10-05 未修改 production code、balance、scene、Save / Offline 或 M10 Spec，也未加入任何 out-of-scope 系统。
 
-M11 Batch A 已建立正式 `cultivation_domain.json` / `alchemy.json` 与扩展的 progression / resources contract；长期事实由独立 `CultivationDomainState`、`CollectionState`、ResourceWallet、EquipmentInstance 与 gameplay settings 各自拥有。Save v3 一次纳入 cultivation / collection、11 种 material、Legendary Rule / lock 与 Rare setting；v1 / v2 historical validator 固定使用 legacy 4-resource schema，migration 仅沿 v1→v2→v3 与 v2→v3 两条显式链执行。当前只完成数据、长期状态、persistence 与新 Legendary 合法 ownership plumbing，不包含 Batch B～E gameplay/runtime/UI。
+M11 Batch A 已建立正式 `cultivation_domain.json` / `alchemy.json` 与扩展的 progression / resources contract；长期事实由独立 `CultivationDomainState`、`CollectionState`、ResourceWallet、EquipmentInstance 与 gameplay settings 各自拥有。Save v3 一次纳入 cultivation / collection、11 种 material、Legendary Rule / lock 与 Rare setting；v1 / v2 historical validator 固定使用 legacy 4-resource schema，migration 仅沿 v1→v2→v3 与 v2→v3 两条显式链执行。Batch A 已 Completed / Approved。
+
+M11 Batch B 已实现真实 delta 驱动的持续修炼、同一 settled Offline elapsed 的功法 / 药园结算、三路径、聚灵阵、灵根与传承装配、配方炼丹和四种丹药事务。正式 FinalCombatStats 在 Equipment 后、Profession 前应用唯一 detached Cultivation contribution；Online encounter 与 Offline representative combat 均冻结开始时的 contribution / profession EXP multiplier，active battle 中的长期成长只影响下一 encounter。当前仅提供 DebugPanel 人工验收桥，不包含 Batch C 职业双技能、Batch D Legendary combat rule 或 Batch E 洞府正式 UI。
 
 ---
 

@@ -104,6 +104,47 @@ class FailingPostOfflineSaveService:
 		}
 
 
+class MutatingSuccessfulOfflineService:
+	extends CountingSuccessfulOfflineService
+
+	var main
+
+	func bind_main(p_main) -> void:
+		main = p_main
+
+	func settle(saved_at_unix: int, now_unix: int) -> Dictionary:
+		main.get("_character_state").current_exp += 17
+		main.get("_resource_wallet").add_gold(23)
+		return super.settle(saved_at_unix, now_unix)
+
+
+class FailingCultivationSettlementService:
+	extends RefCounted
+
+	var main
+
+	func bind_main(p_main) -> void:
+		main = p_main
+
+	func is_valid() -> bool:
+		return true
+
+	func runtime_remainder_snapshot() -> Dictionary:
+		return {"cultivation": 0.0, "insight_by_technique": {}}
+
+	func restore_runtime_remainders(_snapshot: Dictionary) -> bool:
+		return true
+
+	func settle_elapsed(_elapsed_seconds: float) -> Dictionary:
+		main.get("_character_state").cultivation += 99
+		main.get("_resource_wallet").add_material("spirit_gathering_herb", 1)
+		var state = main.get("_cultivation_state")
+		var snapshot: Dictionary = state.to_dictionary()
+		snapshot["garden_plots"][0]["progress_seconds"] = 100.0
+		state.restore_snapshot(snapshot)
+		return {"success": false, "changed": true, "error": "injected_cave_failure"}
+
+
 func run() -> void:
 	_main_scene = load(MAIN_SCENE_PATH)
 	assert_true(_main_scene != null, "formal Main Scene loads for M7-03 integration")
@@ -116,6 +157,7 @@ func run() -> void:
 	_test_backup_recovery_runs_offline_before_runtime()
 	_test_clock_rollback_anchor_never_moves_backward()
 	_test_offline_failure_and_immediate_save_failure_are_safe()
+	_test_cave_failure_rolls_back_prior_offline_rewards()
 
 
 func _test_new_game_never_executes_offline() -> void:
@@ -161,6 +203,9 @@ func _test_no_clear_exit_save_consumes_offline_without_rewards() -> void:
 	var result: Dictionary = resumed.get_startup_offline_result()
 	assert_true(result["success"], "no-farming-stage Offline succeeds through production Main")
 	assert_equal(result["settled_offline_seconds"], 3600, "no-farming-stage consumes the positive interval")
+	assert_equal(result["cave_cultivation_gained"], 600, "no-farming-stage still settles cave cultivation")
+	assert_equal(result["insight_generated"], 375, "no-farming-stage settles cave insight from the same elapsed")
+	assert_equal(result["harvested_materials"], {"spirit_gathering_herb": 2}, "no-farming-stage settles garden harvest from the same elapsed")
 	for result_field in [
 		"farming_stage",
 		"chunks_processed",
@@ -184,12 +229,19 @@ func _test_no_clear_exit_save_consumes_offline_without_rewards() -> void:
 		assert_true(no_farming_dialog.get_node("%OfflineNoFarmingNotice").visible, "no-farming Main displays the zero-reward explanation")
 	var committed_document: Dictionary = _load_paths(paths)["data"]
 	assert_equal(committed_document["saved_at_unix"], SAVED_AT + 3600, "immediate Save consumes no-farming-stage elapsed")
-	for domain_id in ["character", "progression", "wallet", "equipment", "gameplay_settings"]:
-		assert_equal(
-			JSON.stringify(committed_document[domain_id]),
-			JSON.stringify(original_document[domain_id]),
-			"no-farming-stage grants no %s changes" % domain_id,
-		)
+	var expected_document: Dictionary = original_document.duplicate(true)
+	expected_document["saved_at_unix"] = SAVED_AT + 3600
+	expected_document["character"]["cultivation"] = int(
+		expected_document["character"]["cultivation"]
+	) + 600
+	expected_document["cultivation"]["techniques"]["body_tempering_art"]["insight"] = 375
+	expected_document["cultivation"]["garden_plots"][0]["progress_seconds"] = 72.0
+	expected_document["wallet"]["materials"]["spirit_gathering_herb"] = 2
+	assert_equal(
+		JSON.stringify(committed_document),
+		JSON.stringify(expected_document),
+		"no-farming-stage changes only formal cave growth and the consumed Save anchor",
+	)
 	var committed_text := _read_text(paths["save_path"])
 	_free_main(resumed)
 
@@ -406,6 +458,47 @@ func _test_offline_failure_and_immediate_save_failure_are_safe() -> void:
 	_cleanup(save_failure_paths)
 
 
+func _test_cave_failure_rolls_back_prior_offline_rewards() -> void:
+	var paths := _new_paths("cave_failure")
+	var source := _populated_source(paths)
+	if source.is_empty():
+		return
+	var original_save: Dictionary = source["service"].save_runtime(
+		source["runtime"], SAVED_AT
+	)
+	assert_true(original_save["success"], "cave failure fixture writes source Save")
+	var original_primary := _read_text(paths["save_path"])
+	var mutating_offline := MutatingSuccessfulOfflineService.new()
+	var failing_cave := FailingCultivationSettlementService.new()
+	_clock_unix = SAVED_AT + 1800
+	var main = _new_main(
+		paths,
+		{
+			"offline_service": mutating_offline,
+			"cultivation_time_settlement_service": failing_cave,
+		},
+	)
+	assert_false(main.is_runtime_ready(), "cave failure after Offline rewards blocks startup")
+	assert_equal(
+		main.get_startup_offline_result()["error"],
+		"injected_cave_failure",
+		"cave settlement failure remains explicit",
+	)
+	assert_false(bool(main.get("_persistence_enabled")), "cave failure disables persistence")
+	assert_equal(_read_text(paths["save_path"]), original_primary, "cave failure preserves the original primary Save")
+	var restored: Dictionary = source["service"].build_save_data(
+		main.get("_save_runtime"), SAVED_AT
+	)
+	assert_true(restored["success"], "cave failure rollback leaves a valid Save v3 runtime")
+	assert_equal(
+		JSON.stringify(restored["data"]),
+		JSON.stringify(original_save["data"]),
+		"cave failure rolls back prior Offline Character/Wallet rewards and partial cave domains",
+	)
+	_free_main(main)
+	_cleanup(paths)
+
+
 func _populated_source(paths: Dictionary) -> Dictionary:
 	var source: Dictionary = SaveRuntimeFactoryScript.new().create(true, paths)
 	assert_equal(String(source.get("error", "")), "", "Main Offline source fixture initializes")
@@ -432,6 +525,15 @@ func _new_main(paths: Dictionary, extra_overrides: Dictionary = {}):
 		and offline_override.has_method("bind_main")
 	):
 		offline_override.call("bind_main", main)
+	var cave_override: Variant = overrides.get(
+		"cultivation_time_settlement_service"
+	)
+	if (
+		typeof(cave_override) == TYPE_OBJECT
+		and cave_override != null
+		and cave_override.has_method("bind_main")
+	):
+		cave_override.call("bind_main", main)
 	assert_true(main.configure_for_testing(overrides), "production Main accepts M7-03 test overrides")
 	var tree := Engine.get_main_loop() as SceneTree
 	tree.root.add_child(main)

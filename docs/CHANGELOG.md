@@ -2,15 +2,25 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M11 Batch B — 修炼、功法、灵根、药园与炼丹 — 2026-08-25
+
+### Implementation Complete / Quick Risk Review + Human Acceptance Pending
+
+- 新增窄职责 `CultivationRules`、持续时间结算、玩法 action、Cultivation contribution 与炼丹 / 丹药服务；在线以真实 delta 和 runtime-only fractional remainder 推进修为与当前功法，药园按总 elapsed O(1) 结算成熟周期，所有跨 Character / CultivationDomainState / ResourceWallet 变更均先 plan / preflight 并在失败时回滚。
+- 三路径、聚灵阵、八本功法自动升级与 cap bank、五行灵根 / 重置 / 资格、两传承槽、三地块 / 作物、四配方和四丹药均只读取 M11 正式 balance；永久丹各自读取 `maximum_consumptions_per_major_realm`，不修改 foundation。
+- `StatCalculator` 在 Equipment contribution 后、Profession modifier 前应用唯一 detached Cultivation contribution；BattleSession 在 encounter preflight 冻结 contribution 与 profession EXP multiplier，胜利结算使用冻结倍率。Offline representative combat 读取 Save 时已有 contribution，再以同一 `settled_offline_seconds` 一次结算修炼 / 参悟 / 药园；任一洞府结算或 immediate Save 失败均由 Main 启动事务回滚整个 Offline 前长期状态。
+- DebugPanel 新增最小 M11 命令桥与只读状态快照，调用正式 production service，供 path / study / array / roots / inheritance / garden / craft / pill / advance 及最终属性人工验收；未建设 Batch E 洞府正式 UI。
+- `tests/m11_batch_b_test_runner.gd` 执行 Batch B targeted 与 StatCalculator、BattleSession reward snapshot、Offline / startup summary、Equipment comparison / evaluation、Save v3、Main startup / DebugPanel bridge 直接相关回归：17 suites / 7743 assertions / 0 failures。未进入 Batch C 职业双技能、Batch D Legendary combat rule 或 Batch E 正式洞府 UI；Issue #13 保持 Open。
+
 ## M11 Batch A — 数据、长期状态与 Save v3 — 2026-08-25
 
-### Independent Review #1 Fix Complete / Re-review Pending
+### Completed / Approved — Independent Review #1 Approved
 
 - 新增正式 `cultivation_domain.json` / `alchemy.json`，扩展 progression feature gates 与 ResourceWallet material contract；balance bundle 升至 `0.2.0`。本批只接入数据与长期状态，不实现修炼推进、功法成长、药园时间、炼丹、职业双技能、Legendary combat effect 或 M11 UI。
 - 新增独立 `CultivationDomainState` 与 `CollectionState`；EquipmentInstance 持久化 `legendary_rule_id / locked`，gameplay settings 持久化 `safe_common_enabled / rare_clear_downgrade_enabled`。新 Legendary 在普通 affix 完成后恰好使用一次 per-item Loot RNG 等权选择 Rule 并默认 locked；只有通过共享 `LootInventoryCollector` 正式取得 Inventory ownership 后才写入 Collection，生成失败、LootResult 失败或 ownership 拒绝均不产生 ghost discovery；非 Legendary 不消费 Rule roll。
 - SaveService 正式写入 strict exact-field Save v3。v1 / v2 historical validator 永久固定 legacy 4-resource schema；显式支持 v1→v2→v3、v2→v3 与 v3 direct restore。旧 Legendary 以 UTF-8 FNV-1a 32-bit 确定性分配 Rule，migration 0 RNG 且不写盘。
 - restore transaction 已覆盖 cultivation、collection、扩展 Wallet、Equipment Rule / lock、两项 settings 与 serial / ownership；apply / final validation failure 完整 rollback，rollback failure 继续返回既有 safety-stop signal。invalid primary + valid backup v1 / v2 / v3 均保持只在内存迁移的恢复语义。
-- Independent Review #1 指出的 discovery acquisition boundary 与 permanent-pill Save cap 已完成本地修复；Save v3 现按 `alchemy.json` 中每种永久丹独立的 `maximum_consumptions_per_major_realm` 校验累计上限。`tests/m11_batch_a_test_runner.gd` 实际执行 19 个定向 / 直接相关 suite、2472 assertions / 0 failures；当前为 re-review pending，未标记 Approved，Issue #13 保持 Open。
+- Independent Review #1 指出的 discovery acquisition boundary 与 permanent-pill Save cap 已完成修复；Save v3 按 `alchemy.json` 中每种永久丹独立的 `maximum_consumptions_per_major_realm` 校验累计上限。`tests/m11_batch_a_test_runner.gd` 执行 19 个定向 / 直接相关 suite、2472 assertions / 0 failures；Batch A 已 Completed / Approved，Independent Review #1 Approved，checkpoint `4ffcff188d59dc901ef6f1711a434f335f82bdcf`，Issue #13 保持 Open。
 
 ### M10 final status sync
 

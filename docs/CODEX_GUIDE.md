@@ -130,8 +130,8 @@
 - M10-05 / M10 overall：Completed / Approved；final checkpoint `98a9c42dff34a28961f2c4d89a9d0d762a288af8`；Issue #12 Closed / Completed
 - M11 正式规格：`docs/M11_CULTIVATION_BUILD_SPEC_V0.1.0.md`
 - M11 架构决策：D-039～D-043
-- M11 Batch A：Independent Review #1 Fix Complete / Re-review Pending；Issue #13 Open
-- 当前项目状态：**M0～M10 Completed / Approved；M11 Design Frozen；Batch A Independent Review #1 Fix Complete / Re-review Pending；当前交接入口为用户 push 后基于 remote 真实代码执行 re-review**
+- M11 Batch A：Completed / Approved；Independent Review #1 Approved；checkpoint `4ffcff188d59dc901ef6f1711a434f335f82bdcf`；Issue #13 Open
+- 当前项目状态：**M0～M10 Completed / Approved；M11 Design Frozen；Batch A Completed / Approved；Batch B Implementation Complete / Quick Risk Review + Human Acceptance Pending；Issue #13 Open**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
@@ -154,7 +154,7 @@
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M10 已 Completed / Approved；M7 Offline settlement 规则继续冻结。Post-M8 UI Hotfix、M9 与 M10 均已正式收口；M10 final checkpoint 为 `98a9c42dff34a28961f2c4d89a9d0d762a288af8`，Issue #12 Closed / Completed。M11 已 Design Frozen；Batch A 已完成本地 implementation，Independent Review 必须等待本地 commit 被用户 push 后基于 remote 真实代码执行；不得关闭 Issue #13 或提前标记 Approved。
+M2 已冻结，M3～M10 已 Completed / Approved；M7 Offline settlement 规则继续冻结。Post-M8 UI Hotfix、M9 与 M10 均已正式收口；M10 final checkpoint 为 `98a9c42dff34a28961f2c4d89a9d0d762a288af8`，Issue #12 Closed / Completed。M11 已 Design Frozen；Batch A 已 Completed / Approved，Independent Review #1 Approved，checkpoint `4ffcff188d59dc901ef6f1711a434f335f82bdcf`；Batch B 当前为 Implementation Complete / Quick Risk Review + Human Acceptance Pending。不得关闭 Issue #13 或提前开始 Batch C。
 
 M8-07 正式入口为：
 
@@ -500,7 +500,8 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M10-03：**Completed / Approved；final checkpoint `b65180f9a4c95a5e2af54b12960d297565d4dcb2`；Independent Review Approved**
 - M10-04：**Completed / Approved；final checkpoint `da0369a98fa24594543e26cd10a9840c39c40dd9`；Independent Review Approved**
 - M10-05 / M10 overall：**Completed / Approved；final checkpoint `98a9c42dff34a28961f2c4d89a9d0d762a288af8`；Issue #12 Closed / Completed**
-- M11 Batch A：**Independent Review #1 Fix Complete / Re-review Pending；Issue #13 Open**
+- M11 Batch A：**Completed / Approved；Independent Review #1 Approved；checkpoint `4ffcff188d59dc901ef6f1711a434f335f82bdcf`；Issue #13 Open**
+- M11 Batch B：**Implementation Complete / Quick Risk Review + Human Acceptance Pending**
 
 M10-04 presentation 入口为 `scripts/ui/boss_mechanic_presenter.gd`、`scripts/ui/combat_log_formatter.gd` 与 Main BattlePanel 的 `BossMechanicSection`。UI 只消费 active enemy resolved config 与 detached `combat_state["boss_mechanic"]`：Boss 名称 / description 不按 Stage number 复制，stack / multiplier / phase / shield 不由 Main 累计；Normal / Elite / invalid contract 必须隐藏并清空。CombatLogFormatter 的第二个 Boss config 参数保持默认空字典兼容旧 caller，production 传正式 config；未知 boss action 使用中文状态更新 fallback。M10-04 不修改 CombatEngine、mechanic runtime、balance、CombatEvent production、RNG、Save 或 Offline。
 
@@ -580,7 +581,7 @@ BattleSessionController、encounter boundary、Reward settlement timing、Combat
 - 不让 M8 routing 绕过 pending breakthrough、target pre-flight 或 seed allocation 边界。
 - 不建设超出 M8 需要的通用 Save migration framework，也不在 migration / restore 完成前写盘。
 - 不把 Office / FPS / static presentation 写入 gameplay Save 或用于改变 simulation timestep / RNG。
-- M11 Batch A remote Independent Review 通过前不得把 Batch A 标记为 Completed / Approved；不得关闭 Issue #13，也不得越界开始未授权的后续 Batch。
+- M11 Batch B 人工验收和 Quick Risk Review 收口前不得开始 Batch C；不得关闭 Issue #13，也不得把 M11 overall 标记为 Approved。
 - 不未经文档批准重写核心公式。
 - 不添加体力、签到、充值战力等项目红线设计。
 - 不为了测试压缩正式长期成长曲线。

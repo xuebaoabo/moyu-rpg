@@ -72,6 +72,8 @@ var _session_rng
 var _equipment_loadout
 var _equipment_stat_aggregator
 var _slot_enhancement_state
+var _cultivation_state
+var _cultivation_contribution_calculator
 var _reward_settlement_service
 var _breakthrough_service
 var _resource_wallet
@@ -106,6 +108,10 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_equipment_loadout = dependencies.get("equipment_loadout")
 	_equipment_stat_aggregator = dependencies.get("equipment_stat_aggregator")
 	_slot_enhancement_state = dependencies.get("slot_enhancement_state")
+	_cultivation_state = dependencies.get("cultivation_state")
+	_cultivation_contribution_calculator = dependencies.get(
+		"cultivation_contribution_calculator"
+	)
 	_reward_settlement_service = dependencies.get("reward_settlement_service")
 	_breakthrough_service = dependencies.get("breakthrough_service")
 	_resource_wallet = dependencies.get("resource_wallet")
@@ -1044,6 +1050,9 @@ func _start_encounter(count_transition: bool) -> bool:
 		),
 		"profession_id_snapshot": String(preflight["profession_id"]),
 		"profession_level_snapshot": int(preflight["profession_level"]),
+		"profession_exp_multiplier_snapshot": float(
+			preflight["profession_exp_multiplier"]
+		),
 		"stage_snapshot": (preflight["stage"] as Dictionary).duplicate(true),
 	}
 	_set_phase_raw(BattleSessionStateScript.PHASE_BATTLE, 0.0)
@@ -1059,6 +1068,9 @@ func _start_encounter(count_transition: bool) -> bool:
 			],
 			"profession_level_snapshot": _active_encounter_metadata[
 				"profession_level_snapshot"
+			],
+			"profession_exp_multiplier_snapshot": _active_encounter_metadata[
+				"profession_exp_multiplier_snapshot"
 			],
 		}
 	)
@@ -1126,11 +1138,18 @@ func _build_preflight() -> Dictionary:
 		):
 			return {"error": REASON_INVALID_EQUIPMENT}
 		equipment_contribution = (contribution_value as Dictionary).duplicate(true)
+	var cultivation_snapshot := _cultivation_preflight_snapshot()
+	if not bool(cultivation_snapshot.get("success", false)):
+		return {"error": REASON_INVALID_PLAYER_STATS}
+	var cultivation_contribution: Dictionary = cultivation_snapshot.get(
+		"contribution", {}
+	)
 	var player_stats: Dictionary = StatCalculatorScript.calculate(
 		_character_state,
 		_core_stats_config,
 		_professions_config,
-		equipment_contribution
+		equipment_contribution,
+		cultivation_contribution,
 	)
 	if not _valid_player_stats(player_stats):
 		return {"error": REASON_INVALID_PLAYER_STATS}
@@ -1187,8 +1206,52 @@ func _build_preflight() -> Dictionary:
 		"player_stats": player_stats,
 		"profession_id": profession_id,
 		"profession_level": profession_level,
+		"profession_exp_multiplier": float(
+			cultivation_snapshot.get("profession_exp_multiplier", 1.0)
+		),
 		"enemy": enemy,
 		"skill": skill,
+	}
+
+
+func _cultivation_preflight_snapshot() -> Dictionary:
+	if _cultivation_state == null and _cultivation_contribution_calculator == null:
+		return {
+			"success": true,
+			"contribution": {},
+			"profession_exp_multiplier": 1.0,
+		}
+	if (
+		not _object_has_method(_cultivation_state, "to_dictionary")
+		or not _object_has_method(_cultivation_contribution_calculator, "calculate")
+		or not _object_has_method(
+			_cultivation_contribution_calculator, "profession_exp_multiplier"
+		)
+	):
+		return {"success": false}
+	var cultivation_value: Variant = _cultivation_state.call("to_dictionary")
+	if typeof(cultivation_value) != TYPE_DICTIONARY:
+		return {"success": false}
+	var cultivation: Dictionary = (cultivation_value as Dictionary).duplicate(true)
+	var contribution_value: Variant = _cultivation_contribution_calculator.call(
+		"calculate", cultivation
+	)
+	var profession_multiplier := float(
+		_cultivation_contribution_calculator.call(
+			"profession_exp_multiplier", cultivation
+		)
+	)
+	if (
+		typeof(contribution_value) != TYPE_DICTIONARY
+		or (contribution_value as Dictionary).is_empty()
+		or not is_finite(profession_multiplier)
+		or profession_multiplier <= 0.0
+	):
+		return {"success": false}
+	return {
+		"success": true,
+		"contribution": (contribution_value as Dictionary).duplicate(true),
+		"profession_exp_multiplier": profession_multiplier,
 	}
 
 
@@ -1252,6 +1315,9 @@ func _handle_victory(encounter_metadata: Dictionary) -> void:
 	var profession_level_snapshot := int(
 		encounter_metadata.get("profession_level_snapshot", 0)
 	)
+	var profession_exp_multiplier_snapshot := float(
+		encounter_metadata.get("profession_exp_multiplier_snapshot", 0.0)
+	)
 	var stage_snapshot := _dictionary_copy(
 		encounter_metadata.get("stage_snapshot")
 	)
@@ -1259,6 +1325,8 @@ func _handle_victory(encounter_metadata: Dictionary) -> void:
 		not _is_supported_enemy_type(enemy_type_id)
 		or profession_id_snapshot.is_empty()
 		or profession_level_snapshot <= 0
+		or not is_finite(profession_exp_multiplier_snapshot)
+		or profession_exp_multiplier_snapshot <= 0.0
 		or not _valid_stage(stage_snapshot, stage_number)
 		or String(stage_snapshot.get("enemy_type_id", "")) != enemy_type_id
 	):
@@ -1281,6 +1349,7 @@ func _handle_victory(encounter_metadata: Dictionary) -> void:
 		profession_id_snapshot,
 		profession_level_snapshot,
 		stage_snapshot,
+		profession_exp_multiplier_snapshot,
 	)
 	var settlement_result = _reward_settlement_service.call(
 		"settle_victory", _character_state, reward_context

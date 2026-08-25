@@ -38,6 +38,8 @@ var _equipment_repository
 var _affix_repository
 var _equipment_stat_aggregator
 var _slot_enhancement_state
+var _cultivation_state
+var _cultivation_contribution_calculator
 var _combat_math
 var _core_stats_config: Dictionary = {}
 var _professions_config: Dictionary = {}
@@ -50,6 +52,10 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_affix_repository = dependencies.get("affix_repository")
 	_equipment_stat_aggregator = dependencies.get("equipment_stat_aggregator")
 	_slot_enhancement_state = dependencies.get("slot_enhancement_state")
+	_cultivation_state = dependencies.get("cultivation_state")
+	_cultivation_contribution_calculator = dependencies.get(
+		"cultivation_contribution_calculator"
+	)
 	_combat_math = dependencies.get("combat_math")
 	_core_stats_config = _dictionary_copy(dependencies.get("core_stats"))
 	_professions_config = _dictionary_copy(dependencies.get("professions"))
@@ -91,6 +97,7 @@ func is_valid() -> bool:
 		and _object_has_methods(_combat_math, ["battle_power"])
 		and not _core_stats_config.is_empty()
 		and not _professions_config.is_empty()
+		and _cultivation_dependencies_are_valid()
 	)
 
 
@@ -119,11 +126,16 @@ func preview(candidate_equipment) -> Dictionary:
 		return {}
 	if _enhancement_snapshot() != enhancement_snapshot:
 		return _fail("current Loadout aggregation mutated SlotEnhancementState")
+	var cultivation_contribution_value: Variant = _cultivation_contribution()
+	if cultivation_contribution_value == null:
+		return _fail("Cultivation contribution calculation failed")
+	var cultivation_contribution: Dictionary = cultivation_contribution_value
 	var current_final_stats := StatCalculatorScript.calculate(
 		_character_state,
 		_core_stats_config,
 		_professions_config,
-		current_contribution
+		current_contribution,
+		cultivation_contribution,
 	)
 	if current_final_stats.is_empty():
 		return _fail("current FinalCombatStats calculation failed")
@@ -140,7 +152,8 @@ func preview(candidate_equipment) -> Dictionary:
 		_character_state,
 		_core_stats_config,
 		_professions_config,
-		preview_contribution
+		preview_contribution,
+		cultivation_contribution,
 	)
 	if preview_final_stats.is_empty():
 		return _fail("preview FinalCombatStats calculation failed")
@@ -171,6 +184,32 @@ func preview(candidate_equipment) -> Dictionary:
 
 func get_last_error() -> String:
 	return last_error
+
+
+func _cultivation_dependencies_are_valid() -> bool:
+	if _cultivation_state == null and _cultivation_contribution_calculator == null:
+		return true
+	return (
+		_object_has_methods(_cultivation_state, ["to_dictionary"])
+		and _object_has_methods(_cultivation_contribution_calculator, ["calculate"])
+	)
+
+
+func _cultivation_contribution() -> Variant:
+	if _cultivation_state == null and _cultivation_contribution_calculator == null:
+		return {}
+	var cultivation_value: Variant = _cultivation_state.call("to_dictionary")
+	if typeof(cultivation_value) != TYPE_DICTIONARY:
+		return null
+	var contribution_value: Variant = _cultivation_contribution_calculator.call(
+		"calculate", (cultivation_value as Dictionary).duplicate(true)
+	)
+	if (
+		typeof(contribution_value) != TYPE_DICTIONARY
+		or (contribution_value as Dictionary).is_empty()
+	):
+		return null
+	return (contribution_value as Dictionary).duplicate(true)
 
 
 func uses_slot_enhancement_state(slot_enhancement_state) -> bool:

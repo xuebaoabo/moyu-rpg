@@ -78,8 +78,12 @@ func to_dictionary() -> Dictionary:
 	return _snapshot.duplicate(true)
 
 
+func can_restore_snapshot(snapshot: Dictionary) -> bool:
+	return _config_valid and _validate_snapshot(snapshot)
+
+
 func restore_snapshot(snapshot: Dictionary) -> bool:
-	if not _config_valid or not _validate_snapshot(snapshot):
+	if not can_restore_snapshot(snapshot):
 		return false
 	_snapshot = snapshot.duplicate(true)
 	return _snapshot == snapshot

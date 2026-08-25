@@ -86,6 +86,12 @@ static func _format_summary(result: Dictionary) -> String:
 			"修为：+%d" % int(result.get("cultivation_gained", 0)),
 			"Gold：+%d" % int(result.get("gold_gained", 0)),
 			"职业经验：+%d" % int(result.get("profession_exp_gained", 0)),
+			"洞府修为：+%d" % int(result.get("cave_cultivation_gained", 0)),
+			"功法参悟：+%d" % int(result.get("insight_generated", 0)),
+			"功法升级：+%d" % int(result.get("technique_levels_gained", 0)),
+			"药园收获：%s" % _format_harvested_materials(
+				result.get("harvested_materials", {})
+			),
 			"获得装备数量：%d" % int(result.get("equipment_generated", 0)),
 			"保留装备数量：%d" % int(result.get("equipment_retained", 0)),
 			"自动分解装备数量：%d" % int(
@@ -96,3 +102,16 @@ static func _format_summary(result: Dictionary) -> String:
 			),
 		]
 	)
+
+
+static func _format_harvested_materials(value: Variant) -> String:
+	if typeof(value) != TYPE_DICTIONARY or (value as Dictionary).is_empty():
+		return "无"
+	var resource_ids: Array[String] = []
+	for resource_id_value in value as Dictionary:
+		resource_ids.append(String(resource_id_value))
+	resource_ids.sort()
+	var parts: Array[String] = []
+	for resource_id in resource_ids:
+		parts.append("%s +%d" % [resource_id, int((value as Dictionary)[resource_id])])
+	return "，".join(parts)

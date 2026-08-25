@@ -20,6 +20,15 @@ const CharacterProgressionServiceScript = preload(
 )
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
 const CollectionStateScript = preload("res://scripts/collection/collection_state.gd")
+const CultivationContributionCalculatorScript = preload(
+	"res://scripts/cultivation/cultivation_contribution_calculator.gd"
+)
+const CultivationDomainStateScript = preload(
+	"res://scripts/cultivation/cultivation_domain_state.gd"
+)
+const CultivationRulesScript = preload(
+	"res://scripts/cultivation/cultivation_rules.gd"
+)
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
 const EquipmentGeneratorScript = preload(
 	"res://scripts/equipment/equipment_generator.gd"
@@ -91,6 +100,15 @@ func create(options: Dictionary = {}) -> Dictionary:
 		configs["equipment_slots"],
 		"warrior",
 	)
+	var cultivation_state = CultivationDomainStateScript.new(
+		configs["cultivation_domain"], configs["alchemy"]
+	)
+	var cultivation_rules = CultivationRulesScript.new(
+		configs["cultivation_domain"], configs["alchemy"], configs["progression"]
+	)
+	var cultivation_contribution_calculator = (
+		CultivationContributionCalculatorScript.new(cultivation_rules)
+	)
 	var progression_state = BattleSessionStateScript.new()
 	progression_state.current_stage_number = 2
 	progression_state.highest_cleared_stage = 1
@@ -131,6 +149,9 @@ func create(options: Dictionary = {}) -> Dictionary:
 		"error": "",
 		"configs": configs,
 		"character_state": character_state,
+		"cultivation_state": cultivation_state,
+		"cultivation_rules": cultivation_rules,
+		"cultivation_contribution_calculator": cultivation_contribution_calculator,
 		"progression_state": progression_state,
 		"stage_repository": StageRepositoryScript.new(configs["stages"]),
 		"equipment_repository": equipment_repository,
@@ -186,6 +207,10 @@ func create_service(
 		"collection_state": environment["collection_state"],
 		"equipment_instance_serial": environment["equipment_instance_serial"],
 		"auto_salvage_service": environment["auto_salvage_service"],
+		"cultivation_state": environment["cultivation_state"],
+		"cultivation_contribution_calculator": environment[
+			"cultivation_contribution_calculator"
+		],
 	}
 	for dependency_id in overrides:
 		dependencies[dependency_id] = overrides[dependency_id]
