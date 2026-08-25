@@ -3,15 +3,17 @@
 ## 当前阶段
 
 - 项目：摸鱼修炼录 / Moyu RPG
-- 当前里程碑：M9 — Equipment Evaluation / Build Candidate
-- 当前阶段：M9-03 Equipment Decision UI（Implementation Complete / Review Pending）
-- 状态：M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00～M9-02 Completed / Approved；M9-03 Implementation Complete / Review Pending；M9-04 Not Started
-- 正式规格：`docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.0.md` + v0.1.1～v0.1.3 增量修订（冲突时以 v0.1.3 为准）
-- GitHub Issue：#11 `M9: 装备评估与 Build 候选闭环`；Issue #8 / #9 / #10 Closed / Completed
-- 完成状态：M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00～M9-02 Completed / Approved；M9-03 等待 Independent Review
-- GDD 当前结构基线：v0.1.7
+- 当前里程碑：M10 — Boss 特殊机制与阶段挑战闭环
+- 当前阶段：M10-00 Design Freeze + Truth Source Sync（Completed / Approved）
+- 状态：M0～M9 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M10-00 Completed / Approved；M10-01 Not Started
+- 正式规格：`docs/M10_BOSS_MECHANICS_SPEC_V0.1.0.md`
+- GitHub Issue：#11 `M9: 装备评估与 Build 候选闭环` Closed / Completed；Issue #8 / #9 / #10 Closed / Completed
+- 完成状态：M9-00～M9-04 Completed / Approved；M9 overall Completed / Approved；M10 已完成 Design Freeze，等待 M10-01
+- GDD 当前结构基线：v0.1.9
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M8 架构 / 产品决策：`docs/DECISIONS.md` D-033～D-037
+- M10 Boss mechanic 架构决策：`docs/DECISIONS.md` D-038
+- M9 Final Validation checkpoint：`a6219c4b843f880371e8512b591e02b10fd3ea5d`
 - M8 正式规格基线 checkpoint：`1cbf9237a237cb785f1ead83ecd4b232c041c82c`
 - M5 最终实现 checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`
 - M5 最终完整测试基线：Godot 4.7.2 / 47 suites / 7715 assertions / 0 failures
@@ -74,6 +76,9 @@
 - M9-02 新增纯 `EquipmentRecommendationClassifier` / `EquipmentRecommendationResult`，只消费 M9-01 `EquipmentEvaluationResult` 与正式 `equipment_evaluation` policy。固定按空槽 → Strong → Build Candidate → Clear Downgrade → Sidegrade 分类，并返回稳定、去重的结构化 reason codes；invalid evaluation 不伪造四档结论。
 - M9-02 Build trait 只使用 M9-01 的 `preview_relevant`：Basic / Skill / Burn 使用 Strong 阈值，Boss / Full HP / Low HP 使用 Conditional Build 阈值，Crit Heal 使用 absolute delta。Classifier 不重算 FinalCombatStats、BattlePower、GeneralOutputIndex 或 EHP，不接触 UI、Save、ownership mutation 或 RNG。
 - M9-02 验证：targeted 1 suite / 117 assertions / 0 failures；M9-01 Evaluation + equipment evaluation balance config / validator 直接回归 3 suites / 971 assertions / 0 failures。真实 Comparison → Evaluation → Classification 用例确认 BattlePower 下降但职业相关 Basic Attack trait +13% 时仍为 Build Candidate。按 D-024 未扩大到 M8 Finalization、historical soak、完整 FPS matrix 或普通全量回归。
+- M9-03：Completed / Approved；final approved checkpoint `4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`。Equipment Decision UI、常驻品质一键分解与 recommendation read-only 边界已收口。
+- M9-04：Completed / Approved；M9 Final Validation checkpoint `a6219c4b843f880371e8512b591e02b10fd3ea5d`。Save v2 recommendation re-derive、one-click salvage integration、RNG / ownership / schema 边界已完成最终验收。
+- M9 overall：Completed / Approved；GitHub Issue #11 Closed / Completed。
 
 ## 已完成里程碑
 
@@ -86,6 +91,7 @@
 - M6：Completed / Approved / merged
 - M7：Completed / Approved / merged
 - M8：Completed / Approved
+- M9：Completed / Approved
 
 ### M4 最终完成状态
 
@@ -337,10 +343,28 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 - Online / Offline 共用严格 resolved farming selection；M7 Offline settlement / RNG / Save anchor 规则不变。
 - Office / 60-30-10 FPS / static presentation 属于独立 Client Settings，不进入 gameplay Save。
 
+## M9 最终完成状态
+
+- M9-00～M9-04：Completed / Approved。
+- M9 overall：Completed / Approved。
+- Final Validation checkpoint：`a6219c4b843f880371e8512b591e02b10fd3ea5d`。
+- GitHub Issue #11：Closed / Completed。
+- Recommendation 继续是 runtime 派生、read-only、0 RNG 且不进入 Save v2；一键分解仍只由玩家显式操作触发。
+
+## M10 Design Freeze / M10-00 状态
+
+- 正式主题：**Boss 特殊机制与阶段挑战闭环**。
+- 正式规格：`docs/M10_BOSS_MECHANICS_SPEC_V0.1.0.md`。
+- 架构决策：D-038。
+- M10-00：Completed / Approved。
+- M10-01～M10-05：Not Started。
+- 五个 Boss 将通过 `Stage → boss_mechanic_id → BossMechanicRepository → Registry / Runtime → CombatEngine` 接入；禁止 Stage-number behavior hardcode。
+- Boss mechanics 在 CombatEngine simulation timeline 中 0 RNG 运行，`boss_mechanic` 同时间戳 priority 位于 `status_tick` 前；Save v2 与 Offline contract 不变。
+
 ## 当前下一步
 
-M0～M8 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M9-00～M9-02 为 **Completed / Approved**；M9-03 为 **Implementation Complete / Review Pending**，等待 Independent Review。M9-04 尚未开始，不提前实施 Final Validation。M9-02 final approved checkpoint 为 `c55d34f48a0dcdf8e1b5268436962633008d1695`。
+M0～M9 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M10-00 Design Freeze + Truth Source Sync 已完成；当前交接入口为 **M10-01 Boss Mechanic Data Contract**。未收到明确 M10-01 任务前，不修改 production runtime、tests、scenes 或 balance JSON，不提前实现 mechanic behavior。
 
 ## 验证策略
 
-M9-03 按 D-024 运行 targeted（1 suite / 259 assertions / 0 failures）、Equipment UI regression（1 suite / 504 assertions / 0 failures）、SalvageService / Manager / Comparison / Enhancement directly-related regression（4 suites / 453 assertions / 0 failures）、M9-02 classifier regression（1 suite / 149 assertions / 0 failures）与 M9-01 evaluation regression（3 suites / 971 assertions / 0 failures）。未运行 M8 Finalization、historical soak、完整 FPS matrix 或无关 ordinary full regression。M9-03 不修改 Save schema、Loot、RNG 或 Auto Salvage policy。
+M10-00 是 docs-only Design Freeze，不运行 Godot regression。验证限定为正式文档 / 当前代码与数据的交叉核对、M9 final truth sync、`git diff --check`、修改范围审计与工作区状态检查。后续 M10 按 D-024 与 `docs/CHATGPT_WORKFLOW_RULES.md` 以 targeted + directly-related regression 为主，M10-05 再按真实跨系统风险完成 Final Validation。

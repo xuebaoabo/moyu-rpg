@@ -1,10 +1,10 @@
 # 《摸鱼修炼录》项目设计文档（GDD）
 
-**文档版本：v0.1.8**
+**文档版本：v0.1.9**
 
 **基线日期：2026-08-25**
 
-**状态：M8-00～M8-07 Completed / Approved；M8 overall Completed / Approved；M0～M8 Completed / Approved；M9-00～M9-03 Completed / Approved；M9-04 Implementation Complete / Review Pending；M9 overall Final Independent Review Pending**
+**状态：M0～M9 Completed / Approved；M9 Final Validation checkpoint `a6219c4b843f880371e8512b591e02b10fd3ea5d`；Issue #11 Closed / Completed；M10-00 Completed / Approved；M10-01 Not Started**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -164,13 +164,16 @@ CombatEvent 至少包含严格递增的 `sequence`、非递减的 `sim_time`、�
 - 第一主动技能在 t=0 Ready 并自动释放；技能冷却从实际释放时刻开始。
 - 技能与普通攻击使用独立计时器，释放技能不会推迟已经安排好的普通攻击。
 
-同一模拟时间戳固定按以下顺序结算：
+同一模拟时间戳从 M10 起固定按以下顺序结算：
 
-1. DOT / `status_tick`
-2. 玩家主动技能
-3. 玩家普通攻击
-4. 敌人普通攻击
-5. `status_expire`
+1. `boss_mechanic`
+2. DOT / `status_tick`
+3. 玩家主动技能
+4. 玩家普通攻击
+5. 敌人普通攻击
+6. `status_expire`
+
+Normal / Elite 没有 Boss mechanic 时，既有五类事件的相对顺序不变。Boss mechanic 的 trigger / phase / expiry 必须在 CombatEngine simulation timeline 中处理，不得由 SceneTree Timer、MainController `_process()`、动画或 UI 决定。
 
 每个伤害 packet 后立即检查死亡并将 HP clamp 到 0；死亡后，同时间戳尚未执行的攻击全部取消。因此玩家与敌人普通攻击同时时，玩家先击杀敌人后，敌人本次攻击不会发生。
 
@@ -770,13 +773,23 @@ M1 运行时由 StageRepository 直接读取 `stages.json`，再由 EnemyFactory
 
 # 25. 首版 Boss 机制
 
-1. **黑风头目**：每 10 秒攻击力 +5%。
-2. **腐化树王**：每秒恢复最大生命 0.8%。
-3. **遗迹守卫**：前 15 秒 DEF +50%，之后过载，受到伤害 +30%。
-4. **深渊猎手**：每次玩家暴击后，Boss 2 秒内 DEF +10%，可叠 5 层。
-5. **深渊看守**：每 20 秒获得 5 秒护盾，护盾存在期间受到伤害 -70%。
+M10 正式主题为 **Boss 特殊机制与阶段挑战闭环**。正式数据链路为：
 
-以上 Boss 特殊机制不属于 M1。M1 Boss 只使用 `stages.json` 中的基础 HP / ATK / DEF 和默认 APS；后续机制通过 mechanic/component/strategy/registry 扩展，禁止在 CombatEngine 中按关卡编号硬编码特判。
+`Stage → boss_mechanic_id → BossMechanicRepository → BossMechanic Registry / Runtime → CombatEngine`
+
+独立 `boss_mechanics.json` 保存 mechanic type、参数与中文描述；Boss Stage 只保存 `boss_mechanic_id` 与 `enemy_display_name_zh`。禁止 CombatEngine、Session、UI 或其它业务代码按 Stage number 决定 mechanic 行为。
+
+五个正式映射与规则为：
+
+1. **Stage 10 · 黑风头目**：`t=10/20/30...` 每次增加 1 层；每层相对 battle-start Base ATK 线性 +5%，无 M10 额外 cap，每场重置。
+2. **Stage 20 · 腐化树王**：`t=1` 首次、之后每秒请求恢复 Max HP ×0.008；HP capped at MaxHP，满血时 effective heal 可为 0 但 timer 继续。
+3. **Stage 30 · 遗迹守卫**：`[0,15)` DEF 为 Base DEF ×1.50；精确 `t=15` 进入 overload，DEF 恢复 Base DEF，所有玩家来源伤害最终 ×1.30。
+4. **Stage 40 · 深渊猎手**：player-origin critical damage packet 结算后增加 DEF stack；当前触发 packet 使用旧 DEF，后续 packet 使用新 DEF。每层相对 Base DEF +10%，最多 5 层；所有层共享 2 秒 duration，新暴击刷新整体 expiry，5 层时仍刷新；精确 expiry 先清空再处理玩家伤害。
+5. **Stage 50 · 深渊看守**：无开场盾；shield window 为 `[20,25)`、`[40,45)`……；active 时所有玩家来源 direct / basic / skill / status damage ×0.30。它不是独立 shield HP、不增加 DEF。
+
+玩家伤害的 Boss incoming modifier 顺序为：现有伤害公式 → existing outgoing modifiers → critical → Boss mechanic incoming modifier → 既有 `_deal_damage()`。Boss mechanic mutable state 只属于当前 battle；`CombatEngine.get_state()` 提供 detached snapshot，CombatEvent stream 使用稳定 `boss_mechanic` 事件供 UI / CombatLog 单向消费。五种 mechanic 均为 0 RNG。
+
+Save v2 不保存 active mechanic state、不新增字段或升级版本；Offline 继续只使用 resolved Normal Stage，不首次挑战 Boss、不模拟 Boss mechanic。完整字段、时序、事件、子阶段与验收以 `docs/M10_BOSS_MECHANICS_SPEC_V0.1.0.md` 为准。
 
 ---
 
@@ -838,11 +851,13 @@ Production smoke 实际实例化 `scenes/main/main.tscn`，使用 isolated Save 
 
 M8 正式完成范围为 Progression / Farming truth split、manual cleared-Normal farming、automatic farming resolution、online next-encounter routing、farming challenge return、Boss fallback compatibility、Save v2 与 v1→v2 migration、primary / backup / rollback、Online / Offline farming consistency、独立 Client Settings、Office Mode UI、60 / 30 / 10 FPS、Static Presentation、low-refresh scheduler、CombatLog visual throttling、major-event / retained-equipment visibility，以及最终 gameplay / presentation invariance acceptance。按 D-024 未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd` 或新的 generic long soak，因为正式验证未发现 ownership leak、RNG drift、unbounded state 或 accumulated routing corruption。
 
-当前状态：M8-00～M8-07 Completed / Approved；M8-06A、M8-06B 与 M8 overall Completed / Approved；M0～M8 Completed / Approved；M9-00～M9-03 Completed / Approved；M9-04 Implementation Complete / Review Pending；M9 overall Final Independent Review Pending。M9-02 final approved checkpoint 为 `c55d34f48a0dcdf8e1b5268436962633008d1695`；M9-03 final approved checkpoint 为 `4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`；GitHub Issue #11 保持 Open。
+当前状态：M0～M9 Completed / Approved；M9-00～M9-04 与 M9 overall 均已正式收口。M9-02 final approved checkpoint 为 `c55d34f48a0dcdf8e1b5268436962633008d1695`；M9-03 final approved checkpoint 为 `4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`；M9 Final Validation checkpoint 为 `a6219c4b843f880371e8512b591e02b10fd3ea5d`；GitHub Issue #11 Closed / Completed。M10-00 Design Freeze + Truth Source Sync 已 Completed / Approved；当前交接入口为 M10-01 Boss Mechanic Data Contract，尚未开始 runtime 实现。
 
 M9-03 将 Approved 的 Comparison → Evaluation → Recommendation 链路接入 EquipmentPanel。Inventory badge、值得关注筛选和候选详情均只消费结构化 recommendation / evaluation 数据；recommendation 不自动装备、不保护或触发分解，也不保存。常驻品质 selector 是 panel-local runtime state，初始只选 Common；一键分解目标严格为完整 Inventory × 选中品质，并通过一次 `salvage_batch()` 立即执行。Epic / Legendary 的 one-click 路径不确认，单件 Epic / Legendary 继续确认，Safe Common Auto Salvage 继续独立；旧手选批量入口已删除。
 
-M9-04 Final Validation 新增正式 SaveService 文件 round-trip 后从恢复状态重新派生 recommendation 的验收，以及 EquipmentPanel → 完整 Inventory 品质过滤 → 正式 EquipmentSalvageService 原子 batch → Inventory / Wallet / UI feedback 的闭环验收。最终审计确认 Save schema 仍为 v2，M9 recommendation 不持久化、不消费 RNG、不自动换装或触发分解；one-click 允许且只允许玩家点击后修改目标 Inventory 与 Equipment Essence。M9-04 未修改 production runtime，等待最终 Independent Review。
+M9-04 Final Validation 新增正式 SaveService 文件 round-trip 后从恢复状态重新派生 recommendation 的验收，以及 EquipmentPanel → 完整 Inventory 品质过滤 → 正式 EquipmentSalvageService 原子 batch → Inventory / Wallet / UI feedback 的闭环验收。最终审计确认 Save schema 仍为 v2，M9 recommendation 不持久化、不消费 RNG、不自动换装或触发分解；one-click 允许且只允许玩家点击后修改目标 Inventory 与 Equipment Essence。M9-04 未修改 production runtime，最终 Independent Review 已 Approved。
+
+M10-00 冻结独立 Boss mechanic 配置、Stage 引用、Repository / Registry / battle-local runtime、同时间戳 priority、统一伤害 hook、CombatEvent / UI projection、0 RNG、pre-seed preflight、Save v2 与 Offline 不变等边界。M10-01～M10-05 的正式拆分与最低验收以 `docs/M10_BOSS_MECHANICS_SPEC_V0.1.0.md` 为准；M10-00 不修改 production code、tests、scenes 或 balance JSON。
 
 ---
 

@@ -609,3 +609,24 @@ Office mode、60 / 30 / 10 presentation FPS 与 static presentation 使用独立
 
 ### 影响
 Client Settings 读写失败不得破坏、禁用或改写 gameplay Save；设置读取 / 切换 0 gameplay RNG，不改变 Combat / Session simulation、Reward、Loot 或 Offline correctness。F10 只切 presentation。
+
+---
+
+## D-038：Boss 特殊机制使用 Stage 数据引用与独立 mechanic runtime，并在 CombatEngine 时间轴上确定性执行
+
+**日期：2026-08-25**
+
+**状态：已采纳**
+
+### 决策
+M10 使用独立 `boss_mechanics.json` 保存 Boss mechanic 行为类型、参数与中文描述；Boss Stage 只通过 `boss_mechanic_id` 引用。正式链路为 `Stage → boss_mechanic_id → BossMechanicRepository → BossMechanic Registry / Runtime → CombatEngine`。Registry 只依据 resolved mechanic config / type 选择 strategy，production business code 不得按 Stage number 决定 Boss 行为。
+
+Boss mechanic mutable state 只属于当前 battle，进入 CombatEngine simulation timeline。同时间戳正式 priority 为 `boss_mechanic → status_tick → player_skill → player_basic_attack → enemy_basic_attack → status_expire`。Mechanic 可以影响 effective enemy ATK / DEF、Boss incoming player damage，并在 player-origin critical damage packet 经统一 `_deal_damage()` 结算后接收 hook；不得建立第二套 Boss damage settlement。
+
+五种正式 mechanic 均为 0 RNG。Boss mechanic config / mapping / dependency 必须在 BattleSessionController 分配 battle seed 前完成 preflight。Active mechanic state 不进入 Session 长期状态或 Save v2，Offline 继续只结算 resolved Normal Stage，不模拟 Boss mechanic。
+
+### 原因
+Stage number 是内容顺序，不是行为类型。把五个 Boss 写成 CombatEngine / Session / UI 的 Stage 特判会耦合内容 identity、规则实现与展示，并使后续换序、复用、validation 和测试产生漂移。将配置解析与 battle-local runtime 分离，可在保留现有事件时间轴、统一伤害结算、Session seed 边界和 UI 单向投影的同时，为当前五种机制提供最小可扩展边界。
+
+### 影响
+M10-01 必须建立独立配置、Repository、cross-config validation、五个 Boss Stage mapping 与 snapshot plumbing；M10-02～M10-03 再实现 timed / reactive runtime。`CombatEngine.get_state()` 提供 detached boss mechanic snapshot，CombatEvent stream 使用稳定的 `boss_mechanic` 事件契约，UI / CombatLog 只消费正式 config 与 snapshot。M10 不升级 Save schema、不改变 Offline contract，也不顺带实现 Boss Score、第二技能、职业被动、Legendary Rule、套装或其它后续系统。

@@ -2,6 +2,17 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M10 Boss Mechanics Design Freeze — 2026-08-25
+
+### M10-00 Design Freeze + Truth Source Sync — Completed / Approved
+
+- 新增正式规格 `docs/M10_BOSS_MECHANICS_SPEC_V0.1.0.md`，冻结 M10 主题为“Boss 特殊机制与阶段挑战闭环”，并将 M10-01～M10-05 的数据契约、timed runtime、reactive / protection、presentation 与 final validation 范围正式拆分；当前交接入口为 M10-01，尚未开始实现。
+- 冻结独立 `boss_mechanics.json` + Boss Stage `boss_mechanic_id` 引用架构，以及 `Stage → BossMechanicRepository → Registry / Runtime → CombatEngine` 链路。新增 D-038；禁止 production code 按 Stage 10 / 20 / 30 / 40 / 50 选择 Boss behavior。
+- 冻结五个 Boss 的精确 trigger、phase、stack、shared expiry、shield window 与 heal cap 语义；同时间戳 priority 更新为 `boss_mechanic → status_tick → player_skill → player_basic_attack → enemy_basic_attack → status_expire`。Incoming modifier 继续进入既有 `_deal_damage()` 前，深渊猎手只在触发 crit packet 完成后增加 DEF stack。
+- 冻结 mechanic battle-local state、detached CombatState snapshot、稳定 `boss_mechanic` CombatEvent + 中文 UI / CombatLog projection、0 RNG 与 pre-seed preflight。Save v2 不变，Offline 继续只结算 resolved Normal Stage；M10 不实现 Boss Score、第二技能、职业被动、Legendary Rule、套装、闭关或其它排除系统。
+- 同步 M9 最终权威状态：M9-00～M9-04 与 M9 overall 均为 Completed / Approved；Final Validation checkpoint `a6219c4b843f880371e8512b591e02b10fd3ea5d`；GitHub Issue #11 Closed / Completed。
+- 本阶段只修改正式长期文档；未修改 production code、tests、scenes 或 balance JSON。按 D-024 与 `docs/CHATGPT_WORKFLOW_RULES.md` 不运行 Godot regression，只执行文档交叉核对、diff / whitespace 与范围检查。
+
 ## EquipmentPanel UI / Interaction Adjustment — 2026-08-25
 
 - 删除旧“批量选择分解”开关、“分解已选装备”按钮、Inventory 多选模式及全部 batch selection state / signal / public API。正式手动入口保留单件分解与按品质一键分解；单件 Epic / Legendary 继续确认，一键分解 Epic / Legendary 继续立即执行。

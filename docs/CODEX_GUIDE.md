@@ -34,7 +34,7 @@
 
 ## 3. 当前正式设计版本与交接状态
 
-- GDD 结构基线：v0.1.7
+- GDD 结构基线：v0.1.9
 - 数值基线：v0.1.1
 - 当前数值文件：`docs/BALANCE_V0.1.1.md`
 - M2 竖切：Completed / Approved / Frozen
@@ -113,37 +113,41 @@
 - M8-07 正式验证：Godot 4.7.2；final acceptance 13 suites / 2696 assertions / 0 failures；ordinary functional / integration regression 49 suites / 6360 assertions / 0 failures；Production Main final smoke PASS（35 assertions / 0 failures）
 - Post-M8 UI Hotfix：Completed / Approved；Issue #10 Closed / Completed；implementation checkpoint `1c0b41f28a077ab86ea575c4a0b67375b212f26a`；Code Review Fix checkpoint `a87a5e2a3d9b37ce3852f1be6277bac68777d2a9`；Independent re-review Approved
 - M9 正式规格：`docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.0.md` + v0.1.1～v0.1.3 增量修订（冲突时以 v0.1.3 为准）
-- M9 跟踪：GitHub Issue #11
+- M9 跟踪：GitHub Issue #11，Closed / Completed
 - M9-00：Completed / Approved
 - M9-01：Completed / Approved；implementation checkpoint `a9412b2c627d7bbb858a982fd1e7482f0b7999a7`
 - M9-02：Completed / Approved；final approved checkpoint `c55d34f48a0dcdf8e1b5268436962633008d1695`
-- M9-03：Implementation Complete / Review Pending
-- M9-04：Not Started
-- 当前项目状态：**M0～M8 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M9-00～M9-02 Completed / Approved；M9-03 Implementation Complete / Review Pending**
+- M9-03：Completed / Approved；final approved checkpoint `4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`
+- M9-04：Completed / Approved；Final Validation checkpoint `a6219c4b843f880371e8512b591e02b10fd3ea5d`
+- M9 overall：Completed / Approved
+- M10 正式规格：`docs/M10_BOSS_MECHANICS_SPEC_V0.1.0.md`
+- M10 架构决策：D-038
+- M10-00 Design Freeze + Truth Source Sync：Completed / Approved
+- M10-01 Boss Mechanic Data Contract：Not Started
+- 当前项目状态：**M0～M9 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M10-00 Completed / Approved；当前交接入口为 M10-01**
 
 新 ChatGPT / Codex 接手本项目前必须依次阅读：
 
 1. `docs/PROJECT_STATUS.md`
 2. `docs/DECISIONS.md`
-3. `docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.0.md`
-4. `docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.1.md`
-5. `docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.2.md`
-6. `docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.3.md`
-7. `docs/PROJECT_GDD.md`
-8. `docs/BALANCE_V0.1.1.md`
-9. `docs/CODEX_GUIDE.md`
-10. `docs/CHANGELOG.md`
-11. GitHub Issue #11
+3. `docs/M10_BOSS_MECHANICS_SPEC_V0.1.0.md`
+4. `docs/PROJECT_GDD.md`
+5. `docs/BALANCE_V0.1.1.md`
+6. `docs/CODEX_GUIDE.md`
+7. `docs/CHANGELOG.md`
+8. `docs/CHATGPT_WORKFLOW_RULES.md`
+9. 当前 M10 子阶段涉及的 production code、tests 与 balance JSON
 
 若当前任务需要核对已冻结前置边界，再按需读取：
 
+- `docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.0.md` + v0.1.1～v0.1.3 / GitHub Issue #11
 - `docs/M5_REALM_BREAKTHROUGH_SPEC_V0.1.0.md` / GitHub Issue #6
 - `docs/M4_REWARD_PROGRESSION_SPEC_V0.1.0.md` / GitHub Issue #5
 - `docs/M3_EQUIPMENT_SPEC_V0.1.1.md`
 - `docs/M3_M307_FINALIZATION_SPEC_V0.1.0.md`
 - M2 历史规格
 
-M2 已冻结，M3～M8 已 Completed / Approved，M8-00～M8-07 与 M8 overall 均已正式收口，Issue #9 已 Closed / Completed；M7 Offline settlement 规则继续冻结。Post-M8 UI Hotfix 已 Completed / Approved，Issue #10 Closed / Completed。M9-00～M9-02 已 Completed / Approved；M9-03 已完成实现并等待 Independent Review；M9-04 未开始。
+M2 已冻结，M3～M9 已 Completed / Approved；M8-00～M8-07 与 M8 overall 均已正式收口，Issue #9 已 Closed / Completed；M7 Offline settlement 规则继续冻结。Post-M8 UI Hotfix 已 Completed / Approved，Issue #10 Closed / Completed。M9-00～M9-04 与 M9 overall 已 Completed / Approved，Final Validation checkpoint 为 `a6219c4b843f880371e8512b591e02b10fd3ea5d`，Issue #11 Closed / Completed。M10-00 已完成 Design Freeze；未收到明确任务前不得开始 M10-01。
 
 M8-07 正式入口为：
 
@@ -323,6 +327,20 @@ docs/
 - Normal + Static 的重大事件必须投影到 OfficePanel 外的共享 `StaticMajorEventValue`，并与 Office surface 复用同一 `_office_major_event_text` / cursor / mapping。该 surface 仅在 office=false + static=true 且有事件时可见；office=true 时只显示 `OfficeMajorEventValue`，不得展示整个 OfficePanel 来模拟 Static，也不得新增第二观察器、history 或 retained-equipment state。
 - 当前 Main / Office 无实际 AnimationPlayer、Tween 或持续非必要 animation；M8-06B 未建立 speculative animation framework。M8-06 已 Completed / Approved；未收到正式 M8-07 任务时不得开始 M8-07。
 
+### 5.5 M10 Boss Mechanic 硬规则
+
+- 正式链路固定为 `Stage → boss_mechanic_id → BossMechanicRepository → BossMechanic Registry / Runtime → CombatEngine`。
+- `boss_mechanics.json` 保存 behavior / parameters；Stage 保存 encounter identity、Boss display name 与 mechanic reference。禁止按 Stage 10 / 20 / 30 / 40 / 50 选择 behavior strategy。
+- Boss mechanic mutable state 只属于当前 battle；下一 encounter 必须构造全新 state。`CombatEngine.get_state()` 只暴露 detached snapshot。
+- 同时间戳顺序为 `boss_mechanic → status_tick → player_skill → player_basic_attack → enemy_basic_attack → status_expire`；large delta 必须逐个跨越 boundary，不漏 trigger。
+- Boss incoming modifier 位于现有 outgoing modifiers / critical 之后、既有 `_deal_damage()` 之前；不得建立第二套 damage settlement。
+- 深渊猎手只在当前 critical damage packet 完成后增加 DEF stack，不能反向改变触发 packet；同时间戳后续 hit 必须读取新 DEF。
+- 五种 mechanic 全部 0 RNG，不得自行调用 Combat / Session / Loot RNG。
+- mechanic config / mapping / dependency 必须在 Session battle seed 分配前完成 preflight；invalid preflight 不消耗 seed。
+- CombatEvent 使用稳定 `boss_mechanic` type + action/state payload；UI / CombatLog 只消费 config 与 CombatState snapshot，不维护 mechanic truth。
+- Save v2 不变，不保存 active mechanic state；Offline 继续只使用 resolved Normal Stage，不模拟 Boss mechanic。
+- M10 不实现 Boss Score、第二技能、职业被动、Legendary Rule、套装、闭关、新境界 / 新区域 / Stage 51+、Save v3 或 Offline 稳定度系统。
+
 ## 6. 数值实现规则
 
 以下必须配置化 / 数据化：
@@ -339,6 +357,7 @@ docs/
 - Stage materialized `exp_reward / gold_reward / cultivation_reward / profession_exp_reward`
 - Boss first progression clear Character EXP bonus policy
 - 敌人默认 APS 等 runtime 参数
+- Boss mechanic id / type / parameters、Boss Stage mapping 与中文名称 / 描述
 - 技能 CD、倍率、段数、暴击、DOT 参数
 - encounter transition、revive、Boss fallback threshold、Boss hint、Session transition guard
 - 装备槽位 Base、品质倍率、词条 Tier、装备掉率 / 传奇保底
@@ -355,7 +374,7 @@ StageRepository 的 materialized Stage 数据是 runtime 关卡奖励真相源�
 - 普攻第一发在 `1 / APS`，不是 t=0。
 - 第一主动技能 t=0 Ready 并自动释放。
 - 技能和普攻独立计时器。
-- 同时间戳：DOT Tick → 玩家技能 → 玩家普攻 → 敌人普攻 → 状态过期。
+- 同时间戳从 M10 起：Boss mechanic → DOT Tick → 玩家技能 → 玩家普攻 → 敌人普攻 → 状态过期；无 mechanic 的 Normal / Elite 保持既有五类相对顺序。
 - 每个 damage packet 后立即死亡检查；死亡后取消同时间戳未执行后续攻击。
 - HP / damage 内部浮点；DPS 用 effective damage，不计 overkill。
 - 每个允许暴击的实际 damage packet 恰好消耗一次 combat RNG roll。
@@ -464,12 +483,13 @@ DebugCharacterBuilder 必须复用正式 Realm resolver；Production breakthroug
 - M7：Completed / Approved / merged；GitHub Issue #8 Closed / Completed
 - M8：Completed / Approved；GitHub Issue #9 Closed / Completed；Finalization checkpoint `410cf159e6c130e1f44e08939ef664dfa7918c31`
 - Post-M8 UI Hotfix：Completed / Approved；Issue #10 Closed / Completed；implementation checkpoint `1c0b41f28a077ab86ea575c4a0b67375b212f26a`；Code Review Fix checkpoint `a87a5e2a3d9b37ce3852f1be6277bac68777d2a9`
+- M9：Completed / Approved；GitHub Issue #11 Closed / Completed；Final Validation checkpoint `a6219c4b843f880371e8512b591e02b10fd3ea5d`
 
 当前：
 
-- M9-01～M9-02：**Completed / Approved**
-- M9-03：**Implementation Complete / Review Pending**
-- M9-04：**Not Started**
+- M10-00：**Completed / Approved**
+- M10-01：**Not Started；当前交接入口**
+- M10-02～M10-05：**Not Started**
 
 M8-06B implementation checkpoint `fe9a5a6d3a54dc89165fc396a91fde96f43a1c37` 验证为 targeted 1 suite / 115 assertions / 0 failures 与 directly related regression 7 suites / 1925 assertions / 0 failures；Code Review Fix checkpoint `f98dc22dfe1cb2e5e81b79e9f73b15a6ed255648` 验证为 targeted 1 suite / 143 assertions / 0 failures、Main UI / M8-06A Office UI directly related regression 2 suites / 398 assertions / 0 failures。该记录为历史子阶段验证；最终 M8 状态以上述 Completed / Approved 为准。
 - M8-06A 历史 checkpoint 最终验证：targeted 1 suite / 138 assertions / 0 failures；Main UI、M8-05 Client Settings / Main integration、M8-04 Farming UI directly related regression 4 suites / 499 assertions / 0 failures。当时未运行 ordinary full regression、M8-06B scheduler tests、M8-07 final FPS matrix 或 soak；该记录不覆盖当前 M8-06B 状态。
@@ -545,7 +565,7 @@ BattleSessionController、encounter boundary、Reward settlement timing、Combat
 - 不让 M8 routing 绕过 pending breakthrough、target pre-flight 或 seed allocation 边界。
 - 不建设超出 M8 需要的通用 Save migration framework，也不在 migration / restore 完成前写盘。
 - 不把 Office / FPS / static presentation 写入 gameplay Save 或用于改变 simulation timestep / RNG。
-- 未经用户明确指令不得开始 M9 范围。
+- 未经用户明确指令不得开始 M10-01 或后续 M10 实现范围。
 - 不未经文档批准重写核心公式。
 - 不添加体力、签到、充值战力等项目红线设计。
 - 不为了测试压缩正式长期成长曲线。

@@ -2,8 +2,11 @@
 
 版本：v0.1.3  
 基线日期：2026-08-24  
-状态：M9-00～M9-03 Completed / Approved；M9-04 Implementation Complete / Review Pending；M9 overall Final Independent Review Pending
-GitHub Issue：#11 — M9: 装备评估与 Build 候选闭环
+状态：M9-00～M9-04 Completed / Approved；M9 overall Completed / Approved
+
+GitHub Issue：#11 — M9: 装备评估与 Build 候选闭环（Closed / Completed）
+
+Final Validation checkpoint：`a6219c4b843f880371e8512b591e02b10fd3ea5d`
 
 > 本版本为 `docs/M9_EQUIPMENT_EVALUATION_SPEC_V0.1.2.md` 的正式增量修订。v0.1.0～v0.1.2 中未被本文件修改的条款继续有效；如有冲突，以 v0.1.3 为准。
 
@@ -293,6 +296,6 @@ Equipment Panel 中必须常驻显示：
 - M9-01：Completed / Approved
 - M9-02：Completed / Approved；final approved checkpoint `c55d34f48a0dcdf8e1b5268436962633008d1695`
 - M9-03：Completed / Approved；final approved checkpoint `4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`
-- M9-04：Implementation Complete / Review Pending（含 Save/Load recommendation re-derive 与直接 one-click salvage integration validation）
-- M9 overall：Final Independent Review Pending
-- M9 GitHub Issue：#11
+- M9-04：Completed / Approved（含 Save/Load recommendation re-derive 与直接 one-click salvage integration validation）；Final Validation checkpoint `a6219c4b843f880371e8512b591e02b10fd3ea5d`
+- M9 overall：Completed / Approved
+- M9 GitHub Issue：#11 Closed / Completed
