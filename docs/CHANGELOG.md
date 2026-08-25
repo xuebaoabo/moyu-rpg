@@ -6,8 +6,8 @@
 
 - 删除旧“批量选择分解”开关、“分解已选装备”按钮、Inventory 多选模式及全部 batch selection state / signal / public API。正式手动入口保留单件分解与按品质一键分解；单件 Epic / Legendary 继续确认，一键分解 Epic / Legendary 继续立即执行。
 - 按品质一键分解移至左侧背包列表下方，采用两列品质 selector + 独占一行按钮；目标、默认值、runtime 生命周期、完整 Inventory 边界与单次 `salvage_batch()` 语义不变，Safe Common Auto Salvage 保持独立。
-- 中栏由单一 `DetailScroll` 上下堆叠改为无滚动条的 `TabContainer`，默认“装备详情”，另页为“装备比较”；两页分别独占中栏，保留完整装备属性、recommendation、核心指标、reason、正式 current / candidate 属性比较与 BattlePower 提示，并压缩无意义空行。
-- Equipment modal 根据 viewport 动态使用可用空间：viewport 四周预留 24 px，目标限制在 `1020×620`～`1440×840`；Inventory / Loadout 仅保留 220 / 230 px minimum，中间 Detail 以 500 px minimum 吸收全部额外宽度。未修改 EquipmentSalvageService、Evaluation、Classifier、Save、RNG 或 gameplay。
+- 默认游戏窗口由 `1280×720` 调整为可自由缩放的 `1600×900`；Main UI 继续依靠全屏锚点、Container size flags 与三栏 stretch ratio 自然使用新增空间，额外高度优先进入主内容和 CombatLog，不改变 Office Mode、Static Presentation、Farming 或 Controls 结构。
+- Equipment modal 根据 viewport 动态使用可用空间：四周预留 24 px，目标限制在 `1240×620`～`1560×860`。正式布局改为“背包 / 装备详情 / 装备比较 / 当前穿戴”四栏同时可见；删除 `TabContainer`，详情与比较均使用无滚动条独立面板并保留完整正式信息。Inventory / Loadout minimum 为 340 / 240 px，Detail / Comparison minimum 为 280 / 330 px，并以 0.9 / 1.2 stretch ratio 吸收剩余宽度。未修改 EquipmentSalvageService、Evaluation、Classifier、Save、RNG 或 gameplay。
 - 本次按要求不新增、不运行自动化测试；只执行节点 / `@onready` / removed-reference / scene-script 静态检查与 Godot 基础解析检查。
 
 ## M9 Final Validation — 2026-08-25

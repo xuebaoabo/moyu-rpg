@@ -73,9 +73,9 @@ const MAIN_STAT_DISPLAY := {
 	"atk": "攻击",
 	"def": "防御",
 }
-const MODAL_MINIMUM_SIZE := Vector2(1020.0, 620.0)
-const MODAL_MAXIMUM_SIZE := Vector2(1440.0, 840.0)
-const MODAL_VIEWPORT_PADDING := Vector2(48.0, 48.0)
+const MODAL_MINIMUM_SIZE := Vector2(1240.0, 620.0)
+const MODAL_MAXIMUM_SIZE := Vector2(1560.0, 860.0)
+const MODAL_VIEWPORT_PADDING := Vector2(24.0, 24.0)
 
 @onready var _modal_body: PanelContainer = %EquipmentModalBody
 @onready var _inventory_list: ItemList = %InventoryList

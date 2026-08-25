@@ -22,7 +22,7 @@ layout_mode = 2
 
 [node name="EquipmentModalBody" type="PanelContainer" parent="ModalCenter"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(1020, 620)
+custom_minimum_size = Vector2(1240, 620)
 layout_mode = 2
 mouse_filter = 0
 theme_override_styles/panel = ExtResource("3_body")
@@ -64,10 +64,10 @@ text = "关闭"
 [node name="Columns" type="HBoxContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="InventoryPanel" type="PanelContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns"]
-custom_minimum_size = Vector2(220, 0)
+custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/InventoryPanel"]
@@ -157,9 +157,10 @@ text = "一键分解"
 disabled = true
 
 [node name="DetailPanel" type="PanelContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns"]
-custom_minimum_size = Vector2(500, 0)
+custom_minimum_size = Vector2(280, 0)
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.9
 
 [node name="Margin" type="MarginContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel"]
 layout_mode = 2
@@ -172,21 +173,13 @@ theme_override_constants/margin_bottom = 10
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="DetailTabs" type="TabContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
-unique_name_in_owner = true
+[node name="Title" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-current_tab = 0
+theme_override_font_sizes/font_size = 19
+text = "装备详情"
+horizontal_alignment = 1
 
-[node name="装备详情" type="MarginContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/DetailTabs"]
-layout_mode = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 8
-
-[node name="EquipmentDetailText" type="RichTextLabel" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/DetailTabs/装备详情"]
+[node name="EquipmentDetailText" type="RichTextLabel" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -194,54 +187,43 @@ size_flags_vertical = 3
 scroll_active = false
 bbcode_enabled = true
 
-[node name="装备比较" type="MarginContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/DetailTabs"]
+[node name="ComparisonPanel" type="PanelContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns"]
+custom_minimum_size = Vector2(330, 0)
 layout_mode = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 8
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.2
 
-[node name="VBox" type="VBoxContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/DetailTabs/装备比较"]
+[node name="Margin" type="MarginContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/ComparisonPanel"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
 
-[node name="EquipmentComparisonText" type="RichTextLabel" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/DetailTabs/装备比较/VBox"]
+[node name="VBox" type="VBoxContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/ComparisonPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/ComparisonPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "装备比较"
+horizontal_alignment = 1
+
+[node name="EquipmentComparisonText" type="RichTextLabel" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/ComparisonPanel/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 scroll_active = false
 
-[node name="BattlePowerNote" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/DetailTabs/装备比较/VBox"]
+[node name="BattlePowerNote" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/ComparisonPanel/Margin/VBox"]
 layout_mode = 2
 text = "战斗力仅供参考，部分构筑词条不计入战斗力。"
 autowrap_mode = 2
 
-[node name="Actions" type="HBoxContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox"]
-layout_mode = 2
-alignment = 1
-theme_override_constants/separation = 12
-
-[node name="EquipButton" type="Button" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/Actions"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 42)
-layout_mode = 2
-text = "装备"
-
-[node name="UnequipButton" type="Button" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/Actions"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 42)
-layout_mode = 2
-text = "卸下"
-
-[node name="SalvageOneButton" type="Button" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/DetailPanel/Margin/VBox/Actions"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 42)
-layout_mode = 2
-text = "分解"
-
 [node name="LoadoutPanel" type="PanelContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns"]
-custom_minimum_size = Vector2(230, 0)
+custom_minimum_size = Vector2(240, 0)
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Columns/LoadoutPanel"]
@@ -282,6 +264,29 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "强化槽位"
 disabled = true
+
+[node name="Actions" type="HBoxContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 12
+
+[node name="EquipButton" type="Button" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 42)
+layout_mode = 2
+text = "装备"
+
+[node name="UnequipButton" type="Button" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 42)
+layout_mode = 2
+text = "卸下"
+
+[node name="SalvageOneButton" type="Button" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 42)
+layout_mode = 2
+text = "分解"
 
 [node name="AutoSalvageRow" type="HBoxContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
 layout_mode = 2
