@@ -26,6 +26,12 @@ func process_due(_simulation_time: float, _time_epsilon: float) -> Dictionary:
 	return {}
 
 
+func on_player_critical_damage_packet_resolved(
+	_simulation_time: float
+) -> Dictionary:
+	return {}
+
+
 func get_effective_enemy_atk() -> float:
 	return _base_enemy_atk
 

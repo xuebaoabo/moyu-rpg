@@ -2,6 +2,22 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M10 Reactive / Protection Mechanics — 2026-08-25
+
+### M10-03 — Implementation Complete / Review Pending
+
+- 将 `post_critical_defense_stack` 与 `periodic_damage_reduction_window` 从 M10-02 deferred no-op 升级为正式 battle-local strategy；Registry 继续只按 resolved mechanic type dispatch，不读取 Stage number。M10-02 的 Black Wind、Tree King 与 Ruins Guardian strategy、六级 priority、balance config 与 Validator 均保持不变。
+- CombatEngine 的既有 critical resolution 现在显式返回 `{damage, was_critical}`，保留原 critical roll、`critical_hit`、Crit Heal 与 damage 数值语义。player basic / skill / critical status packet 继续先走 outgoing → critical → Boss incoming modifier → 唯一 `_deal_damage()`；只有 packet 结算后且 battle 仍在运行时，统一 post-damage hook 才把既有 `was_critical` fact 交给 Hunter。fatal packet 不继续更新 runtime 或在 `battle_ended` 后发 mechanic event。
+- 深渊猎手以 battle-start Base DEF 线性叠加每层 10%、最多 5 层；触发 packet 使用旧 DEF，同 timestamp 后续 hit 立即使用新 DEF。所有层共享 2 秒 expiry，新 crit 刷新整个 schedule，5 层时使用 `stacks_refreshed` 而不产生第 6 层；精确 expiry 以 `boss_mechanic` priority 发 `stacks_cleared` 并先于同 timestamp player damage 恢复 Base DEF。
+- 深渊看守从无盾状态开始，runtime 逐 transition 调度 t=20 activate、t=25 expire、t=40 activate、t=45 expire；large delta 保留全部中间事件。盾 active 时复用既有 incoming-damage hook 令 player basic / skill / status damage ×0.30；不修改 DEF、不建立 shield HP 或第二套 damage settlement。
+- `boss_mechanic` event 延续稳定 id/type/action payload；Hunter stack / refresh 带 stacks、effective DEF multiplier 与 shared `expires_at`，expiry 恢复 1.0；Warden activation / expiration 带 shield state 与 incoming multiplier。`get_state()["boss_mechanic"]` 继续 detached，每次 `start_battle()` 建立 fresh stack / expiry / shield / schedule；两个 mechanic 自身均不访问 RNG。
+- 新增 `tests/m10_03_test_runner.gd`：targeted + directly-related 5 suites / 948 assertions / 0 failures；M10-02 repository / validator regression 5 suites / 1486 assertions / 0 failures；Session progression / Boss fallback / determinism 4 suites / 2142 assertions / 0 failures；M8-02B Boss routing 1 suite / 291 assertions / 0 failures；Godot 4.7.2 headless editor production parse PASS。覆盖 multi-hit packet 数值 / event ordering、critical status、fatal stop、shared expiry / cap / refresh、Warden exact boundary / 三类 damage、formal Stage 40 / 50、reset、detachment、0 mechanic RNG、same-seed、run-to-completion、large delta 与 10 / 30 / 60 FPS。
+- Save v2、Offline semantics、UI、CombatLogFormatter、Equipment Evaluation、M10 Spec、`combat_runtime.json` 与 boss balance data 均未修改；Issue #12 保持 Open。M10-04 Not Started。
+
+### M10-02 Independent Review Approved
+
+- M10-02 已 Completed / Approved；final checkpoint `d8fda33a6fcc029d9a1b62ea6eb5785b8d54a449`；Independent Review Approved。
+
 ## M10 Timed Boss Mechanic Runtime — 2026-08-25
 
 ### M10-02 — Implementation Complete / Review Pending

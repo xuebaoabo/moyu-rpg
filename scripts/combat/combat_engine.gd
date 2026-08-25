@@ -228,6 +228,10 @@ func _process_due_boss_mechanic() -> void:
 	if typeof(transition_value) != TYPE_DICTIONARY:
 		return
 	var transition: Dictionary = transition_value
+	_apply_boss_mechanic_transition(transition)
+
+
+func _apply_boss_mechanic_transition(transition: Dictionary) -> void:
 	var event_payload: Dictionary = {}
 	var event_payload_value: Variant = transition.get("event_payload", {})
 	if typeof(event_payload_value) == TYPE_DICTIONARY:
@@ -374,11 +378,15 @@ func _execute_player_damage_packet(
 			float(_state.player.get("penetration", 0.0))
 		)
 	attempted_damage *= outgoing_multiplier
-	attempted_damage = _apply_player_critical_if_needed(
+	var critical_resolution := _resolve_player_critical_if_needed(
 		attempted_damage, can_crit, "player", target_id, attack_payload
 	)
+	attempted_damage = float(critical_resolution.get("damage", attempted_damage))
 	attempted_damage *= _boss_incoming_player_damage_multiplier()
 	_deal_damage("player", target_id, attempted_damage, attack_payload)
+	_after_player_damage_packet(
+		"player", bool(critical_resolution.get("was_critical", false))
+	)
 
 
 func _apply_or_refresh_status(status_config: Dictionary) -> void:
@@ -472,26 +480,32 @@ func _process_status_tick(status_key: String, status: Dictionary) -> void:
 		float(snapshot.get(penetration_stat_id, 0.0))
 	)
 	attempted_damage *= _player_outgoing_damage_multiplier("status_tick")
-	attempted_damage = _apply_player_critical_if_needed(
+	var source_id := String(status.get("source_id", "player"))
+	var target_id := String(status.get("target_id", "enemy"))
+	var critical_resolution := _resolve_player_critical_if_needed(
 		attempted_damage,
 		bool(config.get("can_crit", false)),
-		String(status.get("source_id", "player")),
-		String(status.get("target_id", "enemy")),
+		source_id,
+		target_id,
 		{
 			"status_id": String(status.get("status_id", "")),
 			"tick_number": tick_number,
 		}
 	)
+	attempted_damage = float(critical_resolution.get("damage", attempted_damage))
 	attempted_damage *= _boss_incoming_player_damage_multiplier()
 	_deal_damage(
-		String(status.get("source_id", "player")),
-		String(status.get("target_id", "enemy")),
+		source_id,
+		target_id,
 		attempted_damage,
 		{
 			"attack_kind": "status_tick",
 			"status_id": String(status.get("status_id", "")),
 			"tick_number": tick_number,
 		}
+	)
+	_after_player_damage_packet(
+		source_id, bool(critical_resolution.get("was_critical", false))
 	)
 	if not _is_running():
 		return
@@ -584,20 +598,24 @@ func _player_outgoing_damage_multiplier(attack_kind: String) -> float:
 	return maxf(0.0, multiplier)
 
 
-func _apply_player_critical_if_needed(
+func _resolve_player_critical_if_needed(
 	attempted_damage: float,
 	can_crit: bool,
 	source_id: String,
 	target_id: String,
 	critical_payload: Dictionary
-) -> float:
+) -> Dictionary:
+	var resolution := {
+		"damage": attempted_damage,
+		"was_critical": false,
+	}
 	if not can_crit:
-		return attempted_damage
+		return resolution
 	var roll := float(_rng.call("next_float"))
 	if not _combat_math.is_critical(
 		float(_state.player.get("crit_rate", 0.0)), roll
 	):
-		return attempted_damage
+		return resolution
 	var critical_damage: float = _combat_math.critical_damage(
 		attempted_damage,
 		float(_state.player.get("crit_damage_multiplier", 0.0))
@@ -610,7 +628,30 @@ func _apply_player_critical_if_needed(
 	_emit_event("critical_hit", source_id, target_id, event_payload)
 	if source_id == "player":
 		_try_apply_crit_heal()
-	return critical_damage
+	resolution["damage"] = critical_damage
+	resolution["was_critical"] = true
+	return resolution
+
+
+func _after_player_damage_packet(source_id: String, was_critical: bool) -> void:
+	if (
+		not was_critical
+		or source_id != "player"
+		or not _is_running()
+		or _boss_mechanic_runtime == null
+	):
+		return
+	var transition_value: Variant = (
+		_boss_mechanic_runtime
+		.call(
+			"on_player_critical_damage_packet_resolved",
+			_state.simulation_time,
+		)
+	)
+	if typeof(transition_value) != TYPE_DICTIONARY:
+		return
+	var transition: Dictionary = transition_value
+	_apply_boss_mechanic_transition(transition)
 
 
 func _try_apply_crit_heal() -> void:

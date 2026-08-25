@@ -36,7 +36,7 @@ func run() -> void:
 	)
 	_test_registry_dispatch_and_fresh_runtime()
 	_test_six_level_priority_contract()
-	_test_normal_and_deferred_runtime_boundaries()
+	_test_normal_and_reactive_runtime_boundaries()
 	_test_black_wind_boundaries_linear_atk_and_events()
 	_test_black_wind_large_delta_reset_and_event_budget()
 	_test_tree_king_heal_ticks_and_cap()
@@ -117,7 +117,7 @@ func _test_six_level_priority_contract() -> void:
 	)
 
 
-func _test_normal_and_deferred_runtime_boundaries() -> void:
+func _test_normal_and_reactive_runtime_boundaries() -> void:
 	var normal_engine = _new_engine(ScriptedRNGScript.new([], 1001))
 	assert_true(
 		normal_engine.start_battle(
@@ -140,7 +140,7 @@ func _test_normal_and_deferred_runtime_boundaries() -> void:
 	)
 
 	var hunter_config := _mechanic(HUNTER_ID)
-	var hunter_rng = ScriptedRNGScript.new([0.0], 1002)
+	var hunter_rng = ScriptedRNGScript.new([], 1002)
 	var hunter_engine = _new_engine(hunter_rng)
 	var hunter_player := _player(1000000.0, 10.0, 1000000.0, 0.0)
 	hunter_player["crit_rate"] = 0.75
@@ -150,14 +150,14 @@ func _test_normal_and_deferred_runtime_boundaries() -> void:
 			"warrior",
 			1,
 			_boss_enemy(hunter_config, 123, 1000.0, 0.0, 100.0, 0.0),
-			_direct_skill(100.0, 1.0, true),
+			_direct_skill(100.0, 1.0, false),
 		),
-		"Stage 40 mechanic type starts as deferred no-op",
+		"Stage 40 mechanic type starts as its reactive runtime",
 	)
 	hunter_engine.advance(0.0)
 	var hunter_snapshot: Dictionary = hunter_engine.get_state()["boss_mechanic"]
-	assert_equal(hunter_snapshot.get("phase"), "deferred", "Hunter runtime is explicitly deferred")
-	assert_false(hunter_snapshot.has("stacks"), "Hunter gains no M10-03 critical DEF stack")
+	assert_equal(hunter_snapshot.get("phase"), "inactive", "Hunter starts inactive")
+	assert_equal(hunter_snapshot.get("stacks"), 0, "non-critical damage adds no Hunter stack")
 	assert_approx(
 		float(hunter_engine.get_state()["enemy"]["def"]),
 		100.0,
@@ -165,11 +165,11 @@ func _test_normal_and_deferred_runtime_boundaries() -> void:
 	)
 	assert_true(
 		_events_of_type(hunter_engine.get_events(), "boss_mechanic").is_empty(),
-		"Hunter emits no premature mechanic event",
+		"Hunter emits no mechanic event without a critical packet",
 	)
 
 	var warden_config := _mechanic(WARDEN_ID)
-	var warden_rng = ScriptedRNGScript.new([0.9], 1003)
+	var warden_rng = ScriptedRNGScript.new([], 1003)
 	var warden_engine = _new_engine(warden_rng)
 	var warden_player := _player(1000000.0, 100.0, 1000000.0, 0.05)
 	assert_true(
@@ -180,23 +180,17 @@ func _test_normal_and_deferred_runtime_boundaries() -> void:
 			_boss_enemy(warden_config, 456, 1000.0, 0.0, 0.0, 0.0),
 			{},
 		),
-		"Stage 50 mechanic type starts as deferred no-op",
+		"Stage 50 mechanic type starts as its protection runtime",
 	)
-	warden_engine.advance(20.0)
+	warden_engine.advance(19.999)
 	var warden_damage := _player_damage_events(warden_engine.get_events())
-	assert_equal(warden_damage.size(), 1, "Warden fixture produces one t=20 player packet")
-	if not warden_damage.is_empty():
-		assert_approx(
-			float(warden_damage[0]["payload"]["attempted_damage"]),
-			100.0,
-			"Warden has no premature shield damage reduction",
-		)
+	assert_true(warden_damage.is_empty(), "Warden fixture has no player packet before t=20")
 	var warden_snapshot: Dictionary = warden_engine.get_state()["boss_mechanic"]
-	assert_equal(warden_snapshot.get("phase"), "deferred", "Warden runtime is explicitly deferred")
-	assert_false(warden_snapshot.has("shield_active"), "Warden creates no M10-03 shield state")
+	assert_equal(warden_snapshot.get("phase"), "unshielded", "Warden starts unshielded")
+	assert_false(bool(warden_snapshot.get("shield_active")), "Warden has no opening shield")
 	assert_true(
 		_events_of_type(warden_engine.get_events(), "boss_mechanic").is_empty(),
-		"Warden emits no premature shield transition",
+		"Warden emits no shield transition before t=20",
 	)
 
 	var stage_repository = StageRepositoryScript.new(_configs["stages"])
@@ -213,17 +207,17 @@ func _test_normal_and_deferred_runtime_boundaries() -> void:
 				factory.create_from_stage(stage_repository.get_stage(stage_number)),
 				_direct_skill(100.0, 1.0, false),
 			),
-			"formal deferred Boss Stage %d starts" % stage_number,
+			"formal reactive Boss Stage %d starts" % stage_number,
 		)
 		engine.run_to_completion()
 		assert_equal(
 			engine.get_result().outcome,
 			"victory",
-			"formal deferred Boss Stage %d completes through old combat" % stage_number,
+			"formal reactive Boss Stage %d completes through combat" % stage_number,
 		)
 		assert_true(
 			_events_of_type(engine.get_events(), "boss_mechanic").is_empty(),
-			"formal deferred Boss Stage %d emits no timed behavior" % stage_number,
+			"fatal t=0 non-critical packet emits no reactive/timed event for Stage %d" % stage_number,
 		)
 
 
