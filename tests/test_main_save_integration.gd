@@ -165,7 +165,7 @@ func _test_backup_recovery_and_unusable_save_safety() -> void:
 	var document: Dictionary = unsupported_source["service"].build_save_data(
 		unsupported_source["runtime"], 2200
 	)["data"]
-	document["save_version"] = 3
+	document["save_version"] = 4
 	_write_text(unsupported_paths["save_path"], JSON.stringify(document))
 	var unsupported_before := _read_text(unsupported_paths["save_path"])
 	var unsupported_main = _new_production_main(unsupported_paths)
@@ -494,10 +494,10 @@ func _new_paths(label: String) -> Dictionary:
 	_path_serial += 1
 	var suffix := "%s_%d_%d" % [label, Time.get_ticks_usec(), _path_serial]
 	var paths := {
-		"save_path": "user://m7_02_%s_save.json" % suffix,
-		"backup_path": "user://m7_02_%s_save.bak" % suffix,
-		"temporary_path": "user://m7_02_%s_save.tmp" % suffix,
-		"backup_temporary_path": "user://m7_02_%s_save.bak.tmp" % suffix,
+		"save_path": "res://.test_artifacts/m7_02_%s_save.json" % suffix,
+		"backup_path": "res://.test_artifacts/m7_02_%s_save.bak" % suffix,
+		"temporary_path": "res://.test_artifacts/m7_02_%s_save.tmp" % suffix,
+		"backup_temporary_path": "res://.test_artifacts/m7_02_%s_save.bak.tmp" % suffix,
 	}
 	_cleanup(paths)
 	return paths

@@ -20,6 +20,10 @@ const SaveV1ToV2MigratorScript = preload(
 	"res://scripts/save/save_v1_to_v2_migrator.gd"
 )
 const SaveV2ValidatorScript = preload("res://scripts/save/save_v2_validator.gd")
+const SaveV2ToV3MigratorScript = preload(
+	"res://scripts/save/save_v2_to_v3_migrator.gd"
+)
+const SaveV3ValidatorScript = preload("res://scripts/save/save_v3_validator.gd")
 const FarmingStageResolverScript = preload(
 	"res://scripts/session/farming_stage_resolver.gd"
 )
@@ -49,6 +53,8 @@ var _backup_temporary_path: String = DEFAULT_BACKUP_PATH + ".tmp"
 var _codec
 var _v2_validator
 var _v1_to_v2_migrator
+var _v2_to_v3_migrator
+var _v3_validator
 var _farming_stage_resolver
 var _realm_layer_resolver
 var _stage_repository
@@ -66,6 +72,8 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_codec = SaveCodecScript.new()
 	_v2_validator = SaveV2ValidatorScript.new(dependencies)
 	_v1_to_v2_migrator = SaveV1ToV2MigratorScript.new(dependencies)
+	_v2_to_v3_migrator = SaveV2ToV3MigratorScript.new(dependencies)
+	_v3_validator = SaveV3ValidatorScript.new(dependencies)
 	_farming_stage_resolver = FarmingStageResolverScript.new()
 	_stage_repository = dependencies.get("stage_repository")
 	_realm_layer_resolver = RealmLayerResolverScript.new(
@@ -85,6 +93,8 @@ func build_save_data(runtime: Dictionary, saved_at_unix: int) -> Dictionary:
 	var slot_enhancement_state = runtime["slot_enhancement_state"]
 	var auto_salvage_settings = runtime["auto_salvage_settings"]
 	var equipment_instance_serial = runtime["equipment_instance_serial"]
+	var cultivation_state = runtime["cultivation_state"]
+	var collection_state = runtime["collection_state"]
 
 	var profession_ids: Array[String] = _v2_validator.get_profession_ids()
 	var character_snapshot_value: Variant = character_state.call(
@@ -105,6 +115,8 @@ func build_save_data(runtime: Dictionary, saved_at_unix: int) -> Dictionary:
 	var next_serial_value: Variant = equipment_instance_serial.call(
 		"next_serial_snapshot"
 	)
+	var cultivation_snapshot_value: Variant = cultivation_state.call("to_dictionary")
+	var collection_snapshot_value: Variant = collection_state.call("to_dictionary")
 	if (
 		typeof(character_snapshot_value) != TYPE_DICTIONARY
 		or typeof(progression_snapshot_value) != TYPE_DICTIONARY
@@ -114,6 +126,8 @@ func build_save_data(runtime: Dictionary, saved_at_unix: int) -> Dictionary:
 		or typeof(enhancement_snapshot_value) != TYPE_DICTIONARY
 		or typeof(settings_snapshot_value) != TYPE_DICTIONARY
 		or typeof(next_serial_value) != TYPE_INT
+		or typeof(cultivation_snapshot_value) != TYPE_DICTIONARY
+		or typeof(collection_snapshot_value) != TYPE_DICTIONARY
 	):
 		return _failure(ERROR_INVALID_RUNTIME, "Runtime snapshot shape is invalid")
 
@@ -157,7 +171,7 @@ func build_save_data(runtime: Dictionary, saved_at_unix: int) -> Dictionary:
 		loadout_snapshot[slot_id] = String(item.instance_id)
 
 	var document := {
-		"save_version": SaveV2ValidatorScript.SAVE_VERSION,
+		"save_version": SaveV3ValidatorScript.SAVE_VERSION,
 		"saved_at_unix": saved_at_unix,
 		"character": (character_snapshot_value as Dictionary).duplicate(true),
 		"progression": (progression_snapshot_value as Dictionary).duplicate(true),
@@ -171,15 +185,19 @@ func build_save_data(runtime: Dictionary, saved_at_unix: int) -> Dictionary:
 			).duplicate(true),
 			"next_equipment_instance_serial": int(next_serial_value),
 		},
+		"cultivation": (
+			cultivation_snapshot_value as Dictionary
+		).duplicate(true),
+		"collection": (collection_snapshot_value as Dictionary).duplicate(true),
 		"gameplay_settings": (
 			settings_snapshot_value as Dictionary
 		).duplicate(true),
 	}
-	return _v2_validator.validate_and_normalize(document)
+	return _v3_validator.validate_and_normalize(document)
 
 
 func encode_data(document: Variant) -> Dictionary:
-	var validation: Dictionary = _v2_validator.validate_and_normalize(document)
+	var validation: Dictionary = _validate_and_normalize_document(document)
 	if not bool(validation.get("success", false)):
 		return validation
 	return _codec.encode(validation["data"])
@@ -339,7 +357,7 @@ func restore_data(document: Variant, runtime: Dictionary) -> Dictionary:
 			"success": false,
 			"status": STATUS_FAILED,
 			"error": ERROR_COMMIT_MISMATCH if rollback_succeeded else ERROR_ROLLBACK_FAILED,
-			"message": "Restored runtime does not match the normalized Save v2 document",
+			"message": "Restored runtime does not match the normalized Save v3 document",
 			"rollback_succeeded": rollback_succeeded,
 		}
 	return {
@@ -373,7 +391,9 @@ func _build_restore_plan(normalized: Dictionary) -> Dictionary:
 			int(instance["item_level"]),
 			EquipmentRarityScript.from_id(String(instance["rarity"])),
 			(instance["main_stats"] as Dictionary).duplicate(true),
-			_typed_dictionary_array(instance["affixes"])
+			_typed_dictionary_array(instance["affixes"]),
+			String(instance["legendary_rule_id"]),
+			bool(instance["locked"])
 		)
 		instances_by_id[String(instance["instance_id"])] = equipment_instance
 	var inventory_items: Array = []
@@ -408,6 +428,12 @@ func _build_restore_plan(normalized: Dictionary) -> Dictionary:
 			"auto_salvage_settings": (
 				normalized["gameplay_settings"] as Dictionary
 			).duplicate(true),
+			"cultivation": (
+				normalized["cultivation"] as Dictionary
+			).duplicate(true),
+			"collection": (
+				normalized["collection"] as Dictionary
+			).duplicate(true),
 			"next_equipment_instance_serial": int(
 				equipment["next_equipment_instance_serial"]
 			),
@@ -435,6 +461,12 @@ func _snapshot_runtime_for_rollback(runtime: Dictionary) -> Dictionary:
 	var serial_value: Variant = runtime["equipment_instance_serial"].call(
 		"next_serial_snapshot"
 	)
+	var cultivation_value: Variant = runtime["cultivation_state"].call(
+		"to_dictionary"
+	)
+	var collection_value: Variant = runtime["collection_state"].call(
+		"to_dictionary"
+	)
 	if (
 		typeof(character_value) != TYPE_DICTIONARY
 		or typeof(session_restore_value) != TYPE_DICTIONARY
@@ -444,6 +476,8 @@ func _snapshot_runtime_for_rollback(runtime: Dictionary) -> Dictionary:
 		or typeof(enhancement_value) != TYPE_DICTIONARY
 		or typeof(settings_value) != TYPE_DICTIONARY
 		or typeof(serial_value) != TYPE_INT
+		or typeof(cultivation_value) != TYPE_DICTIONARY
+		or typeof(collection_value) != TYPE_DICTIONARY
 	):
 		return _failure(ERROR_INVALID_RUNTIME, "Unable to snapshot runtime before restore")
 	var character: Dictionary = character_value
@@ -468,6 +502,8 @@ func _snapshot_runtime_for_rollback(runtime: Dictionary) -> Dictionary:
 			"auto_salvage_settings": (
 				settings_value as Dictionary
 			).duplicate(true),
+			"cultivation": (cultivation_value as Dictionary).duplicate(true),
+			"collection": (collection_value as Dictionary).duplicate(true),
 			"next_equipment_instance_serial": int(serial_value),
 		}
 	)
@@ -499,6 +535,14 @@ func _apply_restore_plan(runtime: Dictionary, plan: Dictionary) -> String:
 		"restore_snapshot", plan["auto_salvage_settings"]
 	)):
 		return "AutoSalvageSettings restore failed"
+	if not bool(runtime["cultivation_state"].call(
+		"restore_snapshot", plan["cultivation"]
+	)):
+		return "CultivationDomainState restore failed"
+	if not bool(runtime["collection_state"].call(
+		"restore_snapshot", plan["collection"]
+	)):
+		return "CollectionState restore failed"
 	if not bool(runtime["equipment_instance_serial"].call(
 		"restore_snapshot", plan["next_equipment_instance_serial"]
 	)):
@@ -529,6 +573,12 @@ func _rollback_runtime(runtime: Dictionary, before: Dictionary) -> bool:
 	success = bool(runtime["auto_salvage_settings"].call(
 		"restore_snapshot", before["auto_salvage_settings"]
 	)) and success
+	success = bool(runtime["cultivation_state"].call(
+		"restore_snapshot", before["cultivation"]
+	)) and success
+	success = bool(runtime["collection_state"].call(
+		"restore_snapshot", before["collection"]
+	)) and success
 	success = bool(runtime["equipment_instance_serial"].call(
 		"restore_snapshot", before["next_equipment_instance_serial"]
 	)) and success
@@ -545,6 +595,8 @@ func _runtime_error(runtime: Dictionary, require_restore: bool) -> String:
 		"slot_enhancement_state": ["levels_snapshot"],
 		"auto_salvage_settings": ["to_dictionary"],
 		"equipment_instance_serial": ["next_serial_snapshot"],
+		"cultivation_state": ["to_dictionary"],
+		"collection_state": ["to_dictionary"],
 	}
 	if require_restore:
 		required["character_state"].append("restore_save_snapshot")
@@ -557,6 +609,8 @@ func _runtime_error(runtime: Dictionary, require_restore: bool) -> String:
 		required["slot_enhancement_state"].append("restore_snapshot")
 		required["auto_salvage_settings"].append("restore_snapshot")
 		required["equipment_instance_serial"].append("restore_snapshot")
+		required["cultivation_state"].append("restore_snapshot")
+		required["collection_state"].append("restore_snapshot")
 	for dependency_id in required:
 		if not runtime.has(dependency_id):
 			return "Missing runtime dependency '%s'" % dependency_id
@@ -567,10 +621,10 @@ func _runtime_error(runtime: Dictionary, require_restore: bool) -> String:
 
 func _validate_and_normalize_document(document: Variant) -> Dictionary:
 	if typeof(document) != TYPE_DICTIONARY:
-		return _v2_validator.validate_and_normalize(document)
+		return _v3_validator.validate_and_normalize(document)
 	var source: Dictionary = document
 	if not source.has("save_version"):
-		return _v2_validator.validate_and_normalize(source)
+		return _v3_validator.validate_and_normalize(source)
 	var version_value: Variant = source.get("save_version")
 	if typeof(version_value) != TYPE_INT and typeof(version_value) != TYPE_FLOAT:
 		return {
@@ -594,9 +648,14 @@ func _validate_and_normalize_document(document: Variant) -> Dictionary:
 		}
 	match int(version_value):
 		SaveV1ValidatorScript.SAVE_VERSION:
-			return _v1_to_v2_migrator.migrate(source)
+			var v2_result: Dictionary = _v1_to_v2_migrator.migrate(source)
+			if not bool(v2_result.get("success", false)):
+				return v2_result
+			return _v2_to_v3_migrator.migrate(v2_result["data"])
 		SaveV2ValidatorScript.SAVE_VERSION:
-			return _v2_validator.validate_and_normalize(source)
+			return _v2_to_v3_migrator.migrate(source)
+		SaveV3ValidatorScript.SAVE_VERSION:
+			return _v3_validator.validate_and_normalize(source)
 		_:
 			return {
 				"success": false,

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "balance_version": "0.1.1",
+  "balance_version": "0.2.0",
   "resources": [
     {
       "id": "equipment_essence",
@@ -21,6 +21,41 @@
       "id": "foundation_establishment_core",
       "display_name_zh": "筑基核心",
       "kind": "progression_material"
+    },
+    {
+      "id": "spirit_gathering_herb",
+      "display_name_zh": "聚灵草",
+      "kind": "cultivation_herb"
+    },
+    {
+      "id": "body_tempering_flower",
+      "display_name_zh": "炼体花",
+      "kind": "cultivation_herb"
+    },
+    {
+      "id": "insight_fruit",
+      "display_name_zh": "悟心果",
+      "kind": "cultivation_herb"
+    },
+    {
+      "id": "cultivation_pill",
+      "display_name_zh": "聚灵丹",
+      "kind": "cultivation_pill"
+    },
+    {
+      "id": "body_tempering_pill",
+      "display_name_zh": "炼体丹",
+      "kind": "cultivation_pill"
+    },
+    {
+      "id": "bone_forging_pill",
+      "display_name_zh": "锻骨丹",
+      "kind": "cultivation_pill"
+    },
+    {
+      "id": "insight_pill",
+      "display_name_zh": "悟道丹",
+      "kind": "cultivation_pill"
     }
   ]
 }

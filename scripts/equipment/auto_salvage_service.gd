@@ -777,8 +777,9 @@ func _process_result(
 
 static func _is_settings_snapshot_valid(snapshot: Dictionary) -> bool:
 	return (
-		snapshot.size() == 1
+		snapshot.size() == 2
 		and typeof(snapshot.get("safe_common_enabled")) == TYPE_BOOL
+		and typeof(snapshot.get("rare_clear_downgrade_enabled")) == TYPE_BOOL
 	)
 
 

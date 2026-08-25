@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.2.0",
+  "base_insight_per_minute": 5,
+  "insight_requirement": {
+    "base": 2000,
+    "growth": 1.07,
+    "rounding": "round"
+  },
+  "paths": [
+    {
+      "id": "body_tempering",
+      "display_name_zh": "炼体",
+      "cultivation_multiplier": 1.0,
+      "insight_multiplier": 1.0,
+      "profession_exp_multiplier": 1.0,
+      "favored_technique_id": "body_tempering_art",
+      "favored_technique_insight_multiplier": 1.25
+    },
+    {
+      "id": "bone_forging",
+      "display_name_zh": "锻骨",
+      "cultivation_multiplier": 1.0,
+      "insight_multiplier": 1.0,
+      "profession_exp_multiplier": 1.0,
+      "favored_technique_id": "bone_forging_art",
+      "favored_technique_insight_multiplier": 1.25
+    },
+    {
+      "id": "dao_comprehension",
+      "display_name_zh": "悟道",
+      "cultivation_multiplier": 0.9,
+      "insight_multiplier": 1.2,
+      "profession_exp_multiplier": 1.2,
+      "favored_technique_id": "dao_comprehension_art",
+      "favored_technique_insight_multiplier": 1.25
+    }
+  ],
+  "spirit_gathering_array": {
+    "speed_bonus_per_level": 0.04,
+    "level_caps_by_major_realm": {
+      "mortal_body": 5,
+      "body_refinement": 10,
+      "qi_gathering": 15,
+      "foundation_establishment": 20
+    },
+    "gold_cost": {
+      "base": 500,
+      "growth": 1.25,
+      "rounding": "floor"
+    }
+  },
+  "spiritual_roots": {
+    "base_effective_level": 1,
+    "extra_points_per_global_layer_after_first": 1,
+    "matching_technique_insight_bonus_per_effective_level": 0.02,
+    "matching_crop_growth_bonus_per_effective_level": 0.02,
+    "reset_gold_per_global_layer": 500,
+    "roots": [
+      { "id": "metal", "display_name_zh": "金灵根" },
+      { "id": "wood", "display_name_zh": "木灵根" },
+      { "id": "water", "display_name_zh": "水灵根" },
+      { "id": "fire", "display_name_zh": "火灵根" },
+      { "id": "earth", "display_name_zh": "土灵根" }
+    ]
+  },
+  "inheritance_slot_count": 2,
+  "techniques": [
+    {
+      "id": "body_tempering_art",
+      "display_name_zh": "炼体诀",
+      "category": "basic",
+      "root_affinity_id": null,
+      "required_effective_root_level": 0,
+      "effects": [
+        { "effect_id": "hp_percent", "value_per_level": 0.01 }
+      ]
+    },
+    {
+      "id": "bone_forging_art",
+      "display_name_zh": "锻骨诀",
+      "category": "basic",
+      "root_affinity_id": null,
+      "required_effective_root_level": 0,
+      "effects": [
+        { "effect_id": "defense_percent", "value_per_level": 0.01 }
+      ]
+    },
+    {
+      "id": "dao_comprehension_art",
+      "display_name_zh": "悟道诀",
+      "category": "basic",
+      "root_affinity_id": null,
+      "required_effective_root_level": 0,
+      "effects": [
+        { "effect_id": "skill_damage", "value_per_level": 0.005 },
+        { "effect_id": "profession_exp_gain", "value_per_level": 0.01 }
+      ]
+    },
+    {
+      "id": "metal_spirit_art",
+      "display_name_zh": "金灵诀",
+      "category": "inheritance",
+      "root_affinity_id": "metal",
+      "required_effective_root_level": 3,
+      "effects": [
+        { "effect_id": "penetration_flat", "value_per_level": 0.5 }
+      ]
+    },
+    {
+      "id": "wood_spirit_art",
+      "display_name_zh": "木灵诀",
+      "category": "inheritance",
+      "root_affinity_id": "wood",
+      "required_effective_root_level": 3,
+      "effects": [
+        { "effect_id": "crit_heal_max_hp_ratio", "value_per_level": 0.0001 }
+      ]
+    },
+    {
+      "id": "water_spirit_art",
+      "display_name_zh": "水灵诀",
+      "category": "inheritance",
+      "root_affinity_id": "water",
+      "required_effective_root_level": 3,
+      "effects": [
+        { "effect_id": "haste", "value_per_level": 0.005 }
+      ]
+    },
+    {
+      "id": "fire_spirit_art",
+      "display_name_zh": "火灵诀",
+      "category": "inheritance",
+      "root_affinity_id": "fire",
+      "required_effective_root_level": 3,
+      "effects": [
+        { "effect_id": "skill_damage", "value_per_level": 0.0075 }
+      ]
+    },
+    {
+      "id": "earth_spirit_art",
+      "display_name_zh": "土灵诀",
+      "category": "inheritance",
+      "root_affinity_id": "earth",
+      "required_effective_root_level": 3,
+      "effects": [
+        { "effect_id": "hp_percent", "value_per_level": 0.005 },
+        { "effect_id": "defense_percent", "value_per_level": 0.005 }
+      ]
+    }
+  ]
+}

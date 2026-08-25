@@ -3,17 +3,24 @@ extends RefCounted
 
 const EquipmentInstanceScript = preload("res://scripts/equipment/equipment_instance.gd")
 const EquipmentMathScript = preload("res://scripts/equipment/equipment_math.gd")
+const EquipmentRarityScript = preload("res://scripts/equipment/equipment_rarity.gd")
 const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 
 var last_error: String = ""
 
 var _equipment_repository
 var _affix_repository
+var _collection_state
 
 
-func _init(equipment_repository = null, affix_repository = null) -> void:
+func _init(
+	equipment_repository = null,
+	affix_repository = null,
+	collection_state = null
+) -> void:
 	_equipment_repository = equipment_repository
 	_affix_repository = affix_repository
+	_collection_state = collection_state
 
 
 func is_valid() -> bool:
@@ -33,6 +40,7 @@ func is_valid() -> bool:
 		"get_affix_ids_for_pool",
 		"get_affix",
 		"get_value_range",
+		"get_legendary_rule_ids",
 	]:
 		if not _object_has_method(_affix_repository, method_name):
 			return false
@@ -92,6 +100,10 @@ func validate_generation(template, item_level: int, rarity: int) -> String:
 			"affix pool '%s' has %d affixes but rarity may require %d"
 			% [repository_template.affix_pool_id, available_affix_ids.size(), affix_maximum]
 		)
+	if rarity == EquipmentRarityScript.LEGENDARY:
+		var legendary_rule_ids: Array[String] = _affix_repository.get_legendary_rule_ids()
+		if legendary_rule_ids.size() != 8:
+			return "Legendary generation requires exactly 8 configured rules"
 	return ""
 
 
@@ -154,14 +166,31 @@ func generate(
 				"value": value,
 			}
 		)
-	return EquipmentInstanceScript.new(
+	var legendary_rule_id := ""
+	var locked := false
+	if rarity == EquipmentRarityScript.LEGENDARY:
+		var legendary_rule_ids: Array[String] = _affix_repository.get_legendary_rule_ids()
+		legendary_rule_id = legendary_rule_ids[
+			_roll_index(loot_rng, legendary_rule_ids.size())
+		]
+		locked = true
+	var instance = EquipmentInstanceScript.new(
 		instance_id,
 		String(repository_template.id),
 		item_level,
 		rarity,
 		main_stats,
-		affixes
+		affixes,
+		legendary_rule_id,
+		locked
 	)
+	if (
+		not legendary_rule_id.is_empty()
+		and _collection_state != null
+		and _collection_state.has_method("discover_legendary_rule")
+	):
+		_collection_state.call("discover_legendary_rule", legendary_rule_id)
+	return instance
 
 
 func get_last_error() -> String:

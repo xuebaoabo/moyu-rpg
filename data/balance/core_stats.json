@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "balance_version": "0.1.1",
+  "balance_version": "0.2.0",
   "initial_stats": {
     "hp": 120.0,
     "atk": 10.0,

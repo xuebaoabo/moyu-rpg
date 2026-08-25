@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "balance_version": "0.1.1",
+  "balance_version": "0.2.0",
   "drops": {
     "normal": { "equipment_drop_chance": 0.2, "guaranteed_equipment_count": 0 },
     "elite": { "equipment_drop_chance": 1.0, "guaranteed_equipment_count": 2, "quality_upward_rerolls": 1 },

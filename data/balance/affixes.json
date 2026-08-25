@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "balance_version": "0.1.1",
+  "balance_version": "0.2.0",
   "tiers": [
     { "id": "t1", "item_level_min": 1, "item_level_max": 10 },
     { "id": "t2", "item_level_min": 11, "item_level_max": 20 },

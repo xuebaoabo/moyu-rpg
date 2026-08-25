@@ -15,13 +15,13 @@ var _document: Dictionary = {}
 func run() -> void:
 	_factory = SaveRuntimeFactoryScript.new()
 	_environment = _factory.create(true)
-	assert_equal(_environment.get("error", "missing"), "", "Save v2 fixture initializes")
+	assert_equal(_environment.get("error", "missing"), "", "Save v3 fixture initializes")
 	if not String(_environment.get("error", "")).is_empty():
 		return
 	var build: Dictionary = _environment["service"].build_save_data(
 		_environment["runtime"], 1700000000
 	)
-	assert_true(build.get("success", false), build.get("message", "Save v2 build failed"))
+	assert_true(build.get("success", false), build.get("message", "Save v3 build failed"))
 	if not bool(build.get("success", false)):
 		return
 	_document = (build["data"] as Dictionary).duplicate(true)
@@ -32,7 +32,7 @@ func run() -> void:
 
 
 func _test_exact_schema() -> void:
-	assert_equal(_document["save_version"], 2, "build_save_data writes Save v2")
+	assert_equal(_document["save_version"], 3, "build_save_data writes Save v3")
 	assert_equal(
 		_document.keys(),
 		[
@@ -42,9 +42,11 @@ func _test_exact_schema() -> void:
 			"progression",
 			"wallet",
 			"equipment",
+			"cultivation",
+			"collection",
 			"gameplay_settings",
 		],
-		"Save v2 top-level fields are exact",
+		"Save v3 top-level fields are exact",
 	)
 	var progression: Dictionary = _document["progression"]
 	assert_equal(
@@ -56,11 +58,11 @@ func _test_exact_schema() -> void:
 			"selected_farming_stage_number",
 			"online_activity_mode",
 		],
-		"Save v2 progression fields are exact",
+		"Save v3 progression fields remain exact",
 	)
 	assert_false(
 		progression.has("current_stage_number"),
-		"Save v2 does not persist current_stage_number",
+		"Save v3 does not persist current_stage_number",
 	)
 	assert_equal(
 		progression["selected_farming_stage_number"],
@@ -80,7 +82,7 @@ func _test_exact_schema() -> void:
 	]:
 		assert_false(
 			serialized_document.contains(client_setting_key),
-			"Save v2 excludes Client Settings field %s" % client_setting_key,
+			"Save v3 excludes Client Settings field %s" % client_setting_key,
 		)
 	var unknown_top := _copy_document()
 	unknown_top["future"] = true

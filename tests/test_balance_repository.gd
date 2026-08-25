@@ -27,13 +27,13 @@ func run() -> void:
 	assert_equal(stages_config.get("runtime_source"), "stages", "stages array is runtime source")
 	assert_equal(
 		resources_config.get("balance_version"),
-		"0.1.1",
+		"0.2.0",
 		"resources keep the shared balance bundle version",
 	)
 	assert_equal(
 		(resources_config.get("resources", []) as Array).size(),
-		4,
-		"loads Equipment Essence and the three Alpha progression materials",
+		11,
+		"loads all Save v3 stackable materials",
 	)
 	_assert_equipment_essence_resource_baseline(resources_config)
 	_assert_progression_resource_baseline(resources_config)
@@ -42,7 +42,7 @@ func run() -> void:
 		var config_id := String(definition["id"])
 		assert_equal(
 			repository.get_config(config_id).get("balance_version"),
-			"0.1.1",
+			"0.2.0",
 			"%s keeps the shared balance bundle version" % config_id,
 		)
 	assert_equal((stages_config.get("stages", []) as Array).size(), 50, "loads 50 stages")
@@ -71,7 +71,7 @@ func run() -> void:
 	_assert_progression_material_baseline(repository)
 	assert_equal(
 		reward_policy_config.get("balance_version"),
-		"0.1.1",
+		"0.2.0",
 		"reward policy keeps the shared balance bundle version"
 	)
 	assert_approx(
@@ -83,13 +83,13 @@ func run() -> void:
 		2.0,
 		"Boss first progression clear Character EXP multiplier baseline"
 	)
-	assert_equal(combat_runtime_config.get("balance_version"), "0.1.1", "combat runtime keeps the balance bundle version")
+	assert_equal(combat_runtime_config.get("balance_version"), "0.2.0", "combat runtime keeps the balance bundle version")
 	assert_approx(float(combat_runtime_config.get("default_enemy_aps", 0.0)), 1.0, "M1 enemy APS baseline")
 	assert_approx(float(combat_runtime_config.get("max_battle_duration_seconds", 0.0)), 600.0, "M1 timeout baseline")
 	assert_equal(int(combat_runtime_config.get("max_processed_events", 0)), 100000, "M1 event safety limit")
 	assert_equal(
 		session_runtime_config.get("balance_version"),
-		"0.1.1",
+		"0.2.0",
 		"session runtime keeps the shared balance bundle version"
 	)
 	assert_approx(
@@ -169,7 +169,7 @@ func run() -> void:
 	copied_core["balance_version"] = "changed-by-test"
 	assert_equal(
 		repository.get_config("core_stats").get("balance_version"),
-		"0.1.1",
+		"0.2.0",
 		"repository returns isolated config copies"
 	)
 	var copied_resources: Dictionary = repository.get_config("resources")
@@ -265,13 +265,25 @@ func _assert_equipment_essence_resource_baseline(resources_config: Dictionary) -
 
 func _assert_feature_unlock_baseline(progression_config: Dictionary) -> void:
 	var feature_unlocks: Array = progression_config.get("feature_unlocks", [])
-	assert_equal(feature_unlocks.size(), 2, "M6 defines exactly two initial feature unlocks")
+	assert_equal(feature_unlocks.size(), 6, "M11 defines the six formal feature unlocks")
 	for feature_id in ["slot_enhancement", "auto_salvage"]:
 		var feature := _find_by_id(feature_unlocks, feature_id)
 		assert_equal(
 			feature.get("minimum_global_layer"),
 			10,
 			"%s unlocks at Body Refinement layer one" % feature_id,
+		)
+	for expected in [
+		{"id": "garden_plot_2", "minimum_global_layer": 10},
+		{"id": "garden_plot_3", "minimum_global_layer": 19},
+		{"id": "secondary_skill", "minimum_global_layer": 19},
+		{"id": "legendary_rule", "minimum_global_layer": 28},
+	]:
+		var feature := _find_by_id(feature_unlocks, String(expected["id"]))
+		assert_equal(
+			feature.get("minimum_global_layer"),
+			expected["minimum_global_layer"],
+			"%s uses the formal M11 feature gate" % expected["id"],
 		)
 
 

@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.2.0",
+  "garden_plots": [
+    { "id": "garden_plot_1", "unlock_feature_id": null },
+    { "id": "garden_plot_2", "unlock_feature_id": "garden_plot_2" },
+    { "id": "garden_plot_3", "unlock_feature_id": "garden_plot_3" }
+  ],
+  "crops": [
+    {
+      "id": "spirit_gathering_herb",
+      "display_name_zh": "聚灵草",
+      "root_affinity_id": "water",
+      "base_cycle_seconds": 1800,
+      "yield_resource_id": "spirit_gathering_herb",
+      "yield_amount": 1
+    },
+    {
+      "id": "body_tempering_flower",
+      "display_name_zh": "炼体花",
+      "root_affinity_id": "wood",
+      "base_cycle_seconds": 3600,
+      "yield_resource_id": "body_tempering_flower",
+      "yield_amount": 1
+    },
+    {
+      "id": "insight_fruit",
+      "display_name_zh": "悟心果",
+      "root_affinity_id": "fire",
+      "base_cycle_seconds": 7200,
+      "yield_resource_id": "insight_fruit",
+      "yield_amount": 1
+    }
+  ],
+  "recipes": [
+    {
+      "id": "cultivation_pill_recipe",
+      "display_name_zh": "聚灵丹",
+      "output_resource_id": "cultivation_pill",
+      "output_amount": 1,
+      "required_root_id": null,
+      "required_effective_root_level": 0,
+      "ingredients": [
+        { "resource_id": "spirit_gathering_herb", "amount": 3 }
+      ]
+    },
+    {
+      "id": "body_tempering_pill_recipe",
+      "display_name_zh": "炼体丹",
+      "output_resource_id": "body_tempering_pill",
+      "output_amount": 1,
+      "required_root_id": "wood",
+      "required_effective_root_level": 3,
+      "ingredients": [
+        { "resource_id": "body_tempering_flower", "amount": 2 },
+        { "resource_id": "spirit_gathering_herb", "amount": 1 }
+      ]
+    },
+    {
+      "id": "bone_forging_pill_recipe",
+      "display_name_zh": "锻骨丹",
+      "output_resource_id": "bone_forging_pill",
+      "output_amount": 1,
+      "required_root_id": "earth",
+      "required_effective_root_level": 3,
+      "ingredients": [
+        { "resource_id": "body_tempering_flower", "amount": 2 },
+        { "resource_id": "insight_fruit", "amount": 1 }
+      ]
+    },
+    {
+      "id": "insight_pill_recipe",
+      "display_name_zh": "悟道丹",
+      "output_resource_id": "insight_pill",
+      "output_amount": 1,
+      "required_root_id": "fire",
+      "required_effective_root_level": 3,
+      "ingredients": [
+        { "resource_id": "insight_fruit", "amount": 2 },
+        { "resource_id": "spirit_gathering_herb", "amount": 1 }
+      ]
+    }
+  ],
+  "pills": [
+    {
+      "resource_id": "cultivation_pill",
+      "display_name_zh": "聚灵丹",
+      "effect_type": "cultivation_instant",
+      "base_amount": 600,
+      "amount_per_global_layer_after_first": 40
+    },
+    {
+      "resource_id": "body_tempering_pill",
+      "display_name_zh": "炼体丹",
+      "effect_type": "hp_percent_per_consumption",
+      "value_per_consumption": 0.005,
+      "maximum_consumptions_per_major_realm": 5
+    },
+    {
+      "resource_id": "bone_forging_pill",
+      "display_name_zh": "锻骨丹",
+      "effect_type": "defense_percent_per_consumption",
+      "value_per_consumption": 0.005,
+      "maximum_consumptions_per_major_realm": 5
+    },
+    {
+      "resource_id": "insight_pill",
+      "display_name_zh": "悟道丹",
+      "effect_type": "insight_instant",
+      "amount": 300
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "balance_version": "0.1.1",
+  "balance_version": "0.2.0",
   "default_enemy_aps": 1.0,
   "max_battle_duration_seconds": 600.0,
   "time_epsilon": 0.000000001,

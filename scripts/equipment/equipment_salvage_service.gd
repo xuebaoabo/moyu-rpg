@@ -16,6 +16,7 @@ const ERROR_INVALID_INSTANCE_ID := "invalid_instance_id"
 const ERROR_DUPLICATE_INSTANCE_ID := "duplicate_instance_id"
 const ERROR_ITEM_NOT_IN_INVENTORY := "item_not_in_inventory"
 const ERROR_ITEM_EQUIPPED := "item_equipped"
+const ERROR_ITEM_LOCKED := "item_locked"
 const ERROR_INVALID_DEPENDENCY := "invalid_dependency"
 const ERROR_INVALID_REPOSITORY := "invalid_repository"
 const ERROR_INVALID_WALLET := "invalid_wallet"
@@ -135,6 +136,15 @@ func salvage_batch(instance_ids) -> EquipmentSalvageResultScript:
 				wallet_before,
 			)
 		var item: Variant = inventory_by_id[instance_id]
+		if typeof(item) == TYPE_OBJECT and item != null and bool(item.get("locked")):
+			return _gameplay_rejection(
+				ERROR_ITEM_LOCKED,
+				SOURCE_INVENTORY,
+				instance_id,
+				requested_ids,
+				inventory_before_items,
+				wallet_before,
+			)
 		var item_plan := _build_item_plan(item, instance_id)
 		if not String(item_plan.get("error", "")).is_empty():
 			return _result(

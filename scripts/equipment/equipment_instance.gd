@@ -9,6 +9,8 @@ var item_level: int = 0
 var rarity: int = EquipmentRarityScript.COMMON
 var main_stats: Dictionary = {}
 var affixes: Array[Dictionary] = []
+var legendary_rule_id: String = ""
+var locked: bool = false
 
 
 func _init(
@@ -17,7 +19,9 @@ func _init(
 	p_item_level: int = 0,
 	p_rarity: int = EquipmentRarityScript.COMMON,
 	p_main_stats: Dictionary = {},
-	p_affixes: Array[Dictionary] = []
+	p_affixes: Array[Dictionary] = [],
+	p_legendary_rule_id: String = "",
+	p_locked: bool = false
 ) -> void:
 	instance_id = p_instance_id
 	template_id = p_template_id
@@ -26,6 +30,8 @@ func _init(
 	main_stats = p_main_stats.duplicate(true)
 	for affix in p_affixes:
 		affixes.append(affix.duplicate(true))
+	legendary_rule_id = p_legendary_rule_id
+	locked = p_locked
 
 
 func to_dictionary() -> Dictionary:
@@ -39,4 +45,6 @@ func to_dictionary() -> Dictionary:
 		"rarity": EquipmentRarityScript.to_id(rarity),
 		"main_stats": main_stats.duplicate(true),
 		"affixes": affix_copies,
+		"legendary_rule_id": legendary_rule_id,
+		"locked": locked,
 	}

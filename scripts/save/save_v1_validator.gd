@@ -73,10 +73,15 @@ const AFFIX_FIELDS: Array[String] = [
 ]
 const GAMEPLAY_SETTINGS_FIELDS: Array[String] = ["safe_common_enabled"]
 const PROFESSION_PROGRESS_FIELDS: Array[String] = ["level", "exp"]
+const LEGACY_RESOURCE_IDS: Array[String] = [
+	"equipment_essence",
+	"body_refinement_core",
+	"qi_gathering_core",
+	"foundation_establishment_core",
+]
 
 var _progression_config: Dictionary = {}
 var _professions_config: Dictionary = {}
-var _resources_config: Dictionary = {}
 var _equipment_slots_config: Dictionary = {}
 var _stage_repository
 var _equipment_repository
@@ -98,7 +103,6 @@ var _last_message: String = ""
 func _init(dependencies: Dictionary = {}) -> void:
 	_progression_config = _dictionary_copy(dependencies.get("progression_config"))
 	_professions_config = _dictionary_copy(dependencies.get("professions_config"))
-	_resources_config = _dictionary_copy(dependencies.get("resources_config"))
 	_equipment_slots_config = _dictionary_copy(
 		dependencies.get("equipment_slots_config")
 	)
@@ -869,19 +873,7 @@ func _index_professions() -> void:
 
 
 func _index_resources() -> void:
-	var resources_value: Variant = _resources_config.get("resources")
-	if typeof(resources_value) != TYPE_ARRAY:
-		return
-	for resource_value in resources_value as Array:
-		if typeof(resource_value) != TYPE_DICTIONARY:
-			_resource_ids.clear()
-			_resource_id_set.clear()
-			return
-		var resource_id := String((resource_value as Dictionary).get("id", ""))
-		if resource_id.is_empty() or _resource_id_set.has(resource_id):
-			_resource_ids.clear()
-			_resource_id_set.clear()
-			return
+	for resource_id in LEGACY_RESOURCE_IDS:
 		_resource_ids.append(resource_id)
 		_resource_id_set[resource_id] = true
 

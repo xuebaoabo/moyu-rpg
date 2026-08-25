@@ -10,6 +10,10 @@ const BattleSessionStateScript = preload(
 	"res://scripts/session/battle_session_state.gd"
 )
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
+const CollectionStateScript = preload("res://scripts/collection/collection_state.gd")
+const CultivationDomainStateScript = preload(
+	"res://scripts/cultivation/cultivation_domain_state.gd"
+)
 const EquipmentGeneratorScript = preload(
 	"res://scripts/equipment/equipment_generator.gd"
 )
@@ -48,6 +52,8 @@ func create(populated: bool = false, path_overrides: Dictionary = {}) -> Diction
 		"equipment": balance.get_config("equipment"),
 		"affixes": balance.get_config("affixes"),
 		"professions": balance.get_config("professions"),
+		"cultivation_domain": balance.get_config("cultivation_domain"),
+		"alchemy": balance.get_config("alchemy"),
 	}
 	var equipment_repository = EquipmentRepositoryScript.new(
 		configs["equipment"], configs["equipment_slots"]
@@ -57,6 +63,9 @@ func create(populated: bool = false, path_overrides: Dictionary = {}) -> Diction
 		return {"error": "Equipment repositories are invalid"}
 	var inventory = EquipmentInventoryScript.new()
 	var loadout = EquipmentLoadoutScript.new()
+	var collection_state = CollectionStateScript.new(
+		affix_repository.get_legendary_rule_ids()
+	)
 	var runtime := {
 		"character_state": CharacterStateScript.create_default(
 			configs["core_stats"],
@@ -73,6 +82,10 @@ func create(populated: bool = false, path_overrides: Dictionary = {}) -> Diction
 		),
 		"auto_salvage_settings": AutoSalvageSettingsScript.new(),
 		"equipment_instance_serial": EquipmentInstanceSerialScript.new(),
+		"cultivation_state": CultivationDomainStateScript.new(
+			configs["cultivation_domain"], configs["alchemy"]
+		),
+		"collection_state": collection_state,
 	}
 	var stage_repository = StageRepositoryScript.new(configs["stages"])
 	var service_dependencies := {
@@ -83,6 +96,8 @@ func create(populated: bool = false, path_overrides: Dictionary = {}) -> Diction
 		"stage_repository": stage_repository,
 		"equipment_repository": equipment_repository,
 		"affix_repository": affix_repository,
+		"cultivation_config": configs["cultivation_domain"],
+		"alchemy_config": configs["alchemy"],
 	}
 	for key in path_overrides:
 		service_dependencies[key] = path_overrides[key]
@@ -147,7 +162,9 @@ func _populate(environment: Dictionary) -> bool:
 
 	var serial = runtime["equipment_instance_serial"]
 	var generator = EquipmentGeneratorScript.new(
-		environment["equipment_repository"], environment["affix_repository"]
+		environment["equipment_repository"],
+		environment["affix_repository"],
+		runtime["collection_state"],
 	)
 	var weapon = generator.generate(
 		serial.next_id(99, 7, 10, 0),
@@ -182,5 +199,8 @@ func _populate(environment: Dictionary) -> bool:
 		):
 			return false
 	return runtime["auto_salvage_settings"].restore_snapshot(
-		{"safe_common_enabled": true}
+		{
+			"safe_common_enabled": true,
+			"rare_clear_downgrade_enabled": false,
+		}
 	)

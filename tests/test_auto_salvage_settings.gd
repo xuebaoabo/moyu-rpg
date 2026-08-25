@@ -13,14 +13,20 @@ func run() -> void:
 	)
 	assert_equal(
 		settings.to_dictionary(),
-		{"safe_common_enabled": false},
-		"M6 V1 settings expose only the safe Common flag",
+		{
+			"safe_common_enabled": false,
+			"rare_clear_downgrade_enabled": false,
+		},
+		"M11 settings expose both persisted gameplay flags",
 	)
 
 	settings.safe_common_enabled = true
 	assert_equal(
 		settings.to_dictionary(),
-		{"safe_common_enabled": true},
+		{
+			"safe_common_enabled": true,
+			"rare_clear_downgrade_enabled": false,
+		},
 		"safe Common preference is independent domain state",
 	)
 	var snapshot: Dictionary = settings.to_dictionary()
@@ -34,4 +40,8 @@ func run() -> void:
 	assert_true(
 		enabled_settings.safe_common_enabled,
 		"an explicit setting value can initialize the lightweight state",
+	)
+	assert_false(
+		enabled_settings.rare_clear_downgrade_enabled,
+		"Rare clear-downgrade defaults off independently",
 	)

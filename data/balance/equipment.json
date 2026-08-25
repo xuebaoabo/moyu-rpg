@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "balance_version": "0.1.1",
+  "balance_version": "0.2.0",
   "item_level": {
     "minimum": 1,
     "main_stat_growth": 1.12,

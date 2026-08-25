@@ -3,20 +3,22 @@
 ## 当前阶段
 
 - 项目：摸鱼修炼录 / Moyu RPG
-- 当前里程碑：M10 — Boss 特殊机制与阶段挑战闭环
-- 当前阶段：M10-05 Integration / Final Validation（Implementation Complete / Review Pending）
-- 状态：M0～M9 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M10-00～M10-04 Completed / Approved；M10-05 Implementation Complete / Review Pending；M10 overall Final Validation Complete / Independent Review Pending
-- 正式规格：`docs/M10_BOSS_MECHANICS_SPEC_V0.1.0.md`
-- GitHub Issue：#12 `M10: Boss 特殊机制与阶段挑战闭环` Open；#11 `M9: 装备评估与 Build 候选闭环` Closed / Completed；Issue #8 / #9 / #10 Closed / Completed
-- 完成状态：M9-00～M9-04 Completed / Approved；M9 overall Completed / Approved；M10-00～M10-04 Completed / Approved；M10-05 Implementation Complete / Review Pending；M10 overall 尚未 Approved
-- GDD 当前结构基线：v0.1.9
-- 数值基线：`docs/BALANCE_V0.1.1.md`
+- 当前里程碑：M11 — 修炼、功法与长期 Build 扩展
+- 当前阶段：M11 Batch A — 数据、长期状态与 Save v3（Implementation Complete / Independent Review Pending）
+- 状态：M0～M10 Completed / Approved；M11 Design Frozen；Batch A Implementation Complete / Independent Review Pending
+- 正式规格：`docs/M11_CULTIVATION_BUILD_SPEC_V0.1.0.md`
+- GitHub Issue：#13 `M11: 修炼、功法与长期 Build 扩展` Open；#12 `M10: Boss 特殊机制与阶段挑战闭环` Closed / Completed
+- 完成状态：M10-05 Completed / Approved；M10 overall Completed / Approved；M11 Batch A 已完成本地实现与风险匹配验证，等待 remote Independent Review
+- GDD 当前结构基线：v0.2.0
+- 数值基线：既有 `docs/BALANCE_V0.1.1.md` + M11 正式规格第 6～9 节；当前 data bundle `0.2.0`
 - M8 架构 / 产品决策：`docs/DECISIONS.md` D-033～D-037
 - M10 Boss mechanic 架构决策：`docs/DECISIONS.md` D-038
+- M11 修炼 / Save v3 / 职业能力 / Legendary Rule 架构决策：`docs/DECISIONS.md` D-039～D-043
 - M10-01 final checkpoint：`f3212c952057d713e85d70f42bc19e66dbb56732`；Independent Re-review Approved
 - M10-02 final checkpoint：`d8fda33a6fcc029d9a1b62ea6eb5785b8d54a449`；Independent Review Approved
 - M10-03 final checkpoint：`b65180f9a4c95a5e2af54b12960d297565d4dcb2`；Independent Review Approved
 - M10-04 final checkpoint：`da0369a98fa24594543e26cd10a9840c39c40dd9`；Independent Review Approved
+- M10 Final Validation checkpoint：`98a9c42dff34a28961f2c4d89a9d0d762a288af8`；M10-05 / M10 overall Completed / Approved
 - M9 Final Validation checkpoint：`a6219c4b843f880371e8512b591e02b10fd3ea5d`
 - M8 正式规格基线 checkpoint：`1cbf9237a237cb785f1ead83ecd4b232c041c82c`
 - M5 最终实现 checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`
@@ -91,6 +93,7 @@
 - M10-03 实现验证：Godot 4.7.2；M10-03 targeted + directly-related 5 suites / 948 assertions / 0 failures；M10-02 repository / validator regression 5 suites / 1486 assertions / 0 failures；Session progression / Boss fallback / determinism regression 4 suites / 2142 assertions / 0 failures；M8-02B Boss routing 1 suite / 291 assertions / 0 failures；Godot headless editor production script parse PASS。未运行 M8 / M9 Finalization、historical soak、Equipment UI、Save / Offline full matrix。
 - M10-04：Completed / Approved；final checkpoint `da0369a98fa24594543e26cd10a9840c39c40dd9`；Independent Review Approved。
 - M10-05 Final Validation：新增正式五 Boss integration fingerprint、同 Engine / Session encounter reset、Boss retry / fallback / challenge return、Stage 50 completion / terminal repeat、RNG isolation、Normal / Elite、Save v2、Offline 与真实 CombatEvent → Formatter 验收。`tests/m10_05_test_runner.gd` 为 10 suites / 1722 assertions / 0 failures；Godot 4.7.2 headless editor production parse 与隔离 Production Main smoke 35 assertions / 0 failures 均 PASS。未修改 production code、balance、scene、Save schema、Offline semantics 或 M10 Spec。
+- M11 Batch A：新增正式 cultivation / alchemy data contract、独立 CultivationDomainState / CollectionState、11-material ResourceWallet、Equipment Legendary Rule / lock 长期事实、两项 gameplay settings 与 strict Save v3。历史 v1 / v2 validator 固定使用 legacy 4-resource schema；v1→v2→v3 与 v2→v3 均为定向 migration，旧 Legendary 使用 UTF-8 FNV-1a 32-bit 确定 Rule。当前定向 + 直接回归为 17 suites / 2336 assertions / 0 failures；Independent Review Pending。
 
 ## 已完成里程碑
 
@@ -104,6 +107,7 @@
 - M7：Completed / Approved / merged
 - M8：Completed / Approved
 - M9：Completed / Approved
+- M10：Completed / Approved
 
 ### M4 最终完成状态
 
@@ -373,15 +377,16 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 - M10-02：Completed / Approved；final checkpoint `d8fda33a6fcc029d9a1b62ea6eb5785b8d54a449`；Independent Review Approved。
 - M10-03：Completed / Approved；final checkpoint `b65180f9a4c95a5e2af54b12960d297565d4dcb2`；Independent Review Approved。
 - M10-04：Completed / Approved；final checkpoint `da0369a98fa24594543e26cd10a9840c39c40dd9`；Independent Review Approved。
-- M10-05：Implementation Complete / Review Pending。
-- M10 overall：Final Validation Complete / Independent Review Pending；GitHub Issue #12 保持 Open。
+- M10-05：Completed / Approved；final checkpoint `98a9c42dff34a28961f2c4d89a9d0d762a288af8`。
+- M10 overall：Completed / Approved；GitHub Issue #12 Closed / Completed。
+- M11 Batch A：Implementation Complete / Independent Review Pending；GitHub Issue #13 保持 Open。
 - M10-01 已落地 `boss_mechanics.json`、五个 Boss Stage mapping、`BossMechanicRepository`、BalanceValidator cross-config validation、Enemy / Combat detached snapshot 与 Session pre-seed dependency validation。M10-02 已落地 type-driven registry、battle-local runtime、六级 simulation priority，以及黑风头目、腐化树王、遗迹守卫三个 timed mechanic。M10-03 已将 Stage 40 / 50 从 deferred no-op 升级为正式 Hunter shared-expiry DEF stack 与 Warden periodic shield window，并通过统一 post-critical / incoming-damage hook 接入现有 damage settlement。M10-04 已让 Main UI 与 CombatLogFormatter 只消费 resolved mechanic config、detached runtime snapshot 与正式 CombatEvent，完成五种 Boss presentation；Normal / Elite 保持隐藏。
 - 五个 Boss 通过 `Stage → boss_mechanic_id → BossMechanicRepository → resolved config → Enemy / Combat snapshot` 完成数据接入；禁止 Stage-number behavior hardcode。
 - Boss mechanics 在 CombatEngine simulation timeline 中 0 RNG 运行，`boss_mechanic` 同时间戳 priority 位于 `status_tick` 前；Save v2 与 Offline contract 不变。
 
 ## 当前下一步
 
-M0～M9 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M10-00～M10-04 已 **Completed / Approved**；M10-05 当前为 **Implementation Complete / Review Pending**，M10 overall 为 **Final Validation Complete / Independent Review Pending**。当前交接入口为 M10-05 Independent Review；Review 通过前不得把 M10 overall 标记为 Approved，也不得关闭 Issue #12。
+M0～M10 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M10-05 / M10 overall final checkpoint 为 `98a9c42dff34a28961f2c4d89a9d0d762a288af8`，Issue #12 Closed / Completed。M11 已 Design Frozen；Batch A 当前为 **Implementation Complete / Independent Review Pending**，当前交接入口为用户 push 后基于 remote 真实代码执行 Independent Review；Issue #13 保持 Open。
 
 ## 验证策略
 

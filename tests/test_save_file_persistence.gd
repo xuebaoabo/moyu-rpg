@@ -11,10 +11,10 @@ var _paths: Dictionary = {}
 func run() -> void:
 	var suffix := str(Time.get_ticks_usec())
 	_paths = {
-		"save_path": "user://m7_01_%s_save.json" % suffix,
-		"backup_path": "user://m7_01_%s_save.bak" % suffix,
-		"temporary_path": "user://m7_01_%s_save.tmp" % suffix,
-		"backup_temporary_path": "user://m7_01_%s_save.bak.tmp" % suffix,
+		"save_path": "res://.test_artifacts/m7_01_%s_save.json" % suffix,
+		"backup_path": "res://.test_artifacts/m7_01_%s_save.bak" % suffix,
+		"temporary_path": "res://.test_artifacts/m7_01_%s_save.tmp" % suffix,
+		"backup_temporary_path": "res://.test_artifacts/m7_01_%s_save.bak.tmp" % suffix,
 	}
 	_cleanup()
 	var environment := SaveRuntimeFactoryScript.new().create(true, _paths)
@@ -89,7 +89,7 @@ func run() -> void:
 		"incomplete primary also falls back to backup",
 	)
 	var unsupported_primary: Dictionary = preserved_backup["data"].duplicate(true)
-	unsupported_primary["save_version"] = 3
+	unsupported_primary["save_version"] = 4
 	_write_text(_paths["save_path"], JSON.stringify(unsupported_primary))
 	var unsupported_recovery: Dictionary = service.load_data()
 	assert_equal(

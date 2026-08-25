@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "balance_version": "0.1.1",
+  "balance_version": "0.2.0",
   "slots": [
     { "id": "weapon", "display_name_zh": "武器", "base_stats": { "atk": 6.0, "hp": 0.0, "def": 0.0 } },
     { "id": "helmet", "display_name_zh": "头盔", "base_stats": { "atk": 0.0, "hp": 18.0, "def": 0.6 } },

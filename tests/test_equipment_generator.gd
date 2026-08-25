@@ -339,6 +339,11 @@ func _test_affix_counts_and_legendary_boundary() -> void:
 		)
 		for affix in legendary.affixes:
 			assert_false(affix.has("legendary_rule_id"), "Legendary does not generate a rule affix")
+		assert_true(
+			_affix_repository.get_legendary_rule_ids().has(legendary.legendary_rule_id),
+			"Legendary stores one configured rule identity",
+		)
+		assert_true(legendary.locked, "Legendary defaults to locked")
 		assert_false(
 			legendary.to_dictionary().has("legendary_rules"),
 			"Legendary instance does not add a legendary rules field"
@@ -452,7 +457,7 @@ func _test_instance_id_rng_isolation() -> void:
 		"changing instance_id does not change generated equipment attributes"
 	)
 	assert_equal(first_rng.call_count, second_rng.call_count, "instance_id does not change RNG consumption")
-	assert_equal(first_rng.call_count, 8, "Legendary consumes one selection and one value roll per affix")
+	assert_equal(first_rng.call_count, 9, "Legendary consumes ordinary affix rolls plus one rule selection roll")
 
 
 func _test_instance_stores_final_rolls() -> void:

@@ -369,7 +369,15 @@ func _prepare_safe_auto_salvage(environment: Dictionary) -> void:
 		assert_true(item != null, "Safe Auto Salvage fixture generates strong %s" % template_id)
 		assert_true(environment["inventory"].add_item(item), "Safe Auto Salvage fixture owns strong %s" % template_id)
 		assert_true(manager.equip(String(item.instance_id)), "Safe Auto Salvage fixture equips strong %s" % template_id)
-	assert_true(environment["auto_salvage_settings"].restore_snapshot({"safe_common_enabled": true}), "Safe Auto Salvage setting restores as enabled")
+	assert_true(
+		environment["auto_salvage_settings"].restore_snapshot(
+			{
+				"safe_common_enabled": true,
+				"rare_clear_downgrade_enabled": false,
+			}
+		),
+		"Safe Auto Salvage setting restores as enabled",
+	)
 
 
 func _snapshot(environment: Dictionary) -> Dictionary:

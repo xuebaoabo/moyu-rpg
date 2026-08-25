@@ -1,10 +1,10 @@
 # 《摸鱼修炼录》项目设计文档（GDD）
 
-**文档版本：v0.1.9**
+**文档版本：v0.2.0**
 
 **基线日期：2026-08-25**
 
-**状态：M0～M9 Completed / Approved；M9 Final Validation checkpoint `a6219c4b843f880371e8512b591e02b10fd3ea5d`；Issue #11 Closed / Completed；M10-00～M10-04 Completed / Approved；M10-04 final checkpoint `da0369a98fa24594543e26cd10a9840c39c40dd9`；M10-05 Implementation Complete / Review Pending；M10 overall Final Validation Complete / Independent Review Pending；Issue #12 Open**
+**状态：M0～M10 Completed / Approved；M10 final checkpoint `98a9c42dff34a28961f2c4d89a9d0d762a288af8`；Issue #12 Closed / Completed；M11 Design Frozen；Batch A Implementation Complete / Independent Review Pending；Issue #13 Open**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -851,7 +851,7 @@ Production smoke 实际实例化 `scenes/main/main.tscn`，使用 isolated Save 
 
 M8 正式完成范围为 Progression / Farming truth split、manual cleared-Normal farming、automatic farming resolution、online next-encounter routing、farming challenge return、Boss fallback compatibility、Save v2 与 v1→v2 migration、primary / backup / rollback、Online / Offline farming consistency、独立 Client Settings、Office Mode UI、60 / 30 / 10 FPS、Static Presentation、low-refresh scheduler、CombatLog visual throttling、major-event / retained-equipment visibility，以及最终 gameplay / presentation invariance acceptance。按 D-024 未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd` 或新的 generic long soak，因为正式验证未发现 ownership leak、RNG drift、unbounded state 或 accumulated routing corruption。
 
-当前状态：M0～M9 Completed / Approved；M9-00～M9-04 与 M9 overall 均已正式收口。M9-02 final approved checkpoint 为 `c55d34f48a0dcdf8e1b5268436962633008d1695`；M9-03 final approved checkpoint 为 `4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`；M9 Final Validation checkpoint 为 `a6219c4b843f880371e8512b591e02b10fd3ea5d`；GitHub Issue #11 Closed / Completed。M10-00～M10-04 已 Completed / Approved，M10-04 final checkpoint 为 `da0369a98fa24594543e26cd10a9840c39c40dd9`，Independent Review Approved；M10-05 当前为 Implementation Complete / Review Pending，M10 overall 为 Final Validation Complete / Independent Review Pending，交接入口为 M10-05 Independent Review；GitHub Issue #12 保持 Open。
+当前状态：M0～M10 Completed / Approved。M9 Final Validation checkpoint 为 `a6219c4b843f880371e8512b591e02b10fd3ea5d`，Issue #11 Closed / Completed；M10-05 与 M10 overall 已 Completed / Approved，final checkpoint 为 `98a9c42dff34a28961f2c4d89a9d0d762a288af8`，Issue #12 Closed / Completed。M11 已完成 Design Freeze；Batch A 当前为 Implementation Complete / Independent Review Pending，Issue #13 保持 Open。
 
 M9-03 将 Approved 的 Comparison → Evaluation → Recommendation 链路接入 EquipmentPanel。Inventory badge、值得关注筛选和候选详情均只消费结构化 recommendation / evaluation 数据；recommendation 不自动装备、不保护或触发分解，也不保存。常驻品质 selector 是 panel-local runtime state，初始只选 Common；一键分解目标严格为完整 Inventory × 选中品质，并通过一次 `salvage_batch()` 立即执行。Epic / Legendary 的 one-click 路径不确认，单件 Epic / Legendary 继续确认，Safe Common Auto Salvage 继续独立；旧手选批量入口已删除。
 
@@ -867,13 +867,15 @@ M10-04 在既有 BattlePanel 内增加默认隐藏的紧凑 Boss mechanic sectio
 
 M10-05 Final Validation 通过正式五 Boss repository pipeline 建立统一 integration fingerprint，确认 same-seed、run-to-completion、10 / 30 / 60 FPS 与 large-delta 一致；通过真实 Session 验证 Boss retry、三败 fallback、challenge return、Stage 50 first completion / terminal repeat 与每场 fresh mechanic runtime。最终直接回归继续证明 invalid mechanic preflight 0 seed consumption、Normal / Elite 无 mechanic、Save v2 exact schema、Offline Normal-only settlement，以及真实 CombatEngine mechanic event 可被中文 Formatter / Presenter 发现。M10-05 未修改 production code、balance、scene、Save / Offline 或 M10 Spec，也未加入任何 out-of-scope 系统。
 
+M11 Batch A 已建立正式 `cultivation_domain.json` / `alchemy.json` 与扩展的 progression / resources contract；长期事实由独立 `CultivationDomainState`、`CollectionState`、ResourceWallet、EquipmentInstance 与 gameplay settings 各自拥有。Save v3 一次纳入 cultivation / collection、11 种 material、Legendary Rule / lock 与 Rare setting；v1 / v2 historical validator 固定使用 legacy 4-resource schema，migration 仅沿 v1→v2→v3 与 v2→v3 两条显式链执行。当前只完成数据、长期状态、persistence 与新 Legendary 合法 ownership plumbing，不包含 Batch B～E gameplay/runtime/UI。
+
 ---
 
 # 28. 存档
 
-必须从 Alpha v0.1 开始版本化。M7 已完成 strict exact-field Save v1；M8 不原地给 v1 增字段，正式使用 `save_version = 2`。
+必须从 Alpha v0.1 开始版本化。M7 已完成 strict exact-field Save v1；M8 使用 `save_version = 2`；M11 Batch A 使用 `save_version = 3`，不原地扩展历史 schema。
 
-Save v2 顶层 exact fields 继续为 `save_version / saved_at_unix / character / progression / wallet / equipment / gameplay_settings`，不新增独立 navigation object。`progression` exact fields 为：
+Save v3 顶层 exact fields 为 `save_version / saved_at_unix / character / progression / wallet / equipment / cultivation / collection / gameplay_settings`。Character / Progression 延续 Save v2 正式结构；`progression` exact fields 仍为：
 
 ```text
 highest_cleared_stage
@@ -883,7 +885,7 @@ selected_farming_stage_number
 online_activity_mode
 ```
 
-`current_stage_number` 不进入 Save v2。Character、Wallet、Equipment instances / ownership、八槽强化、Equipment serial、Safe Common setting、JSON-safe integer、historical roll 与 rollback 规则继续继承 M7 Save v1。Office / FPS / static presentation 不进入 gameplay Save。
+`current_stage_number` 不进入 Save。Save v3 的 Wallet exact 保存 11 种 stackable material；EquipmentInstance exact 增加 `legendary_rule_id / locked`；gameplay settings exact 保存 `safe_common_enabled / rare_clear_downgrade_enabled`。Cultivation 与 Collection 结构以 M11 正式规格第 4 节为准。历史 v1 / v2 validator 永久使用四种 legacy resource ID，不读取未来扩展后的 current resource list；正式迁移链只有 v1→v2→v3 与 v2→v3。migration / Load 不写盘，restore 继续执行完整 snapshot、apply、final validation 与 rollback。active battle、RNG state、cooldown、battle-local effect 与 UI 临时状态不进入 Save。
 
 M8 只建设 v1→v2 narrow migration，不建设通用 migration framework。顺序必须是版本对应的 decode / exact validation → migration plan → validate v2 → restore plan → live snapshot → apply → final validation；失败 rollback 并保持 persistence disabled。Migration / Load 本身不写盘，完整 startup 成功后的第一次既有正式 Save 才写 v2；任何 failure 不得静默 new game，也不得覆盖原 primary / backup。
 
@@ -924,10 +926,10 @@ M8 只建设 v1→v2 narrow migration，不建设通用 migration framework。�
 3. 闭关系统正式契约
 4. Rare+、低 ItemLevel、收藏 / 锁定等高级自动分解规则
 5. 聚气境 / 筑基境后续功能的实际 runtime 接入顺序（第二技能、职业专精、Legendary Rule、套装等）
-6. Save v2 之后如有新增长期事实时的下一次版本化 schema 演进（仅在实际需求出现后设计）
+6. Save v3 之后如有新增长期事实时的下一次版本化 schema 演进（仅在实际需求出现后设计）
 7. Offline 稳定性判定升级（例如 bounded 最近战斗统计；不改变 M7 当前结算契约）
 
-M6 已正式冻结“炼体境 → 槽位强化 / Safe Auto Salvage V1”的首批功能解锁；M7 已正式完成 Save v1 JSON Schema 与 Offline 快速结算契约；M8-00 已冻结 Save v2 精确 shape、narrow migration 与 farming resolver。因此这些已完成事项不再属于待定设计，高级自动整理与未来 schema / Offline 演进仍需独立 Design Review。
+M6 已正式冻结“炼体境 → 槽位强化 / Safe Auto Salvage V1”的首批功能解锁；M7 已正式完成 Save v1 JSON Schema 与 Offline 快速结算契约；M8-00 已冻结 Save v2 精确 shape、narrow migration 与 farming resolver；M11 Batch A 已完成 Save v3 schema 与历史迁移链。因此这些已完成事项不再属于待定设计，高级自动整理与 Save v3 之后的 schema / Offline 演进仍需独立 Design Review。
 
 ---
 

@@ -9,11 +9,14 @@ var _tiers: Array[Dictionary] = []
 var _tier_ids: Dictionary = {}
 var _affixes_by_id: Dictionary = {}
 var _affix_ids: Array[String] = []
+var _legendary_rules_by_id: Dictionary = {}
+var _legendary_rule_ids: Array[String] = []
 
 
 func _init(affixes_config: Dictionary = {}) -> void:
 	_load_tiers(affixes_config.get("tiers"))
 	_load_affixes(affixes_config.get("affixes"))
+	_load_legendary_rules(affixes_config.get("legendary_rules"))
 
 
 func is_valid() -> bool:
@@ -71,6 +74,17 @@ func get_value_range(affix_id: String, tier_id: String) -> Dictionary:
 
 func get_affix_count() -> int:
 	return _affix_ids.size()
+
+
+func get_legendary_rule_ids() -> Array[String]:
+	return _legendary_rule_ids.duplicate()
+
+
+func get_legendary_rule(rule_id: String) -> Dictionary:
+	var rule_value: Variant = _legendary_rules_by_id.get(rule_id, {})
+	if typeof(rule_value) != TYPE_DICTIONARY:
+		return {}
+	return (rule_value as Dictionary).duplicate(true)
 
 
 func _load_tiers(tiers_value: Variant) -> void:
@@ -189,6 +203,31 @@ func _load_affixes(affixes_value: Variant) -> void:
 			continue
 		_affixes_by_id[affix_id] = affix.duplicate(true)
 		_affix_ids.append(affix_id)
+
+
+func _load_legendary_rules(rules_value: Variant) -> void:
+	if typeof(rules_value) != TYPE_ARRAY:
+		errors.append("affixes.legendary_rules: expected an array")
+		return
+	var rules: Array = rules_value
+	if rules.size() != 8:
+		errors.append("affixes.legendary_rules: expected exactly 8 rules")
+	for index in range(rules.size()):
+		var rule_value: Variant = rules[index]
+		var path := "affixes.legendary_rules[%d]" % index
+		if typeof(rule_value) != TYPE_DICTIONARY:
+			errors.append("%s: expected an object" % path)
+			continue
+		var rule: Dictionary = rule_value
+		var rule_id := String(rule.get("id", ""))
+		if rule_id.is_empty():
+			errors.append("%s.id: expected a non-empty string" % path)
+			continue
+		if _legendary_rules_by_id.has(rule_id):
+			errors.append("%s.id: duplicate id '%s'" % [path, rule_id])
+			continue
+		_legendary_rules_by_id[rule_id] = rule.duplicate(true)
+		_legendary_rule_ids.append(rule_id)
 
 
 static func _is_number(value: Variant) -> bool:

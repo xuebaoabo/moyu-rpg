@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "balance_version": "0.1.1",
+  "balance_version": "0.2.0",
   "metric_epsilon": 0.000001,
   "thresholds": {
     "noise_percent": 0.02,

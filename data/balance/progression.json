@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "balance_version": "0.1.1",
+  "balance_version": "0.2.0",
   "state_defaults": {
     "global_layer": 1,
     "minor_layer": 1
@@ -93,6 +93,22 @@
     {
       "id": "auto_salvage",
       "minimum_global_layer": 10
+    },
+    {
+      "id": "garden_plot_2",
+      "minimum_global_layer": 10
+    },
+    {
+      "id": "garden_plot_3",
+      "minimum_global_layer": 19
+    },
+    {
+      "id": "secondary_skill",
+      "minimum_global_layer": 19
+    },
+    {
+      "id": "legendary_rule",
+      "minimum_global_layer": 28
     }
   ]
 }

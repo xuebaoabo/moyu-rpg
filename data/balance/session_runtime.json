@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "balance_version": "0.1.1",
+  "balance_version": "0.2.0",
   "encounter_transition_seconds": 0.5,
   "revive_delay_seconds": 5.0,
   "boss_failures_before_fallback": 3,

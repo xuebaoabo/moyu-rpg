@@ -31,6 +31,52 @@ func run() -> void:
 	_test_session_runtime_validation()
 	_test_offline_validation()
 	_test_equipment_evaluation_validation()
+	_test_m11_config_contract()
+
+
+func _test_m11_config_contract() -> void:
+	var duplicate_technique := _copy_configs()
+	var techniques: Array = (duplicate_technique["cultivation_domain"] as Dictionary)[
+		"techniques"
+	]
+	(techniques[1] as Dictionary)["id"] = "body_tempering_art"
+	_assert_invalid(
+		duplicate_technique,
+		"cultivation_domain.techniques[1].id: duplicate id 'body_tempering_art'",
+		"M11 technique IDs must be unique",
+	)
+
+	var unknown_crop_root := _copy_configs()
+	var crops: Array = (unknown_crop_root["alchemy"] as Dictionary)["crops"]
+	(crops[0] as Dictionary)["root_affinity_id"] = "missing_root"
+	_assert_invalid(
+		unknown_crop_root,
+		"alchemy.crops[0].root_affinity_id: unknown root 'missing_root'",
+		"M11 crop roots must resolve",
+	)
+
+	var unknown_recipe_resource := _copy_configs()
+	var recipes: Array = (unknown_recipe_resource["alchemy"] as Dictionary)[
+		"recipes"
+	]
+	var ingredients: Array = (recipes[0] as Dictionary)["ingredients"]
+	(ingredients[0] as Dictionary)["resource_id"] = "missing_material"
+	_assert_invalid(
+		unknown_recipe_resource,
+		"alchemy.recipes[0].ingredients[0].resource_id: unknown resource 'missing_material'",
+		"M11 recipe ingredients must resolve",
+	)
+
+	var invalid_feature_gate := _copy_configs()
+	var plots: Array = (invalid_feature_gate["alchemy"] as Dictionary)[
+		"garden_plots"
+	]
+	(plots[1] as Dictionary)["unlock_feature_id"] = "missing_feature"
+	_assert_invalid(
+		invalid_feature_gate,
+		"alchemy.garden_plots[1].unlock_feature_id: unknown feature gate",
+		"M11 garden plots must reference a configured feature gate",
+	)
 
 
 func _load_valid_configs() -> Dictionary:

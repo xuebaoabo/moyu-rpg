@@ -20,6 +20,8 @@ const CONFIG_FILES := [
 	{ "id": "skills", "file_name": "skills.json" },
 	{ "id": "session_runtime", "file_name": "session_runtime.json" },
 	{ "id": "offline", "file_name": "offline.json" },
+	{ "id": "cultivation_domain", "file_name": "cultivation_domain.json" },
+	{ "id": "alchemy", "file_name": "alchemy.json" },
 	{
 		"id": "equipment_evaluation",
 		"file_name": "equipment_evaluation.json",

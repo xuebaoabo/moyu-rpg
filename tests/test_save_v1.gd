@@ -178,9 +178,12 @@ func _test_restore_round_trip_without_reroll() -> void:
 	)
 	var restored_weapon = target["runtime"]["loadout"].get_item(EquipmentSlotScript.WEAPON)
 	var saved_weapon := _find_instance(_document, "equipment-1")
+	var expected_weapon: Dictionary = saved_weapon.duplicate(true)
+	expected_weapon["legendary_rule_id"] = ""
+	expected_weapon["locked"] = false
 	assert_equal(
 		JSON.stringify(restored_weapon.to_dictionary()),
-		JSON.stringify(saved_weapon),
+		JSON.stringify(expected_weapon),
 		"Equipment facts restore without reroll",
 	)
 	assert_true(
@@ -253,7 +256,7 @@ func _test_historical_affix_roll_outside_current_range() -> void:
 func _test_validation_failures() -> void:
 	_assert_invalid(_without_top_field("wallet"), SaveV1ValidatorScript.ERROR_MISSING_FIELD, "incomplete top-level Save")
 	var unsupported := _copy_document()
-	unsupported["save_version"] = 2
+	unsupported["save_version"] = 4
 	_assert_invalid(unsupported, SaveV1ValidatorScript.ERROR_UNSUPPORTED_VERSION, "unsupported version")
 	var duplicate_fact := _copy_document()
 	(duplicate_fact["equipment"]["instances"] as Array).append(

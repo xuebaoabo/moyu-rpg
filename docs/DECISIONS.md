@@ -630,3 +630,83 @@ Stage number 是内容顺序，不是行为类型。把五个 Boss 写成 Combat
 
 ### 影响
 M10-01 必须建立独立配置、Repository、cross-config validation、五个 Boss Stage mapping 与 snapshot plumbing；M10-02～M10-03 再实现 timed / reactive runtime。`CombatEngine.get_state()` 提供 detached boss mechanic snapshot，CombatEvent stream 使用稳定的 `boss_mechanic` 事件契约，UI / CombatLog 只消费正式 config 与 snapshot。M10 不升级 Save schema、不改变 Offline contract，也不顺带实现 Boss Score、第二技能、职业被动、Legendary Rule、套装或其它后续系统。
+
+---
+
+## D-039：M11 采用单一合并大版本与风险匹配评审预算
+
+**日期：2026-08-25**
+**状态：已采纳**
+
+### 决策
+M11 将修炼、灵根 / 功法、药园 / 炼丹、职业双技能和 Legendary 装备作为一个产品里程碑，共用一次 Save v3 和最终集成；内部 Batch 不升级为独立里程碑。正式 Independent Review 最多两次，测试按 D-024 风险匹配。
+
+### 原因
+这些系统共同构成长线 Build 扩展，并共享长期状态、Save 与最终集成边界。将内部 Batch 误写为独立里程碑会重复状态收口和评审成本。
+
+### 影响
+Batch A～E 只作为 M11 内部实施边界；每批保持可运行，M11 overall 只在最终集成和正式评审后收口。
+
+---
+
+## D-040：CultivationDomainState 独立拥有修炼长期事实并与单一 elapsed 结算
+
+**日期：2026-08-25**
+**状态：已采纳**
+
+### 决策
+CharacterState 继续拥有修为 / 境界 / foundation；CultivationDomainState 拥有 path、功法、聚灵阵、灵根、药园、永久丹服用计数；ResourceWallet 拥有可堆叠药材 / 丹药。Offline 与在线不新增第二时间戳，M11 新长期成长不反向修改 active CombatState。
+
+### 原因
+修炼域需要独立 ownership，避免 CharacterState 膨胀或产生多套 Wallet / 时间真相；active battle 必须继续消费 encounter-start snapshot。
+
+### 影响
+Save / restore / rollback 分别覆盖 Character、Cultivation 与 Wallet；后续时间推进复用单一 elapsed 结算，不保存 battle-local 状态。
+
+---
+
+## D-041：Save v3 一次扩展长期事实并冻结历史 validator schema
+
+**日期：2026-08-25**
+**状态：已采纳**
+
+### 决策
+Save v3 一次增加 cultivation / collection、Equipment rule / lock、M11 materials 与 Rare Auto Salvage setting。v1 / v2 historical validation 使用冻结历史 resource schema，不能用 current expanded resources 重新解释旧档；migration 继续 exact decode / plan / rollback。
+
+### 原因
+未来可变的 current resources 不能改变已经发布的历史 Save 合法性；M11 的一组新增长期事实应在同一 schema version 内保持 exact contract。
+
+### 影响
+正式支持链固定为 v3 direct、v2→v3、v1→v2→v3；migration / Load 不写盘，apply / final validation failure 完整 rollback，rollback failure 进入既有 safety stop。
+
+---
+
+## D-042：玩家职业能力使用 typed multi-skill / passive runtime，并进入既有 Combat timeline
+
+**日期：2026-08-25**
+**状态：已采纳**
+
+### 决策
+第二技能、passive、temporary player effects 使用最小 typed registry / runtime，不按 profession id 在 CombatEngine 四处散落特判，也不创建万能 Effect Engine。正式 timestamp 在 M10 相对顺序中插入 `player_effect`；所有外部长久成长在 encounter start snapshot。
+
+### 原因
+职业能力需要稳定的 typed ownership 与时间顺序，但当前范围不足以支持通用 Effect Engine。
+
+### 影响
+该 runtime 留到 M11 对应后续 Batch 实现；Batch A 只保留 data / persistence 边界，不提前修改 Combat timeline。
+
+---
+
+## D-043：Legendary Rule 属于 EquipmentInstance 永久事实，筑基激活且同名不叠加
+
+**日期：2026-08-25**
+**状态：已采纳**
+
+### 决策
+每件 Legendary 永久拥有一个 Rule；旧档以冻结 FNV-1a 确定性 migration；Rule 保存 / 图鉴与激活门槛分离，筑基一层后进入 Runtime；同名已装备 Rule 只生成一个 active rule runtime。Rule generation 使用 Loot RNG，Rule combat effect 只按各自声明消费 Combat RNG。
+
+### 原因
+Rule identity 是装备长期事实，不能在 Load 或 encounter start 重掷；图鉴发现、装备持有与战斗激活是不同生命周期。
+
+### 影响
+Batch A 负责合法 Rule identity、lock、collection 与 Save；战斗激活、同名去重和各 Rule combat effect 留到后续正式 Batch。

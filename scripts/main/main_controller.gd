@@ -9,6 +9,7 @@ const BattleSessionControllerScript = preload(
 	"res://scripts/session/battle_session_controller.gd"
 )
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
+const CollectionStateScript = preload("res://scripts/collection/collection_state.gd")
 const CombatLogFormatterScript = preload(
 	"res://scripts/ui/combat_log_formatter.gd"
 )
@@ -83,6 +84,9 @@ const SaveServiceScript = preload("res://scripts/save/save_service.gd")
 const OfflineServiceScript = preload("res://scripts/offline/offline_service.gd")
 const BreakthroughServiceScript = preload(
 	"res://scripts/cultivation/breakthrough_service.gd"
+)
+const CultivationDomainStateScript = preload(
+	"res://scripts/cultivation/cultivation_domain_state.gd"
 )
 const FeatureUnlockResolverScript = preload(
 	"res://scripts/cultivation/feature_unlock_resolver.gd"
@@ -215,6 +219,8 @@ var _runtime_ready: bool = false
 var _initialization_error: String = ""
 
 var _character_state
+var _cultivation_state
+var _collection_state
 var _session_controller
 var _stage_repository
 var _boss_mechanic_repository
@@ -274,6 +280,8 @@ var _session_runtime_config: Dictionary = {}
 var _skills_config: Dictionary = {}
 var _offline_config: Dictionary = {}
 var _equipment_evaluation_config: Dictionary = {}
+var _cultivation_config: Dictionary = {}
+var _alchemy_config: Dictionary = {}
 
 var _visible_log_lines: Array[String] = []
 var _combat_log_visual_dirty: bool = false
@@ -910,6 +918,8 @@ func _initialize_runtime() -> bool:
 	_session_runtime_config = balance_repository.get_config("session_runtime")
 	_skills_config = balance_repository.get_config("skills")
 	_offline_config = balance_repository.get_config("offline")
+	_cultivation_config = balance_repository.get_config("cultivation_domain")
+	_alchemy_config = balance_repository.get_config("alchemy")
 	_equipment_evaluation_config = balance_repository.get_config(
 		"equipment_evaluation"
 	)
@@ -936,6 +946,15 @@ func _initialize_runtime() -> bool:
 			_initialization_error += "\n" + equipment_errors
 		if not affix_errors.is_empty():
 			_initialization_error += "\n" + affix_errors
+		return false
+	_collection_state = CollectionStateScript.new(
+		_affix_repository.get_legendary_rule_ids()
+	)
+	_cultivation_state = CultivationDomainStateScript.new(
+		_cultivation_config, _alchemy_config
+	)
+	if not _collection_state.is_valid() or not _cultivation_state.is_valid():
+		_initialization_error = "M11 长期状态配置无效"
 		return false
 	_equipment_loadout = EquipmentLoadoutScript.new()
 	_slot_enhancement_state = SlotEnhancementStateScript.new(
@@ -1003,7 +1022,7 @@ func _initialize_runtime() -> bool:
 	)
 	_loot_repository = LootRepositoryScript.new(_loot_config)
 	_equipment_generator = EquipmentGeneratorScript.new(
-		_equipment_repository, _affix_repository
+		_equipment_repository, _affix_repository, _collection_state
 	)
 	if not _loot_repository.is_valid() or not _equipment_generator.is_valid():
 		_initialization_error = "掉落配置或装备生成器无效"
@@ -1171,11 +1190,17 @@ func _initialize_from_overrides() -> bool:
 	)
 	_skills_config = _dictionary_copy(_dependency_overrides.get("skills"))
 	_offline_config = _dictionary_copy(_dependency_overrides.get("offline"))
+	_cultivation_config = _dictionary_copy(
+		_dependency_overrides.get("cultivation_domain")
+	)
+	_alchemy_config = _dictionary_copy(_dependency_overrides.get("alchemy"))
 	_equipment_evaluation_config = _dictionary_copy(
 		_dependency_overrides.get("equipment_evaluation")
 	)
 	_equipment_repository = _dependency_overrides.get("equipment_repository")
 	_affix_repository = _dependency_overrides.get("affix_repository")
+	_cultivation_state = _dependency_overrides.get("cultivation_state")
+	_collection_state = _dependency_overrides.get("collection_state")
 	_equipment_loadout = _dependency_overrides.get("equipment_loadout")
 	_equipment_stat_aggregator = _dependency_overrides.get(
 		"equipment_stat_aggregator"
@@ -1235,6 +1260,21 @@ func _initialize_from_overrides() -> bool:
 		"safe_common_auto_salvage_policy"
 	)
 	_auto_salvage_service = _dependency_overrides.get("auto_salvage_service")
+	if (
+		_collection_state == null
+		and _object_has_method(_affix_repository, "get_legendary_rule_ids")
+	):
+		_collection_state = CollectionStateScript.new(
+			_affix_repository.call("get_legendary_rule_ids")
+		)
+	if (
+		_cultivation_state == null
+		and not _cultivation_config.is_empty()
+		and not _alchemy_config.is_empty()
+	):
+		_cultivation_state = CultivationDomainStateScript.new(
+			_cultivation_config, _alchemy_config
+		)
 	if (
 		_slot_enhancement_service == null
 		and _equipment_repository != null
@@ -1321,6 +1361,8 @@ func _save_service_dependencies() -> Dictionary:
 		"stage_repository": _stage_repository,
 		"equipment_repository": _equipment_repository,
 		"affix_repository": _affix_repository,
+		"cultivation_config": _cultivation_config,
+		"alchemy_config": _alchemy_config,
 	}
 	for path_id in [
 		"save_path",
@@ -1353,6 +1395,8 @@ func _initialize_persistence() -> bool:
 		"slot_enhancement_state": _slot_enhancement_state,
 		"auto_salvage_settings": _auto_salvage_settings,
 		"equipment_instance_serial": _equipment_instance_serial,
+		"cultivation_state": _cultivation_state,
+		"collection_state": _collection_state,
 	}
 	var load_result_value: Variant = _save_service.call("load_data")
 	if typeof(load_result_value) != TYPE_DICTIONARY:
@@ -1472,6 +1516,14 @@ func _save_runtime_dependency_error() -> String:
 		"equipment_instance_serial": [
 			_equipment_instance_serial,
 			["next_serial_snapshot", "restore_snapshot"],
+		],
+		"cultivation_state": [
+			_cultivation_state,
+			["to_dictionary", "restore_snapshot"],
+		],
+		"collection_state": [
+			_collection_state,
+			["to_dictionary", "restore_snapshot"],
 		],
 	}
 	for dependency_id in required_methods:

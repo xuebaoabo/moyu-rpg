@@ -2,16 +2,30 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M11 Batch A — 数据、长期状态与 Save v3 — 2026-08-25
+
+### Implementation Complete / Independent Review Pending
+
+- 新增正式 `cultivation_domain.json` / `alchemy.json`，扩展 progression feature gates 与 ResourceWallet material contract；balance bundle 升至 `0.2.0`。本批只接入数据与长期状态，不实现修炼推进、功法成长、药园时间、炼丹、职业双技能、Legendary combat effect 或 M11 UI。
+- 新增独立 `CultivationDomainState` 与 `CollectionState`；EquipmentInstance 持久化 `legendary_rule_id / locked`，gameplay settings 持久化 `safe_common_enabled / rare_clear_downgrade_enabled`。新 Legendary 在普通 affix 完成后恰好使用一次 per-item Loot RNG 等权选择 Rule，默认 locked，并写入 Collection；非 Legendary 不消费 Rule roll。
+- SaveService 正式写入 strict exact-field Save v3。v1 / v2 historical validator 永久固定 legacy 4-resource schema；显式支持 v1→v2→v3、v2→v3 与 v3 direct restore。旧 Legendary 以 UTF-8 FNV-1a 32-bit 确定性分配 Rule，migration 0 RNG 且不写盘。
+- restore transaction 已覆盖 cultivation、collection、扩展 Wallet、Equipment Rule / lock、两项 settings 与 serial / ownership；apply / final validation failure 完整 rollback，rollback failure 继续返回既有 safety-stop signal。invalid primary + valid backup v1 / v2 / v3 均保持只在内存迁移的恢复语义。
+- `tests/m11_batch_a_test_runner.gd` 实际执行 17 个定向 / 直接相关 suite、2336 assertions / 0 failures；`tests/m8_01_test_runner.gd` 为 4 suites / 152 assertions / 0 failures。Godot 4.7.2 headless editor production parse 与 project startup smoke PASS；Independent Review 尚未执行，Issue #13 保持 Open。
+
+### M10 final status sync
+
+- M10-05 与 M10 overall 已 Completed / Approved；Issue #12 Closed / Completed；final checkpoint `98a9c42dff34a28961f2c4d89a9d0d762a288af8`。
+
 ## M10 Integration / Final Validation — 2026-08-25
 
-### M10-05 — Implementation Complete / Review Pending
+### M10-05 — Completed / Approved
 
 - 新增 `tests/test_m10_05_final_validation.gd` 与统一入口 `tests/m10_05_test_runner.gd`。通过正式 StageRepository → BossMechanicRepository → EnemyFactory → CombatEngine 链路逐一验证 Stage 10 / 20 / 30 / 40 / 50 的 display name、mechanic id / type、type-driven runtime、正式 mechanic event / state 与 CombatResult。
 - 五个正式 Boss 均建立 same-seed replay、run-to-completion、10 / 30 / 60 FPS stepped 与 single large-delta 的 normalized integration fingerprint；同一 CombatEngine 重开 encounter 时 Black Wind stack、Tree schedule、Guardian phase、Hunter stack / expiry 与 Warden shield / schedule 均回到 battle-start truth。
 - 真实 BattleSession 覆盖 Stage 10 mechanic 已变化后的 retry fresh state、三连败 fallback 到正式稳定 Normal、Normal 无 mechanic、challenge return 后 fresh Boss，以及 Stage 50 首通 progression / reward settlement / 禁止 Stage 51 和同一 Session terminal repeat 的 fresh `[20,25)` shield schedule。
 - Final runner 复用 M10-01～M10-04、BattleSession progression / M8-02B routing、Save v2 exact schema 与 OfflineService direct regression：10 suites / 1722 assertions / 0 failures。真实 CombatEngine `boss_mechanic` event 经正式 config 进入 CombatLogFormatter / Presenter，中文反馈可发现；invalid pre-seed、same-timestamp packet ordering、direct / skill / basic / status modifier 与 UI projection 继续由被复用 suite 验收。
-- production Stage-number / Boss-name behavior audit、Save / Offline mechanic-state audit 与 M10 out-of-scope audit 均未发现新增实现；Godot 4.7.2 headless editor production parse 与隔离 Production Main smoke 35 assertions / 0 failures 均 PASS。未修改 production code、balance、scene、Save schema、Offline semantics 或 M10 Spec；Issue #12 保持 Open。
-- M10-05 当前为 Implementation Complete / Review Pending；M10 overall 为 Final Validation Complete / Independent Review Pending。未提前写入 M10 final checkpoint，也未将 M10 标记为 Completed / Approved。
+- production Stage-number / Boss-name behavior audit、Save / Offline mechanic-state audit 与 M10 out-of-scope audit 均未发现新增实现；Godot 4.7.2 headless editor production parse 与隔离 Production Main smoke 35 assertions / 0 failures 均 PASS。未修改 production code、balance、scene、Save schema、Offline semantics 或 M10 Spec。
+- M10-05 与 M10 overall 最终已 Completed / Approved；Issue #12 Closed / Completed；final checkpoint `98a9c42dff34a28961f2c4d89a9d0d762a288af8`。
 
 ### M10-04 Independent Review Approved
 

@@ -19,6 +19,17 @@ const SUPPORTED_AFFIX_VALUE_KINDS := {"flat": true, "ratio": true, "max_hp_ratio
 const SUPPORTED_RESOURCE_KINDS := {
 	"equipment_material": true,
 	"progression_material": true,
+	"cultivation_herb": true,
+	"cultivation_pill": true,
+}
+const M11_TECHNIQUE_EFFECT_IDS := {
+	"hp_percent": true,
+	"defense_percent": true,
+	"skill_damage": true,
+	"profession_exp_gain": true,
+	"penetration_flat": true,
+	"crit_heal_max_hp_ratio": true,
+	"haste": true,
 }
 const SUPPORTED_ROUNDING_MODES := {"ceil": true, "floor": true, "round": true}
 const REQUIRED_COMBAT_PRIORITY_ORDER := [
@@ -67,6 +78,10 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	var equipment_evaluation := _as_dictionary(
 		configs.get("equipment_evaluation", {})
 	)
+	var cultivation_domain := _as_dictionary(
+		configs.get("cultivation_domain", {})
+	)
+	var alchemy := _as_dictionary(configs.get("alchemy", {}))
 	var resource_ids := _validate_resources(resources, errors)
 	var boss_mechanic_ids := _validate_boss_mechanics(boss_mechanics, errors)
 	_validate_core_stats(core_stats, errors)
@@ -83,6 +98,15 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	_validate_session_runtime(session_runtime, errors)
 	_validate_offline(offline, errors)
 	_validate_equipment_evaluation(equipment_evaluation, errors)
+	_validate_m11_configs(
+		cultivation_domain,
+		alchemy,
+		progression,
+		resources,
+		affixes,
+		resource_ids,
+		errors,
+	)
 	_validate_cross_config(
 		stages,
 		equipment,
@@ -689,6 +713,12 @@ static func _validate_equipment(config: Dictionary, errors: Array[String]) -> vo
 		_validate_minimum_not_above_maximum(
 			quality, "affix_minimum", "affix_maximum", path, errors
 		)
+		if String(quality.get("id", "")) == "legendary":
+			_require_integer_at_least(quality, "legendary_rule_count", path, 1, errors)
+			if int(quality.get("legendary_rule_count", 0)) != 1:
+				errors.append("%s.legendary_rule_count: expected 1" % path)
+		elif quality.has("legendary_rule_count"):
+			errors.append("%s.legendary_rule_count: only Legendary may declare a rule" % path)
 
 
 static func _validate_affixes(config: Dictionary, errors: Array[String]) -> void:
@@ -1087,6 +1117,313 @@ static func _validate_equipment_evaluation(
 			)
 
 
+static func _validate_m11_configs(
+	cultivation: Dictionary,
+	alchemy: Dictionary,
+	progression: Dictionary,
+	resources: Dictionary,
+	affixes: Dictionary,
+	resource_ids: Dictionary,
+	errors: Array[String]
+) -> void:
+	var root_ids := _validate_cultivation_domain(cultivation, progression, errors)
+	_validate_alchemy(
+		alchemy,
+		progression,
+		resources,
+		resource_ids,
+		root_ids,
+		errors,
+	)
+	var rule_ids := _validate_id_array(
+		affixes.get("legendary_rules"), "affixes.legendary_rules", errors, false
+	)
+	_require_exact_id_set(
+		rule_ids,
+		[
+			"burn_can_crit",
+			"crit_extra_cooldown_reduction",
+			"basic_attack_follow_up",
+			"low_hp_crit_damage",
+			"skill_empowers_basic_attack",
+			"boss_opening_damage",
+			"basic_attacks_empower_skill",
+			"burn_expiration_explosion",
+		],
+		"affixes.legendary_rules",
+		errors,
+	)
+
+
+static func _validate_cultivation_domain(
+	config: Dictionary, progression: Dictionary, errors: Array[String]
+) -> Dictionary:
+	_require_exact_fields(
+		config,
+		[
+			"schema_version",
+			"balance_version",
+			"base_insight_per_minute",
+			"insight_requirement",
+			"paths",
+			"spirit_gathering_array",
+			"spiritual_roots",
+			"inheritance_slot_count",
+			"techniques",
+		],
+		"cultivation_domain",
+		errors,
+	)
+	_require_positive_number(config, "base_insight_per_minute", "cultivation_domain", errors)
+	_require_integer_at_least(config, "inheritance_slot_count", "cultivation_domain", 1, errors)
+	if int(config.get("inheritance_slot_count", 0)) != 2:
+		errors.append("cultivation_domain.inheritance_slot_count: expected 2")
+	var requirement := _as_dictionary(config.get("insight_requirement", {}))
+	_require_exact_fields(requirement, ["base", "growth", "rounding"], "cultivation_domain.insight_requirement", errors)
+	_require_positive_number(requirement, "base", "cultivation_domain.insight_requirement", errors)
+	_require_positive_number(requirement, "growth", "cultivation_domain.insight_requirement", errors)
+	if String(requirement.get("rounding", "")) != "round":
+		errors.append("cultivation_domain.insight_requirement.rounding: expected 'round'")
+
+	var path_ids := _validate_id_array(config.get("paths"), "cultivation_domain.paths", errors)
+	_require_exact_id_set(path_ids, ["body_tempering", "bone_forging", "dao_comprehension"], "cultivation_domain.paths", errors)
+	var technique_ids := _validate_id_array(config.get("techniques"), "cultivation_domain.techniques", errors)
+	_require_exact_id_set(
+		technique_ids,
+		[
+			"body_tempering_art", "bone_forging_art", "dao_comprehension_art",
+			"metal_spirit_art", "wood_spirit_art", "water_spirit_art",
+			"fire_spirit_art", "earth_spirit_art",
+		],
+		"cultivation_domain.techniques",
+		errors,
+	)
+	var paths_value: Variant = config.get("paths")
+	if typeof(paths_value) == TYPE_ARRAY:
+		for index in range((paths_value as Array).size()):
+			var path_value: Variant = (paths_value as Array)[index]
+			if typeof(path_value) != TYPE_DICTIONARY:
+				continue
+			var path_entry: Dictionary = path_value
+			var entry_path := "cultivation_domain.paths[%d]" % index
+			_require_exact_fields(path_entry, ["id", "display_name_zh", "cultivation_multiplier", "insight_multiplier", "profession_exp_multiplier", "favored_technique_id", "favored_technique_insight_multiplier"], entry_path, errors)
+			_require_non_empty_string(path_entry, "display_name_zh", entry_path, errors)
+			for multiplier_id in ["cultivation_multiplier", "insight_multiplier", "profession_exp_multiplier", "favored_technique_insight_multiplier"]:
+				_require_positive_number(path_entry, multiplier_id, entry_path, errors)
+			var favored_id := String(path_entry.get("favored_technique_id", ""))
+			if not technique_ids.has(favored_id):
+				errors.append("%s.favored_technique_id: unknown technique '%s'" % [entry_path, favored_id])
+
+	var roots_config := _as_dictionary(config.get("spiritual_roots", {}))
+	_require_exact_fields(roots_config, ["base_effective_level", "extra_points_per_global_layer_after_first", "matching_technique_insight_bonus_per_effective_level", "matching_crop_growth_bonus_per_effective_level", "reset_gold_per_global_layer", "roots"], "cultivation_domain.spiritual_roots", errors)
+	for integer_id in ["base_effective_level", "extra_points_per_global_layer_after_first", "reset_gold_per_global_layer"]:
+		_require_integer_at_least(roots_config, integer_id, "cultivation_domain.spiritual_roots", 1, errors)
+	for ratio_id in ["matching_technique_insight_bonus_per_effective_level", "matching_crop_growth_bonus_per_effective_level"]:
+		_require_ratio(roots_config, ratio_id, "cultivation_domain.spiritual_roots", errors)
+	var root_ids := _validate_id_array(roots_config.get("roots"), "cultivation_domain.spiritual_roots.roots", errors)
+	_require_exact_id_set(root_ids, ["metal", "wood", "water", "fire", "earth"], "cultivation_domain.spiritual_roots.roots", errors)
+
+	var techniques_value: Variant = config.get("techniques")
+	if typeof(techniques_value) == TYPE_ARRAY:
+		for index in range((techniques_value as Array).size()):
+			var technique_value: Variant = (techniques_value as Array)[index]
+			if typeof(technique_value) != TYPE_DICTIONARY:
+				continue
+			var technique: Dictionary = technique_value
+			var entry_path := "cultivation_domain.techniques[%d]" % index
+			_require_exact_fields(technique, ["id", "display_name_zh", "category", "root_affinity_id", "required_effective_root_level", "effects"], entry_path, errors)
+			_require_non_empty_string(technique, "display_name_zh", entry_path, errors)
+			var category := String(technique.get("category", ""))
+			if category != "basic" and category != "inheritance":
+				errors.append("%s.category: expected basic or inheritance" % entry_path)
+			var root_value: Variant = technique.get("root_affinity_id")
+			if category == "basic" and root_value != null:
+				errors.append("%s.root_affinity_id: basic technique must use null" % entry_path)
+			elif category == "inheritance" and (typeof(root_value) != TYPE_STRING or not root_ids.has(String(root_value))):
+				errors.append("%s.root_affinity_id: unknown root" % entry_path)
+			_require_integer_at_least(technique, "required_effective_root_level", entry_path, 0, errors)
+			_validate_m11_effects(technique.get("effects"), entry_path + ".effects", errors)
+
+	var array_config := _as_dictionary(config.get("spirit_gathering_array", {}))
+	_require_exact_fields(array_config, ["speed_bonus_per_level", "level_caps_by_major_realm", "gold_cost"], "cultivation_domain.spirit_gathering_array", errors)
+	_require_ratio(array_config, "speed_bonus_per_level", "cultivation_domain.spirit_gathering_array", errors)
+	var realm_ids := _id_set(progression.get("major_realms"))
+	var caps := _as_dictionary(array_config.get("level_caps_by_major_realm", {}))
+	_validate_dictionary_key_correspondence(caps, realm_ids, "cultivation_domain.spirit_gathering_array.level_caps_by_major_realm", "major realm", errors)
+	for realm_id in caps:
+		if not _is_integer_value(caps[realm_id]) or int(caps[realm_id]) < 0:
+			errors.append("cultivation_domain.spirit_gathering_array.level_caps_by_major_realm.%s: expected a non-negative integer" % String(realm_id))
+	var gold_cost := _as_dictionary(array_config.get("gold_cost", {}))
+	_require_exact_fields(gold_cost, ["base", "growth", "rounding"], "cultivation_domain.spirit_gathering_array.gold_cost", errors)
+	_require_positive_number(gold_cost, "base", "cultivation_domain.spirit_gathering_array.gold_cost", errors)
+	_require_positive_number(gold_cost, "growth", "cultivation_domain.spirit_gathering_array.gold_cost", errors)
+	if String(gold_cost.get("rounding", "")) != "floor":
+		errors.append("cultivation_domain.spirit_gathering_array.gold_cost.rounding: expected 'floor'")
+	return root_ids
+
+
+static func _validate_alchemy(
+	config: Dictionary,
+	progression: Dictionary,
+	resources: Dictionary,
+	resource_ids: Dictionary,
+	root_ids: Dictionary,
+	errors: Array[String]
+) -> void:
+	_require_exact_fields(config, ["schema_version", "balance_version", "garden_plots", "crops", "recipes", "pills"], "alchemy", errors)
+	var feature_ids := _id_set(progression.get("feature_unlocks"))
+	var plot_ids := _validate_id_array(config.get("garden_plots"), "alchemy.garden_plots", errors)
+	_require_exact_id_set(plot_ids, ["garden_plot_1", "garden_plot_2", "garden_plot_3"], "alchemy.garden_plots", errors)
+	var plots_value: Variant = config.get("garden_plots")
+	if typeof(plots_value) == TYPE_ARRAY:
+		for index in range((plots_value as Array).size()):
+			var plot_value: Variant = (plots_value as Array)[index]
+			if typeof(plot_value) != TYPE_DICTIONARY:
+				continue
+			var plot: Dictionary = plot_value
+			var path := "alchemy.garden_plots[%d]" % index
+			_require_exact_fields(plot, ["id", "unlock_feature_id"], path, errors)
+			var feature_value: Variant = plot.get("unlock_feature_id")
+			if index == 0 and feature_value != null:
+				errors.append("%s.unlock_feature_id: plot 1 must be unlocked" % path)
+			elif index > 0 and (typeof(feature_value) != TYPE_STRING or not feature_ids.has(String(feature_value))):
+				errors.append("%s.unlock_feature_id: unknown feature gate" % path)
+
+	var crop_ids := _validate_id_array(config.get("crops"), "alchemy.crops", errors)
+	_require_exact_id_set(crop_ids, ["spirit_gathering_herb", "body_tempering_flower", "insight_fruit"], "alchemy.crops", errors)
+	var crops_value: Variant = config.get("crops")
+	if typeof(crops_value) == TYPE_ARRAY:
+		for index in range((crops_value as Array).size()):
+			var crop_value: Variant = (crops_value as Array)[index]
+			if typeof(crop_value) != TYPE_DICTIONARY:
+				continue
+			var crop: Dictionary = crop_value
+			var path := "alchemy.crops[%d]" % index
+			_require_exact_fields(crop, ["id", "display_name_zh", "root_affinity_id", "base_cycle_seconds", "yield_resource_id", "yield_amount"], path, errors)
+			_require_non_empty_string(crop, "display_name_zh", path, errors)
+			var root_id := String(crop.get("root_affinity_id", ""))
+			if not root_ids.has(root_id):
+				errors.append("%s.root_affinity_id: unknown root '%s'" % [path, root_id])
+			_require_positive_number(crop, "base_cycle_seconds", path, errors)
+			_require_integer_at_least(crop, "yield_amount", path, 1, errors)
+			var resource_id := String(crop.get("yield_resource_id", ""))
+			if not resource_ids.has(resource_id):
+				errors.append("%s.yield_resource_id: unknown resource '%s'" % [path, resource_id])
+
+	var recipe_ids := _validate_id_array(config.get("recipes"), "alchemy.recipes", errors)
+	_require_exact_id_set(recipe_ids, ["cultivation_pill_recipe", "body_tempering_pill_recipe", "bone_forging_pill_recipe", "insight_pill_recipe"], "alchemy.recipes", errors)
+	var recipes_value: Variant = config.get("recipes")
+	if typeof(recipes_value) == TYPE_ARRAY:
+		for index in range((recipes_value as Array).size()):
+			var recipe_value: Variant = (recipes_value as Array)[index]
+			if typeof(recipe_value) != TYPE_DICTIONARY:
+				continue
+			var recipe: Dictionary = recipe_value
+			var path := "alchemy.recipes[%d]" % index
+			_require_exact_fields(recipe, ["id", "display_name_zh", "output_resource_id", "output_amount", "required_root_id", "required_effective_root_level", "ingredients"], path, errors)
+			_require_non_empty_string(recipe, "display_name_zh", path, errors)
+			var output_id := String(recipe.get("output_resource_id", ""))
+			if not resource_ids.has(output_id):
+				errors.append("%s.output_resource_id: unknown resource '%s'" % [path, output_id])
+			_require_integer_at_least(recipe, "output_amount", path, 1, errors)
+			_require_integer_at_least(recipe, "required_effective_root_level", path, 0, errors)
+			var required_root_value: Variant = recipe.get("required_root_id")
+			if required_root_value != null and (typeof(required_root_value) != TYPE_STRING or not root_ids.has(String(required_root_value))):
+				errors.append("%s.required_root_id: unknown root" % path)
+			_validate_m11_ingredients(recipe.get("ingredients"), resource_ids, path + ".ingredients", errors)
+
+	var pill_resource_ids: Dictionary = {}
+	var pills_value: Variant = config.get("pills")
+	if typeof(pills_value) != TYPE_ARRAY:
+		errors.append("alchemy.pills: expected an array")
+	else:
+		for index in range((pills_value as Array).size()):
+			var pill_value: Variant = (pills_value as Array)[index]
+			if typeof(pill_value) != TYPE_DICTIONARY:
+				errors.append("alchemy.pills[%d]: expected an object" % index)
+				continue
+			var pill: Dictionary = pill_value
+			var path := "alchemy.pills[%d]" % index
+			var resource_id := String(pill.get("resource_id", ""))
+			if resource_id.is_empty() or pill_resource_ids.has(resource_id):
+				errors.append("%s.resource_id: empty or duplicate id '%s'" % [path, resource_id])
+			pill_resource_ids[resource_id] = true
+			if not resource_ids.has(resource_id):
+				errors.append("%s.resource_id: unknown resource '%s'" % [path, resource_id])
+			_require_non_empty_string(pill, "display_name_zh", path, errors)
+			var effect_type := String(pill.get("effect_type", ""))
+			match effect_type:
+				"cultivation_instant":
+					_require_exact_fields(pill, ["resource_id", "display_name_zh", "effect_type", "base_amount", "amount_per_global_layer_after_first"], path, errors)
+					_require_positive_number(pill, "base_amount", path, errors)
+					_require_non_negative_number(pill, "amount_per_global_layer_after_first", path, errors)
+				"hp_percent_per_consumption", "defense_percent_per_consumption":
+					_require_exact_fields(pill, ["resource_id", "display_name_zh", "effect_type", "value_per_consumption", "maximum_consumptions_per_major_realm"], path, errors)
+					_require_ratio(pill, "value_per_consumption", path, errors)
+					_require_integer_at_least(pill, "maximum_consumptions_per_major_realm", path, 1, errors)
+				"insight_instant":
+					_require_exact_fields(pill, ["resource_id", "display_name_zh", "effect_type", "amount"], path, errors)
+					_require_positive_number(pill, "amount", path, errors)
+				_:
+					errors.append("%s.effect_type: unsupported effect '%s'" % [path, effect_type])
+	_require_exact_id_set(pill_resource_ids, ["cultivation_pill", "body_tempering_pill", "bone_forging_pill", "insight_pill"], "alchemy.pills", errors)
+
+	var resources_by_id: Dictionary = {}
+	for resource_value in resources.get("resources", []) as Array:
+		if typeof(resource_value) == TYPE_DICTIONARY:
+			resources_by_id[String((resource_value as Dictionary).get("id", ""))] = resource_value
+	for herb_id in crop_ids:
+		if String((resources_by_id.get(String(herb_id), {}) as Dictionary).get("kind", "")) != "cultivation_herb":
+			errors.append("resources.resources.%s.kind: expected cultivation_herb" % String(herb_id))
+	for pill_id in pill_resource_ids:
+		if String((resources_by_id.get(String(pill_id), {}) as Dictionary).get("kind", "")) != "cultivation_pill":
+			errors.append("resources.resources.%s.kind: expected cultivation_pill" % String(pill_id))
+
+
+static func _validate_m11_ingredients(value: Variant, resource_ids: Dictionary, path: String, errors: Array[String]) -> void:
+	if typeof(value) != TYPE_ARRAY or (value as Array).is_empty():
+		errors.append("%s: expected a non-empty array" % path)
+		return
+	var seen: Dictionary = {}
+	for index in range((value as Array).size()):
+		var ingredient_value: Variant = (value as Array)[index]
+		if typeof(ingredient_value) != TYPE_DICTIONARY:
+			errors.append("%s[%d]: expected an object" % [path, index])
+			continue
+		var ingredient: Dictionary = ingredient_value
+		var item_path := "%s[%d]" % [path, index]
+		_require_exact_fields(ingredient, ["resource_id", "amount"], item_path, errors)
+		var resource_id := String(ingredient.get("resource_id", ""))
+		if not resource_ids.has(resource_id):
+			errors.append("%s.resource_id: unknown resource '%s'" % [item_path, resource_id])
+		elif seen.has(resource_id):
+			errors.append("%s.resource_id: duplicate resource '%s'" % [item_path, resource_id])
+		seen[resource_id] = true
+		_require_integer_at_least(ingredient, "amount", item_path, 1, errors)
+
+
+static func _validate_m11_effects(value: Variant, path: String, errors: Array[String]) -> void:
+	if typeof(value) != TYPE_ARRAY or (value as Array).is_empty():
+		errors.append("%s: expected a non-empty array" % path)
+		return
+	var seen: Dictionary = {}
+	for index in range((value as Array).size()):
+		var effect_value: Variant = (value as Array)[index]
+		if typeof(effect_value) != TYPE_DICTIONARY:
+			errors.append("%s[%d]: expected an object" % [path, index])
+			continue
+		var effect: Dictionary = effect_value
+		var effect_path := "%s[%d]" % [path, index]
+		_require_exact_fields(effect, ["effect_id", "value_per_level"], effect_path, errors)
+		var effect_id := String(effect.get("effect_id", ""))
+		if not M11_TECHNIQUE_EFFECT_IDS.has(effect_id):
+			errors.append("%s.effect_id: unsupported effect '%s'" % [effect_path, effect_id])
+		elif seen.has(effect_id):
+			errors.append("%s.effect_id: duplicate effect '%s'" % [effect_path, effect_id])
+		seen[effect_id] = true
+		_require_positive_number(effect, "value_per_level", effect_path, errors)
+
+
 static func _validate_skills(
 	config: Dictionary, professions_config: Dictionary, errors: Array[String]
 ) -> void:
@@ -1463,6 +1800,40 @@ static func _validate_id_array(
 		else:
 			ids[entry_id] = true
 	return ids
+
+
+static func _require_exact_id_set(
+	actual_ids: Dictionary,
+	expected_ids: Array[String],
+	path: String,
+	errors: Array[String]
+) -> void:
+	if actual_ids.size() != expected_ids.size():
+		errors.append("%s: expected exactly %d IDs" % [path, expected_ids.size()])
+	for expected_id in expected_ids:
+		if not actual_ids.has(expected_id):
+			errors.append("%s: missing required id '%s'" % [path, expected_id])
+	for actual_id_value in actual_ids:
+		var actual_id := String(actual_id_value)
+		if not actual_id in expected_ids:
+			errors.append("%s: unexpected id '%s'" % [path, actual_id])
+
+
+static func _require_exact_fields(
+	container: Dictionary,
+	expected_fields: Array[String],
+	path: String,
+	errors: Array[String]
+) -> void:
+	var expected: Dictionary = {}
+	for field_id in expected_fields:
+		expected[field_id] = true
+		if not container.has(field_id):
+			errors.append("%s.%s: missing required field" % [path, field_id])
+	for field_id_value in container:
+		var field_id := String(field_id_value)
+		if not expected.has(field_id):
+			errors.append("%s.%s: unexpected field" % [path, field_id])
 
 
 static func _id_set(value: Variant) -> Dictionary:
