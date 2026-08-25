@@ -719,7 +719,7 @@ Equipment Essence 在 M6 正式作为 `equipment_essence` stackable material 进
 | Epic / 史诗 | 12 |
 | Legendary / 传奇 | 50 |
 
-手动单件 / 批量分解是 0 RNG 的 `EquipmentInventory ownership → ResourceWallet Equipment Essence` 原子转换。Batch 任一 ownership、duplicate、配置、Wallet overflow 或 commit 条件失败时必须整批保持 / 恢复调用前状态；不能出现装备已消失但精华未到账，或只分解一部分的状态。已装备物品必须先卸下回 Inventory 才能分解；正式 UI 对 Epic / Legendary 提供二次确认。
+手动分解是 0 RNG 的 `EquipmentInventory ownership → ResourceWallet Equipment Essence` 原子转换。正式 UI 保留单件分解，以及从完整 Inventory 按已选品质构造目标的一键分解；旧“批量选择分解”与 Inventory 多选模式删除。`salvage_batch()` 任一 ownership、duplicate、配置、Wallet overflow 或 commit 条件失败时必须整批保持 / 恢复调用前状态；不能出现装备已消失但精华未到账，或只分解一部分的状态。已装备物品必须先卸下回 Inventory 才能分解。单件 Epic / Legendary 保留二次确认；一键分解 Epic / Legendary 按提前选定的品质立即执行，不二次确认。
 
 M5 Alpha 首轮 Boss Core progression mapping：
 
@@ -840,7 +840,7 @@ M8 正式完成范围为 Progression / Farming truth split、manual cleared-Norm
 
 当前状态：M8-00～M8-07 Completed / Approved；M8-06A、M8-06B 与 M8 overall Completed / Approved；M0～M8 Completed / Approved；M9-00～M9-03 Completed / Approved；M9-04 Implementation Complete / Review Pending；M9 overall Final Independent Review Pending。M9-02 final approved checkpoint 为 `c55d34f48a0dcdf8e1b5268436962633008d1695`；M9-03 final approved checkpoint 为 `4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`；GitHub Issue #11 保持 Open。
 
-M9-03 将 Approved 的 Comparison → Evaluation → Recommendation 链路接入 EquipmentPanel。Inventory badge、值得关注筛选和候选详情均只消费结构化 recommendation / evaluation 数据；recommendation 不自动装备、不保护或触发分解，也不保存。常驻品质 selector 是 panel-local runtime state，初始只选 Common；一键分解目标严格为完整 Inventory × 选中品质，并通过一次 `salvage_batch()` 立即执行。Epic / Legendary 的新 one-click 路径不确认，原单件 / 手选批量高品质确认与 Safe Common Auto Salvage 继续独立。
+M9-03 将 Approved 的 Comparison → Evaluation → Recommendation 链路接入 EquipmentPanel。Inventory badge、值得关注筛选和候选详情均只消费结构化 recommendation / evaluation 数据；recommendation 不自动装备、不保护或触发分解，也不保存。常驻品质 selector 是 panel-local runtime state，初始只选 Common；一键分解目标严格为完整 Inventory × 选中品质，并通过一次 `salvage_batch()` 立即执行。Epic / Legendary 的 one-click 路径不确认，单件 Epic / Legendary 继续确认，Safe Common Auto Salvage 继续独立；旧手选批量入口已删除。
 
 M9-04 Final Validation 新增正式 SaveService 文件 round-trip 后从恢复状态重新派生 recommendation 的验收，以及 EquipmentPanel → 完整 Inventory 品质过滤 → 正式 EquipmentSalvageService 原子 batch → Inventory / Wallet / UI feedback 的闭环验收。最终审计确认 Save schema 仍为 v2，M9 recommendation 不持久化、不消费 RNG、不自动换装或触发分解；one-click 允许且只允许玩家点击后修改目标 Inventory 与 Equipment Essence。M9-04 未修改 production runtime，等待最终 Independent Review。
 

@@ -73,7 +73,11 @@ const MAIN_STAT_DISPLAY := {
 	"atk": "攻击",
 	"def": "防御",
 }
+const MODAL_MINIMUM_SIZE := Vector2(1020.0, 620.0)
+const MODAL_MAXIMUM_SIZE := Vector2(1440.0, 840.0)
+const MODAL_VIEWPORT_PADDING := Vector2(48.0, 48.0)
 
+@onready var _modal_body: PanelContainer = %EquipmentModalBody
 @onready var _inventory_list: ItemList = %InventoryList
 @onready var _inventory_empty_label: Label = %InventoryEmptyLabel
 @onready var _attention_filter_toggle: CheckButton = %AttentionFilterToggle
@@ -83,14 +87,12 @@ const MAIN_STAT_DISPLAY := {
 @onready var _equip_button: Button = %EquipButton
 @onready var _unequip_button: Button = %UnequipButton
 @onready var _salvage_one_button: Button = %SalvageOneButton
-@onready var _batch_mode_toggle: CheckButton = %BatchSalvageModeToggle
-@onready var _batch_salvage_button: Button = %BatchSalvageButton
 @onready var _salvage_confirmation_dialog: ConfirmationDialog = %SalvageConfirmationDialog
 @onready var _enhancement_detail: Label = %EnhancementDetail
 @onready var _enhance_button: Button = %EnhanceButton
 @onready var _auto_salvage_toggle: CheckButton = %SafeCommonAutoSalvageToggle
 @onready var _auto_salvage_unlock_label: Label = %AutoSalvageUnlockLabel
-@onready var _one_click_salvage_row: HBoxContainer = %OneClickSalvageRow
+@onready var _one_click_salvage_section: VBoxContainer = %OneClickSalvageSection
 @onready var _one_click_common_toggle: CheckButton = %OneClickCommonToggle
 @onready var _one_click_rare_toggle: CheckButton = %OneClickRareToggle
 @onready var _one_click_epic_toggle: CheckButton = %OneClickEpicToggle
@@ -140,10 +142,7 @@ var _inventory_render_revision: int = 0
 var _loadout_render_revision: int = 0
 var _last_error: String = ""
 var _pending_next_encounter_battle_serial: int = NO_PENDING_BATTLE_SERIAL
-var _batch_mode_enabled: bool = false
-var _batch_selected_ids: Array[String] = []
-var _pending_salvage_ids: Array[String] = []
-var _pending_salvage_is_batch: bool = false
+var _pending_salvage_instance_id: String = ""
 var _auto_toggle_refreshing: bool = false
 var _attention_filter_enabled: bool = false
 var _inventory_has_items: bool = false
@@ -218,14 +217,11 @@ func configure(dependencies: Dictionary) -> bool:
 
 func _ready() -> void:
 	_inventory_list.item_selected.connect(_on_inventory_item_selected)
-	_inventory_list.multi_selected.connect(_on_inventory_multi_selected)
 	_attention_filter_toggle.toggled.connect(_on_attention_filter_toggled)
 	_loadout_list.item_selected.connect(_on_loadout_item_selected)
 	_equip_button.pressed.connect(_on_equip_pressed)
 	_unequip_button.pressed.connect(_on_unequip_pressed)
 	_salvage_one_button.pressed.connect(_on_salvage_one_pressed)
-	_batch_mode_toggle.toggled.connect(_on_batch_mode_toggled)
-	_batch_salvage_button.pressed.connect(_on_batch_salvage_pressed)
 	_salvage_confirmation_dialog.confirmed.connect(_on_salvage_confirmed)
 	_salvage_confirmation_dialog.canceled.connect(cancel_pending_salvage)
 	_enhance_button.pressed.connect(_on_enhance_pressed)
@@ -244,6 +240,8 @@ func _ready() -> void:
 	)
 	_one_click_salvage_button.pressed.connect(_on_one_click_salvage_pressed)
 	_close_button.pressed.connect(close_panel)
+	get_viewport().size_changed.connect(_refresh_modal_size)
+	_refresh_modal_size()
 	_apply_m6_visibility()
 	_sync_one_click_rarity_controls()
 	refresh_view()
@@ -278,7 +276,6 @@ func refresh_view() -> void:
 		_equip_button.disabled = true
 		_unequip_button.disabled = true
 		_salvage_one_button.disabled = true
-		_batch_salvage_button.disabled = true
 		_one_click_salvage_button.disabled = true
 		_enhance_button.disabled = true
 		_auto_salvage_toggle.disabled = true
@@ -357,52 +354,21 @@ func unequip_selected() -> bool:
 func salvage_selected() -> bool:
 	if _selected_kind != "inventory" or _selected_instance_id.is_empty():
 		return false
-	return _request_manual_salvage([_selected_instance_id], false)
-
-
-func set_batch_salvage_selection(instance_ids: Array) -> bool:
-	if not _configured:
-		return false
-	var normalized: Array[String] = []
-	var seen: Dictionary = {}
-	for instance_id in instance_ids:
-		if instance_id.is_empty() or seen.has(instance_id) or not bool(
-			_inventory.call("has_item", instance_id)
-		):
-			return false
-		seen[instance_id] = true
-		normalized.append(instance_id)
-	_batch_mode_enabled = true
-	_batch_selected_ids = normalized
-	if is_node_ready():
-		_batch_mode_toggle.set_pressed_no_signal(true)
-		_inventory_list.select_mode = ItemList.SELECT_MULTI
-		_sync_batch_list_selection()
-		_batch_salvage_button.disabled = _batch_selected_ids.is_empty()
-	return true
-
-
-func salvage_batch_selected() -> bool:
-	if is_node_ready() and _batch_mode_enabled:
-		_update_batch_selection_from_list()
-	if not _batch_mode_enabled or _batch_selected_ids.is_empty():
-		return false
-	return _request_manual_salvage(_batch_selected_ids, true)
+	return _request_manual_salvage(_selected_instance_id)
 
 
 func has_pending_salvage_confirmation() -> bool:
-	return not _pending_salvage_ids.is_empty()
+	return not _pending_salvage_instance_id.is_empty()
 
 
 func confirm_pending_salvage() -> bool:
-	if _pending_salvage_ids.is_empty():
+	if _pending_salvage_instance_id.is_empty():
 		return false
 	return _commit_pending_salvage()
 
 
 func cancel_pending_salvage() -> void:
-	_pending_salvage_ids.clear()
-	_pending_salvage_is_batch = false
+	_pending_salvage_instance_id = ""
 	if is_instance_valid(_salvage_confirmation_dialog):
 		_salvage_confirmation_dialog.hide()
 
@@ -631,15 +597,12 @@ func _refresh_loadout_list(items_by_slot: Dictionary) -> void:
 
 
 func _sync_list_selections() -> void:
-	if _batch_mode_enabled:
-		_sync_batch_list_selection()
-	else:
-		var inventory_selection := -1
-		if _selected_kind == "inventory":
-			inventory_selection = int(
-				_inventory_render_index_by_id.get(_selected_instance_id, -1)
-			)
-		_sync_item_list_selection(_inventory_list, inventory_selection)
+	var inventory_selection := -1
+	if _selected_kind == "inventory":
+		inventory_selection = int(
+			_inventory_render_index_by_id.get(_selected_instance_id, -1)
+		)
+	_sync_item_list_selection(_inventory_list, inventory_selection)
 
 	var loadout_selection := -1
 	if _selected_kind == "loadout":
@@ -714,7 +677,6 @@ func _refresh_detail() -> void:
 	_equip_button.disabled = not _equip_button.visible
 	_unequip_button.disabled = not _unequip_button.visible
 	_salvage_one_button.disabled = not _salvage_one_button.visible
-	_batch_salvage_button.disabled = _batch_selected_ids.is_empty()
 	if selected_item == null:
 		_detail_text.text = (
 			"该槽位当前为空"
@@ -765,10 +727,10 @@ func _refresh_detail() -> void:
 			message = "装备比较失败"
 		_comparison_text.text = recommendation_text
 		if not message.is_empty():
-			_comparison_text.text += "\n\n" + message
+			_comparison_text.text += "\n" + message
 		_set_error(message)
 		return
-	_comparison_text.text = "%s\n\n%s" % [
+	_comparison_text.text = "%s\n%s" % [
 		recommendation_text,
 		_comparison_result_text(comparison_value),
 	]
@@ -787,15 +749,7 @@ func _selected_item():
 func _on_inventory_item_selected(item_index: int) -> void:
 	if item_index < 0 or item_index >= _inventory_list.item_count:
 		return
-	if _batch_mode_enabled:
-		return
 	select_inventory_item(String(_inventory_list.get_item_metadata(item_index)))
-
-
-func _on_inventory_multi_selected(_item_index: int, _selected: bool) -> void:
-	if not _batch_mode_enabled:
-		return
-	_update_batch_selection_from_list()
 
 
 func _on_attention_filter_toggled(enabled: bool) -> void:
@@ -820,24 +774,8 @@ func _on_salvage_one_pressed() -> void:
 	salvage_selected()
 
 
-func _on_batch_salvage_pressed() -> void:
-	salvage_batch_selected()
-
-
 func _on_salvage_confirmed() -> void:
 	_commit_pending_salvage()
-
-
-func _on_batch_mode_toggled(enabled: bool) -> void:
-	_batch_mode_enabled = enabled
-	_batch_selected_ids.clear()
-	_inventory_list.select_mode = (
-		ItemList.SELECT_MULTI if enabled else ItemList.SELECT_SINGLE
-	)
-	_inventory_list.deselect_all()
-	_batch_salvage_button.disabled = true
-	if not enabled:
-		_sync_list_selections()
 
 
 func _on_enhance_pressed() -> void:
@@ -913,42 +851,27 @@ func _perform_unequip() -> bool:
 	return true
 
 
-func _request_manual_salvage(instance_ids: Array, as_batch: bool) -> bool:
-	if instance_ids.is_empty():
+func _request_manual_salvage(instance_id: String) -> bool:
+	if instance_id.is_empty():
 		return false
-	var normalized: Array[String] = []
-	var requires_confirmation := false
-	var confirmation_identities: Array[String] = []
-	for id_value in instance_ids:
-		var instance_id := String(id_value)
-		var item = _inventory.call("get_item", instance_id)
-		if item == null:
-			_show_feedback("分解请求已拒绝：选中装备已不在背包中。", "operation")
-			return false
-		normalized.append(instance_id)
-		if int(item.rarity) in HIGH_QUALITY_RARITIES:
-			requires_confirmation = true
-			var quality: Dictionary = _equipment_repository.call(
-				"get_quality", int(item.rarity)
-			)
-			var template = _equipment_repository.call(
-				"get_template", String(item.template_id)
-			)
-			confirmation_identities.append(
-				"[%s] %s" % [
-					String(quality.get("display_name_zh", "未知品质")),
-					String(template.name) if template != null else String(item.template_id),
-				]
-			)
-	_pending_salvage_ids = normalized
-	_pending_salvage_is_batch = as_batch
-	if requires_confirmation:
+	var item = _inventory.call("get_item", instance_id)
+	if item == null:
+		_show_feedback("分解请求已拒绝：选中装备已不在背包中。", "operation")
+		return false
+	_pending_salvage_instance_id = instance_id
+	if int(item.rarity) in HIGH_QUALITY_RARITIES:
+		var quality: Dictionary = _equipment_repository.call(
+			"get_quality", int(item.rarity)
+		)
+		var template = _equipment_repository.call(
+			"get_template", String(item.template_id)
+		)
+		var confirmation_identity := "[%s] %s" % [
+			String(quality.get("display_name_zh", "未知品质")),
+			String(template.name) if template != null else String(item.template_id),
+		]
 		_salvage_confirmation_dialog.dialog_text = (
-			"以下高品质装备将被分解：\n%s\n\n分解后无法恢复，是否继续？"
-			% "\n".join(confirmation_identities)
-			if as_batch
-			else "%s\n\n分解后无法恢复，是否继续？"
-			% confirmation_identities[0]
+			"%s\n\n分解后无法恢复，是否继续？" % confirmation_identity
 		)
 		_salvage_confirmation_dialog.popup_centered(Vector2i(520, 270))
 		return true
@@ -956,17 +879,11 @@ func _request_manual_salvage(instance_ids: Array, as_batch: bool) -> bool:
 
 
 func _commit_pending_salvage() -> bool:
-	if _pending_salvage_ids.is_empty():
+	if _pending_salvage_instance_id.is_empty():
 		return false
-	var requested_ids := _pending_salvage_ids.duplicate()
-	var as_batch := _pending_salvage_is_batch
-	_pending_salvage_ids.clear()
-	_pending_salvage_is_batch = false
-	var result = (
-		_salvage_service.call("salvage_batch", requested_ids)
-		if as_batch
-		else _salvage_service.call("salvage_one", requested_ids[0])
-	)
+	var requested_id := _pending_salvage_instance_id
+	_pending_salvage_instance_id = ""
+	var result = _salvage_service.call("salvage_one", requested_id)
 	return _handle_salvage_result(result, false)
 
 
@@ -1014,8 +931,6 @@ func _handle_salvage_result(result, one_click: bool) -> bool:
 			(data.get("salvaged_items", []) as Array).size(),
 			int(data.get("total_essence", 0)),
 		], "operation")
-		_batch_selected_ids.clear()
-		_batch_salvage_button.disabled = true
 		_selected_kind = ""
 		_selected_instance_id = ""
 		_selected_slot = EquipmentSlotScript.INVALID
@@ -1296,10 +1211,8 @@ func _equipment_detail_text(item) -> String:
 	)
 	var lines: Array[String] = [
 		_colored_equipment_identity(quality_name, template_name, quality),
-		"槽位：%s" % slot_name,
-		"Item Lv.%d" % int(item.item_level),
-		"",
-		"主属性",
+		"槽位：%s　·　Item Lv.%d" % [slot_name, int(item.item_level)],
+		"【主属性】",
 	]
 	var main_stats_value: Variant = item.main_stats
 	var main_stats: Dictionary = (
@@ -1316,8 +1229,7 @@ func _equipment_detail_text(item) -> String:
 		)
 	if not has_main_stat:
 		lines.append("无")
-	lines.append("")
-	lines.append("普通词条")
+	lines.append("【普通词条 / Build 属性】")
 	var affixes_value: Variant = item.affixes
 	var affixes: Array = affixes_value if typeof(affixes_value) == TYPE_ARRAY else []
 	if affixes.is_empty():
@@ -1342,7 +1254,7 @@ func _equipment_detail_text(item) -> String:
 
 
 func _comparison_result_text(comparison: Dictionary) -> String:
-	var lines: Array[String] = []
+	var lines: Array[String] = ["【当前装备 vs 候选】"]
 	var current_power := int(comparison.get("current_battle_power", 0))
 	var preview_power := int(comparison.get("preview_battle_power", 0))
 	var power_delta := int(comparison.get("battle_power_delta", 0))
@@ -1350,8 +1262,7 @@ func _comparison_result_text(comparison: Dictionary) -> String:
 		"当前配置战斗力 %d → %d（%s）"
 		% [current_power, preview_power, _signed_integer(power_delta)]
 	)
-	lines.append("")
-	lines.append("最终属性变化")
+	lines.append("【最终属性变化】")
 	var current_stats: Dictionary = comparison.get("current_final_stats", {})
 	var preview_stats: Dictionary = comparison.get("preview_final_stats", {})
 	var stat_deltas: Dictionary = comparison.get("stat_deltas", {})
@@ -1378,8 +1289,7 @@ func _comparison_result_text(comparison: Dictionary) -> String:
 			"%s %s" % [BUILD_DISPLAY[field_id], _format_percentage_delta(delta)]
 		)
 	if not changed_build_lines.is_empty():
-		lines.append("")
-		lines.append("构筑属性变化")
+		lines.append("【构筑属性变化】")
 		lines.append_array(changed_build_lines)
 	return "\n".join(lines)
 
@@ -1394,7 +1304,11 @@ func _recommendation_result_text(evaluation, recommendation) -> String:
 	var classification_text := String(
 		RECOMMENDATION_DISPLAY_NAMES.get(classification, "无法评估")
 	)
-	var lines: Array[String] = ["分类：%s" % classification_text, "", "核心变化："]
+	var lines: Array[String] = [
+		"【推荐判断】",
+		"分类：%s" % classification_text,
+		"【核心变化】",
+	]
 	for metric in [
 		{"label": "战斗力", "field": "battle_power_delta_percent"},
 		{"label": "通用输出", "field": "output_delta_percent"},
@@ -1418,8 +1332,7 @@ func _recommendation_result_text(evaluation, recommendation) -> String:
 			String(RECOMMENDATION_REASON_DISPLAY.get(reason_code, reason_code))
 		)
 	if not reason_lines.is_empty():
-		lines.append("")
-		lines.append("主要理由：")
+		lines.append("【主要理由】")
 		for reason_text in reason_lines:
 			lines.append("• %s" % reason_text)
 	return "\n".join(lines)
@@ -1475,36 +1388,6 @@ func _apply_item_name_color(item_list: ItemList, item_index: int, item) -> void:
 	item_list.set_item_custom_fg_color(
 		item_index, Color.from_string(color_text, Color.WHITE)
 	)
-
-
-func _sync_batch_list_selection() -> void:
-	_inventory_list.deselect_all()
-	for instance_id in _batch_selected_ids:
-		var item_index := int(_inventory_render_index_by_id.get(instance_id, -1))
-		if item_index < 0 or not bool(_inventory.call("has_item", instance_id)):
-			continue
-		_inventory_list.select(item_index, false)
-	_update_batch_selection_from_list()
-
-
-func _update_batch_selection_from_list() -> void:
-	var selected_ids: Array[String] = []
-	var seen: Dictionary = {}
-	for item_index in _inventory_list.get_selected_items():
-		if item_index < 0 or item_index >= _inventory_list.item_count:
-			continue
-		var instance_id := String(_inventory_list.get_item_metadata(item_index))
-		if (
-			instance_id.is_empty()
-			or seen.has(instance_id)
-			or not bool(_inventory.call("has_item", instance_id))
-		):
-			_inventory_list.deselect(item_index)
-			continue
-		seen[instance_id] = true
-		selected_ids.append(instance_id)
-	_batch_selected_ids = selected_ids
-	_batch_salvage_button.disabled = selected_ids.is_empty()
 
 
 func _feature_requirement_text(feature_id: String) -> String:
@@ -1730,13 +1613,29 @@ func _validate_m9_dependencies() -> bool:
 
 
 func _apply_m6_visibility() -> void:
-	_batch_mode_toggle.visible = _m6_configured
-	_batch_salvage_button.visible = _m6_configured
 	_salvage_one_button.visible = false
 	_enhancement_detail.visible = _m6_configured
 	_enhance_button.visible = _m6_configured
 	_auto_salvage_toggle.get_parent().visible = _m6_configured
-	_one_click_salvage_row.visible = _m6_configured
+	_one_click_salvage_section.visible = _m6_configured
+
+
+func _refresh_modal_size() -> void:
+	if not is_instance_valid(_modal_body):
+		return
+	var available_size := get_viewport_rect().size - MODAL_VIEWPORT_PADDING
+	_modal_body.custom_minimum_size = Vector2(
+		clampf(
+			available_size.x,
+			MODAL_MINIMUM_SIZE.x,
+			MODAL_MAXIMUM_SIZE.x,
+		),
+		clampf(
+			available_size.y,
+			MODAL_MINIMUM_SIZE.y,
+			MODAL_MAXIMUM_SIZE.y,
+		),
+	)
 
 
 static func _format_affix_value(

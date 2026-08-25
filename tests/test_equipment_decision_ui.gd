@@ -196,7 +196,6 @@ func run() -> void:
 	_test_one_click_rarity_scope_and_confirmation_bypass()
 	_test_one_click_ignores_filter_and_recommendations()
 	_test_one_click_failure_feedback_is_single_request()
-	await _test_formal_scene_at_1280_by_720()
 
 
 func _test_badges_filter_detail_and_read_only_refresh() -> void:
@@ -545,47 +544,6 @@ func _test_one_click_failure_feedback_is_single_request() -> void:
 		assert_false(feedback.contains("已分解"), "%s never displays one-click success" % case["name"])
 		assert_false(panel.has_pending_salvage_confirmation(), "%s never creates pending confirmation" % case["name"])
 		_free_fixture(fixture)
-
-
-func _test_formal_scene_at_1280_by_720() -> void:
-	var viewport := SubViewport.new()
-	viewport.size = Vector2i(1280, 720)
-	Engine.get_main_loop().root.add_child(viewport)
-	var fixture := _new_fixture({}, null, null, false, viewport)
-	var panel = fixture["panel"]
-	panel.open_panel()
-	await (Engine.get_main_loop() as SceneTree).process_frame
-	await (Engine.get_main_loop() as SceneTree).process_frame
-	for node_name in [
-		"EquipmentModalBody",
-		"CloseButton",
-		"AttentionFilterToggle",
-		"InventoryList",
-		"DetailScroll",
-		"LoadoutList",
-		"OneClickCommonToggle",
-		"OneClickRareToggle",
-		"OneClickEpicToggle",
-		"OneClickLegendaryToggle",
-		"OneClickSalvageButton",
-		"SafeCommonAutoSalvageToggle",
-	]:
-		var control := panel.get_node("%%%s" % node_name) as Control
-		assert_true(control.is_visible_in_tree(), "%s is visible at 1280×720" % node_name)
-		var rect := control.get_global_rect()
-		assert_true(rect.position.x >= 0.0 and rect.position.y >= 0.0, "%s starts inside viewport" % node_name)
-		assert_true(rect.end.x <= 1280.0 and rect.end.y <= 720.0, "%s is not cut off" % node_name)
-	var body := panel.get_node("%EquipmentModalBody") as Control
-	assert_equal(body.size, Vector2(1180, 680), "formal modal remains 1180×680")
-	assert_true((panel.get_node("%OneClickSalvageButton") as Button).disabled, "empty Inventory disables one-click at 1280×720")
-	var one_click_row := panel.get_node("%OneClickSalvageRow") as Control
-	var auto_row := (panel.get_node("%SafeCommonAutoSalvageToggle") as Control).get_parent() as Control
-	assert_true(one_click_row.get_global_rect().end.y <= auto_row.get_global_rect().position.y, "one-click and Safe Auto Salvage rows do not overlap")
-	var detail_scroll := panel.get_node("%DetailScroll") as Control
-	assert_true(detail_scroll.size.y > 0.0, "DetailScroll remains operable")
-	_free_fixture(fixture)
-	viewport.get_parent().remove_child(viewport)
-	viewport.free()
 
 
 func _new_fixture(

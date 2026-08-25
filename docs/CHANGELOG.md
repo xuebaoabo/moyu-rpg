@@ -2,13 +2,21 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## EquipmentPanel UI / Interaction Adjustment — 2026-08-25
+
+- 删除旧“批量选择分解”开关、“分解已选装备”按钮、Inventory 多选模式及全部 batch selection state / signal / public API。正式手动入口保留单件分解与按品质一键分解；单件 Epic / Legendary 继续确认，一键分解 Epic / Legendary 继续立即执行。
+- 按品质一键分解移至左侧背包列表下方，采用两列品质 selector + 独占一行按钮；目标、默认值、runtime 生命周期、完整 Inventory 边界与单次 `salvage_batch()` 语义不变，Safe Common Auto Salvage 保持独立。
+- 中栏由单一 `DetailScroll` 上下堆叠改为无滚动条的 `TabContainer`，默认“装备详情”，另页为“装备比较”；两页分别独占中栏，保留完整装备属性、recommendation、核心指标、reason、正式 current / candidate 属性比较与 BattlePower 提示，并压缩无意义空行。
+- Equipment modal 根据 viewport 动态使用可用空间：viewport 四周预留 24 px，目标限制在 `1020×620`～`1440×840`；Inventory / Loadout 仅保留 220 / 230 px minimum，中间 Detail 以 500 px minimum 吸收全部额外宽度。未修改 EquipmentSalvageService、Evaluation、Classifier、Save、RNG 或 gameplay。
+- 本次按要求不新增、不运行自动化测试；只执行节点 / `@onready` / removed-reference / scene-script 静态检查与 Godot 基础解析检查。
+
 ## M9 Final Validation — 2026-08-25
 
 ### M9-04 Integration / Final Validation — Implementation Complete / Review Pending
 
 - 新增 M9-04 最终 integration suite：通过正式 `SaveService.save_runtime() → load_data() → restore_data()` 的隔离文件 round-trip，在全新 runtime 对象上重建 Comparison / Evaluation / Classifier 并重新派生同一 candidate；classification、reason、BattlePower、GeneralOutputIndex 与 EHP 保持一致，结果对象不是从 Save 恢复。正式 document 保持 `save_version = 2`，递归检查无 recommendation、Evaluation、classification、reason、attention filter、one-click selector 或 rarity selector 字段。
 - 新增正式 EquipmentPanel one-click 事务验收。计数网关仅记录调用并原样委托真实 `EquipmentSalvageService`：完整 Inventory 中 Common + Rare 由一次 `salvage_batch()` 原子移除并一次性增加 4 Equipment Essence；未选 Epic、Loadout、Character、Slot Enhancement、Session、Combat 与 Safe Common Auto Salvage setting 保持不变，Session / Combat / Loot RNG 均为 0 call，UI 显示 2 件与 4 精华反馈。正式 Wallet preflight failure 保持 Inventory / Wallet 原状、只发出一次 batch request 且 UI 不显示成功。
-- 最终静态审计确认 recommendation classification 只用于 EquipmentPanel 展示与“值得关注”筛选；没有 Auto Equip、recommendation-driven salvage 或 Smart Auto Salvage 路径。玩家显式装备按钮仍是唯一 M9 换装入口；one-click 只由 OneClickSalvageButton 触发，旧单件 / 手选批量 Epic / Legendary confirmation 与原 M6 Safe Common Auto Salvage 保持独立。
+- 最终静态审计确认 recommendation classification 只用于 EquipmentPanel 展示与“值得关注”筛选；没有 Auto Equip、recommendation-driven salvage 或 Smart Auto Salvage 路径。玩家显式装备按钮仍是唯一 M9 换装入口；one-click 只由 OneClickSalvageButton 触发，单件 Epic / Legendary confirmation 与原 M6 Safe Common Auto Salvage 保持独立；旧手选批量入口后续已删除。
 - M9-04 targeted：1 suite / 65 assertions / 0 failures。M9-01 / M9-02 / M9-03 targeted：5 suites / 1379 assertions / 0 failures；Equipment UI：1 suite / 504 assertions / 0 failures；EquipmentSalvageService / EquipmentManager / Comparison / Slot Enhancement：4 suites / 453 assertions / 0 failures；Save v2 schema / persistence / restore 与 Safe Auto Salvage：5 suites / 295 assertions / 0 failures。按 D-024 未运行 M8 Finalization、historical soak、loot heavy soak、完整 FPS matrix 或无关普通全量回归。
 - 正式状态：**M9-00～M9-03 Completed / Approved**；**M9-04 Implementation Complete / Review Pending**；**M9 overall Final Independent Review Pending**。M9-03 final approved checkpoint：`4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`；GitHub Issue #11 保持 Open，不提前标记 M9 overall Approved。
 
@@ -18,8 +26,8 @@
 
 - `MainController` 正式创建并注入 `EquipmentEvaluationService` 与 `EquipmentRecommendationClassifier`；`EquipmentPanel` 每次 refresh 以当前 Character / profession / Loadout / Slot Enhancement / Inventory 上下文短生命周期派生 recommendation，不持久化结果。Inventory 四档 badge、invalid 状态、只看 Strong + Build 的“值得关注”筛选以及候选详情中的 BattlePower / 通用输出 / 生存 ratio 与前 2 个 classifier reason 已接入。
 - 新增常驻 Common / Rare / Epic / Legendary 一键分解 selector，runtime 初值固定为 true / false / false / false；refresh、开关面板、换装、强化、职业切换与分解后均不重置，也不进入 Save 或 Client Settings。按钮只在至少一个选中品质且完整 Inventory 存在匹配项时启用。
-- 一键分解严格从完整 `EquipmentInventory.get_items()` 构造 `selected rarity × Inventory` 的 frozen instance IDs，并只调用一次 `EquipmentSalvageService.salvage_batch(ids)`；不读取 visible rows、值得关注 filter、selection 或 recommendation，不扫描 Loadout，不复用 `_pending_salvage_ids` / ConfirmationDialog。Epic / Legendary 一键分解立即执行；原单件 / 手选批量高品质确认与 Safe Common Auto Salvage 保持原语义。
-- M9-03 targeted：1 suite / 259 assertions / 0 failures；Equipment UI regression（含正式 Main composition、原单件 / 手选批量确认、强化与 Safe Common Auto Salvage）：1 suite / 504 assertions / 0 failures；SalvageService / EquipmentManager / Comparison / SlotEnhancement directly-related regression：4 suites / 453 assertions / 0 failures。1280×720 正式 scene 中 1180×680 modal 与全部关键控件可见、无新增区域重叠或裁切。
+- 一键分解严格从完整 `EquipmentInventory.get_items()` 构造 `selected rarity × Inventory` 的 frozen instance IDs，并只调用一次 `EquipmentSalvageService.salvage_batch(ids)`；不读取 visible rows、值得关注 filter、selection 或 recommendation，不扫描 Loadout，不复用单件 ConfirmationDialog。Epic / Legendary 一键分解立即执行；单件高品质确认与 Safe Common Auto Salvage 保持原语义，旧手选批量入口后续已删除。
+- M9-03 targeted：1 suite / 259 assertions / 0 failures；Equipment UI regression（含正式 Main composition、当时的手选批量确认、强化与 Safe Common Auto Salvage）：1 suite / 504 assertions / 0 failures；SalvageService / EquipmentManager / Comparison / SlotEnhancement directly-related regression：4 suites / 453 assertions / 0 failures。该阶段原 1280×720 scene 验收属于历史结果；EquipmentPanel 后续已改为面向更大 viewport 的自适应布局。
 - M9-02 classifier regression：1 suite / 149 assertions / 0 failures；M9-01 evaluation regression：3 suites / 971 assertions / 0 failures。按 D-024 未运行 M8 Finalization、historical soak、完整 FPS matrix 或无关普通全量回归。
 - 正式状态：**M9-00～M9-02 Completed / Approved**；**M9-03 Implementation Complete / Review Pending**；M9-04 Not Started。M9-02 final approved checkpoint：`c55d34f48a0dcdf8e1b5268436962633008d1695`；GitHub Issue #11 保持 Open，本次不提前开始 M9-04。
 

@@ -234,17 +234,14 @@ Equipment Panel 中必须常驻显示：
 
 建议布局：
 
-`一键分解： [✓ 普通] [ 稀有] [ 史诗] [ 传奇]  [一键分解]`
+一键分解区域位于左侧背包列表下方，四个品质采用紧凑两列布局，按钮独占一行；品质选择不得藏进点击后的弹窗。
 
-可根据 1280×720 实际空间拆成紧凑两行，但品质选择不得藏进点击后的弹窗。
-
-原有：
+正式保留：
 
 - 单件分解
-- 批量选择分解
 - Safe Common Auto Salvage
 
-继续保留。
+旧“批量选择分解”及 Inventory 多选模式删除；多件批量处理统一使用按品质一键分解。单件 Epic / Legendary 保留 ConfirmationDialog；一键分解 Epic / Legendary 不确认。
 
 ## 10.1 M9-03 新增最低验收
 
@@ -284,7 +281,7 @@ Equipment Panel 中必须常驻显示：
 - 推荐系统仍然 read-only，不会自行触发一键分解。
 - Loadout 装备不受影响。
 - 一键分解不消耗 Session / Combat / Loot RNG。
-- 现有单件分解、批量选择分解、Safe Common Auto Salvage 不回归。
+- 现有单件分解与 Safe Common Auto Salvage 不回归；不再保留旧批量选择分解入口。
 
 测试范围继续遵循 `docs/CHATGPT_WORKFLOW_RULES.md`，只运行 M9 targeted 与直接相关 Equipment / UI / Salvage regression；无真实跨系统影响时不机械扩大测试。
 
