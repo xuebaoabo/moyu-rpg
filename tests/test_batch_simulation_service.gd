@@ -36,6 +36,7 @@ func run() -> void:
 		"equipment_slots",
 		"professions",
 		"stages",
+		"boss_mechanics",
 		"combat_runtime",
 		"session_runtime",
 		"skills",
@@ -47,6 +48,7 @@ func run() -> void:
 		_configs["stages"],
 		_configs["combat_runtime"],
 		_configs["skills"],
+		_configs["boss_mechanics"],
 	)
 	_test_single_battle_matches_direct_formal_pipeline()
 	_test_hundred_and_thousand_paths_complete()

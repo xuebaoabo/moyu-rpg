@@ -12,6 +12,9 @@ const CombatLogFormatterScript = preload(
 const CombatMathScript = preload("res://scripts/combat/combat_math.gd")
 const DebugPanelScene = preload("res://scenes/ui/debug_panel.tscn")
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
+const BossMechanicRepositoryScript = preload(
+	"res://scripts/combat/boss_mechanic_repository.gd"
+)
 const AffixRepositoryScript = preload("res://scripts/equipment/affix_repository.gd")
 const EquipmentComparisonServiceScript = preload(
 	"res://scripts/equipment/equipment_comparison_service.gd"
@@ -204,6 +207,7 @@ var _initialization_error: String = ""
 var _character_state
 var _session_controller
 var _stage_repository
+var _boss_mechanic_repository
 var _combat_math
 var _log_formatter
 var _equipment_repository
@@ -254,6 +258,7 @@ var _reward_policy_config: Dictionary = {}
 var _resources_config: Dictionary = {}
 var _professions_config: Dictionary = {}
 var _stages_config: Dictionary = {}
+var _boss_mechanics_config: Dictionary = {}
 var _combat_runtime_config: Dictionary = {}
 var _session_runtime_config: Dictionary = {}
 var _skills_config: Dictionary = {}
@@ -890,6 +895,7 @@ func _initialize_runtime() -> bool:
 	_resources_config = balance_repository.get_config("resources")
 	_professions_config = balance_repository.get_config("professions")
 	_stages_config = balance_repository.get_config("stages")
+	_boss_mechanics_config = balance_repository.get_config("boss_mechanics")
 	_combat_runtime_config = balance_repository.get_config("combat_runtime")
 	_session_runtime_config = balance_repository.get_config("session_runtime")
 	_skills_config = balance_repository.get_config("skills")
@@ -942,6 +948,9 @@ func _initialize_runtime() -> bool:
 		}
 	)
 	_stage_repository = StageRepositoryScript.new(_stages_config)
+	_boss_mechanic_repository = BossMechanicRepositoryScript.new(
+		_boss_mechanics_config
+	)
 	_combat_math = CombatMathScript.new(_core_stats_config)
 	_skill_repository = SkillRepositoryScript.new(_skills_config)
 	_session_rng = GameRNGScript.new(_create_session_seed())
@@ -968,7 +977,10 @@ func _initialize_runtime() -> bool:
 			"combat_runtime": _combat_runtime_config,
 			"session_runtime": _session_runtime_config,
 			"stage_repository": _stage_repository,
-			"enemy_factory": EnemyFactoryScript.new(_combat_runtime_config),
+			"boss_mechanic_repository": _boss_mechanic_repository,
+			"enemy_factory": EnemyFactoryScript.new(
+				_combat_runtime_config, _boss_mechanic_repository
+			),
 			"skill_repository": _skill_repository,
 			"session_rng": _session_rng,
 			"equipment_loadout": _equipment_loadout,
@@ -1136,6 +1148,9 @@ func _initialize_from_overrides() -> bool:
 	_resources_config = _dictionary_copy(_dependency_overrides.get("resources"))
 	_professions_config = _dictionary_copy(_dependency_overrides.get("professions"))
 	_stages_config = _dictionary_copy(_dependency_overrides.get("stages"))
+	_boss_mechanics_config = _dictionary_copy(
+		_dependency_overrides.get("boss_mechanics")
+	)
 	_combat_runtime_config = _dictionary_copy(
 		_dependency_overrides.get("combat_runtime")
 	)
@@ -1173,6 +1188,9 @@ func _initialize_from_overrides() -> bool:
 	)
 	_equipment_recommendation_classifier = _dependency_overrides.get(
 		"equipment_recommendation_classifier"
+	)
+	_boss_mechanic_repository = _dependency_overrides.get(
+		"boss_mechanic_repository"
 	)
 	_skill_repository = _dependency_overrides.get("skill_repository")
 	_session_rng = _dependency_overrides.get("session_rng")
@@ -3636,6 +3654,7 @@ func _initialize_debug_tools() -> void:
 				"stages": _stages_config,
 				"combat_runtime": _combat_runtime_config,
 				"skills": _skills_config,
+				"boss_mechanics": _boss_mechanics_config,
 				"equipment_repository": _equipment_repository,
 				"affix_repository": _affix_repository,
 				"equipment_generator": _equipment_generator,

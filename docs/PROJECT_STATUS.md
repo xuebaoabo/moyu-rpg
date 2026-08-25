@@ -4,11 +4,11 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M10 — Boss 特殊机制与阶段挑战闭环
-- 当前阶段：M10-00 Design Freeze + Truth Source Sync（Completed / Approved）
-- 状态：M0～M9 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M10-00 Completed / Approved；M10-01 Not Started
+- 当前阶段：M10-01 Boss Mechanic Data Contract（Implementation Complete / Review Pending）
+- 状态：M0～M9 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M10-00 Completed / Approved；M10-01 Implementation Complete / Review Pending；M10-02 Not Started
 - 正式规格：`docs/M10_BOSS_MECHANICS_SPEC_V0.1.0.md`
-- GitHub Issue：#11 `M9: 装备评估与 Build 候选闭环` Closed / Completed；Issue #8 / #9 / #10 Closed / Completed
-- 完成状态：M9-00～M9-04 Completed / Approved；M9 overall Completed / Approved；M10 已完成 Design Freeze，等待 M10-01
+- GitHub Issue：#12 `M10: Boss 特殊机制与阶段挑战闭环` Open；#11 `M9: 装备评估与 Build 候选闭环` Closed / Completed；Issue #8 / #9 / #10 Closed / Completed
+- 完成状态：M9-00～M9-04 Completed / Approved；M9 overall Completed / Approved；M10-00 Completed / Approved；M10-01 Implementation Complete / Review Pending
 - GDD 当前结构基线：v0.1.9
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M8 架构 / 产品决策：`docs/DECISIONS.md` D-033～D-037
@@ -79,6 +79,7 @@
 - M9-03：Completed / Approved；final approved checkpoint `4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`。Equipment Decision UI、常驻品质一键分解与 recommendation read-only 边界已收口。
 - M9-04：Completed / Approved；M9 Final Validation checkpoint `a6219c4b843f880371e8512b591e02b10fd3ea5d`。Save v2 recommendation re-derive、one-click salvage integration、RNG / ownership / schema 边界已完成最终验收。
 - M9 overall：Completed / Approved；GitHub Issue #11 Closed / Completed。
+- M10-01 实现验证：Godot 4.7.2；targeted + directly-related 6 suites / 1870 assertions / 0 failures；因 EnemyFactory 新 dependency 对既有 Boss route 构成真实跨系统风险，补跑 Session routing / Boss fallback / determinism regression 4 suites / 2142 assertions / 0 failures；Godot headless editor production script parse PASS。未运行 M8 / M9 Finalization、historical soak 或无关 UI tests。
 
 ## 已完成里程碑
 
@@ -357,14 +358,16 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 - 正式规格：`docs/M10_BOSS_MECHANICS_SPEC_V0.1.0.md`。
 - 架构决策：D-038。
 - M10-00：Completed / Approved。
-- M10-01～M10-05：Not Started。
-- 五个 Boss 将通过 `Stage → boss_mechanic_id → BossMechanicRepository → Registry / Runtime → CombatEngine` 接入；禁止 Stage-number behavior hardcode。
+- M10-01：Implementation Complete / Review Pending。
+- M10-02～M10-05：Not Started。
+- M10-01 已落地 `boss_mechanics.json`、五个 Boss Stage mapping、`BossMechanicRepository`、BalanceValidator cross-config validation、Enemy / Combat detached snapshot 与 Session pre-seed dependency validation。CombatEngine 尚不执行 mechanic behavior。
+- 五个 Boss 通过 `Stage → boss_mechanic_id → BossMechanicRepository → resolved config → Enemy / Combat snapshot` 完成数据接入；禁止 Stage-number behavior hardcode。
 - Boss mechanics 在 CombatEngine simulation timeline 中 0 RNG 运行，`boss_mechanic` 同时间戳 priority 位于 `status_tick` 前；Save v2 与 Offline contract 不变。
 
 ## 当前下一步
 
-M0～M9 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M10-00 Design Freeze + Truth Source Sync 已完成；当前交接入口为 **M10-01 Boss Mechanic Data Contract**。未收到明确 M10-01 任务前，不修改 production runtime、tests、scenes 或 balance JSON，不提前实现 mechanic behavior。
+M0～M9 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M10-00 Design Freeze + Truth Source Sync 已完成；M10-01 当前为 **Implementation Complete / Review Pending**，交接入口为 M10-01 Independent Review。M10-02 尚未开始；未收到明确 M10-02 任务前，不实现 mechanic scheduler、priority、战斗行为、CombatEvent 或 UI。
 
 ## 验证策略
 
-M10-00 是 docs-only Design Freeze，不运行 Godot regression。验证限定为正式文档 / 当前代码与数据的交叉核对、M9 final truth sync、`git diff --check`、修改范围审计与工作区状态检查。后续 M10 按 D-024 与 `docs/CHATGPT_WORKFLOW_RULES.md` 以 targeted + directly-related regression 为主，M10-05 再按真实跨系统风险完成 Final Validation。
+M10-01 使用 `tests/m10_01_test_runner.gd` 完成 targeted + directly-related validation：6 suites / 1870 assertions / 0 failures，并通过 Godot headless editor production script parse。覆盖数据加载、五类参数与 Stage cross-config、detached Enemy / Combat snapshot、Boss pre-seed technical failure 0 seed consumption、valid Boss、Normal encounter 与单场 Boss Debug Batch 数据接线。EnemyFactory 新 dependency 会直接影响既有 Boss progression / fallback fixture，因此按真实风险补跑 `tests/m8_02a_session_regression_runner.gd`：4 suites / 2142 assertions / 0 failures；未扩大到 M8 / M9 Finalization、historical soak 或无关 UI tests。M10-05 再按真实跨系统风险完成 Final Validation。

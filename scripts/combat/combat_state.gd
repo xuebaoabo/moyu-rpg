@@ -126,10 +126,21 @@ static func _create_player_snapshot(
 
 static func _create_enemy_snapshot(enemy_snapshot: Dictionary) -> Dictionary:
 	var maximum_hp := maxf(0.0, float(enemy_snapshot.get("max_hp", 0.0)))
+	var boss_mechanic: Dictionary = {}
+	var boss_mechanic_value: Variant = enemy_snapshot.get("boss_mechanic", {})
+	if typeof(boss_mechanic_value) == TYPE_DICTIONARY:
+		boss_mechanic = (boss_mechanic_value as Dictionary).duplicate(true)
 	return {
 		"unit_id": String(enemy_snapshot.get("unit_id", "enemy")),
 		"stage_number": int(enemy_snapshot.get("stage_number", 0)),
 		"enemy_type_id": String(enemy_snapshot.get("enemy_type_id", "")),
+		"enemy_display_name_zh": String(
+			enemy_snapshot.get("enemy_display_name_zh", "")
+		),
+		"boss_mechanic_id": String(
+			enemy_snapshot.get("boss_mechanic_id", "")
+		),
+		"boss_mechanic": boss_mechanic,
 		"max_hp": maximum_hp,
 		"current_hp": clampf(
 			float(enemy_snapshot.get("current_hp", maximum_hp)), 0.0, maximum_hp

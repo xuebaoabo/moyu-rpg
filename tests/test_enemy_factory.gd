@@ -1,6 +1,9 @@
 extends "res://tests/support/test_suite.gd"
 
 const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.gd")
+const BossMechanicRepositoryScript = preload(
+	"res://scripts/combat/boss_mechanic_repository.gd"
+)
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
 
@@ -11,7 +14,12 @@ func run() -> void:
 	if not balance.errors.is_empty():
 		return
 	var stages = StageRepositoryScript.new(balance.get_config("stages"))
-	var factory = EnemyFactoryScript.new(balance.get_config("combat_runtime"))
+	var boss_mechanics = BossMechanicRepositoryScript.new(
+		balance.get_config("boss_mechanics")
+	)
+	var factory = EnemyFactoryScript.new(
+		balance.get_config("combat_runtime"), boss_mechanics
+	)
 	for stage_number in stages.get_stage_numbers():
 		var stage: Dictionary = stages.get_stage(stage_number)
 		var enemy = factory.create_from_stage(stage)

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "balance_version": "0.1.1",
+  "mechanics": [
+    {
+      "id": "black_wind_chieftain_fury",
+      "type": "periodic_atk_stack",
+      "display_name_zh": "狂暴",
+      "description_zh": "每10秒攻击提高5%，持续叠加。",
+      "interval_seconds": 10.0,
+      "attack_per_stack_ratio": 0.05
+    },
+    {
+      "id": "corrupted_tree_king_regeneration",
+      "type": "periodic_max_hp_regeneration",
+      "display_name_zh": "腐化再生",
+      "description_zh": "每秒恢复最大生命的0.8%。",
+      "interval_seconds": 1.0,
+      "max_hp_heal_ratio": 0.008
+    },
+    {
+      "id": "ruins_guardian_overload",
+      "type": "timed_defense_overload",
+      "display_name_zh": "坚甲过载",
+      "description_zh": "前15秒防御提高50%，之后进入过载并受到额外30%伤害。",
+      "fortified_duration_seconds": 15.0,
+      "fortified_defense_multiplier": 1.5,
+      "overload_incoming_damage_multiplier": 1.3
+    },
+    {
+      "id": "abyss_hunter_critical_guard",
+      "type": "post_critical_defense_stack",
+      "display_name_zh": "猎杀反制",
+      "description_zh": "受到玩家暴击后防御提高10%，持续2秒，最多5层，新的暴击刷新持续时间。",
+      "defense_per_stack_ratio": 0.1,
+      "max_stacks": 5,
+      "duration_seconds": 2.0
+    },
+    {
+      "id": "abyss_warden_shield_cycle",
+      "type": "periodic_damage_reduction_window",
+      "display_name_zh": "深渊护盾",
+      "description_zh": "每20秒获得持续5秒的护盾，护盾期间受到的伤害降低70%。",
+      "cycle_seconds": 20.0,
+      "active_duration_seconds": 5.0,
+      "incoming_damage_multiplier": 0.3
+    }
+  ]
+}

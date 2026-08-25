@@ -28,6 +28,13 @@ const REQUIRED_COMBAT_PRIORITY_IDS := {
 	"enemy_basic_attack": true,
 	"status_expire": true,
 }
+const SUPPORTED_BOSS_MECHANIC_TYPES := {
+	"periodic_atk_stack": true,
+	"periodic_max_hp_regeneration": true,
+	"timed_defense_overload": true,
+	"post_critical_defense_stack": true,
+	"periodic_damage_reduction_window": true,
+}
 
 
 static func validate_all(configs: Dictionary) -> Array[String]:
@@ -37,6 +44,7 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	var progression := _as_dictionary(configs.get("progression", {}))
 	var resources := _as_dictionary(configs.get("resources", {}))
 	var stages := _as_dictionary(configs.get("stages", {}))
+	var boss_mechanics := _as_dictionary(configs.get("boss_mechanics", {}))
 	var equipment_slots := _as_dictionary(configs.get("equipment_slots", {}))
 	var equipment := _as_dictionary(configs.get("equipment", {}))
 	var affixes := _as_dictionary(configs.get("affixes", {}))
@@ -51,6 +59,7 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 		configs.get("equipment_evaluation", {})
 	)
 	var resource_ids := _validate_resources(resources, errors)
+	var boss_mechanic_ids := _validate_boss_mechanics(boss_mechanics, errors)
 	_validate_core_stats(core_stats, errors)
 	_validate_progression(progression, resource_ids, errors)
 	_validate_stages(stages, resource_ids, errors)
@@ -66,8 +75,25 @@ static func validate_all(configs: Dictionary) -> Array[String]:
 	_validate_offline(offline, errors)
 	_validate_equipment_evaluation(equipment_evaluation, errors)
 	_validate_cross_config(
-		stages, equipment, affixes, loot, progression, resource_ids, errors
+		stages,
+		equipment,
+		affixes,
+		loot,
+		progression,
+		resource_ids,
+		boss_mechanic_ids,
+		errors
 	)
+	return errors
+
+
+static func is_supported_boss_mechanic_type(mechanic_type: String) -> bool:
+	return SUPPORTED_BOSS_MECHANIC_TYPES.has(mechanic_type)
+
+
+static func validate_boss_mechanic(mechanic: Dictionary) -> Array[String]:
+	var errors: Array[String] = []
+	_validate_boss_mechanics({"mechanics": [mechanic.duplicate(true)]}, errors)
 	return errors
 
 
@@ -174,6 +200,96 @@ static func _validate_resources(
 		if not kind.is_empty() and not SUPPORTED_RESOURCE_KINDS.has(kind):
 			errors.append("%s.kind: unsupported resource kind '%s'" % [path, kind])
 	return resource_ids
+
+
+static func _validate_boss_mechanics(
+	config: Dictionary, errors: Array[String]
+) -> Dictionary:
+	var mechanic_ids := _validate_id_array(
+		config.get("mechanics"), "boss_mechanics.mechanics", errors
+	)
+	var mechanics_value: Variant = config.get("mechanics")
+	if typeof(mechanics_value) != TYPE_ARRAY:
+		return mechanic_ids
+	var mechanics: Array = mechanics_value
+	for index in range(mechanics.size()):
+		var mechanic_value: Variant = mechanics[index]
+		if typeof(mechanic_value) != TYPE_DICTIONARY:
+			continue
+		var mechanic: Dictionary = mechanic_value
+		var path := "boss_mechanics.mechanics[%d]" % index
+		for key in ["type", "display_name_zh", "description_zh"]:
+			_require_non_empty_string(mechanic, key, path, errors)
+		var mechanic_type := String(mechanic.get("type", ""))
+		if not mechanic_type.is_empty() and not is_supported_boss_mechanic_type(
+			mechanic_type
+		):
+			errors.append(
+				"%s.type: unsupported Boss mechanic type '%s'"
+				% [path, mechanic_type]
+			)
+			continue
+		match mechanic_type:
+			"periodic_atk_stack":
+				_require_positive_finite_number(
+					mechanic, "interval_seconds", path, errors
+				)
+				_require_non_negative_finite_number(
+					mechanic, "attack_per_stack_ratio", path, errors
+				)
+			"periodic_max_hp_regeneration":
+				_require_positive_finite_number(
+					mechanic, "interval_seconds", path, errors
+				)
+				_require_finite_ratio(
+					mechanic, "max_hp_heal_ratio", path, errors
+				)
+			"timed_defense_overload":
+				_require_positive_finite_number(
+					mechanic, "fortified_duration_seconds", path, errors
+				)
+				_require_positive_finite_number(
+					mechanic, "fortified_defense_multiplier", path, errors
+				)
+				_require_non_negative_finite_number(
+					mechanic,
+					"overload_incoming_damage_multiplier",
+					path,
+					errors
+				)
+			"post_critical_defense_stack":
+				_require_non_negative_finite_number(
+					mechanic, "defense_per_stack_ratio", path, errors
+				)
+				_require_finite_integer_at_least(
+					mechanic, "max_stacks", path, 1, errors
+				)
+				_require_positive_finite_number(
+					mechanic, "duration_seconds", path, errors
+				)
+			"periodic_damage_reduction_window":
+				_require_positive_finite_number(
+					mechanic, "cycle_seconds", path, errors
+				)
+				_require_positive_finite_number(
+					mechanic, "active_duration_seconds", path, errors
+				)
+				_require_finite_ratio(
+					mechanic, "incoming_damage_multiplier", path, errors
+				)
+				if (
+					_is_finite_number(mechanic.get("cycle_seconds"))
+					and _is_finite_number(
+						mechanic.get("active_duration_seconds")
+					)
+					and float(mechanic["active_duration_seconds"])
+					>= float(mechanic["cycle_seconds"])
+				):
+					errors.append(
+						"%s.active_duration_seconds: must be less than cycle_seconds"
+						% path
+					)
+	return mechanic_ids
 
 
 static func _validate_progression(
@@ -1046,8 +1162,12 @@ static func _validate_cross_config(
 	loot_config: Dictionary,
 	progression_config: Dictionary,
 	resource_ids: Dictionary,
+	boss_mechanic_ids: Dictionary,
 	errors: Array[String]
 ) -> void:
+	_validate_boss_mechanic_stage_references(
+		stages_config, boss_mechanic_ids, errors
+	)
 	var quality_ids := _id_set(equipment_config.get("qualities"))
 	_validate_dictionary_key_correspondence(
 		_as_dictionary(loot_config.get("quality_weights", {})),
@@ -1104,6 +1224,58 @@ static func _validate_cross_config(
 	_validate_major_material_sources(
 		progression_config, stages_config, resource_ids, errors
 	)
+
+
+static func _validate_boss_mechanic_stage_references(
+	stages_config: Dictionary,
+	boss_mechanic_ids: Dictionary,
+	errors: Array[String]
+) -> void:
+	var stages_value: Variant = stages_config.get("stages")
+	if typeof(stages_value) != TYPE_ARRAY:
+		return
+	var boss_stage_count := 0
+	var referenced_mechanic_ids: Dictionary = {}
+	var stages: Array = stages_value
+	for index in range(stages.size()):
+		var stage_value: Variant = stages[index]
+		if typeof(stage_value) != TYPE_DICTIONARY:
+			continue
+		var stage: Dictionary = stage_value
+		var path := "stages.stages[%d]" % index
+		var enemy_type_id := String(stage.get("enemy_type_id", ""))
+		if enemy_type_id != "boss":
+			if stage.has("boss_mechanic_id"):
+				errors.append(
+					"%s.boss_mechanic_id: only Boss stages may define a Boss mechanic"
+					% path
+				)
+			continue
+		boss_stage_count += 1
+		_require_non_empty_string(
+			stage, "enemy_display_name_zh", path, errors
+		)
+		_require_non_empty_string(stage, "boss_mechanic_id", path, errors)
+		var mechanic_id := String(stage.get("boss_mechanic_id", ""))
+		if mechanic_id.is_empty():
+			continue
+		if not boss_mechanic_ids.has(mechanic_id):
+			errors.append(
+				"%s.boss_mechanic_id: unknown Boss mechanic '%s'"
+				% [path, mechanic_id]
+			)
+		if referenced_mechanic_ids.has(mechanic_id):
+			errors.append(
+				"%s.boss_mechanic_id: Boss mechanic '%s' is already assigned to another Boss stage"
+				% [path, mechanic_id]
+			)
+		else:
+			referenced_mechanic_ids[mechanic_id] = true
+	if boss_stage_count != 5:
+		errors.append(
+			"stages.stages: expected the current content baseline of 5 Boss stages; got %d"
+			% boss_stage_count
+		)
 
 
 static func _validate_major_material_sources(
@@ -1294,6 +1466,65 @@ static func _require_number(
 		errors.append("%s.%s: expected a number" % [path, key])
 
 
+static func _require_finite_number(
+	container: Dictionary, key: String, path: String, errors: Array[String]
+) -> void:
+	_require_number(container, key, path, errors)
+	if container.has(key) and _is_number(container[key]) and not is_finite(
+		float(container[key])
+	):
+		errors.append("%s.%s: must be finite" % [path, key])
+
+
+static func _require_non_negative_finite_number(
+	container: Dictionary, key: String, path: String, errors: Array[String]
+) -> void:
+	_require_finite_number(container, key, path, errors)
+	if _is_finite_number(container.get(key)) and float(container[key]) < 0.0:
+		errors.append("%s.%s: must not be negative" % [path, key])
+
+
+static func _require_positive_finite_number(
+	container: Dictionary, key: String, path: String, errors: Array[String]
+) -> void:
+	_require_finite_number(container, key, path, errors)
+	if _is_finite_number(container.get(key)) and float(container[key]) <= 0.0:
+		errors.append("%s.%s: must be greater than zero" % [path, key])
+
+
+static func _require_finite_ratio(
+	container: Dictionary, key: String, path: String, errors: Array[String]
+) -> void:
+	_require_finite_number(container, key, path, errors)
+	if not _is_finite_number(container.get(key)):
+		return
+	var value := float(container[key])
+	if value < 0.0 or value > 1.0:
+		errors.append("%s.%s: expected a value in [0, 1]" % [path, key])
+
+
+static func _require_finite_integer_at_least(
+	container: Dictionary,
+	key: String,
+	path: String,
+	minimum: int,
+	errors: Array[String]
+) -> void:
+	if not container.has(key) or not _is_finite_number(container[key]):
+		if container.has(key) and _is_number(container[key]):
+			errors.append("%s.%s: must be finite" % [path, key])
+		else:
+			errors.append("%s.%s: expected an integer" % [path, key])
+		return
+	if not _is_integer_value(container[key]):
+		errors.append("%s.%s: expected an integer" % [path, key])
+		return
+	if int(container[key]) < minimum:
+		errors.append(
+			"%s.%s: expected a value of at least %d" % [path, key, minimum]
+		)
+
+
 static func _require_non_negative_number(
 	container: Dictionary, key: String, path: String, errors: Array[String]
 ) -> void:
@@ -1379,8 +1610,14 @@ static func _is_number(value: Variant) -> bool:
 	return typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT
 
 
+static func _is_finite_number(value: Variant) -> bool:
+	return _is_number(value) and is_finite(float(value))
+
+
 static func _is_integer_value(value: Variant) -> bool:
-	return _is_number(value) and is_equal_approx(float(value), roundf(float(value)))
+	return _is_finite_number(value) and is_equal_approx(
+		float(value), roundf(float(value))
+	)
 
 
 static func _is_rgb_hex_color(color: String) -> bool:

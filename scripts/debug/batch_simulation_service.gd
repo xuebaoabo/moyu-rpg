@@ -2,6 +2,9 @@ class_name BatchSimulationService
 extends RefCounted
 
 const CombatEngineScript = preload("res://scripts/combat/combat_engine.gd")
+const BossMechanicRepositoryScript = preload(
+	"res://scripts/combat/boss_mechanic_repository.gd"
+)
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
 const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd")
@@ -23,6 +26,7 @@ var _professions_config: Dictionary = {}
 var _stages_config: Dictionary = {}
 var _combat_runtime_config: Dictionary = {}
 var _skills_config: Dictionary = {}
+var _boss_mechanics_config: Dictionary = {}
 
 
 func _init(
@@ -30,13 +34,15 @@ func _init(
 	professions_config: Dictionary = {},
 	stages_config: Dictionary = {},
 	combat_runtime_config: Dictionary = {},
-	skills_config: Dictionary = {}
+	skills_config: Dictionary = {},
+	boss_mechanics_config: Dictionary = {}
 ) -> void:
 	_core_stats_config = core_stats_config.duplicate(true)
 	_professions_config = professions_config.duplicate(true)
 	_stages_config = stages_config.duplicate(true)
 	_combat_runtime_config = combat_runtime_config.duplicate(true)
 	_skills_config = skills_config.duplicate(true)
+	_boss_mechanics_config = boss_mechanics_config.duplicate(true)
 
 
 func run(character_state, stage_number: int, session_seed: int, battle_count: int) -> Dictionary:
@@ -63,7 +69,12 @@ func run(character_state, stage_number: int, session_seed: int, battle_count: in
 	var skill: Dictionary = skill_repository.get_primary_skill(profession_id)
 	if skill.is_empty():
 		return _error_result(ERROR_INVALID_SKILL, battle_count)
-	var enemy_factory = EnemyFactoryScript.new(_combat_runtime_config)
+	var boss_mechanic_repository = BossMechanicRepositoryScript.new(
+		_boss_mechanics_config
+	)
+	var enemy_factory = EnemyFactoryScript.new(
+		_combat_runtime_config, boss_mechanic_repository
+	)
 	var seed_stream = GameRNGScript.new(session_seed)
 	var result := _empty_result(battle_count)
 	var total_duration := 0.0

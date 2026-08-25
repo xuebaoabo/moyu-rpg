@@ -107,6 +107,7 @@ var _professions_config: Dictionary = {}
 var _stages_config: Dictionary = {}
 var _combat_runtime_config: Dictionary = {}
 var _skills_config: Dictionary = {}
+var _boss_mechanics_config: Dictionary = {}
 var _resources_config: Dictionary = {}
 
 var _debug_stage_number: int = 1
@@ -475,6 +476,9 @@ func _initialize_dependencies() -> bool:
 		_dependency_overrides.get("combat_runtime")
 	)
 	_skills_config = _dictionary_copy(_dependency_overrides.get("skills"))
+	_boss_mechanics_config = _dictionary_copy(
+		_dependency_overrides.get("boss_mechanics")
+	)
 	_resources_config = _dictionary_copy(_dependency_overrides.get("resources"))
 	_builder = _dependency_overrides.get(
 		"builder",
@@ -493,6 +497,7 @@ func _initialize_dependencies() -> bool:
 			_stages_config,
 			_combat_runtime_config,
 			_skills_config,
+			_boss_mechanics_config,
 		),
 	)
 	_equipment_repository = _dependency_overrides.get("equipment_repository")

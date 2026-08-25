@@ -9,6 +9,7 @@ const CONFIG_FILES := [
 	{ "id": "progression", "file_name": "progression.json" },
 	{ "id": "resources", "file_name": "resources.json" },
 	{ "id": "stages", "file_name": "stages.json" },
+	{ "id": "boss_mechanics", "file_name": "boss_mechanics.json" },
 	{ "id": "equipment_slots", "file_name": "equipment_slots.json" },
 	{ "id": "equipment", "file_name": "equipment.json" },
 	{ "id": "affixes", "file_name": "affixes.json" },

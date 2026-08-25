@@ -1,6 +1,9 @@
 extends "res://tests/support/test_suite.gd"
 
 const BalanceRepositoryScript = preload("res://scripts/core/balance_repository.gd")
+const BossMechanicRepositoryScript = preload(
+	"res://scripts/combat/boss_mechanic_repository.gd"
+)
 const BattleSessionControllerScript = preload(
 	"res://scripts/session/battle_session_controller.gd"
 )
@@ -34,6 +37,7 @@ func run() -> void:
 		"equipment_slots",
 		"professions",
 		"stages",
+		"boss_mechanics",
 		"combat_runtime",
 		"session_runtime",
 		"skills",
@@ -539,6 +543,9 @@ func _test_same_session_seed_replays_the_session_foundation() -> void:
 
 
 func _new_controller(session_rng, overrides: Dictionary = {}):
+	var boss_mechanic_repository = BossMechanicRepositoryScript.new(
+		_configs["boss_mechanics"]
+	)
 	var dependencies := {
 		"character_state": _new_character(),
 		"core_stats": _configs["core_stats"],
@@ -546,7 +553,10 @@ func _new_controller(session_rng, overrides: Dictionary = {}):
 		"combat_runtime": _configs["combat_runtime"],
 		"session_runtime": _configs["session_runtime"],
 		"stage_repository": StageRepositoryScript.new(_configs["stages"]),
-		"enemy_factory": EnemyFactoryScript.new(_configs["combat_runtime"]),
+		"boss_mechanic_repository": boss_mechanic_repository,
+		"enemy_factory": EnemyFactoryScript.new(
+			_configs["combat_runtime"], boss_mechanic_repository
+		),
 		"skill_repository": SkillRepositoryScript.new(_configs["skills"]),
 		"session_rng": session_rng,
 		"reward_settlement_service": RewardRuntimeFactoryScript.create_settlement_service(

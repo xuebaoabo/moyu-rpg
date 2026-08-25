@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-25**
 
-**状态：M0～M9 Completed / Approved；M9 Final Validation checkpoint `a6219c4b843f880371e8512b591e02b10fd3ea5d`；Issue #11 Closed / Completed；M10-00 Completed / Approved；M10-01 Not Started**
+**状态：M0～M9 Completed / Approved；M9 Final Validation checkpoint `a6219c4b843f880371e8512b591e02b10fd3ea5d`；Issue #11 Closed / Completed；M10-00 Completed / Approved；M10-01 Implementation Complete / Review Pending；M10-02 Not Started**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 

@@ -24,6 +24,7 @@ const REASON_INVALID_PROFESSION := "invalid_profession"
 const REASON_INVALID_EQUIPMENT := "invalid_equipment"
 const REASON_INVALID_PLAYER_STATS := "invalid_player_stats"
 const REASON_INVALID_ENEMY := "invalid_enemy"
+const REASON_INVALID_BOSS_MECHANIC := "invalid_boss_mechanic"
 const REASON_INVALID_SKILL := "invalid_skill"
 const REASON_COMBAT_RNG_CREATION_FAILED := "combat_rng_creation_failed"
 const REASON_COMBAT_ENGINE_CREATION_FAILED := "combat_engine_creation_failed"
@@ -65,6 +66,7 @@ var _state = BattleSessionStateScript.new()
 var _character_state
 var _stage_repository
 var _enemy_factory
+var _boss_mechanic_repository
 var _skill_repository
 var _session_rng
 var _equipment_loadout
@@ -98,6 +100,7 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_character_state = dependencies.get("character_state")
 	_stage_repository = dependencies.get("stage_repository")
 	_enemy_factory = dependencies.get("enemy_factory")
+	_boss_mechanic_repository = dependencies.get("boss_mechanic_repository")
 	_skill_repository = dependencies.get("skill_repository")
 	_session_rng = dependencies.get("session_rng")
 	_equipment_loadout = dependencies.get("equipment_loadout")
@@ -1093,6 +1096,12 @@ func _build_preflight() -> Dictionary:
 	var stage := _get_stage(_state.current_stage_number)
 	if not _valid_stage(stage, _state.current_stage_number):
 		return {"error": REASON_INVALID_STAGE}
+	var boss_mechanic_resolution := _resolve_boss_mechanic(stage)
+	if not String(boss_mechanic_resolution.get("error", "")).is_empty():
+		return {"error": REASON_INVALID_BOSS_MECHANIC}
+	var resolved_boss_mechanic := _dictionary_copy(
+		boss_mechanic_resolution.get("mechanic", {})
+	)
 	if (
 		not _object_has_method(_character_state, "foundation_snapshot")
 		or not _object_has_method(_character_state, "to_dictionary")
@@ -1128,7 +1137,13 @@ func _build_preflight() -> Dictionary:
 
 	var enemy = _enemy_factory.call("create_from_stage", stage.duplicate(true))
 	if not _object_has_method(enemy, "to_dictionary"):
-		return {"error": REASON_INVALID_ENEMY}
+		return {
+			"error": (
+				REASON_INVALID_BOSS_MECHANIC
+				if String(stage.get("enemy_type_id", "")) == ENEMY_TYPE_BOSS
+				else REASON_INVALID_ENEMY
+			)
+		}
 	var enemy_snapshot := _dictionary_copy(enemy.call("to_dictionary"))
 	if (
 		enemy_snapshot.is_empty()
@@ -1139,6 +1154,24 @@ func _build_preflight() -> Dictionary:
 		or float(enemy_snapshot.get("current_hp", 0.0)) <= 0.0
 	):
 		return {"error": REASON_INVALID_ENEMY}
+	var stage_enemy_type_id := String(stage.get("enemy_type_id", ""))
+	if stage_enemy_type_id == ENEMY_TYPE_BOSS:
+		if (
+			String(enemy_snapshot.get("enemy_display_name_zh", ""))
+			!= String(stage.get("enemy_display_name_zh", ""))
+			or String(enemy_snapshot.get("boss_mechanic_id", ""))
+			!= String(stage.get("boss_mechanic_id", ""))
+			or _dictionary_copy(enemy_snapshot.get("boss_mechanic", {}))
+			!= resolved_boss_mechanic
+		):
+			return {"error": REASON_INVALID_BOSS_MECHANIC}
+	elif (
+		not String(enemy_snapshot.get("boss_mechanic_id", "")).is_empty()
+		or not _dictionary_copy(
+			enemy_snapshot.get("boss_mechanic", {})
+		).is_empty()
+	):
+		return {"error": REASON_INVALID_BOSS_MECHANIC}
 
 	var skill := _dictionary_copy(
 		_skill_repository.call("get_primary_skill", profession_id)
@@ -2003,6 +2036,33 @@ func _valid_stage(stage: Dictionary, expected_stage_number: int) -> bool:
 		if not _is_number(stat_value) or float(stat_value) < 0.0:
 			return false
 	return float(stage.get("hp", 0.0)) > 0.0
+
+
+func _resolve_boss_mechanic(stage: Dictionary) -> Dictionary:
+	var enemy_type_id := String(stage.get("enemy_type_id", ""))
+	if enemy_type_id != ENEMY_TYPE_BOSS:
+		if stage.has("boss_mechanic_id"):
+			return {"error": REASON_INVALID_BOSS_MECHANIC}
+		return {"mechanic": {}}
+	var mechanic_id := String(stage.get("boss_mechanic_id", ""))
+	if (
+		mechanic_id.is_empty()
+		or String(stage.get("enemy_display_name_zh", "")).is_empty()
+		or not _object_has_method(_boss_mechanic_repository, "get_mechanic")
+	):
+		return {"error": REASON_INVALID_BOSS_MECHANIC}
+	var mechanic := _dictionary_copy(
+		_boss_mechanic_repository.call("get_mechanic", mechanic_id)
+	)
+	if (
+		mechanic.is_empty()
+		or String(mechanic.get("id", "")) != mechanic_id
+		or not BalanceValidatorScript.validate_boss_mechanic(
+			mechanic
+		).is_empty()
+	):
+		return {"error": REASON_INVALID_BOSS_MECHANIC}
+	return {"mechanic": mechanic}
 
 
 func _is_supported_enemy_type(enemy_type_id: String) -> bool:

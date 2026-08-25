@@ -2,6 +2,17 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M10 Boss Mechanic Data Contract — 2026-08-25
+
+### M10-01 — Implementation Complete / Review Pending
+
+- 新增 `data/balance/boss_mechanics.json` 与只读 `BossMechanicRepository`。五类 mechanic 的 id、type、中文名称 / 描述及冻结参数由独立 balance config 提供；Repository 只按 id 返回 detached config，不维护 runtime state、不访问 Stage number、RNG、Save、Session 或 UI。
+- Stage 10 / 20 / 30 / 40 / 50 分别映射黑风头目 / 腐化树王 / 遗迹守卫 / 深渊猎手 / 深渊看守及其唯一 `boss_mechanic_id`；Normal / Elite 不携带 mechanic field。BalanceRepository 正式加载新 config，BalanceValidator 校验 root / base fields、允许 type、finite 参数与范围，并以 `enemy_type_id` + data reference 完成 Boss / non-Boss cross-config validation。
+- EnemyFactory 通过注入的 repository resolve mechanic；EnemyState 与 CombatState 携带 `enemy_display_name_zh`、`boss_mechanic_id` 与 detached `boss_mechanic` config。Main Session 与既有 Debug Batch Simulation 均接收同一正式 config，Boss debug selection 不退化。CombatEngine 只透传 snapshot，未修改 HP / ATK / DEF / damage、scheduler、crit hook、incoming modifier、CombatEvent 或 same-timestamp priority。
+- BattleSessionController 在 `session_rng.next_seed()` 前解析并核对 Stage reference、resolved id / type 与 Enemy snapshot；缺失、未知、非法或不一致 dependency 进入稳定 `invalid_boss_mechanic` technical stop，0 seed、0 start attempt、0 battle。Normal / Elite 不要求 mechanic，原 encounter path 保持。
+- 新增 `tests/m10_01_test_runner.gd`；targeted + directly-related 6 suites / 1870 assertions / 0 failures，并通过 Godot 4.7.2 headless editor production script parse。验证覆盖五份正式配置、duplicate / type / missing / finite / range、Stage mapping、detached snapshot、Combat no-behavior、Session pre-seed 0-consumption 与单场 Boss Debug Batch 数据接线。EnemyFactory 新 dependency 对既有 Boss progression / fallback 构成真实跨系统风险，因此补跑 Session routing / Boss fallback / determinism regression 4 suites / 2142 assertions / 0 failures；未扩大到 M8 / M9 Finalization、historical soak 或无关 UI tests。
+- Save v2、Offline semantics 与 `combat_runtime.json` 既有五级 priority 均未修改；M10-02 尚未开始。GitHub Issue #12 保持 Open，当前状态为 **Implementation Complete / Review Pending**。
+
 ## M10 Boss Mechanics Design Freeze — 2026-08-25
 
 ### M10-00 Design Freeze + Truth Source Sync — Completed / Approved
