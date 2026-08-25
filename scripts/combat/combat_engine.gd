@@ -5,12 +5,16 @@ const CombatEventScript = preload("res://scripts/combat/combat_event.gd")
 const CombatMathScript = preload("res://scripts/combat/combat_math.gd")
 const CombatResultScript = preload("res://scripts/combat/combat_result.gd")
 const CombatStateScript = preload("res://scripts/combat/combat_state.gd")
+const BossMechanicRegistryScript = preload(
+	"res://scripts/combat/boss_mechanic_registry.gd"
+)
 
 var _combat_math
 var _runtime_rules: Dictionary = {}
 var _rng: RefCounted
 var _state
 var _result
+var _boss_mechanic_runtime
 var _priority_ids: Array[String] = []
 var _time_epsilon: float = 0.0
 var _max_duration: float = 0.0
@@ -57,6 +61,15 @@ func start_battle(
 	var enemy_current_hp := float(enemy_snapshot.get("current_hp", enemy_max_hp))
 	if player_max_hp <= 0.0 or enemy_max_hp <= 0.0 or enemy_current_hp <= 0.0:
 		return false
+	var boss_mechanic_config: Dictionary = {}
+	var boss_mechanic_value: Variant = enemy_snapshot.get("boss_mechanic", {})
+	if typeof(boss_mechanic_value) == TYPE_DICTIONARY:
+		boss_mechanic_config = (boss_mechanic_value as Dictionary).duplicate(true)
+	var boss_mechanic_runtime = BossMechanicRegistryScript.create_runtime(
+		boss_mechanic_config, enemy_snapshot
+	)
+	if not boss_mechanic_config.is_empty() and boss_mechanic_runtime == null:
+		return false
 	var battle_seed := 0
 	if _rng.has_method("get_seed"):
 		battle_seed = int(_rng.call("get_seed"))
@@ -70,6 +83,7 @@ func start_battle(
 		battle_seed
 	)
 	_result = null
+	_boss_mechanic_runtime = boss_mechanic_runtime
 	var player_aps: float = _combat_math.capped_attacks_per_second(
 		float(_state.player.get("aps", 0.0))
 	)
@@ -139,6 +153,7 @@ func get_state() -> Dictionary:
 		"next_skill_ready_time": _state.next_skill_ready_time,
 		"next_crit_heal_ready_time": _state.next_crit_heal_ready_time,
 		"active_statuses": _state.active_statuses.duplicate(true),
+		"boss_mechanic": _boss_mechanic_snapshot(),
 		"metrics": _state.metrics.duplicate(true),
 		"battle_status": _state.battle_status,
 		"processed_internal_events": _state.processed_internal_events,
@@ -160,6 +175,11 @@ func _process_until(target_time: float) -> void:
 
 func _next_scheduled_time() -> float:
 	var next_time := _max_duration
+	if _boss_mechanic_runtime != null:
+		next_time = minf(
+			next_time,
+			float(_boss_mechanic_runtime.get_next_scheduled_time())
+		)
 	next_time = minf(next_time, _state.next_player_basic_attack_time)
 	next_time = minf(next_time, _state.next_enemy_basic_attack_time)
 	next_time = minf(next_time, _state.next_skill_ready_time)
@@ -177,6 +197,8 @@ func _process_current_timestamp() -> void:
 		if not _is_running():
 			break
 		match priority_id:
+			"boss_mechanic":
+				_process_due_boss_mechanic()
 			"status_tick":
 				_process_due_status_ticks()
 			"player_skill":
@@ -189,6 +211,37 @@ func _process_current_timestamp() -> void:
 				_process_due_status_expirations()
 	if _is_running() and _state.simulation_time >= _max_duration - _time_epsilon:
 		_end_battle("timeout", "max_battle_duration")
+
+
+func _process_due_boss_mechanic() -> void:
+	if _boss_mechanic_runtime == null:
+		return
+	if not _is_due(
+		float(_boss_mechanic_runtime.get_next_scheduled_time())
+	):
+		return
+	if not _consume_internal_event():
+		return
+	var transition_value: Variant = _boss_mechanic_runtime.process_due(
+		_state.simulation_time, _time_epsilon
+	)
+	if typeof(transition_value) != TYPE_DICTIONARY:
+		return
+	var transition: Dictionary = transition_value
+	var event_payload: Dictionary = {}
+	var event_payload_value: Variant = transition.get("event_payload", {})
+	if typeof(event_payload_value) == TYPE_DICTIONARY:
+		event_payload = (event_payload_value as Dictionary).duplicate(true)
+	if transition.has("enemy_healing_requested"):
+		var healing := _apply_enemy_healing(
+			float(transition.get("enemy_healing_requested", 0.0))
+		)
+		event_payload["requested_healing"] = healing["requested_healing"]
+		event_payload["effective_healing"] = healing["effective_healing"]
+	if event_payload.is_empty():
+		return
+	var enemy_id := String(_state.enemy.get("unit_id", "enemy"))
+	_emit_event("boss_mechanic", enemy_id, enemy_id, event_payload)
 
 
 func _process_due_player_skill() -> void:
@@ -284,7 +337,7 @@ func _process_due_enemy_basic_attack() -> void:
 		{"attack_kind": "basic_attack"}
 	)
 	var attempted_damage: float = _combat_math.basic_attack_damage(
-		float(_state.enemy.get("atk", 0.0)), float(_state.player.get("def", 0.0)), 0.0
+		_effective_enemy_atk(), float(_state.player.get("def", 0.0)), 0.0
 	)
 	_deal_damage(
 		String(_state.enemy.get("unit_id", "enemy")),
@@ -310,20 +363,21 @@ func _execute_player_damage_packet(
 	if attack_kind == "basic_attack":
 		attempted_damage = _combat_math.basic_attack_damage(
 			float(_state.player.get("atk", 0.0)),
-			float(_state.enemy.get("def", 0.0)),
+			_effective_enemy_def(),
 			float(_state.player.get("penetration", 0.0))
 		)
 	else:
 		attempted_damage = _combat_math.skill_damage(
 			float(_state.player.get("atk", 0.0)),
 			damage_coefficient,
-			float(_state.enemy.get("def", 0.0)),
+			_effective_enemy_def(),
 			float(_state.player.get("penetration", 0.0))
 		)
 	attempted_damage *= outgoing_multiplier
 	attempted_damage = _apply_player_critical_if_needed(
 		attempted_damage, can_crit, "player", target_id, attack_payload
 	)
+	attempted_damage *= _boss_incoming_player_damage_multiplier()
 	_deal_damage("player", target_id, attempted_damage, attack_payload)
 
 
@@ -414,7 +468,7 @@ func _process_status_tick(status_key: String, status: Dictionary) -> void:
 	var attempted_damage: float = _combat_math.skill_damage(
 		float(snapshot.get(source_stat_id, 0.0)),
 		combined_coefficient,
-		float(_state.enemy.get("def", 0.0)),
+		_effective_enemy_def(),
 		float(snapshot.get(penetration_stat_id, 0.0))
 	)
 	attempted_damage *= _player_outgoing_damage_multiplier("status_tick")
@@ -428,6 +482,7 @@ func _process_status_tick(status_key: String, status: Dictionary) -> void:
 			"tick_number": tick_number,
 		}
 	)
+	attempted_damage *= _boss_incoming_player_damage_multiplier()
 	_deal_damage(
 		String(status.get("source_id", "player")),
 		String(status.get("target_id", "enemy")),
@@ -456,6 +511,47 @@ func _process_due_status_expirations() -> void:
 		if not _consume_internal_event():
 			return
 		_state.active_statuses.erase(status_key)
+
+
+func _effective_enemy_atk() -> float:
+	if _boss_mechanic_runtime == null:
+		return float(_state.enemy.get("atk", 0.0))
+	return maxf(
+		0.0, float(_boss_mechanic_runtime.get_effective_enemy_atk())
+	)
+
+
+func _effective_enemy_def() -> float:
+	if _boss_mechanic_runtime == null:
+		return float(_state.enemy.get("def", 0.0))
+	return maxf(
+		0.0, float(_boss_mechanic_runtime.get_effective_enemy_def())
+	)
+
+
+func _boss_incoming_player_damage_multiplier() -> float:
+	if _boss_mechanic_runtime == null:
+		return 1.0
+	return maxf(
+		0.0,
+		float(
+			_boss_mechanic_runtime.get_incoming_player_damage_multiplier()
+		)
+	)
+
+
+func _apply_enemy_healing(requested_healing: float) -> Dictionary:
+	var maximum_hp := maxf(0.0, float(_state.enemy.get("max_hp", 0.0)))
+	var hp_before := clampf(
+		float(_state.enemy.get("current_hp", 0.0)), 0.0, maximum_hp
+	)
+	var non_negative_requested := maxf(0.0, requested_healing)
+	var hp_after := minf(maximum_hp, hp_before + non_negative_requested)
+	_state.enemy["current_hp"] = hp_after
+	return {
+		"requested_healing": non_negative_requested,
+		"effective_healing": hp_after - hp_before,
+	}
 
 
 func _player_outgoing_damage_multiplier(attack_kind: String) -> float:
@@ -669,6 +765,15 @@ func _is_due(scheduled_time: float) -> bool:
 
 func _is_running() -> bool:
 	return _state != null and _state.battle_status == "running"
+
+
+func _boss_mechanic_snapshot() -> Dictionary:
+	if _boss_mechanic_runtime == null:
+		return {}
+	var snapshot_value: Variant = _boss_mechanic_runtime.get_snapshot()
+	if typeof(snapshot_value) != TYPE_DICTIONARY:
+		return {}
+	return (snapshot_value as Dictionary).duplicate(true)
 
 
 func _enemy_to_dictionary(enemy_state: Variant) -> Dictionary:

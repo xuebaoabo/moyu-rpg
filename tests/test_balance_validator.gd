@@ -785,7 +785,7 @@ func _test_combat_runtime_and_skill_validation() -> void:
 	)
 
 	var duplicate_priority_id := _copy_configs()
-	_priority(duplicate_priority_id, 1)["id"] = "status_tick"
+	_priority(duplicate_priority_id, 2)["id"] = "status_tick"
 	_assert_invalid(
 		duplicate_priority_id,
 		"duplicate id 'status_tick'",

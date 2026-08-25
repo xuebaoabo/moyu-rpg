@@ -152,8 +152,15 @@ func run() -> void:
 		priority_ids.append(String((priority_value as Dictionary).get("id", "")))
 	assert_equal(
 		priority_ids,
-		["status_tick", "player_skill", "player_basic_attack", "enemy_basic_attack", "status_expire"],
-		"same-timestamp priorities match the formal M1 order"
+		[
+			"boss_mechanic",
+			"status_tick",
+			"player_skill",
+			"player_basic_attack",
+			"enemy_basic_attack",
+			"status_expire",
+		],
+		"same-timestamp priorities match the formal M10 order"
 	)
 	_assert_stage_baseline(stages_config, loot_config)
 	_assert_generated_item_level_coverage(stages_config, affixes_config)

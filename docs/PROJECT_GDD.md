@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-25**
 
-**状态：M0～M9 Completed / Approved；M9 Final Validation checkpoint `a6219c4b843f880371e8512b591e02b10fd3ea5d`；Issue #11 Closed / Completed；M10-00 Completed / Approved；M10-01 Review Fix Complete / Re-review Pending；M10-02 Not Started**
+**状态：M0～M9 Completed / Approved；M9 Final Validation checkpoint `a6219c4b843f880371e8512b591e02b10fd3ea5d`；Issue #11 Closed / Completed；M10-00～M10-01 Completed / Approved；M10-01 final checkpoint `f3212c952057d713e85d70f42bc19e66dbb56732`；M10-02 Implementation Complete / Review Pending；M10-03 Not Started**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -851,13 +851,15 @@ Production smoke 实际实例化 `scenes/main/main.tscn`，使用 isolated Save 
 
 M8 正式完成范围为 Progression / Farming truth split、manual cleared-Normal farming、automatic farming resolution、online next-encounter routing、farming challenge return、Boss fallback compatibility、Save v2 与 v1→v2 migration、primary / backup / rollback、Online / Offline farming consistency、独立 Client Settings、Office Mode UI、60 / 30 / 10 FPS、Static Presentation、low-refresh scheduler、CombatLog visual throttling、major-event / retained-equipment visibility，以及最终 gameplay / presentation invariance acceptance。按 D-024 未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd` 或新的 generic long soak，因为正式验证未发现 ownership leak、RNG drift、unbounded state 或 accumulated routing corruption。
 
-当前状态：M0～M9 Completed / Approved；M9-00～M9-04 与 M9 overall 均已正式收口。M9-02 final approved checkpoint 为 `c55d34f48a0dcdf8e1b5268436962633008d1695`；M9-03 final approved checkpoint 为 `4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`；M9 Final Validation checkpoint 为 `a6219c4b843f880371e8512b591e02b10fd3ea5d`；GitHub Issue #11 Closed / Completed。M10-00 Design Freeze + Truth Source Sync 已 Completed / Approved；M10-01 Independent Review Fix 已完成，当前交接入口为 M10-01 Independent Re-review；尚未开始 runtime 实现。
+当前状态：M0～M9 Completed / Approved；M9-00～M9-04 与 M9 overall 均已正式收口。M9-02 final approved checkpoint 为 `c55d34f48a0dcdf8e1b5268436962633008d1695`；M9-03 final approved checkpoint 为 `4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`；M9 Final Validation checkpoint 为 `a6219c4b843f880371e8512b591e02b10fd3ea5d`；GitHub Issue #11 Closed / Completed。M10-00～M10-01 已 Completed / Approved，M10-01 final checkpoint 为 `f3212c952057d713e85d70f42bc19e66dbb56732`；M10-02 当前为 Implementation Complete / Review Pending，交接入口为 M10-02 Independent Review；M10-03 尚未开始。
 
 M9-03 将 Approved 的 Comparison → Evaluation → Recommendation 链路接入 EquipmentPanel。Inventory badge、值得关注筛选和候选详情均只消费结构化 recommendation / evaluation 数据；recommendation 不自动装备、不保护或触发分解，也不保存。常驻品质 selector 是 panel-local runtime state，初始只选 Common；一键分解目标严格为完整 Inventory × 选中品质，并通过一次 `salvage_batch()` 立即执行。Epic / Legendary 的 one-click 路径不确认，单件 Epic / Legendary 继续确认，Safe Common Auto Salvage 继续独立；旧手选批量入口已删除。
 
 M9-04 Final Validation 新增正式 SaveService 文件 round-trip 后从恢复状态重新派生 recommendation 的验收，以及 EquipmentPanel → 完整 Inventory 品质过滤 → 正式 EquipmentSalvageService 原子 batch → Inventory / Wallet / UI feedback 的闭环验收。最终审计确认 Save schema 仍为 v2，M9 recommendation 不持久化、不消费 RNG、不自动换装或触发分解；one-click 允许且只允许玩家点击后修改目标 Inventory 与 Equipment Essence。M9-04 未修改 production runtime，最终 Independent Review 已 Approved。
 
 M10-00 冻结独立 Boss mechanic 配置、Stage 引用、Repository / Registry / battle-local runtime、同时间戳 priority、统一伤害 hook、CombatEvent / UI projection、0 RNG、pre-seed preflight、Save v2 与 Offline 不变等边界。M10-01～M10-05 的正式拆分与最低验收以 `docs/M10_BOSS_MECHANICS_SPEC_V0.1.0.md` 为准；M10-00 不修改 production code、tests、scenes 或 balance JSON。
+
+M10-02 已实现只按 resolved mechanic type 选择 strategy 的最小 Registry / battle-local Runtime。`boss_mechanic → status_tick → player_skill → player_basic_attack → enemy_basic_attack → status_expire` 已进入 CombatEngine simulation timeline；黑风头目使用 battle-start Base ATK 线性 stack，腐化树王逐 boundary 应用 capped healing，遗迹守卫在精确 t=15 从 fortified 切到 overload。玩家 basic / skill / status damage 统一使用 effective DEF，并在 outgoing / critical 后应用 Boss incoming modifier，再进入既有 `_deal_damage()`；runtime transition 自身 0 RNG。Stage 40 / 50 在 M10-02 保持 deferred no-op；Save v2、Offline、UI、CombatLog 与 Equipment Evaluation 均未修改。
 
 ---
 

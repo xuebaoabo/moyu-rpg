@@ -437,13 +437,14 @@ func _test_m10_01_runtime_boundary() -> void:
 	assert_equal(
 		priority_ids,
 		[
+			"boss_mechanic",
 			"status_tick",
 			"player_skill",
 			"player_basic_attack",
 			"enemy_basic_attack",
 			"status_expire",
 		],
-		"M10-01 does not enable the future boss_mechanic runtime priority",
+		"M10-02 enables the frozen boss_mechanic runtime priority",
 	)
 	var repository = BossMechanicRepositoryScript.new(_configs["boss_mechanics"])
 	var factory = EnemyFactoryScript.new(_configs["combat_runtime"], repository)
@@ -454,19 +455,19 @@ func _test_m10_01_runtime_boundary() -> void:
 	)
 	assert_true(
 		engine.start_battle(_durable_player(), "warrior", 1, enemy, {}),
-		"Boss battle starts without mechanic runtime behavior",
+		"Boss battle starts with detached mechanic runtime state",
 	)
 	engine.advance(30.0)
 	var state_enemy: Dictionary = engine.get_state()["enemy"]
 	assert_approx(
 		float(state_enemy.get("atk", 0.0)),
 		float(stage["atk"]),
-		"M10-01 does not apply Black Wind ATK stacks",
+		"M10-02 keeps battle-start Base ATK in the enemy snapshot",
 	)
 	assert_approx(
 		float(state_enemy.get("def", 0.0)),
 		float(stage["def"]),
-		"M10-01 does not alter Boss DEF",
+		"M10-02 keeps battle-start Base DEF in the enemy snapshot",
 	)
 
 

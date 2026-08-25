@@ -4,15 +4,16 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M10 — Boss 特殊机制与阶段挑战闭环
-- 当前阶段：M10-01 Boss Mechanic Data Contract（Review Fix Complete / Re-review Pending）
-- 状态：M0～M9 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M10-00 Completed / Approved；M10-01 Review Fix Complete / Re-review Pending；M10-02 Not Started
+- 当前阶段：M10-02 Timed Boss Mechanic Runtime（Implementation Complete / Review Pending）
+- 状态：M0～M9 Completed / Approved；Post-M8 UI Hotfix Completed / Approved；M10-00～M10-01 Completed / Approved；M10-02 Implementation Complete / Review Pending；M10-03 Not Started
 - 正式规格：`docs/M10_BOSS_MECHANICS_SPEC_V0.1.0.md`
 - GitHub Issue：#12 `M10: Boss 特殊机制与阶段挑战闭环` Open；#11 `M9: 装备评估与 Build 候选闭环` Closed / Completed；Issue #8 / #9 / #10 Closed / Completed
-- 完成状态：M9-00～M9-04 Completed / Approved；M9 overall Completed / Approved；M10-00 Completed / Approved；M10-01 Review Fix Complete / Re-review Pending
+- 完成状态：M9-00～M9-04 Completed / Approved；M9 overall Completed / Approved；M10-00～M10-01 Completed / Approved；M10-02 Implementation Complete / Review Pending
 - GDD 当前结构基线：v0.1.9
 - 数值基线：`docs/BALANCE_V0.1.1.md`
 - M8 架构 / 产品决策：`docs/DECISIONS.md` D-033～D-037
 - M10 Boss mechanic 架构决策：`docs/DECISIONS.md` D-038
+- M10-01 final checkpoint：`f3212c952057d713e85d70f42bc19e66dbb56732`；Independent Re-review Approved
 - M9 Final Validation checkpoint：`a6219c4b843f880371e8512b591e02b10fd3ea5d`
 - M8 正式规格基线 checkpoint：`1cbf9237a237cb785f1ead83ecd4b232c041c82c`
 - M5 最终实现 checkpoint：`2e18b4101145c7f6d2007324c02b3bfedf201c54`
@@ -81,6 +82,8 @@
 - M9 overall：Completed / Approved；GitHub Issue #11 Closed / Completed。
 - M10-01 实现验证：Godot 4.7.2；targeted + directly-related 6 suites / 1870 assertions / 0 failures；因 EnemyFactory 新 dependency 对既有 Boss route 构成真实跨系统风险，补跑 Session routing / Boss fallback / determinism regression 4 suites / 2142 assertions / 0 failures；Godot headless editor production script parse PASS。未运行 M8 / M9 Finalization、historical soak 或无关 UI tests。
 - M10-01 Independent Review Fix：补齐 `tools/m1_battle_demo.gd` 与五个 Boss-capable 历史 Session fixture 的正式 `BossMechanicRepository` dependency wiring；demo Stage 1 / Stage 10 均正常完成旧 CombatEngine battle，M10-01 targeted 6 suites / 1870 assertions / 0 failures，direct-caller regression 4 suites + M8-07 gameplay subset / 684 assertions / 0 failures。`combat_runtime.json` 五级 priority 与 CombatEngine behavior 未修改。
+- M10-01：Completed / Approved；final checkpoint `f3212c952057d713e85d70f42bc19e66dbb56732`；Independent Re-review Approved。
+- M10-02 实现验证：Godot 4.7.2；M10-02 targeted + directly-related 5 suites / 1487 assertions / 0 failures；Session progression / Boss fallback / determinism regression 4 suites / 2142 assertions / 0 failures；M8-02B Boss routing targeted 1 suite / 291 assertions / 0 failures；Godot headless editor production script parse PASS。未运行 M8 / M9 Finalization、historical soak、Equipment UI、Save / Offline full matrix。
 
 ## 已完成里程碑
 
@@ -359,16 +362,19 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 - 正式规格：`docs/M10_BOSS_MECHANICS_SPEC_V0.1.0.md`。
 - 架构决策：D-038。
 - M10-00：Completed / Approved。
-- M10-01：Review Fix Complete / Re-review Pending。
-- M10-02～M10-05：Not Started。
-- M10-01 已落地 `boss_mechanics.json`、五个 Boss Stage mapping、`BossMechanicRepository`、BalanceValidator cross-config validation、Enemy / Combat detached snapshot 与 Session pre-seed dependency validation。CombatEngine 尚不执行 mechanic behavior。
+- M10-01：Completed / Approved；final checkpoint `f3212c952057d713e85d70f42bc19e66dbb56732`；Independent Re-review Approved。
+- M10-02：Implementation Complete / Review Pending。
+- M10-03～M10-05：Not Started。
+- M10-01 已落地 `boss_mechanics.json`、五个 Boss Stage mapping、`BossMechanicRepository`、BalanceValidator cross-config validation、Enemy / Combat detached snapshot 与 Session pre-seed dependency validation。M10-02 已落地 type-driven registry、battle-local runtime、六级 simulation priority，以及黑风头目、腐化树王、遗迹守卫三个 timed mechanic；Stage 40 / 50 仍为 deferred no-op。
 - 五个 Boss 通过 `Stage → boss_mechanic_id → BossMechanicRepository → resolved config → Enemy / Combat snapshot` 完成数据接入；禁止 Stage-number behavior hardcode。
 - Boss mechanics 在 CombatEngine simulation timeline 中 0 RNG 运行，`boss_mechanic` 同时间戳 priority 位于 `status_tick` 前；Save v2 与 Offline contract 不变。
 
 ## 当前下一步
 
-M0～M9 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M10-00 Design Freeze + Truth Source Sync 已完成；M10-01 当前为 **Review Fix Complete / Re-review Pending**，交接入口为 M10-01 Independent Re-review。M10-02 尚未开始；未收到明确 M10-02 任务前，不实现 mechanic scheduler、priority、战斗行为、CombatEvent 或 UI。
+M0～M9 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M10-00～M10-01 已 **Completed / Approved**；M10-02 当前为 **Implementation Complete / Review Pending**，交接入口为 M10-02 Independent Review。M10-03 尚未开始；未收到明确 M10-03 任务前，不实现深渊猎手 crit DEF stack / shared expiry 或深渊看守 shield behavior，也不开始 UI / CombatLog presentation。
 
 ## 验证策略
 
 M10-01 使用 `tests/m10_01_test_runner.gd` 完成 targeted + directly-related validation：6 suites / 1870 assertions / 0 failures，并通过 Godot headless editor production script parse。覆盖数据加载、五类参数与 Stage cross-config、detached Enemy / Combat snapshot、Boss pre-seed technical failure 0 seed consumption、valid Boss、Normal encounter 与单场 Boss Debug Batch 数据接线。初始实现按真实风险补跑 Session routing / Boss fallback / determinism 4 suites / 2142 assertions / 0 failures；Independent Review Fix 再验证 demo Stage 1 / Stage 10、四个 Boss-capable caller suite 与 M8-07 gameplay subset，合计 684 assertions / 0 failures。未机械扩大到 M8 / M9 Finalization、historical soak 或无关 UI tests。M10-05 再按真实跨系统风险完成 Final Validation。
+
+M10-02 使用 `tests/m10_02_test_runner.gd` 完成 targeted + directly-related validation：5 suites / 1487 assertions / 0 failures。覆盖 registry type dispatch / fresh runtime、六级 priority validator、Normal / deferred no-op、三种 timed mechanic exact boundary / same-timestamp / event / detached state / reset / internal-event guard、basic / skill / status / critical damage hook、heal cap、0 RNG、large delta、run-to-completion、same-seed 与 10 / 30 / 60 FPS。Session progression / Boss fallback / determinism regression 4 suites / 2142 assertions / 0 failures，M8-02B Boss routing 1 suite / 291 assertions / 0 failures；未扩大到无关历史 Finalization / soak / UI / Save / Offline full matrix。

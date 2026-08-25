@@ -21,7 +21,16 @@ const SUPPORTED_RESOURCE_KINDS := {
 	"progression_material": true,
 }
 const SUPPORTED_ROUNDING_MODES := {"ceil": true, "floor": true, "round": true}
+const REQUIRED_COMBAT_PRIORITY_ORDER := [
+	"boss_mechanic",
+	"status_tick",
+	"player_skill",
+	"player_basic_attack",
+	"enemy_basic_attack",
+	"status_expire",
+]
 const REQUIRED_COMBAT_PRIORITY_IDS := {
+	"boss_mechanic": true,
 	"status_tick": true,
 	"player_skill": true,
 	"player_basic_attack": true,
@@ -957,11 +966,13 @@ static func _validate_combat_runtime(
 	if typeof(priorities_value) != TYPE_ARRAY:
 		return
 	var seen_orders: Dictionary = {}
+	var ordered_priorities: Array[Dictionary] = []
 	var priorities: Array = priorities_value
 	for index in range(priorities.size()):
 		if typeof(priorities[index]) != TYPE_DICTIONARY:
 			continue
 		var priority: Dictionary = priorities[index]
+		ordered_priorities.append(priority.duplicate(true))
 		var path := "combat_runtime.same_timestamp_priorities[%d]" % index
 		_require_integer_at_least(priority, "order", path, 0, errors)
 		if not _is_integer_value(priority.get("order")):
@@ -971,6 +982,22 @@ static func _validate_combat_runtime(
 			errors.append("%s.order: duplicate priority order %d" % [path, order])
 		else:
 			seen_orders[order] = true
+	if (
+		ordered_priorities.size() == REQUIRED_COMBAT_PRIORITY_ORDER.size()
+		and seen_orders.size() == REQUIRED_COMBAT_PRIORITY_ORDER.size()
+	):
+		ordered_priorities.sort_custom(
+			func(left: Dictionary, right: Dictionary) -> bool:
+				return int(left.get("order", 0)) < int(right.get("order", 0))
+		)
+		var ordered_ids: Array[String] = []
+		for priority in ordered_priorities:
+			ordered_ids.append(String(priority.get("id", "")))
+		if ordered_ids != REQUIRED_COMBAT_PRIORITY_ORDER:
+			errors.append(
+				"combat_runtime.same_timestamp_priorities: priority order must be %s"
+				% " -> ".join(REQUIRED_COMBAT_PRIORITY_ORDER)
+			)
 
 
 static func _validate_session_runtime(

@@ -2,6 +2,21 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M10 Timed Boss Mechanic Runtime — 2026-08-25
+
+### M10-02 — Implementation Complete / Review Pending
+
+- 新增最小 `BossMechanicRegistry`、battle-local runtime contract 与三种 timed strategy；Registry 只按 resolved mechanic `type` 选择 strategy，不读取 Stage number。每次 `CombatEngine.start_battle()` 建立 fresh runtime，`get_state()["boss_mechanic"]` 返回 detached snapshot；Normal / Elite 返回空字典，Stage 40 / 50 返回 deferred no-op identity，不产生 Hunter stack、Warden shield或 scheduled transition。
+- `combat_runtime.json` 与 BalanceValidator 正式升级为六级顺序：`boss_mechanic → status_tick → player_skill → player_basic_attack → enemy_basic_attack → status_expire`。Boss transition 进入 `_next_scheduled_time()` / `_process_current_timestamp()` 与既有 internal-event safety，large delta 逐 boundary 执行，不依赖 FPS、SceneTree Timer、Main `_process()`、animation 或 UI。
+- 黑风头目在 t=10/20/30…基于 battle-start Base ATK 线性增加 5% stack，并先于同 timestamp enemy attack 生效；腐化树王从 t=1 起每秒请求 MaxHP×0.008 healing，满血仍发 tick 且 effective=0，HP clamp 到 MaxHP；遗迹守卫在 `[0,15)` 使用 Base DEF×1.50，精确 t=15 切 overload，随后 Base DEF + player incoming damage×1.30。
+- Enemy base ATK / DEF 与 resolved config 保持不变。CombatEngine 通过 runtime hook 查询 effective ATK / DEF；player basic / direct skill / status tick 均按 existing outgoing → critical → Boss incoming modifier → existing `_deal_damage()` 结算。树王 healing 使用小型统一 HP apply helper；三种 transition 均输出稳定 `boss_mechanic` CombatEvent，时间权威仅为 `CombatEvent.sim_time`。
+- 新增 `tests/m10_02_test_runner.gd`：targeted + directly-related 5 suites / 1487 assertions / 0 failures；Session progression / Boss fallback / determinism regression 4 suites / 2142 assertions / 0 failures；M8-02B Boss routing targeted 1 suite / 291 assertions / 0 failures；Godot 4.7.2 headless editor production parse PASS。覆盖 exact boundary、large delta、run-to-completion、same-seed、10 / 30 / 60 FPS、detached state / event、battle reset、0 RNG 与 M10-03 deferred boundary。
+- Save v2、Offline semantics、UI、CombatLogFormatter、Equipment Evaluation 与 M10 Spec 均未修改；Issue #12 保持 Open。M10-03 Not Started。
+
+### M10-01 Independent Re-review Approved
+
+- M10-01 已 Completed / Approved；final checkpoint `f3212c952057d713e85d70f42bc19e66dbb56732`；Independent Re-review Approved。
+
 ## M10 Boss Mechanic Data Contract — 2026-08-25
 
 ### M10-01 Independent Review Fix — Complete / Re-review Pending
