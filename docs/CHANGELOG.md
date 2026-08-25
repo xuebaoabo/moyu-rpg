@@ -2,6 +2,21 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M10 Integration / Final Validation — 2026-08-25
+
+### M10-05 — Implementation Complete / Review Pending
+
+- 新增 `tests/test_m10_05_final_validation.gd` 与统一入口 `tests/m10_05_test_runner.gd`。通过正式 StageRepository → BossMechanicRepository → EnemyFactory → CombatEngine 链路逐一验证 Stage 10 / 20 / 30 / 40 / 50 的 display name、mechanic id / type、type-driven runtime、正式 mechanic event / state 与 CombatResult。
+- 五个正式 Boss 均建立 same-seed replay、run-to-completion、10 / 30 / 60 FPS stepped 与 single large-delta 的 normalized integration fingerprint；同一 CombatEngine 重开 encounter 时 Black Wind stack、Tree schedule、Guardian phase、Hunter stack / expiry 与 Warden shield / schedule 均回到 battle-start truth。
+- 真实 BattleSession 覆盖 Stage 10 mechanic 已变化后的 retry fresh state、三连败 fallback 到正式稳定 Normal、Normal 无 mechanic、challenge return 后 fresh Boss，以及 Stage 50 首通 progression / reward settlement / 禁止 Stage 51 和同一 Session terminal repeat 的 fresh `[20,25)` shield schedule。
+- Final runner 复用 M10-01～M10-04、BattleSession progression / M8-02B routing、Save v2 exact schema 与 OfflineService direct regression：10 suites / 1722 assertions / 0 failures。真实 CombatEngine `boss_mechanic` event 经正式 config 进入 CombatLogFormatter / Presenter，中文反馈可发现；invalid pre-seed、same-timestamp packet ordering、direct / skill / basic / status modifier 与 UI projection 继续由被复用 suite 验收。
+- production Stage-number / Boss-name behavior audit、Save / Offline mechanic-state audit 与 M10 out-of-scope audit 均未发现新增实现；Godot 4.7.2 headless editor production parse 与隔离 Production Main smoke 35 assertions / 0 failures 均 PASS。未修改 production code、balance、scene、Save schema、Offline semantics 或 M10 Spec；Issue #12 保持 Open。
+- M10-05 当前为 Implementation Complete / Review Pending；M10 overall 为 Final Validation Complete / Independent Review Pending。未提前写入 M10 final checkpoint，也未将 M10 标记为 Completed / Approved。
+
+### M10-04 Independent Review Approved
+
+- M10-04 已 Completed / Approved；final checkpoint `da0369a98fa24594543e26cd10a9840c39c40dd9`；Independent Review Approved。
+
 ## M10 Boss Presentation — 2026-08-25
 
 ### M10-04 — Implementation Complete / Review Pending

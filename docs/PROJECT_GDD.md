@@ -4,7 +4,7 @@
 
 **基线日期：2026-08-25**
 
-**状态：M0～M9 Completed / Approved；M9 Final Validation checkpoint `a6219c4b843f880371e8512b591e02b10fd3ea5d`；Issue #11 Closed / Completed；M10-00～M10-03 Completed / Approved；M10-03 final checkpoint `b65180f9a4c95a5e2af54b12960d297565d4dcb2`；M10-04 Implementation Complete / Review Pending；M10-05 Not Started；Issue #12 Open**
+**状态：M0～M9 Completed / Approved；M9 Final Validation checkpoint `a6219c4b843f880371e8512b591e02b10fd3ea5d`；Issue #11 Closed / Completed；M10-00～M10-04 Completed / Approved；M10-04 final checkpoint `da0369a98fa24594543e26cd10a9840c39c40dd9`；M10-05 Implementation Complete / Review Pending；M10 overall Final Validation Complete / Independent Review Pending；Issue #12 Open**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -851,7 +851,7 @@ Production smoke 实际实例化 `scenes/main/main.tscn`，使用 isolated Save 
 
 M8 正式完成范围为 Progression / Farming truth split、manual cleared-Normal farming、automatic farming resolution、online next-encounter routing、farming challenge return、Boss fallback compatibility、Save v2 与 v1→v2 migration、primary / backup / rollback、Online / Offline farming consistency、独立 Client Settings、Office Mode UI、60 / 30 / 10 FPS、Static Presentation、low-refresh scheduler、CombatLog visual throttling、major-event / retained-equipment visibility，以及最终 gameplay / presentation invariance acceptance。按 D-024 未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd` 或新的 generic long soak，因为正式验证未发现 ownership leak、RNG drift、unbounded state 或 accumulated routing corruption。
 
-当前状态：M0～M9 Completed / Approved；M9-00～M9-04 与 M9 overall 均已正式收口。M9-02 final approved checkpoint 为 `c55d34f48a0dcdf8e1b5268436962633008d1695`；M9-03 final approved checkpoint 为 `4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`；M9 Final Validation checkpoint 为 `a6219c4b843f880371e8512b591e02b10fd3ea5d`；GitHub Issue #11 Closed / Completed。M10-00～M10-03 已 Completed / Approved，M10-03 final checkpoint 为 `b65180f9a4c95a5e2af54b12960d297565d4dcb2`，Independent Review Approved；M10-04 当前为 Implementation Complete / Review Pending，交接入口为 M10-04 Independent Review；M10-05 尚未开始；GitHub Issue #12 保持 Open。
+当前状态：M0～M9 Completed / Approved；M9-00～M9-04 与 M9 overall 均已正式收口。M9-02 final approved checkpoint 为 `c55d34f48a0dcdf8e1b5268436962633008d1695`；M9-03 final approved checkpoint 为 `4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`；M9 Final Validation checkpoint 为 `a6219c4b843f880371e8512b591e02b10fd3ea5d`；GitHub Issue #11 Closed / Completed。M10-00～M10-04 已 Completed / Approved，M10-04 final checkpoint 为 `da0369a98fa24594543e26cd10a9840c39c40dd9`，Independent Review Approved；M10-05 当前为 Implementation Complete / Review Pending，M10 overall 为 Final Validation Complete / Independent Review Pending，交接入口为 M10-05 Independent Review；GitHub Issue #12 保持 Open。
 
 M9-03 将 Approved 的 Comparison → Evaluation → Recommendation 链路接入 EquipmentPanel。Inventory badge、值得关注筛选和候选详情均只消费结构化 recommendation / evaluation 数据；recommendation 不自动装备、不保护或触发分解，也不保存。常驻品质 selector 是 panel-local runtime state，初始只选 Common；一键分解目标严格为完整 Inventory × 选中品质，并通过一次 `salvage_batch()` 立即执行。Epic / Legendary 的 one-click 路径不确认，单件 Epic / Legendary 继续确认，Safe Common Auto Salvage 继续独立；旧手选批量入口已删除。
 
@@ -864,6 +864,8 @@ M10-02 已实现只按 resolved mechanic type 选择 strategy 的最小 Registry
 M10-03 已实现深渊猎手与深渊看守正式 strategy。CombatEngine 的 critical resolution 显式返回既有 `was_critical` fact，当前 player-origin packet 先按触发前 DEF 完成 `_deal_damage()`，battle 仍在运行时才进入统一 post-damage hook；Hunter 随后线性增加最多 5 层 DEF、刷新共享 2 秒 expiry，并以 `boss_mechanic` priority 精确清空。Warden 逐 transition 调度 `[20,25)`、`[40,45)` 等 shield window，active 时复用 incoming modifier 令 basic / skill / status damage ×0.30，不增加 DEF 或 shield HP。二者 mutable state 均为 battle-local、snapshot detached、mechanic 自身 0 RNG；Save v2、Offline、UI、CombatLog 与 Equipment Evaluation 继续不变。
 
 M10-04 在既有 BattlePanel 内增加默认隐藏的紧凑 Boss mechanic section。Boss 名称来自 active enemy / Stage `enemy_display_name_zh`，静态说明来自 resolved mechanic `description_zh`，当前状态只按 mechanic type 投影 detached runtime multiplier / phase / stack / shield truth；Normal / Elite 与不完整契约隐藏并清空，UI 不累计时间或重建 mechanic state。CombatLogFormatter 使用正式 boss mechanic config 名称格式化既有 `boss_mechanic` action，并对未知 action 提供中文状态更新 fallback。1600×900 默认与 1280×720 缩放边界均保持无明显 clipping / overlap；CombatEngine、runtime、balance、event production、Save v2 与 Offline 均未修改。
+
+M10-05 Final Validation 通过正式五 Boss repository pipeline 建立统一 integration fingerprint，确认 same-seed、run-to-completion、10 / 30 / 60 FPS 与 large-delta 一致；通过真实 Session 验证 Boss retry、三败 fallback、challenge return、Stage 50 first completion / terminal repeat 与每场 fresh mechanic runtime。最终直接回归继续证明 invalid mechanic preflight 0 seed consumption、Normal / Elite 无 mechanic、Save v2 exact schema、Offline Normal-only settlement，以及真实 CombatEngine mechanic event 可被中文 Formatter / Presenter 发现。M10-05 未修改 production code、balance、scene、Save / Offline 或 M10 Spec，也未加入任何 out-of-scope 系统。
 
 ---
 
