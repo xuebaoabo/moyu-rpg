@@ -1,10 +1,10 @@
 # 《摸鱼修炼录》项目设计文档（GDD）
 
-**文档版本：v0.1.7**
+**文档版本：v0.1.8**
 
-**基线日期：2026-08-24**
+**基线日期：2026-08-25**
 
-**状态：M8-00～M8-07 Completed / Approved；M8 overall Completed / Approved；M0～M8 Completed / Approved；M9-00～M9-02 Completed / Approved；M9-03 Implementation Complete / Review Pending；M9-04 Not Started**
+**状态：M8-00～M8-07 Completed / Approved；M8 overall Completed / Approved；M0～M8 Completed / Approved；M9-00～M9-03 Completed / Approved；M9-04 Implementation Complete / Review Pending；M9 overall Final Independent Review Pending**
 
 > 本文档是项目“真相源（Source of Truth）”。任何聊天中的设计、数值、规则，如果没有同步进入本文档，则不视为正式定案。
 
@@ -838,9 +838,11 @@ Production smoke 实际实例化 `scenes/main/main.tscn`，使用 isolated Save 
 
 M8 正式完成范围为 Progression / Farming truth split、manual cleared-Normal farming、automatic farming resolution、online next-encounter routing、farming challenge return、Boss fallback compatibility、Save v2 与 v1→v2 migration、primary / backup / rollback、Online / Offline farming consistency、独立 Client Settings、Office Mode UI、60 / 30 / 10 FPS、Static Presentation、low-refresh scheduler、CombatLog visual throttling、major-event / retained-equipment visibility，以及最终 gameplay / presentation invariance acceptance。按 D-024 未运行 `test_equipment_loot_soak.gd`、`test_m6_finalization.gd` 或新的 generic long soak，因为正式验证未发现 ownership leak、RNG drift、unbounded state 或 accumulated routing corruption。
 
-当前状态：M8-00～M8-07 Completed / Approved；M8-06A、M8-06B 与 M8 overall Completed / Approved；M0～M8 Completed / Approved；M9-00～M9-02 Completed / Approved；M9-03 Implementation Complete / Review Pending；M9-04 Not Started。M9-02 final approved checkpoint 为 `c55d34f48a0dcdf8e1b5268436962633008d1695`；GitHub Issue #11 保持 Open。
+当前状态：M8-00～M8-07 Completed / Approved；M8-06A、M8-06B 与 M8 overall Completed / Approved；M0～M8 Completed / Approved；M9-00～M9-03 Completed / Approved；M9-04 Implementation Complete / Review Pending；M9 overall Final Independent Review Pending。M9-02 final approved checkpoint 为 `c55d34f48a0dcdf8e1b5268436962633008d1695`；M9-03 final approved checkpoint 为 `4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`；GitHub Issue #11 保持 Open。
 
 M9-03 将 Approved 的 Comparison → Evaluation → Recommendation 链路接入 EquipmentPanel。Inventory badge、值得关注筛选和候选详情均只消费结构化 recommendation / evaluation 数据；recommendation 不自动装备、不保护或触发分解，也不保存。常驻品质 selector 是 panel-local runtime state，初始只选 Common；一键分解目标严格为完整 Inventory × 选中品质，并通过一次 `salvage_batch()` 立即执行。Epic / Legendary 的新 one-click 路径不确认，原单件 / 手选批量高品质确认与 Safe Common Auto Salvage 继续独立。
+
+M9-04 Final Validation 新增正式 SaveService 文件 round-trip 后从恢复状态重新派生 recommendation 的验收，以及 EquipmentPanel → 完整 Inventory 品质过滤 → 正式 EquipmentSalvageService 原子 batch → Inventory / Wallet / UI feedback 的闭环验收。最终审计确认 Save schema 仍为 v2，M9 recommendation 不持久化、不消费 RNG、不自动换装或触发分解；one-click 允许且只允许玩家点击后修改目标 Inventory 与 Equipment Essence。M9-04 未修改 production runtime，等待最终 Independent Review。
 
 ---
 

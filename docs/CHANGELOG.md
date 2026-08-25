@@ -2,6 +2,16 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M9 Final Validation — 2026-08-25
+
+### M9-04 Integration / Final Validation — Implementation Complete / Review Pending
+
+- 新增 M9-04 最终 integration suite：通过正式 `SaveService.save_runtime() → load_data() → restore_data()` 的隔离文件 round-trip，在全新 runtime 对象上重建 Comparison / Evaluation / Classifier 并重新派生同一 candidate；classification、reason、BattlePower、GeneralOutputIndex 与 EHP 保持一致，结果对象不是从 Save 恢复。正式 document 保持 `save_version = 2`，递归检查无 recommendation、Evaluation、classification、reason、attention filter、one-click selector 或 rarity selector 字段。
+- 新增正式 EquipmentPanel one-click 事务验收。计数网关仅记录调用并原样委托真实 `EquipmentSalvageService`：完整 Inventory 中 Common + Rare 由一次 `salvage_batch()` 原子移除并一次性增加 4 Equipment Essence；未选 Epic、Loadout、Character、Slot Enhancement、Session、Combat 与 Safe Common Auto Salvage setting 保持不变，Session / Combat / Loot RNG 均为 0 call，UI 显示 2 件与 4 精华反馈。正式 Wallet preflight failure 保持 Inventory / Wallet 原状、只发出一次 batch request 且 UI 不显示成功。
+- 最终静态审计确认 recommendation classification 只用于 EquipmentPanel 展示与“值得关注”筛选；没有 Auto Equip、recommendation-driven salvage 或 Smart Auto Salvage 路径。玩家显式装备按钮仍是唯一 M9 换装入口；one-click 只由 OneClickSalvageButton 触发，旧单件 / 手选批量 Epic / Legendary confirmation 与原 M6 Safe Common Auto Salvage 保持独立。
+- M9-04 targeted：1 suite / 65 assertions / 0 failures。M9-01 / M9-02 / M9-03 targeted：5 suites / 1379 assertions / 0 failures；Equipment UI：1 suite / 504 assertions / 0 failures；EquipmentSalvageService / EquipmentManager / Comparison / Slot Enhancement：4 suites / 453 assertions / 0 failures；Save v2 schema / persistence / restore 与 Safe Auto Salvage：5 suites / 295 assertions / 0 failures。按 D-024 未运行 M8 Finalization、historical soak、loot heavy soak、完整 FPS matrix 或无关普通全量回归。
+- 正式状态：**M9-00～M9-03 Completed / Approved**；**M9-04 Implementation Complete / Review Pending**；**M9 overall Final Independent Review Pending**。M9-03 final approved checkpoint：`4bcd74960ce1eba830e3f8aaec5a7bccfc32e559`；GitHub Issue #11 保持 Open，不提前标记 M9 overall Approved。
+
 ## M9 v0.1.3 — 2026-08-24
 
 ### M9-03 Equipment Decision UI — Implementation Complete / Review Pending
