@@ -88,7 +88,8 @@ class RecordingCombatEngine:
 		profession_level: int,
 		enemy,
 		skills: Variant = {},
-		active_legendary_rule_ids: Variant = []
+		active_legendary_rule_ids: Variant = [],
+		active_legendary_rules: Variant = []
 	) -> bool:
 		var skill_ids: Array[String] = []
 		if typeof(skills) == TYPE_ARRAY:
@@ -102,6 +103,7 @@ class RecordingCombatEngine:
 			enemy,
 			skills,
 			active_legendary_rule_ids,
+			active_legendary_rules,
 		)
 		records.append(
 			{

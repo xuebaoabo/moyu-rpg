@@ -11,6 +11,9 @@ const BossMechanicRegistryScript = preload(
 const ProfessionPassiveRegistryScript = preload(
 	"res://scripts/combat/profession_passive_registry.gd"
 )
+const LegendaryRuleRuntimeScript = preload(
+	"res://scripts/combat/legendary_rule_runtime.gd"
+)
 
 var _combat_math
 var _runtime_rules: Dictionary = {}
@@ -19,6 +22,7 @@ var _state
 var _result
 var _boss_mechanic_runtime
 var _profession_passive_runtime
+var _legendary_rule_runtime
 var _priority_ids: Array[String] = []
 var _time_epsilon: float = 0.0
 var _max_duration: float = 0.0
@@ -47,7 +51,8 @@ func start_battle(
 	profession_level: int,
 	enemy_state: Variant,
 	skill_config: Variant = {},
-	active_legendary_rule_ids: Variant = []
+	active_legendary_rule_ids: Variant = [],
+	active_legendary_rules: Variant = []
 ) -> bool:
 	if (
 		_rng == null
@@ -75,6 +80,18 @@ func start_battle(
 	if typeof(active_legendary_rule_ids) != TYPE_ARRAY or (
 		(active_legendary_rule_ids as Array).size() != legendary_rule_ids.size()
 	):
+		return false
+	var legendary_rules := _normalize_active_legendary_rules(
+		active_legendary_rules, legendary_rule_ids
+	)
+	if typeof(active_legendary_rules) != TYPE_ARRAY or (
+		(active_legendary_rules as Array).size() != legendary_rules.size()
+	):
+		return false
+	var legendary_rule_runtime = LegendaryRuleRuntimeScript.new(
+		legendary_rule_ids, legendary_rules, _time_epsilon
+	)
+	if not legendary_rule_runtime.is_valid():
 		return false
 	var boss_mechanic_config: Dictionary = {}
 	var boss_mechanic_value: Variant = enemy_snapshot.get("boss_mechanic", {})
@@ -124,6 +141,7 @@ func start_battle(
 	_result = null
 	_boss_mechanic_runtime = boss_mechanic_runtime
 	_profession_passive_runtime = profession_passive_runtime
+	_legendary_rule_runtime = legendary_rule_runtime
 	var player_aps: float = _combat_math.capped_attacks_per_second(
 		float(_state.player.get("aps", 0.0))
 	)
@@ -197,6 +215,7 @@ func get_state() -> Dictionary:
 		"active_statuses": _state.active_statuses.duplicate(true),
 		"active_player_effects": _state.active_player_effects.duplicate(true),
 		"active_legendary_rule_ids": _state.active_legendary_rule_ids.duplicate(),
+		"legendary_rules": _legendary_rule_snapshot(),
 		"profession_passive": _profession_passive_snapshot(),
 		"boss_mechanic": _boss_mechanic_snapshot(),
 		"metrics": _state.metrics.duplicate(true),
@@ -428,14 +447,20 @@ func _process_player_skill(skill: Dictionary) -> void:
 		}
 	)
 	var cast_context := _profession_skill_cast_started(behavior_type == "damage")
+	var legendary_context: Dictionary = _legendary_rule_runtime.call(
+		"on_skill_cast_started", behavior_type == "damage"
+	)
+	var cast_damage_multiplier := (
+		float(cast_context.get("damage_multiplier", 1.0))
+		* float(legendary_context.get("damage_multiplier", 1.0))
+	)
 	match behavior_type:
 		"damage":
-			_execute_damage_skill(
-				skill, float(cast_context.get("damage_multiplier", 1.0))
-			)
+			_execute_damage_skill(skill, cast_damage_multiplier)
 		"self_stat_buff", "target_player_damage_taken_debuff":
 			_apply_or_refresh_player_effect(skill)
 	if _is_running():
+		_legendary_rule_runtime.call("on_skill_cast_completed")
 		_profession_skill_cast_completed()
 
 
@@ -491,7 +516,40 @@ func _process_due_player_basic_attack() -> void:
 	_state.metrics["player_basic_attack_count"] = (
 		int(_state.metrics["player_basic_attack_count"]) + 1
 	)
-	_execute_player_damage_packet("basic_attack", 1.0, true, {})
+	var legendary_multiplier := float(
+		_legendary_rule_runtime.call("scheduled_basic_attack_damage_multiplier")
+	)
+	_execute_player_damage_packet(
+		"basic_attack",
+		legendary_multiplier,
+		true,
+		{
+			"legendary_damage_multiplier": legendary_multiplier,
+			"scheduled_basic_attack": true,
+		},
+	)
+	_legendary_rule_runtime.call("on_scheduled_basic_attack_resolved")
+	if not _is_running():
+		return
+	var follow_up_value: Variant = _legendary_rule_runtime.call("follow_up_config")
+	if typeof(follow_up_value) != TYPE_DICTIONARY:
+		return
+	var follow_up: Dictionary = follow_up_value
+	if follow_up.is_empty():
+		return
+	var trigger_roll := float(_rng.call("next_float"))
+	if trigger_roll >= float(follow_up.get("trigger_chance", 0.0)):
+		return
+	_execute_player_damage_packet(
+		"basic_attack_follow_up",
+		float(follow_up.get("attack_coefficient", 0.0)),
+		true,
+		{
+			"legendary_rule_id": "basic_attack_follow_up",
+			"trigger_roll": trigger_roll,
+			"scheduled_basic_attack": false,
+		},
+	)
 
 
 func _process_due_enemy_basic_attack() -> void:
@@ -545,6 +603,7 @@ func _execute_player_damage_packet(
 			_effective_enemy_def(),
 			float(_state.player.get("penetration", 0.0))
 		)
+		attempted_damage *= damage_coefficient
 	else:
 		attempted_damage = _combat_math.skill_damage(
 			_effective_player_atk(),
@@ -629,6 +688,10 @@ func _create_status_source_snapshot(
 			var multiplier_id := String(multiplier_id_value)
 			snapshot[multiplier_id] = float(_state.player.get(multiplier_id, 0.0))
 	snapshot["cast_damage_multiplier"] = cast_damage_multiplier
+	snapshot["crit_rate"] = float(_state.player.get("crit_rate", 0.0))
+	snapshot["crit_damage_multiplier"] = float(
+		_state.player.get("crit_damage_multiplier", 0.0)
+	)
 	return snapshot
 
 
@@ -672,15 +735,26 @@ func _process_status_tick(status_key: String, status: Dictionary) -> void:
 	attempted_damage *= _player_outgoing_damage_multiplier("status_tick")
 	var source_id := String(status.get("source_id", "player"))
 	var target_id := String(status.get("target_id", "enemy"))
+	var status_id := String(status.get("status_id", ""))
+	var is_burn := status_id == "burn"
+	var can_crit := bool(config.get("can_crit", false))
+	if is_burn and bool(_legendary_rule_runtime.call("burn_can_crit")):
+		can_crit = true
 	var critical_resolution := _resolve_player_critical_if_needed(
 		attempted_damage,
-		bool(config.get("can_crit", false)),
+		can_crit,
 		source_id,
 		target_id,
 		{
-			"status_id": String(status.get("status_id", "")),
+			"status_id": status_id,
 			"tick_number": tick_number,
-		}
+		},
+		{
+			"crit_rate": float(snapshot.get("crit_rate", 0.0)),
+			"crit_damage_multiplier": float(
+				snapshot.get("crit_damage_multiplier", 0.0)
+			),
+		},
 	)
 	attempted_damage = float(critical_resolution.get("damage", attempted_damage))
 	attempted_damage *= _player_effect_incoming_damage_multiplier()
@@ -691,7 +765,7 @@ func _process_status_tick(status_key: String, status: Dictionary) -> void:
 		attempted_damage,
 		{
 			"attack_kind": "status_tick",
-			"status_id": String(status.get("status_id", "")),
+			"status_id": status_id,
 			"tick_number": tick_number,
 		}
 	)
@@ -700,12 +774,55 @@ func _process_status_tick(status_key: String, status: Dictionary) -> void:
 	)
 	if not _is_running():
 		return
+	var tick_interval := float(config.get("tick_interval_seconds", 0.0))
+	var is_natural_final_tick := (
+		is_burn
+		and float(status.get("next_tick_at", INF)) + tick_interval
+		> float(status.get("expires_at", -INF)) + _time_epsilon
+	)
 	status["tick_count"] = tick_number
 	status["next_tick_at"] = (
 		float(status["next_tick_at"])
-		+ float(config.get("tick_interval_seconds", 0.0))
+		+ tick_interval
 	)
 	_state.active_statuses[status_key] = status
+	if is_natural_final_tick:
+		_process_burn_expiration_explosion(status, combined_coefficient)
+
+
+func _process_burn_expiration_explosion(
+	status: Dictionary, final_tick_coefficient: float
+) -> void:
+	var explosion_ratio := float(
+		_legendary_rule_runtime.call("burn_expiration_explosion_ratio")
+	)
+	if not _is_running() or explosion_ratio <= 0.0:
+		return
+	if not _consume_internal_event():
+		return
+	var snapshot: Dictionary = status.get("source_snapshot", {})
+	var config: Dictionary = status.get("config", {})
+	var source_stat_id := String(config.get("source_stat_id", ""))
+	var penetration_stat_id := String(config.get("penetration_stat_id", ""))
+	var attempted_damage: float = _combat_math.skill_damage(
+		float(snapshot.get(source_stat_id, 0.0)),
+		final_tick_coefficient * explosion_ratio,
+		_effective_enemy_def(),
+		float(snapshot.get(penetration_stat_id, 0.0)),
+	)
+	attempted_damage *= _player_outgoing_damage_multiplier("rule_explosion")
+	attempted_damage *= _player_effect_incoming_damage_multiplier()
+	attempted_damage *= _boss_incoming_player_damage_multiplier()
+	var source_id := String(status.get("source_id", "player"))
+	var target_id := String(status.get("target_id", "enemy"))
+	var payload := {
+		"attack_kind": "rule_explosion",
+		"legendary_rule_id": "burn_expiration_explosion",
+		"status_id": "burn",
+		"can_crit": false,
+	}
+	_emit_event("attack", source_id, target_id, payload)
+	_deal_damage(source_id, target_id, attempted_damage, payload)
 
 
 func _process_due_status_expirations() -> void:
@@ -823,6 +940,13 @@ func _player_outgoing_damage_multiplier(attack_kind: String) -> float:
 		)
 	if String(_state.enemy.get("enemy_type_id", "")) == "boss":
 		multiplier *= float(_state.player.get("boss_damage_multiplier", 1.0))
+	multiplier *= float(
+		_legendary_rule_runtime.call(
+			"boss_opening_damage_multiplier",
+			String(_state.enemy.get("enemy_type_id", "")) == "boss",
+			_state.simulation_time,
+		)
+	)
 	var maximum_hp := maxf(0.0, float(_state.player.get("max_hp", 0.0)))
 	var current_hp := clampf(
 		float(_state.player.get("current_hp", 0.0)), 0.0, maximum_hp
@@ -850,7 +974,8 @@ func _resolve_player_critical_if_needed(
 	can_crit: bool,
 	source_id: String,
 	target_id: String,
-	critical_payload: Dictionary
+	critical_payload: Dictionary,
+	critical_snapshot: Dictionary = {}
 ) -> Dictionary:
 	var resolution := {
 		"damage": attempted_damage,
@@ -858,14 +983,32 @@ func _resolve_player_critical_if_needed(
 	}
 	if not can_crit:
 		return resolution
+	var crit_rate := float(
+		critical_snapshot.get("crit_rate", _state.player.get("crit_rate", 0.0))
+	)
+	var crit_damage_multiplier := float(
+		critical_snapshot.get(
+			"crit_damage_multiplier",
+			_state.player.get("crit_damage_multiplier", 0.0),
+		)
+	)
+	if source_id == "player":
+		crit_damage_multiplier = float(
+			_legendary_rule_runtime.call(
+				"critical_damage_multiplier",
+				crit_damage_multiplier,
+				float(_state.player.get("current_hp", 0.0)),
+				float(_state.player.get("max_hp", 0.0)),
+			)
+		)
 	var roll := float(_rng.call("next_float"))
 	if not _combat_math.is_critical(
-		float(_state.player.get("crit_rate", 0.0)), roll
+		crit_rate, roll
 	):
 		return resolution
 	var critical_damage: float = _combat_math.critical_damage(
 		attempted_damage,
-		float(_state.player.get("crit_damage_multiplier", 0.0))
+		crit_damage_multiplier
 	)
 	_state.metrics["critical_hit_count"] = (
 		int(_state.metrics["critical_hit_count"]) + 1
@@ -915,6 +1058,35 @@ func _after_player_damage_packet(source_id: String, was_critical: bool) -> void:
 					"player",
 					"player",
 					passive_transition,
+				)
+	if (
+		_legendary_rule_runtime != null
+		and _legendary_rule_runtime.has_method(
+			"on_player_critical_damage_packet_resolved"
+		)
+	):
+		var rule_transition_value: Variant = _legendary_rule_runtime.call(
+			"on_player_critical_damage_packet_resolved",
+			_state.simulation_time,
+			_state.next_skill_ready_times.duplicate(true),
+		)
+		if typeof(rule_transition_value) == TYPE_DICTIONARY:
+			var rule_transition: Dictionary = rule_transition_value
+			var rule_ready_times_value: Variant = rule_transition.get(
+				"next_ready_times"
+			)
+			if typeof(rule_ready_times_value) == TYPE_DICTIONARY:
+				_state.next_skill_ready_times = (
+					rule_ready_times_value as Dictionary
+				).duplicate(true)
+				_sync_legacy_skill_ready_time()
+			rule_transition.erase("next_ready_times")
+			if not rule_transition.is_empty():
+				_emit_event(
+					"player_effect",
+					"player",
+					"player",
+					rule_transition,
 				)
 	if _boss_mechanic_runtime == null:
 		return
@@ -1152,6 +1324,18 @@ func _profession_passive_snapshot() -> Dictionary:
 	return (snapshot_value as Dictionary).duplicate(true)
 
 
+func _legendary_rule_snapshot() -> Dictionary:
+	if (
+		_legendary_rule_runtime == null
+		or not _legendary_rule_runtime.has_method("get_snapshot")
+	):
+		return {}
+	var snapshot_value: Variant = _legendary_rule_runtime.call("get_snapshot")
+	if typeof(snapshot_value) != TYPE_DICTIONARY:
+		return {}
+	return (snapshot_value as Dictionary).duplicate(true)
+
+
 func _enemy_to_dictionary(enemy_state: Variant) -> Dictionary:
 	if typeof(enemy_state) == TYPE_DICTIONARY:
 		return (enemy_state as Dictionary).duplicate(true)
@@ -1206,6 +1390,26 @@ func _normalize_active_legendary_rule_ids(value: Variant) -> Array[String]:
 			return []
 		seen[rule_id] = true
 		normalized.append(rule_id)
+	return normalized
+
+
+func _normalize_active_legendary_rules(
+	value: Variant, active_rule_ids: Array[String]
+) -> Array[Dictionary]:
+	var normalized: Array[Dictionary] = []
+	if typeof(value) != TYPE_ARRAY:
+		return normalized
+	var raw_rules: Array = value as Array
+	if raw_rules.size() != active_rule_ids.size():
+		return normalized
+	for index in range(raw_rules.size()):
+		var rule_value: Variant = raw_rules[index]
+		if typeof(rule_value) != TYPE_DICTIONARY:
+			return []
+		var rule: Dictionary = (rule_value as Dictionary).duplicate(true)
+		if String(rule.get("id", "")) != active_rule_ids[index]:
+			return []
+		normalized.append(rule)
 	return normalized
 
 

@@ -207,6 +207,7 @@ func settle(saved_at_unix: int, now_unix: int) -> Dictionary:
 			farming_stage,
 			int(combat_seed_stream.call("next_seed")),
 			legendary_rule_resolution["active_rule_ids"],
+			legendary_rule_resolution["active_rules"],
 		)
 		if not bool(representative.get("success", false)):
 			return _fail(
@@ -503,6 +504,7 @@ func _run_representative_combat(
 	stage: Dictionary,
 	combat_seed: int,
 	active_legendary_rule_ids: Array,
+	active_legendary_rules: Array,
 ) -> Dictionary:
 	var contribution_value: Variant = _equipment_stat_aggregator.call(
 		"aggregate", _equipment_loadout
@@ -561,6 +563,7 @@ func _run_representative_combat(
 			enemy,
 			skills,
 			active_legendary_rule_ids.duplicate(),
+			active_legendary_rules.duplicate(true),
 		)
 	):
 		return _failure_data(
@@ -734,29 +737,47 @@ func _resolve_active_skills(
 
 func _resolve_active_legendary_rules(global_layer: int) -> Dictionary:
 	if _legendary_rule_active_set_resolver == null:
-		return {"success": true, "active_rule_ids": []}
+		return {"success": true, "active_rule_ids": [], "active_rules": []}
 	var resolved_value: Variant = _legendary_rule_active_set_resolver.call(
 		"resolve", global_layer
 	)
 	if typeof(resolved_value) != TYPE_DICTIONARY:
-		return {"success": false, "active_rule_ids": []}
+		return {"success": false, "active_rule_ids": [], "active_rules": []}
 	var resolved: Dictionary = resolved_value
 	if (
 		not bool(resolved.get("success", false))
 		or typeof(resolved.get("active_rule_ids")) != TYPE_ARRAY
+		or typeof(resolved.get("active_rules")) != TYPE_ARRAY
 	):
-		return {"success": false, "active_rule_ids": []}
+		return {"success": false, "active_rule_ids": [], "active_rules": []}
 	var active_rule_ids: Array[String] = []
+	var active_rules: Array[Dictionary] = []
 	var seen: Dictionary = {}
-	for id_value in resolved["active_rule_ids"] as Array:
+	var resolved_ids: Array = resolved["active_rule_ids"]
+	var resolved_rules: Array = resolved["active_rules"]
+	if resolved_ids.size() != resolved_rules.size():
+		return {"success": false, "active_rule_ids": [], "active_rules": []}
+	for index in range(resolved_ids.size()):
+		var id_value: Variant = resolved_ids[index]
 		if typeof(id_value) != TYPE_STRING:
-			return {"success": false, "active_rule_ids": []}
+			return {"success": false, "active_rule_ids": [], "active_rules": []}
 		var rule_id := String(id_value)
-		if rule_id.is_empty() or seen.has(rule_id):
-			return {"success": false, "active_rule_ids": []}
+		var rule_value: Variant = resolved_rules[index]
+		if (
+			rule_id.is_empty()
+			or seen.has(rule_id)
+			or typeof(rule_value) != TYPE_DICTIONARY
+			or String((rule_value as Dictionary).get("id", "")) != rule_id
+		):
+			return {"success": false, "active_rule_ids": [], "active_rules": []}
 		seen[rule_id] = true
 		active_rule_ids.append(rule_id)
-	return {"success": true, "active_rule_ids": active_rule_ids}
+		active_rules.append((rule_value as Dictionary).duplicate(true))
+	return {
+		"success": true,
+		"active_rule_ids": active_rule_ids,
+		"active_rules": active_rules,
+	}
 
 
 func _prepare_cultivation_snapshot() -> bool:

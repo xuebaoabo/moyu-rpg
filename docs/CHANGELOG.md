@@ -2,6 +2,15 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M11 Batch D — Legendary Rule Combat Runtime — 2026-08-26
+
+### Combat Runtime Implementation Complete / Equipment Management Pending
+
+- 新增 battle-local `LegendaryRuleRuntime`，严格从 encounter-start 已冻结 active Rule definitions 读取参数，完整实现 burn tick 暴击、暴击共享 ICD 冷却缩减、普攻 follow-up、低血暴伤、技能强化普攻、Boss 开场增伤、五次普攻强化技能与 burn 自然结束爆炸。
+- 所有实际玩家伤害继续复用既有 damage / crit / crit heal / Ranger Hunting Rhythm / Boss critical hook / cooldown / status 路径；follow-up 与 explosion 不建立第二套伤害系统。burn application / refresh 快照 CRIT / CDMG，Mage Mana Surge 与多 packet / burn 使用同一 cast-start multiplier。
+- BattleSession 与 Offline 在 seed 前取得的 deterministic active set 现在同时携带 detached 正式 Rule 参数；CombatState 仍只冻结 active Rule IDs，Save v3 与 EquipmentInstance 长期 identity 均不改变。
+- 新增 8 条 Rule 的直接边界与组合测试，并通过 Batch C、Session / Offline、Save v3、Equipment Evaluation、五 Boss timed / critical hook 直接相关回归。高级装备管理、Rare clear-downgrade Auto Salvage 与最终 UI 尚未实现；Batch D 尚未 Completed / Accepted，Issue #13 保持 Open。
+
 ## M11 Batch D — Legendary Rule 激活基础设施 — 2026-08-26
 
 ### Internal Subtask Implementation Complete / D2 Pending

@@ -89,7 +89,8 @@ class BoundaryCombatEngine:
 		_profession_level: int,
 		_enemy,
 		_skills: Variant = {},
-		p_active_rule_ids: Variant = []
+		p_active_rule_ids: Variant = [],
+		_p_active_rules: Variant = []
 	) -> bool:
 		if typeof(p_active_rule_ids) != TYPE_ARRAY:
 			return false
@@ -134,7 +135,8 @@ class RecordingCombatEngine:
 		profession_level: int,
 		enemy,
 		skills: Variant = {},
-		active_rule_ids: Variant = []
+		active_rule_ids: Variant = [],
+		active_rules: Variant = []
 	) -> bool:
 		var accepted: bool = engine.start_battle(
 			player_stats,
@@ -143,6 +145,7 @@ class RecordingCombatEngine:
 			enemy,
 			skills,
 			active_rule_ids,
+			active_rules,
 		)
 		records.append(
 			{
@@ -258,6 +261,17 @@ func _test_combat_state_keeps_a_detached_snapshot() -> void:
 		}
 	).resolve("warrior", 28)
 	var active_rule_ids: Array[String] = ["burn_can_crit"]
+	var environment := OfflineRuntimeFactoryScript.new().create()
+	assert_equal(
+		environment.get("error", "missing"),
+		"",
+		"Rule definition fixture loads",
+	)
+	if not String(environment.get("error", "")).is_empty():
+		return
+	var active_rules: Array[Dictionary] = [
+		environment["affix_repository"].get_legendary_rule("burn_can_crit")
+	]
 	var engine = CombatEngineScript.new(
 		_configs["core_stats"],
 		_configs["combat_runtime"],
@@ -271,6 +285,7 @@ func _test_combat_state_keeps_a_detached_snapshot() -> void:
 			_enemy(),
 			active_skills,
 			active_rule_ids,
+			active_rules,
 		),
 		"CombatEngine accepts a preflighted active Rule snapshot",
 	)

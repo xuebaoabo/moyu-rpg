@@ -41,7 +41,10 @@ func is_valid() -> bool:
 		!= FEATURE_ID
 	):
 		return false
-	if not _object_has_methods(_affix_repository, ["is_valid", "get_legendary_rule_ids"]):
+	if not _object_has_methods(
+		_affix_repository,
+		["is_valid", "get_legendary_rule_ids", "get_legendary_rule"],
+	):
 		return false
 	if not bool(_affix_repository.call("is_valid")):
 		return false
@@ -91,12 +94,22 @@ func resolve(global_layer: int) -> Dictionary:
 	if not bool(
 		_feature_unlock_resolver.call("is_unlocked", FEATURE_ID, global_layer)
 	):
-		return _success([])
+		return _success([], [])
 	var active_rule_ids: Array[String] = []
+	var active_rules: Array[Dictionary] = []
 	for rule_id in canonical_rule_ids:
 		if equipped_rule_id_set.has(rule_id):
+			var definition_value: Variant = _affix_repository.call(
+				"get_legendary_rule", rule_id
+			)
+			if (
+				typeof(definition_value) != TYPE_DICTIONARY
+				or String((definition_value as Dictionary).get("id", "")) != rule_id
+			):
+				return _failure("Active Legendary Rule definition is invalid")
 			active_rule_ids.append(rule_id)
-	return _success(active_rule_ids)
+			active_rules.append((definition_value as Dictionary).duplicate(true))
+	return _success(active_rule_ids, active_rules)
 
 
 func _canonical_rule_ids() -> Array[String]:
@@ -116,11 +129,14 @@ func _canonical_rule_ids() -> Array[String]:
 	return ids
 
 
-static func _success(active_rule_ids: Array[String]) -> Dictionary:
+static func _success(
+	active_rule_ids: Array[String], active_rules: Array[Dictionary]
+) -> Dictionary:
 	return {
 		"success": true,
 		"error": "",
 		"active_rule_ids": active_rule_ids.duplicate(),
+		"active_rules": active_rules.duplicate(true),
 	}
 
 
@@ -129,6 +145,7 @@ static func _failure(message: String) -> Dictionary:
 		"success": false,
 		"error": message,
 		"active_rule_ids": [],
+		"active_rules": [],
 	}
 
 

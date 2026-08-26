@@ -70,7 +70,8 @@ class BoundaryCombatEngine:
 		_profession_level: int,
 		_enemy,
 		_skill: Variant,
-		_active_legendary_rule_ids: Variant = []
+		_active_legendary_rule_ids: Variant = [],
+		_active_legendary_rules: Variant = []
 	) -> bool:
 		return true
 
