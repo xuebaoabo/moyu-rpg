@@ -87,7 +87,8 @@ class RecordingCombatEngine:
 		profession_id: String,
 		profession_level: int,
 		enemy,
-		skills: Variant = {}
+		skills: Variant = {},
+		active_legendary_rule_ids: Variant = []
 	) -> bool:
 		var skill_ids: Array[String] = []
 		if typeof(skills) == TYPE_ARRAY:
@@ -95,7 +96,12 @@ class RecordingCombatEngine:
 				if typeof(skill_value) == TYPE_DICTIONARY:
 					skill_ids.append(String(skill_value.get("id", "")))
 		var accepted: bool = engine.start_battle(
-			player_stats, profession_id, profession_level, enemy, skills
+			player_stats,
+			profession_id,
+			profession_level,
+			enemy,
+			skills,
+			active_legendary_rule_ids,
 		)
 		records.append(
 			{
@@ -103,6 +109,9 @@ class RecordingCombatEngine:
 				"profession_id": profession_id,
 				"profession_level": profession_level,
 				"skill_ids": skill_ids,
+				"active_legendary_rule_ids": (
+					active_legendary_rule_ids as Array
+				).duplicate(),
 			}
 		)
 		return accepted
@@ -341,6 +350,13 @@ func _test_production_main_startup_and_save_smoke() -> void:
 		assert_true(
 			resolver != null and resolver.is_valid(),
 			"production Main owns one valid active-skill resolver",
+		)
+		var legendary_rule_resolver = main.get(
+			"_legendary_rule_active_set_resolver"
+		)
+		assert_true(
+			legendary_rule_resolver != null and legendary_rule_resolver.is_valid(),
+			"production Main owns one valid Legendary Rule active-set resolver",
 		)
 		main.get("_character_state").global_layer = 19
 		var session = main.get("_session_controller")

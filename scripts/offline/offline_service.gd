@@ -49,6 +49,7 @@ var _stage_repository
 var _enemy_factory
 var _skill_repository
 var _active_skill_resolver
+var _legendary_rule_active_set_resolver
 var _equipment_loadout
 var _equipment_stat_aggregator
 var _reward_resolver
@@ -83,6 +84,9 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_enemy_factory = dependencies.get("enemy_factory")
 	_skill_repository = dependencies.get("skill_repository")
 	_active_skill_resolver = dependencies.get("active_skill_resolver")
+	_legendary_rule_active_set_resolver = dependencies.get(
+		"legendary_rule_active_set_resolver"
+	)
 	_equipment_loadout = dependencies.get("equipment_loadout")
 	_equipment_stat_aggregator = dependencies.get("equipment_stat_aggregator")
 	_reward_resolver = dependencies.get("reward_resolver")
@@ -190,9 +194,19 @@ func settle(saved_at_unix: int, now_unix: int) -> Dictionary:
 		chunk_index += 1
 		result["chunks_processed"] = chunk_index
 
+		var legendary_rule_resolution := _resolve_active_legendary_rules(
+			int(_character_state.get("global_layer"))
+		)
+		if not bool(legendary_rule_resolution.get("success", false)):
+			return _fail(
+				result,
+				ERROR_REPRESENTATIVE_COMBAT,
+				"Offline active Legendary Rule set is invalid",
+			)
 		var representative := _run_representative_combat(
 			farming_stage,
 			int(combat_seed_stream.call("next_seed")),
+			legendary_rule_resolution["active_rule_ids"],
 		)
 		if not bool(representative.get("success", false)):
 			return _fail(
@@ -485,7 +499,11 @@ func _settle_loot_opportunity(
 	)
 
 
-func _run_representative_combat(stage: Dictionary, combat_seed: int) -> Dictionary:
+func _run_representative_combat(
+	stage: Dictionary,
+	combat_seed: int,
+	active_legendary_rule_ids: Array,
+) -> Dictionary:
 	var contribution_value: Variant = _equipment_stat_aggregator.call(
 		"aggregate", _equipment_loadout
 	)
@@ -542,6 +560,7 @@ func _run_representative_combat(stage: Dictionary, combat_seed: int) -> Dictiona
 			profession_level,
 			enemy,
 			skills,
+			active_legendary_rule_ids.duplicate(),
 		)
 	):
 		return _failure_data(
@@ -668,6 +687,10 @@ func _runtime_error() -> String:
 		requirements.append(
 			[_active_skill_resolver, ["is_valid", "resolve"]]
 		)
+	if _legendary_rule_active_set_resolver != null:
+		requirements.append(
+			[_legendary_rule_active_set_resolver, ["is_valid", "resolve"]]
+		)
 	if typeof(_character_state) != TYPE_OBJECT or _character_state == null:
 		return "CharacterState is unavailable"
 	for requirement in requirements:
@@ -675,6 +698,11 @@ func _runtime_error() -> String:
 			return "Offline runtime dependency is unavailable"
 	if not _combat_rng_factory.is_valid() or not _combat_engine_factory.is_valid():
 		return "Offline combat factories are unavailable"
+	if (
+		_legendary_rule_active_set_resolver != null
+		and not bool(_legendary_rule_active_set_resolver.call("is_valid"))
+	):
+		return "Offline Legendary Rule resolver is invalid"
 	return ""
 
 
@@ -702,6 +730,33 @@ func _resolve_active_skills(
 		return []
 	var primary: Dictionary = (primary_value as Dictionary).duplicate(true)
 	return [] if primary.is_empty() else [primary]
+
+
+func _resolve_active_legendary_rules(global_layer: int) -> Dictionary:
+	if _legendary_rule_active_set_resolver == null:
+		return {"success": true, "active_rule_ids": []}
+	var resolved_value: Variant = _legendary_rule_active_set_resolver.call(
+		"resolve", global_layer
+	)
+	if typeof(resolved_value) != TYPE_DICTIONARY:
+		return {"success": false, "active_rule_ids": []}
+	var resolved: Dictionary = resolved_value
+	if (
+		not bool(resolved.get("success", false))
+		or typeof(resolved.get("active_rule_ids")) != TYPE_ARRAY
+	):
+		return {"success": false, "active_rule_ids": []}
+	var active_rule_ids: Array[String] = []
+	var seen: Dictionary = {}
+	for id_value in resolved["active_rule_ids"] as Array:
+		if typeof(id_value) != TYPE_STRING:
+			return {"success": false, "active_rule_ids": []}
+		var rule_id := String(id_value)
+		if rule_id.is_empty() or seen.has(rule_id):
+			return {"success": false, "active_rule_ids": []}
+		seen[rule_id] = true
+		active_rule_ids.append(rule_id)
+	return {"success": true, "active_rule_ids": active_rule_ids}
 
 
 func _prepare_cultivation_snapshot() -> bool:

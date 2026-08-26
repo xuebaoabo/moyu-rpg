@@ -48,6 +48,9 @@ const EquipmentInstanceSerialScript = preload(
 	"res://scripts/equipment/equipment_instance_serial.gd"
 )
 const EquipmentLoadoutScript = preload("res://scripts/equipment/equipment_loadout.gd")
+const LegendaryRuleActiveSetResolverScript = preload(
+	"res://scripts/equipment/legendary_rule_active_set_resolver.gd"
+)
 const EquipmentManagerScript = preload(
 	"res://scripts/equipment/equipment_manager.gd"
 )
@@ -259,6 +262,7 @@ var _equipment_evaluation_service
 var _equipment_recommendation_classifier
 var _skill_repository
 var _active_skill_resolver
+var _legendary_rule_active_set_resolver
 var _auto_salvage_settings
 var _feature_unlock_resolver
 var _equipment_salvage_service
@@ -1038,6 +1042,13 @@ func _initialize_runtime() -> bool:
 			"feature_unlock_resolver": _feature_unlock_resolver,
 		}
 	)
+	_legendary_rule_active_set_resolver = LegendaryRuleActiveSetResolverScript.new(
+		{
+			"equipment_loadout": _equipment_loadout,
+			"feature_unlock_resolver": _feature_unlock_resolver,
+			"affix_repository": _affix_repository,
+		}
+	)
 	_cultivation_rules = CultivationRulesScript.new(
 		_cultivation_config, _alchemy_config, _progression_config
 	)
@@ -1072,6 +1083,9 @@ func _initialize_runtime() -> bool:
 			),
 			"skill_repository": _skill_repository,
 			"active_skill_resolver": _active_skill_resolver,
+			"legendary_rule_active_set_resolver": (
+				_legendary_rule_active_set_resolver
+			),
 			"session_rng": _session_rng,
 			"equipment_loadout": _equipment_loadout,
 			"equipment_stat_aggregator": _equipment_stat_aggregator,
@@ -1217,6 +1231,9 @@ func _initialize_runtime() -> bool:
 				"enemy_factory": EnemyFactoryScript.new(_combat_runtime_config),
 				"skill_repository": _skill_repository,
 				"active_skill_resolver": _active_skill_resolver,
+				"legendary_rule_active_set_resolver": (
+					_legendary_rule_active_set_resolver
+				),
 				"equipment_loadout": _equipment_loadout,
 				"equipment_stat_aggregator": _equipment_stat_aggregator,
 				"reward_resolver": _battle_reward_resolver,
@@ -1352,6 +1369,9 @@ func _initialize_from_overrides() -> bool:
 	)
 	_skill_repository = _dependency_overrides.get("skill_repository")
 	_active_skill_resolver = _dependency_overrides.get("active_skill_resolver")
+	_legendary_rule_active_set_resolver = _dependency_overrides.get(
+		"legendary_rule_active_set_resolver"
+	)
 	_session_rng = _dependency_overrides.get("session_rng")
 	_resource_wallet = _dependency_overrides.get("resource_wallet")
 	_character_progression_service = _dependency_overrides.get(
@@ -1520,6 +1540,21 @@ func _initialize_from_overrides() -> bool:
 				"skill_repository": _skill_repository,
 				"feature_unlock_resolver": _feature_unlock_resolver,
 			}
+		)
+	if (
+		_legendary_rule_active_set_resolver == null
+		and _equipment_loadout != null
+		and _feature_unlock_resolver != null
+		and _affix_repository != null
+	):
+		_legendary_rule_active_set_resolver = (
+			LegendaryRuleActiveSetResolverScript.new(
+				{
+					"equipment_loadout": _equipment_loadout,
+					"feature_unlock_resolver": _feature_unlock_resolver,
+					"affix_repository": _affix_repository,
+				}
+			)
 		)
 	if (
 		_equipment_evaluation_service == null
@@ -1860,6 +1895,17 @@ func _validate_runtime_dependencies() -> bool:
 		)
 	):
 		_initialization_error = "MainController active skill resolver 无效"
+		return false
+	if (
+		_dependency_overrides.is_empty()
+		and (
+			not _object_has_method(
+				_legendary_rule_active_set_resolver, "is_valid"
+			)
+			or not bool(_legendary_rule_active_set_resolver.call("is_valid"))
+		)
+	):
+		_initialization_error = "MainController Legendary Rule resolver 无效"
 		return false
 	var m11_batch_b_dependencies := [
 		_cultivation_rules,

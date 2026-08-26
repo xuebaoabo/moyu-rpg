@@ -13,6 +13,7 @@ var next_skill_ready_times: Dictionary = {}
 var next_crit_heal_ready_time: float = 0.0
 var active_statuses: Dictionary = {}
 var active_player_effects: Dictionary = {}
+var active_legendary_rule_ids: Array[String] = []
 var event_sequence: int = 0
 var events: Array = []
 var metrics: Dictionary = {}
@@ -27,6 +28,7 @@ func initialize(
 	profession_level: int,
 	enemy_snapshot: Dictionary,
 	skill_configs: Array[Dictionary],
+	legendary_rule_ids: Array[String],
 	battle_seed: int
 ) -> void:
 	simulation_time = 0.0
@@ -48,6 +50,7 @@ func initialize(
 	next_crit_heal_ready_time = 0.0
 	active_statuses = {}
 	active_player_effects = {}
+	active_legendary_rule_ids = legendary_rule_ids.duplicate()
 	event_sequence = 0
 	events = []
 	metrics = {

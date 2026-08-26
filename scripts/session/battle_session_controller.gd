@@ -26,6 +26,7 @@ const REASON_INVALID_PLAYER_STATS := "invalid_player_stats"
 const REASON_INVALID_ENEMY := "invalid_enemy"
 const REASON_INVALID_BOSS_MECHANIC := "invalid_boss_mechanic"
 const REASON_INVALID_SKILL := "invalid_skill"
+const REASON_INVALID_LEGENDARY_RULE_SET := "invalid_legendary_rule_set"
 const REASON_COMBAT_RNG_CREATION_FAILED := "combat_rng_creation_failed"
 const REASON_COMBAT_ENGINE_CREATION_FAILED := "combat_engine_creation_failed"
 const REASON_COMBAT_START_REJECTED := "combat_start_rejected"
@@ -69,6 +70,7 @@ var _enemy_factory
 var _boss_mechanic_repository
 var _skill_repository
 var _active_skill_resolver
+var _legendary_rule_active_set_resolver
 var _session_rng
 var _equipment_loadout
 var _equipment_stat_aggregator
@@ -106,6 +108,9 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_boss_mechanic_repository = dependencies.get("boss_mechanic_repository")
 	_skill_repository = dependencies.get("skill_repository")
 	_active_skill_resolver = dependencies.get("active_skill_resolver")
+	_legendary_rule_active_set_resolver = dependencies.get(
+		"legendary_rule_active_set_resolver"
+	)
 	_session_rng = dependencies.get("session_rng")
 	_equipment_loadout = dependencies.get("equipment_loadout")
 	_equipment_stat_aggregator = dependencies.get("equipment_stat_aggregator")
@@ -1032,7 +1037,8 @@ func _start_encounter(count_transition: bool) -> bool:
 			preflight["profession_id"],
 			preflight["profession_level"],
 			preflight["enemy"],
-			preflight["skills"]
+			preflight["skills"],
+			preflight["active_legendary_rule_ids"]
 		)
 	)
 	if not accepted:
@@ -1057,6 +1063,9 @@ func _start_encounter(count_transition: bool) -> bool:
 		),
 		"stage_snapshot": (preflight["stage"] as Dictionary).duplicate(true),
 		"skill_ids_snapshot": _skill_ids(preflight["skills"]),
+		"active_legendary_rule_ids_snapshot": (
+			preflight["active_legendary_rule_ids"] as Array
+		).duplicate(),
 	}
 	_set_phase_raw(BattleSessionStateScript.PHASE_BATTLE, 0.0)
 	_state.append_event(
@@ -1124,12 +1133,16 @@ func _build_preflight() -> Dictionary:
 		return {"error": REASON_INVALID_CHARACTER_STATE}
 	var profession_id := String(_character_state.get("profession_id"))
 	var profession_level := int(_character_state.get("profession_level"))
+	var global_layer := int(_character_state.get("global_layer"))
 	if (
 		profession_id.is_empty()
 		or profession_level <= 0
 		or not _profession_exists(profession_id)
 	):
 		return {"error": REASON_INVALID_PROFESSION}
+	var legendary_rule_resolution := _resolve_active_legendary_rules(global_layer)
+	if not bool(legendary_rule_resolution.get("success", false)):
+		return {"error": REASON_INVALID_LEGENDARY_RULE_SET}
 	var equipment_contribution: Dictionary = {}
 	if _equipment_loadout != null and _equipment_stat_aggregator != null:
 		var contribution_value: Variant = _equipment_stat_aggregator.call(
@@ -1196,7 +1209,7 @@ func _build_preflight() -> Dictionary:
 		return {"error": REASON_INVALID_BOSS_MECHANIC}
 
 	var skills := _resolve_active_skills(
-		profession_id, int(_character_state.get("global_layer"))
+		profession_id, global_layer
 	)
 	if skills.is_empty():
 		return {"error": REASON_INVALID_SKILL}
@@ -1210,7 +1223,43 @@ func _build_preflight() -> Dictionary:
 		),
 		"enemy": enemy,
 		"skills": skills,
+		"active_legendary_rule_ids": (
+			legendary_rule_resolution["active_rule_ids"] as Array
+		).duplicate(),
 	}
+
+
+func _resolve_active_legendary_rules(global_layer: int) -> Dictionary:
+	if _legendary_rule_active_set_resolver == null:
+		return {"success": true, "active_rule_ids": []}
+	if (
+		not _object_has_method(_legendary_rule_active_set_resolver, "is_valid")
+		or not bool(_legendary_rule_active_set_resolver.call("is_valid"))
+		or not _object_has_method(_legendary_rule_active_set_resolver, "resolve")
+	):
+		return {"success": false, "active_rule_ids": []}
+	var resolved_value: Variant = _legendary_rule_active_set_resolver.call(
+		"resolve", global_layer
+	)
+	if typeof(resolved_value) != TYPE_DICTIONARY:
+		return {"success": false, "active_rule_ids": []}
+	var resolved: Dictionary = resolved_value
+	if (
+		not bool(resolved.get("success", false))
+		or typeof(resolved.get("active_rule_ids")) != TYPE_ARRAY
+	):
+		return {"success": false, "active_rule_ids": []}
+	var active_rule_ids: Array[String] = []
+	var seen: Dictionary = {}
+	for id_value in resolved["active_rule_ids"] as Array:
+		if typeof(id_value) != TYPE_STRING:
+			return {"success": false, "active_rule_ids": []}
+		var rule_id := String(id_value)
+		if rule_id.is_empty() or seen.has(rule_id):
+			return {"success": false, "active_rule_ids": []}
+		seen[rule_id] = true
+		active_rule_ids.append(rule_id)
+	return {"success": true, "active_rule_ids": active_rule_ids}
 
 
 func _resolve_active_skills(

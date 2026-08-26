@@ -2,9 +2,19 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M11 Batch D — Legendary Rule 激活基础设施 — 2026-08-26
+
+### Internal Subtask Implementation Complete / D2 Pending
+
+- 新增窄职责 `LegendaryRuleActiveSetResolver`：Rule identity 继续永久属于 EquipmentInstance；`legendary_rule` feature 未解锁时保持 sealed，解锁后仅从当前 Loadout 解析，Inventory 不参与。重复 Rule ID 只激活一次，结果按正式 affix Rule 配置顺序输出，不依赖 slot Dictionary iteration order。
+- BattleSession 在 battle seed 分配前完成无 RNG Rule preflight，并将 detached active set 同时冻结到 encounter metadata 与 CombatState；active battle 中修改长期 layer / Loadout 不回写当前快照，下一 encounter 才重新解析。Offline representative combat 通过同一 resolver、同一 CombatEngine 参数接收 active set。
+- 定向验证为 5 suites / 636 assertions / 0 failures，覆盖 layer 27 / 28 gate、Inventory 隔离、重复去重、顺序确定性、pre-seed failure、跨 encounter 快照、Offline 共用、CombatState detached copy、Production Main resolver wiring，以及 Batch C 双技能 / 三职业被动、BattleSession 与 Offline 直接回归。八条 Legendary Rule 战斗效果、高级装备管理、Auto Salvage 改造与最终 UI 均未实现；Batch D 尚未 Completed / Accepted，Issue #13 保持 Open。
+
 ## M11 Batch C — 三职业被动与双技能 — 2026-08-26
 
-### Implementation Complete / Quick Risk Review Pending
+### Completed / Accepted — checkpoint `26653f383dcb5949dafea86c516c09ed77d72c00`
+
+- Quick Risk Review PASS。
 
 - `skills.json` 为三职业各增加一项正式 secondary，并为全部主动技能建立 typed behavior / cast priority contract；`combat_runtime.json` 增加位于 Boss mechanic 与 status 之间的 `player_effect` priority。FeatureUnlockResolver 在 global layer 19 解锁 secondary，BattleSession、Offline 与 Debug batch simulation 共用同一 ActiveSkillResolver。
 - CombatEngine 以每技能独立 `next_ready_at` 运行 primary + secondary；同 timestamp 先按 cast priority、再按 skill ID 确定排序。战吼、弱点标记、奥术增幅与越战越勇、猎杀节奏、法力涌动均为 battle-local、0 RNG；HASTE 只影响 cast 时新计算的 cooldown，Ranger 只响应已结算且非致命的 authoritative critical packet，Mage 遵守 start consume → damage → completion gain。

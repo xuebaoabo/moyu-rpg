@@ -45,6 +45,9 @@ const EquipmentInventoryScript = preload(
 const EquipmentLoadoutScript = preload(
 	"res://scripts/equipment/equipment_loadout.gd"
 )
+const LegendaryRuleActiveSetResolverScript = preload(
+	"res://scripts/equipment/legendary_rule_active_set_resolver.gd"
+)
 const EquipmentRepositoryScript = preload(
 	"res://scripts/equipment/equipment_repository.gd"
 )
@@ -134,6 +137,15 @@ func create(options: Dictionary = {}) -> Dictionary:
 			"feature_unlock_resolver": feature_unlock,
 		}
 	)
+	var legendary_rule_active_set_resolver = (
+		LegendaryRuleActiveSetResolverScript.new(
+			{
+				"equipment_loadout": loadout,
+				"feature_unlock_resolver": feature_unlock,
+				"affix_repository": affix_repository,
+			}
+		)
+	)
 	var salvage_service = EquipmentSalvageServiceScript.new(
 		{
 			"inventory": inventory,
@@ -181,6 +193,7 @@ func create(options: Dictionary = {}) -> Dictionary:
 		"feature_unlock_resolver": feature_unlock,
 		"skill_repository": skill_repository,
 		"active_skill_resolver": active_skill_resolver,
+		"legendary_rule_active_set_resolver": legendary_rule_active_set_resolver,
 		"loot_repository": LootRepositoryScript.new(configs["loot"]),
 		"reward_resolver": BattleRewardResolverScript.new(
 			configs["reward_policy"]
@@ -209,6 +222,9 @@ func create_service(
 		"enemy_factory": EnemyFactoryScript.new(configs["combat_runtime"]),
 		"skill_repository": environment["skill_repository"],
 		"active_skill_resolver": environment["active_skill_resolver"],
+		"legendary_rule_active_set_resolver": environment[
+			"legendary_rule_active_set_resolver"
+		],
 		"equipment_loadout": environment["loadout"],
 		"equipment_stat_aggregator": environment["equipment_stat_aggregator"],
 		"reward_resolver": environment["reward_resolver"],

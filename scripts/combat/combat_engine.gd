@@ -46,7 +46,8 @@ func start_battle(
 	profession_id: String,
 	profession_level: int,
 	enemy_state: Variant,
-	skill_config: Variant = {}
+	skill_config: Variant = {},
+	active_legendary_rule_ids: Variant = []
 ) -> bool:
 	if (
 		_rng == null
@@ -67,6 +68,13 @@ func start_battle(
 		return false
 	var skill_configs := _normalize_skill_configs(skill_config)
 	if not _skill_input_is_empty(skill_config) and skill_configs.is_empty():
+		return false
+	var legendary_rule_ids := _normalize_active_legendary_rule_ids(
+		active_legendary_rule_ids
+	)
+	if typeof(active_legendary_rule_ids) != TYPE_ARRAY or (
+		(active_legendary_rule_ids as Array).size() != legendary_rule_ids.size()
+	):
 		return false
 	var boss_mechanic_config: Dictionary = {}
 	var boss_mechanic_value: Variant = enemy_snapshot.get("boss_mechanic", {})
@@ -110,6 +118,7 @@ func start_battle(
 		profession_level,
 		enemy_snapshot,
 		skill_configs,
+		legendary_rule_ids,
 		battle_seed
 	)
 	_result = null
@@ -187,6 +196,7 @@ func get_state() -> Dictionary:
 		"next_crit_heal_ready_time": _state.next_crit_heal_ready_time,
 		"active_statuses": _state.active_statuses.duplicate(true),
 		"active_player_effects": _state.active_player_effects.duplicate(true),
+		"active_legendary_rule_ids": _state.active_legendary_rule_ids.duplicate(),
 		"profession_passive": _profession_passive_snapshot(),
 		"boss_mechanic": _boss_mechanic_snapshot(),
 		"metrics": _state.metrics.duplicate(true),
@@ -1180,6 +1190,22 @@ func _normalize_skill_configs(value: Variant) -> Array[Dictionary]:
 		if not _valid_runtime_skill(skill):
 			return []
 		normalized.append(skill)
+	return normalized
+
+
+func _normalize_active_legendary_rule_ids(value: Variant) -> Array[String]:
+	var normalized: Array[String] = []
+	if typeof(value) != TYPE_ARRAY:
+		return normalized
+	var seen: Dictionary = {}
+	for id_value in value as Array:
+		if typeof(id_value) != TYPE_STRING:
+			return []
+		var rule_id := String(id_value)
+		if rule_id.is_empty() or seen.has(rule_id):
+			return []
+		seen[rule_id] = true
+		normalized.append(rule_id)
 	return normalized
 
 
