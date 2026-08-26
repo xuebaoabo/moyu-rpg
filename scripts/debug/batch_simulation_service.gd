@@ -2,11 +2,17 @@ class_name BatchSimulationService
 extends RefCounted
 
 const CombatEngineScript = preload("res://scripts/combat/combat_engine.gd")
+const ActiveSkillResolverScript = preload(
+	"res://scripts/combat/active_skill_resolver.gd"
+)
 const BossMechanicRepositoryScript = preload(
 	"res://scripts/combat/boss_mechanic_repository.gd"
 )
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
 const GameRNGScript = preload("res://scripts/core/game_rng.gd")
+const FeatureUnlockResolverScript = preload(
+	"res://scripts/cultivation/feature_unlock_resolver.gd"
+)
 const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd")
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
 const StatCalculatorScript = preload("res://scripts/character/stat_calculator.gd")
@@ -27,6 +33,7 @@ var _stages_config: Dictionary = {}
 var _combat_runtime_config: Dictionary = {}
 var _skills_config: Dictionary = {}
 var _boss_mechanics_config: Dictionary = {}
+var _progression_config: Dictionary = {}
 
 
 func _init(
@@ -35,7 +42,8 @@ func _init(
 	stages_config: Dictionary = {},
 	combat_runtime_config: Dictionary = {},
 	skills_config: Dictionary = {},
-	boss_mechanics_config: Dictionary = {}
+	boss_mechanics_config: Dictionary = {},
+	progression_config: Dictionary = {}
 ) -> void:
 	_core_stats_config = core_stats_config.duplicate(true)
 	_professions_config = professions_config.duplicate(true)
@@ -43,6 +51,7 @@ func _init(
 	_combat_runtime_config = combat_runtime_config.duplicate(true)
 	_skills_config = skills_config.duplicate(true)
 	_boss_mechanics_config = boss_mechanics_config.duplicate(true)
+	_progression_config = progression_config.duplicate(true)
 
 
 func run(character_state, stage_number: int, session_seed: int, battle_count: int) -> Dictionary:
@@ -66,8 +75,24 @@ func run(character_state, stage_number: int, session_seed: int, battle_count: in
 	var profession_id := String(character_state.get("profession_id"))
 	var profession_level := int(character_state.get("profession_level"))
 	var skill_repository = SkillRepositoryScript.new(_skills_config)
-	var skill: Dictionary = skill_repository.get_primary_skill(profession_id)
-	if skill.is_empty():
+	var skills: Array[Dictionary] = []
+	if not _progression_config.is_empty():
+		var active_skill_resolver = ActiveSkillResolverScript.new(
+			{
+				"skill_repository": skill_repository,
+				"feature_unlock_resolver": FeatureUnlockResolverScript.new(
+					_progression_config
+				),
+			}
+		)
+		skills = active_skill_resolver.resolve(
+			profession_id, int(character_state.get("global_layer"))
+		)
+	else:
+		var primary := skill_repository.get_primary_skill(profession_id)
+		if not primary.is_empty():
+			skills.append(primary)
+	if skills.is_empty():
 		return _error_result(ERROR_INVALID_SKILL, battle_count)
 	var boss_mechanic_repository = BossMechanicRepositoryScript.new(
 		_boss_mechanics_config
@@ -94,7 +119,7 @@ func run(character_state, stage_number: int, session_seed: int, battle_count: in
 			profession_id,
 			profession_level,
 			enemy,
-			skill,
+			skills,
 		):
 			return _error_result(ERROR_COMBAT_START_REJECTED, battle_count)
 		var combat_result = engine.run_to_completion()

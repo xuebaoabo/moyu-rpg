@@ -5,11 +5,14 @@ var simulation_time: float = 0.0
 var player: Dictionary = {}
 var enemy: Dictionary = {}
 var skill: Dictionary = {}
+var skills: Array[Dictionary] = []
 var next_player_basic_attack_time: float = INF
 var next_enemy_basic_attack_time: float = INF
 var next_skill_ready_time: float = INF
+var next_skill_ready_times: Dictionary = {}
 var next_crit_heal_ready_time: float = 0.0
 var active_statuses: Dictionary = {}
+var active_player_effects: Dictionary = {}
 var event_sequence: int = 0
 var events: Array = []
 var metrics: Dictionary = {}
@@ -23,18 +26,28 @@ func initialize(
 	profession_id: String,
 	profession_level: int,
 	enemy_snapshot: Dictionary,
-	skill_config: Dictionary,
+	skill_configs: Array[Dictionary],
 	battle_seed: int
 ) -> void:
 	simulation_time = 0.0
 	player = _create_player_snapshot(player_stats, profession_id, profession_level)
 	enemy = _create_enemy_snapshot(enemy_snapshot)
-	skill = skill_config.duplicate(true)
+	skills = []
+	skill = {}
+	next_skill_ready_times = {}
+	for skill_config in skill_configs:
+		var detached_skill := skill_config.duplicate(true)
+		var skill_id := String(detached_skill.get("id", ""))
+		skills.append(detached_skill)
+		next_skill_ready_times[skill_id] = 0.0
+		if String(detached_skill.get("slot_id", "")) == "primary":
+			skill = detached_skill.duplicate(true)
 	next_player_basic_attack_time = INF
 	next_enemy_basic_attack_time = INF
-	next_skill_ready_time = 0.0 if not skill.is_empty() else INF
+	next_skill_ready_time = 0.0 if not skills.is_empty() else INF
 	next_crit_heal_ready_time = 0.0
 	active_statuses = {}
+	active_player_effects = {}
 	event_sequence = 0
 	events = []
 	metrics = {
@@ -43,6 +56,7 @@ func initialize(
 		"player_basic_attack_count": 0,
 		"enemy_basic_attack_count": 0,
 		"skill_cast_count": 0,
+		"skill_cast_counts_by_id": {},
 		"critical_hit_count": 0,
 		"crit_heal_trigger_count": 0,
 		"crit_heal_effective_healing": 0.0,

@@ -65,6 +65,7 @@ var _character_state
 var _comparison_service
 var _combat_math
 var _skill_repository
+var _feature_unlock_resolver
 var _evaluation_config: Dictionary = {}
 
 
@@ -73,6 +74,7 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_comparison_service = dependencies.get("equipment_comparison_service")
 	_combat_math = dependencies.get("combat_math")
 	_skill_repository = dependencies.get("skill_repository")
+	_feature_unlock_resolver = dependencies.get("feature_unlock_resolver")
 	_evaluation_config = _dictionary_copy(
 		dependencies.get("equipment_evaluation")
 	)
@@ -265,6 +267,9 @@ func evaluate(candidate_equipment):
 	data["current_build_modifiers"] = trait_result["current_modifiers"]
 	data["preview_build_modifiers"] = trait_result["preview_modifiers"]
 	data["build_traits"] = trait_result["traits"]
+	data["synergy_reasons"] = _build_synergy_reasons(
+		profession_id, current_stats, preview_stats
+	)
 	data["unavailable_metrics"] = unavailable_metrics
 	if (
 		not unavailable_metrics.is_empty()
@@ -299,7 +304,115 @@ func _base_result_data(candidate_equipment) -> Dictionary:
 		"profession_id": _object_string_property(
 			_character_state, "profession_id"
 		),
+		"synergy_reasons": [],
 	}
+
+
+func _build_synergy_reasons(
+	profession_id: String,
+	current_stats: Dictionary,
+	preview_stats: Dictionary
+) -> Array[String]:
+	var reasons: Array[String] = []
+	if _has_profession_passive_synergy(
+		profession_id, current_stats, preview_stats
+	):
+		reasons.append("profession_passive_synergy")
+	if (
+		_secondary_skill_is_unlocked(profession_id)
+		and _has_secondary_skill_synergy(
+			profession_id, current_stats, preview_stats
+		)
+	):
+		reasons.append("secondary_skill_synergy")
+	return reasons
+
+
+func _secondary_skill_is_unlocked(profession_id: String) -> bool:
+	if (
+		not _object_has_property(_character_state, "global_layer")
+		or not _object_has_methods(
+			_feature_unlock_resolver, ["is_valid", "is_unlocked"]
+		)
+		or not bool(_feature_unlock_resolver.call("is_valid"))
+		or not _object_has_methods(_skill_repository, ["get_secondary_skill"])
+	):
+		return false
+	var secondary_value: Variant = _skill_repository.call(
+		"get_secondary_skill", profession_id
+	)
+	return (
+		typeof(secondary_value) == TYPE_DICTIONARY
+		and not (secondary_value as Dictionary).is_empty()
+		and bool(
+			_feature_unlock_resolver.call(
+				"is_unlocked",
+				"secondary_skill",
+				int(_character_state.get("global_layer")),
+			)
+		)
+	)
+
+
+func _has_profession_passive_synergy(
+	profession_id: String,
+	current_stats: Dictionary,
+	preview_stats: Dictionary
+) -> bool:
+	match profession_id:
+		"warrior":
+			return _increased(current_stats, preview_stats, "atk")
+		"ranger":
+			return _increased(current_stats, preview_stats, "crit_rate")
+		"mage":
+			return (
+				_increased(
+					current_stats, preview_stats, "skill_damage_multiplier"
+				)
+				or _increased(current_stats, preview_stats, "haste")
+			)
+	return false
+
+
+func _has_secondary_skill_synergy(
+	profession_id: String,
+	current_stats: Dictionary,
+	preview_stats: Dictionary
+) -> bool:
+	match profession_id:
+		"warrior":
+			return _increased(current_stats, preview_stats, "atk")
+		"ranger":
+			for stat_id in [
+				"atk",
+				"basic_attack_damage_multiplier",
+				"skill_damage_multiplier",
+				"burn_damage_multiplier",
+				"boss_damage_multiplier",
+				"full_hp_damage_multiplier",
+				"low_hp_damage_multiplier",
+			]:
+				if _increased(current_stats, preview_stats, stat_id):
+					return true
+		"mage":
+			return (
+				_increased(current_stats, preview_stats, "haste")
+				or _increased(
+					current_stats, preview_stats, "skill_damage_multiplier"
+				)
+			)
+	return false
+
+
+func _increased(
+	current_stats: Dictionary, preview_stats: Dictionary, stat_id: String
+) -> bool:
+	return (
+		_is_finite_non_negative_number(current_stats.get(stat_id))
+		and _is_finite_non_negative_number(preview_stats.get(stat_id))
+		and float(preview_stats[stat_id])
+		> float(current_stats[stat_id]) + _metric_epsilon()
+	)
 
 
 func _populate_comparison_identity(data: Dictionary, comparison: Dictionary) -> void:

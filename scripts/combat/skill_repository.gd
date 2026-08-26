@@ -3,6 +3,8 @@ extends RefCounted
 
 var _skills_by_id: Dictionary = {}
 var _primary_skill_ids_by_profession: Dictionary = {}
+var _secondary_skill_ids_by_profession: Dictionary = {}
+var _skill_ids_by_profession: Dictionary = {}
 var _statuses_by_id: Dictionary = {}
 
 
@@ -27,15 +29,38 @@ func _init(skills_config: Dictionary = {}) -> void:
 		if skill_id.is_empty():
 			continue
 		_skills_by_id[skill_id] = skill.duplicate(true)
-		if String(skill.get("slot_id", "")) == "primary":
-			var profession_id := String(skill.get("profession_id", ""))
-			if not profession_id.is_empty():
+		var profession_id := String(skill.get("profession_id", ""))
+		if not profession_id.is_empty():
+			if not _skill_ids_by_profession.has(profession_id):
+				_skill_ids_by_profession[profession_id] = []
+			(_skill_ids_by_profession[profession_id] as Array).append(skill_id)
+			var slot_id := String(skill.get("slot_id", ""))
+			if slot_id == "primary":
 				_primary_skill_ids_by_profession[profession_id] = skill_id
+			elif slot_id == "secondary":
+				_secondary_skill_ids_by_profession[profession_id] = skill_id
 
 
 func get_primary_skill(profession_id: String) -> Dictionary:
 	var skill_id := String(_primary_skill_ids_by_profession.get(profession_id, ""))
 	return get_skill(skill_id)
+
+
+func get_secondary_skill(profession_id: String) -> Dictionary:
+	var skill_id := String(_secondary_skill_ids_by_profession.get(profession_id, ""))
+	return get_skill(skill_id)
+
+
+func get_skills_for_profession(profession_id: String) -> Array[Dictionary]:
+	var skills: Array[Dictionary] = []
+	var skill_ids_value: Variant = _skill_ids_by_profession.get(profession_id, [])
+	if typeof(skill_ids_value) != TYPE_ARRAY:
+		return skills
+	for skill_id_value in skill_ids_value as Array:
+		var skill := get_skill(String(skill_id_value))
+		if not skill.is_empty():
+			skills.append(skill)
+	return skills
 
 
 func get_skill(skill_id: String) -> Dictionary:

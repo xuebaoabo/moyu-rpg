@@ -7,6 +7,7 @@
   "max_processed_events": 100000,
   "same_timestamp_priorities": [
     { "id": "boss_mechanic", "order": 10 },
+    { "id": "player_effect", "order": 15 },
     { "id": "status_tick", "order": 20 },
     { "id": "player_skill", "order": 30 },
     { "id": "player_basic_attack", "order": 40 },

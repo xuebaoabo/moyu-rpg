@@ -45,6 +45,8 @@ const RECOMMENDATION_REASON_DISPLAY := {
 	"full_hp_build": "满生命增伤候选",
 	"low_hp_build": "低生命增伤候选",
 	"crit_heal_build": "暴击回血候选",
+	"profession_passive_synergy": "职业被动联动",
+	"secondary_skill_synergy": "第二技能联动",
 	"multi_core_down": "多项核心指标明显下降",
 	"evaluation_unavailable": "当前无法完成装备评估",
 }
@@ -1326,7 +1328,7 @@ func _recommendation_result_text(evaluation, recommendation) -> String:
 		)
 	var reason_codes: Array = recommendation_data.get("reason_codes", [])
 	var reason_lines: Array[String] = []
-	for index in range(mini(2, reason_codes.size())):
+	for index in range(mini(4, reason_codes.size())):
 		var reason_code := String(reason_codes[index])
 		reason_lines.append(
 			String(RECOMMENDATION_REASON_DISPLAY.get(reason_code, reason_code))

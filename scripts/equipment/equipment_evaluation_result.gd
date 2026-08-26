@@ -33,6 +33,7 @@ var ehp_delta_percent: Variant = null
 var current_build_modifiers: Dictionary = {}
 var preview_build_modifiers: Dictionary = {}
 var build_traits: Dictionary = {}
+var synergy_reasons: Array[String] = []
 
 
 func _init(data: Dictionary = {}) -> void:
@@ -86,6 +87,7 @@ func _init(data: Dictionary = {}) -> void:
 		data.get("preview_build_modifiers")
 	)
 	build_traits = _dictionary_copy(data.get("build_traits"))
+	_copy_string_array(data.get("synergy_reasons", []), synergy_reasons)
 
 
 func is_success() -> bool:
@@ -120,6 +122,7 @@ func to_dictionary() -> Dictionary:
 		"current_build_modifiers": current_build_modifiers.duplicate(true),
 		"preview_build_modifiers": preview_build_modifiers.duplicate(true),
 		"build_traits": build_traits.duplicate(true),
+		"synergy_reasons": synergy_reasons.duplicate(),
 	}
 
 
@@ -127,3 +130,10 @@ static func _dictionary_copy(value: Variant) -> Dictionary:
 	if typeof(value) != TYPE_DICTIONARY:
 		return {}
 	return (value as Dictionary).duplicate(true)
+
+
+static func _copy_string_array(value: Variant, target: Array[String]) -> void:
+	if typeof(value) != TYPE_ARRAY:
+		return
+	for item in value as Array:
+		target.append(String(item))

@@ -352,6 +352,9 @@ static func _append_unique(target: Array[String], additions: Array[String]) -> v
 static func _valid_result(
 	data: Dictionary, classification: String, reasons: Array[String]
 ):
+	_append_unique(
+		reasons, _string_array(data.get("synergy_reasons", []))
+	)
 	data["recommendation_valid"] = true
 	data["classification"] = classification
 	data["reason_codes"] = reasons.duplicate()
@@ -383,6 +386,9 @@ static func _base_result_data(evaluation_data: Dictionary) -> Dictionary:
 			evaluation_data.get("candidate_equipment_instance_id", "")
 		),
 		"profession_id": String(evaluation_data.get("profession_id", "")),
+		"synergy_reasons": _string_array(
+			evaluation_data.get("synergy_reasons", [])
+		),
 	}
 
 

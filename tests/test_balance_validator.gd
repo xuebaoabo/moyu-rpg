@@ -831,7 +831,7 @@ func _test_combat_runtime_and_skill_validation() -> void:
 	)
 
 	var duplicate_priority_id := _copy_configs()
-	_priority(duplicate_priority_id, 2)["id"] = "status_tick"
+	_priority(duplicate_priority_id, 3)["id"] = "status_tick"
 	_assert_invalid(
 		duplicate_priority_id,
 		"duplicate id 'status_tick'",
@@ -875,11 +875,38 @@ func _test_combat_runtime_and_skill_validation() -> void:
 	)
 
 	var unsupported_slot := _copy_configs()
-	_first_skill(unsupported_slot)["slot_id"] = "secondary"
+	_first_skill(unsupported_slot)["slot_id"] = "tertiary"
 	_assert_invalid(
 		unsupported_slot,
-		"slot_id: M1 only supports 'primary'",
-		"M1 rejects a second active skill slot"
+		"slot_id: unsupported slot 'tertiary'",
+		"skills reject unsupported active skill slots"
+	)
+
+	var invalid_behavior := _copy_configs()
+	_first_skill(invalid_behavior)["behavior_type"] = "universal_effect"
+	_assert_invalid(
+		invalid_behavior,
+		"behavior_type: unsupported behavior 'universal_effect'",
+		"skills reject behavior types outside the formal Batch C registry"
+	)
+
+	var invalid_cast_priority := _copy_configs()
+	_first_skill(invalid_cast_priority)["cast_priority"] = -1
+	_assert_invalid(
+		invalid_cast_priority,
+		"cast_priority: expected a value of at least 0",
+		"skill cast priority must be a non-negative integer"
+	)
+
+	var invalid_secondary_effect := _copy_configs()
+	var secondary: Dictionary = (
+		(invalid_secondary_effect["skills"] as Dictionary)["skills"] as Array
+	)[3]
+	secondary["effect_stat_id"] = "universal_stat"
+	_assert_invalid(
+		invalid_secondary_effect,
+		"effect_stat_id: unsupported effect stat 'universal_stat'",
+		"secondary skill effects are limited to the formal typed fields"
 	)
 
 	var invalid_cooldown := _copy_configs()

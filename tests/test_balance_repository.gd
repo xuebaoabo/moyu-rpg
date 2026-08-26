@@ -53,7 +53,7 @@ func run() -> void:
 	assert_equal((affixes_config.get("affixes", []) as Array).size(), 15, "loads 15 affixes")
 	assert_equal((affixes_config.get("tiers", []) as Array).size(), 5, "loads 5 affix tiers")
 	assert_equal((equipment_config.get("qualities", []) as Array).size(), 4, "loads 4 qualities")
-	assert_equal((skills_config.get("skills", []) as Array).size(), 3, "loads 3 M1 primary skills")
+	assert_equal((skills_config.get("skills", []) as Array).size(), 6, "loads 3 primary and 3 secondary skills")
 	assert_equal((skills_config.get("statuses", []) as Array).size(), 1, "loads the M1 burn status")
 	assert_equal(
 		(affixes_config.get("legendary_rules", []) as Array).size(),
@@ -154,13 +154,14 @@ func run() -> void:
 		priority_ids,
 		[
 			"boss_mechanic",
+			"player_effect",
 			"status_tick",
 			"player_skill",
 			"player_basic_attack",
 			"enemy_basic_attack",
 			"status_expire",
 		],
-		"same-timestamp priorities match the formal M10 order"
+		"same-timestamp priorities match the formal M11 order"
 	)
 	_assert_stage_baseline(stages_config, loot_config)
 	_assert_generated_item_level_coverage(stages_config, affixes_config)

@@ -2,9 +2,20 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M11 Batch C — 三职业被动与双技能 — 2026-08-26
+
+### Implementation Complete / Quick Risk Review Pending
+
+- `skills.json` 为三职业各增加一项正式 secondary，并为全部主动技能建立 typed behavior / cast priority contract；`combat_runtime.json` 增加位于 Boss mechanic 与 status 之间的 `player_effect` priority。FeatureUnlockResolver 在 global layer 19 解锁 secondary，BattleSession、Offline 与 Debug batch simulation 共用同一 ActiveSkillResolver。
+- CombatEngine 以每技能独立 `next_ready_at` 运行 primary + secondary；同 timestamp 先按 cast priority、再按 skill ID 确定排序。战吼、弱点标记、奥术增幅与越战越勇、猎杀节奏、法力涌动均为 battle-local、0 RNG；HASTE 只影响 cast 时新计算的 cooldown，Ranger 只响应已结算且非致命的 authoritative critical packet，Mage 遵守 start consume → damage → completion gain。
+- Online encounter 冻结完整技能 / 职业被动 / Profession EXP 快照，active battle 中的长期成长只影响下一场；Offline representative combat 将完整正式技能集合交给同一 CombatEngine，不维护第二套职业战斗规则。M9 Equipment Evaluation / Recommendation 仅增加 `profession_passive_synergy` / `secondary_skill_synergy` 解释 reason，原数值指标、阈值与分类顺序不变。
+- Batch C targeted 与直接相关回归为 15 suites / 2710 assertions / 0 failures，覆盖数据 contract、双技能时间线、三职业被动、五 Boss、Session / Offline、M9 Evaluation、Debug batch simulation 与 Production Main startup / Save v3 smoke。未实现 Batch D Legendary Rule combat runtime 或 Batch E 正式洞府 UI；Issue #13 保持 Open。
+
 ## M11 Batch B — 修炼、功法、灵根、药园与炼丹 — 2026-08-25
 
-### Implementation Complete / Quick Risk Review + Human Acceptance Pending
+### Completed / Accepted — checkpoint `79e5628538338a3f47168dc1008177ab9cd6e439`
+
+- Quick Risk Review PASS；Human Acceptance PASS。
 
 - 新增窄职责 `CultivationRules`、持续时间结算、玩法 action、Cultivation contribution 与炼丹 / 丹药服务；在线以真实 delta 和 runtime-only fractional remainder 推进修为与当前功法，药园按总 elapsed O(1) 结算成熟周期，所有跨 Character / CultivationDomainState / ResourceWallet 变更均先 plan / preflight 并在失败时回滚。
 - 三路径、聚灵阵、八本功法自动升级与 cap bank、五行灵根 / 重置 / 资格、两传承槽、三地块 / 作物、四配方和四丹药均只读取 M11 正式 balance；永久丹各自读取 `maximum_consumptions_per_major_realm`，不修改 foundation。

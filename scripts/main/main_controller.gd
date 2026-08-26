@@ -116,6 +116,9 @@ const SessionLootBridgeScript = preload(
 	"res://scripts/loot/session_loot_bridge.gd"
 )
 const SkillRepositoryScript = preload("res://scripts/combat/skill_repository.gd")
+const ActiveSkillResolverScript = preload(
+	"res://scripts/combat/active_skill_resolver.gd"
+)
 const StageRepositoryScript = preload("res://scripts/combat/stage_repository.gd")
 const FarmingStageResolverScript = preload(
 	"res://scripts/session/farming_stage_resolver.gd"
@@ -255,6 +258,7 @@ var _equipment_comparison_service
 var _equipment_evaluation_service
 var _equipment_recommendation_classifier
 var _skill_repository
+var _active_skill_resolver
 var _auto_salvage_settings
 var _feature_unlock_resolver
 var _equipment_salvage_service
@@ -1028,6 +1032,12 @@ func _initialize_runtime() -> bool:
 	_feature_unlock_resolver = FeatureUnlockResolverScript.new(
 		_progression_config
 	)
+	_active_skill_resolver = ActiveSkillResolverScript.new(
+		{
+			"skill_repository": _skill_repository,
+			"feature_unlock_resolver": _feature_unlock_resolver,
+		}
+	)
 	_cultivation_rules = CultivationRulesScript.new(
 		_cultivation_config, _alchemy_config, _progression_config
 	)
@@ -1061,6 +1071,7 @@ func _initialize_runtime() -> bool:
 				_combat_runtime_config, _boss_mechanic_repository
 			),
 			"skill_repository": _skill_repository,
+			"active_skill_resolver": _active_skill_resolver,
 			"session_rng": _session_rng,
 			"equipment_loadout": _equipment_loadout,
 			"equipment_stat_aggregator": _equipment_stat_aggregator,
@@ -1205,6 +1216,7 @@ func _initialize_runtime() -> bool:
 				"stage_repository": _stage_repository,
 				"enemy_factory": EnemyFactoryScript.new(_combat_runtime_config),
 				"skill_repository": _skill_repository,
+				"active_skill_resolver": _active_skill_resolver,
 				"equipment_loadout": _equipment_loadout,
 				"equipment_stat_aggregator": _equipment_stat_aggregator,
 				"reward_resolver": _battle_reward_resolver,
@@ -1246,6 +1258,7 @@ func _initialize_runtime() -> bool:
 			"equipment_comparison_service": _equipment_comparison_service,
 			"combat_math": _combat_math,
 			"skill_repository": _skill_repository,
+			"feature_unlock_resolver": _feature_unlock_resolver,
 			"equipment_evaluation": _equipment_evaluation_config,
 		}
 	)
@@ -1338,6 +1351,7 @@ func _initialize_from_overrides() -> bool:
 		"boss_mechanic_repository"
 	)
 	_skill_repository = _dependency_overrides.get("skill_repository")
+	_active_skill_resolver = _dependency_overrides.get("active_skill_resolver")
 	_session_rng = _dependency_overrides.get("session_rng")
 	_resource_wallet = _dependency_overrides.get("resource_wallet")
 	_character_progression_service = _dependency_overrides.get(
@@ -1497,6 +1511,17 @@ func _initialize_from_overrides() -> bool:
 	if _skill_repository == null and not _skills_config.is_empty():
 		_skill_repository = SkillRepositoryScript.new(_skills_config)
 	if (
+		_active_skill_resolver == null
+		and _skill_repository != null
+		and _feature_unlock_resolver != null
+	):
+		_active_skill_resolver = ActiveSkillResolverScript.new(
+			{
+				"skill_repository": _skill_repository,
+				"feature_unlock_resolver": _feature_unlock_resolver,
+			}
+		)
+	if (
 		_equipment_evaluation_service == null
 		and _character_state != null
 		and _equipment_comparison_service != null
@@ -1509,6 +1534,7 @@ func _initialize_from_overrides() -> bool:
 				"equipment_comparison_service": _equipment_comparison_service,
 				"combat_math": _combat_math,
 				"skill_repository": _skill_repository,
+				"feature_unlock_resolver": _feature_unlock_resolver,
 				"equipment_evaluation": _equipment_evaluation_config,
 			}
 		)
@@ -1825,6 +1851,15 @@ func _validate_runtime_dependencies() -> bool:
 		or _session_runtime_config.is_empty()
 	):
 		_initialization_error = "MainController 运行依赖不完整"
+		return false
+	if (
+		_dependency_overrides.is_empty()
+		and (
+			not _object_has_method(_active_skill_resolver, "is_valid")
+			or not bool(_active_skill_resolver.call("is_valid"))
+		)
+	):
+		_initialization_error = "MainController active skill resolver 无效"
 		return false
 	var m11_batch_b_dependencies := [
 		_cultivation_rules,

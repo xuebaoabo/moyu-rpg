@@ -34,6 +34,7 @@ const M11_TECHNIQUE_EFFECT_IDS := {
 const SUPPORTED_ROUNDING_MODES := {"ceil": true, "floor": true, "round": true}
 const REQUIRED_COMBAT_PRIORITY_ORDER := [
 	"boss_mechanic",
+	"player_effect",
 	"status_tick",
 	"player_skill",
 	"player_basic_attack",
@@ -42,12 +43,20 @@ const REQUIRED_COMBAT_PRIORITY_ORDER := [
 ]
 const REQUIRED_COMBAT_PRIORITY_IDS := {
 	"boss_mechanic": true,
+	"player_effect": true,
 	"status_tick": true,
 	"player_skill": true,
 	"player_basic_attack": true,
 	"enemy_basic_attack": true,
 	"status_expire": true,
 }
+const SUPPORTED_SKILL_BEHAVIOR_TYPES := {
+	"damage": true,
+	"self_stat_buff": true,
+	"target_player_damage_taken_debuff": true,
+}
+const SUPPORTED_SKILL_SLOTS := {"primary": true, "secondary": true}
+const SUPPORTED_SKILL_EFFECT_OPERATIONS := {"add": true, "multiply": true}
 const SUPPORTED_BOSS_MECHANIC_TYPES := {
 	"periodic_atk_stack": true,
 	"periodic_max_hp_regeneration": true,
@@ -1439,29 +1448,105 @@ static func _validate_skills(
 				continue
 			var skill: Dictionary = skills[index]
 			var path := "skills.skills[%d]" % index
+			var behavior_type := String(skill.get("behavior_type", ""))
+			var exact_fields: Array[String] = [
+				"id",
+				"display_name_zh",
+				"profession_id",
+				"slot_id",
+				"behavior_type",
+				"cast_priority",
+				"cooldown_seconds",
+			]
+			if behavior_type == "damage":
+				exact_fields.append_array(
+					["damage_coefficient", "hit_count", "can_crit"]
+				)
+				if skill.has("status_on_hit_id"):
+					exact_fields.append("status_on_hit_id")
+			elif behavior_type in [
+				"self_stat_buff",
+				"target_player_damage_taken_debuff",
+			]:
+				exact_fields.append_array(
+					[
+						"duration_seconds",
+						"effect_stat_id",
+						"effect_operation",
+						"effect_value",
+						"stacking_rule",
+					]
+				)
+			_require_exact_fields(skill, exact_fields, path, errors)
 			_require_non_empty_string(skill, "profession_id", path, errors)
 			var profession_id := String(skill.get("profession_id", ""))
 			if not profession_id.is_empty() and not profession_ids.has(profession_id):
 				errors.append("%s.profession_id: unknown profession '%s'" % [path, profession_id])
 			_require_non_empty_string(skill, "slot_id", path, errors)
 			var slot_id := String(skill.get("slot_id", ""))
-			if not slot_id.is_empty() and slot_id != "primary":
-				errors.append("%s.slot_id: M1 only supports 'primary'" % path)
+			if not slot_id.is_empty() and not SUPPORTED_SKILL_SLOTS.has(slot_id):
+				errors.append("%s.slot_id: unsupported slot '%s'" % [path, slot_id])
 			var profession_slot_id := "%s:%s" % [profession_id, slot_id]
 			if not profession_id.is_empty() and not slot_id.is_empty():
 				if profession_slots.has(profession_slot_id):
 					errors.append("%s: duplicate profession/slot '%s'" % [path, profession_slot_id])
 				else:
 					profession_slots[profession_slot_id] = true
+			_require_non_empty_string(skill, "behavior_type", path, errors)
+			if (
+				not behavior_type.is_empty()
+				and not SUPPORTED_SKILL_BEHAVIOR_TYPES.has(behavior_type)
+			):
+				errors.append(
+					"%s.behavior_type: unsupported behavior '%s'"
+					% [path, behavior_type]
+				)
+			_require_integer_at_least(skill, "cast_priority", path, 0, errors)
 			_require_positive_number(skill, "cooldown_seconds", path, errors)
-			_require_non_negative_number(skill, "damage_coefficient", path, errors)
-			_require_integer_at_least(skill, "hit_count", path, 1, errors)
-			_require_bool(skill, "can_crit", path, errors)
+			if behavior_type == "damage":
+				if slot_id != "primary":
+					errors.append("%s: damage behavior must use primary slot" % path)
+				_require_non_negative_number(skill, "damage_coefficient", path, errors)
+				_require_integer_at_least(skill, "hit_count", path, 1, errors)
+				_require_bool(skill, "can_crit", path, errors)
 			if skill.has("status_on_hit_id"):
 				_require_non_empty_string(skill, "status_on_hit_id", path, errors)
 				var status_id := String(skill.get("status_on_hit_id", ""))
 				if not status_id.is_empty() and not status_ids.has(status_id):
 					errors.append("%s.status_on_hit_id: unknown status '%s'" % [path, status_id])
+			if behavior_type != "damage":
+				if slot_id != "secondary":
+					errors.append("%s: setup behavior must use secondary slot" % path)
+				_require_positive_number(skill, "duration_seconds", path, errors)
+				_require_non_empty_string(skill, "effect_stat_id", path, errors)
+				var effect_stat_id := String(skill.get("effect_stat_id", ""))
+				var allowed_effect_stat_ids := (
+					["atk", "haste"]
+					if behavior_type == "self_stat_buff"
+					else ["player_damage_taken_multiplier"]
+				)
+				if (
+					not effect_stat_id.is_empty()
+					and not allowed_effect_stat_ids.has(effect_stat_id)
+				):
+					errors.append(
+						"%s.effect_stat_id: unsupported effect stat '%s'"
+						% [path, effect_stat_id]
+					)
+				_require_non_empty_string(skill, "effect_operation", path, errors)
+				var effect_operation := String(skill.get("effect_operation", ""))
+				if (
+					not effect_operation.is_empty()
+					and not SUPPORTED_SKILL_EFFECT_OPERATIONS.has(effect_operation)
+				):
+					errors.append(
+						"%s.effect_operation: unsupported operation '%s'"
+						% [path, effect_operation]
+					)
+				_require_positive_number(skill, "effect_value", path, errors)
+				_require_non_empty_string(skill, "stacking_rule", path, errors)
+				if String(skill.get("stacking_rule", "")) != "refresh":
+					errors.append("%s.stacking_rule: expected 'refresh'" % path)
 	var statuses_value: Variant = config.get("statuses")
 	if typeof(statuses_value) != TYPE_ARRAY:
 		return

@@ -513,6 +513,7 @@ func _initialize_dependencies() -> bool:
 			_combat_runtime_config,
 			_skills_config,
 			_boss_mechanics_config,
+			_progression_config,
 		),
 	)
 	_equipment_repository = _dependency_overrides.get("equipment_repository")

@@ -8,6 +8,9 @@ const CombatStateScript = preload("res://scripts/combat/combat_state.gd")
 const BossMechanicRegistryScript = preload(
 	"res://scripts/combat/boss_mechanic_registry.gd"
 )
+const ProfessionPassiveRegistryScript = preload(
+	"res://scripts/combat/profession_passive_registry.gd"
+)
 
 var _combat_math
 var _runtime_rules: Dictionary = {}
@@ -15,6 +18,7 @@ var _rng: RefCounted
 var _state
 var _result
 var _boss_mechanic_runtime
+var _profession_passive_runtime
 var _priority_ids: Array[String] = []
 var _time_epsilon: float = 0.0
 var _max_duration: float = 0.0
@@ -42,7 +46,7 @@ func start_battle(
 	profession_id: String,
 	profession_level: int,
 	enemy_state: Variant,
-	skill_config: Dictionary = {}
+	skill_config: Variant = {}
 ) -> bool:
 	if (
 		_rng == null
@@ -61,6 +65,9 @@ func start_battle(
 	var enemy_current_hp := float(enemy_snapshot.get("current_hp", enemy_max_hp))
 	if player_max_hp <= 0.0 or enemy_max_hp <= 0.0 or enemy_current_hp <= 0.0:
 		return false
+	var skill_configs := _normalize_skill_configs(skill_config)
+	if not _skill_input_is_empty(skill_config) and skill_configs.is_empty():
+		return false
 	var boss_mechanic_config: Dictionary = {}
 	var boss_mechanic_value: Variant = enemy_snapshot.get("boss_mechanic", {})
 	if typeof(boss_mechanic_value) == TYPE_DICTIONARY:
@@ -69,6 +76,29 @@ func start_battle(
 		boss_mechanic_config, enemy_snapshot
 	)
 	if not boss_mechanic_config.is_empty() and boss_mechanic_runtime == null:
+		return false
+	var profession_parameters: Dictionary = {}
+	var profession_parameters_value: Variant = player_stats.get(
+		"profession_parameters", {}
+	)
+	if typeof(profession_parameters_value) == TYPE_DICTIONARY:
+		profession_parameters = (
+			profession_parameters_value as Dictionary
+		).duplicate(true)
+	var profession_passive_runtime = ProfessionPassiveRegistryScript.create_runtime(
+		profession_id,
+		profession_level,
+		profession_parameters,
+		_time_epsilon,
+	)
+	if (
+		not profession_parameters.is_empty()
+		and (
+			profession_passive_runtime == null
+			or not profession_passive_runtime.has_method("is_valid")
+			or not bool(profession_passive_runtime.call("is_valid"))
+		)
+	):
 		return false
 	var battle_seed := 0
 	if _rng.has_method("get_seed"):
@@ -79,11 +109,12 @@ func start_battle(
 		profession_id,
 		profession_level,
 		enemy_snapshot,
-		skill_config.duplicate(true),
+		skill_configs,
 		battle_seed
 	)
 	_result = null
 	_boss_mechanic_runtime = boss_mechanic_runtime
+	_profession_passive_runtime = profession_passive_runtime
 	var player_aps: float = _combat_math.capped_attacks_per_second(
 		float(_state.player.get("aps", 0.0))
 	)
@@ -148,11 +179,15 @@ func get_state() -> Dictionary:
 		"player": _state.player.duplicate(true),
 		"enemy": _state.enemy.duplicate(true),
 		"skill": _state.skill.duplicate(true),
+		"skills": _state.skills.duplicate(true),
 		"next_player_basic_attack_time": _state.next_player_basic_attack_time,
 		"next_enemy_basic_attack_time": _state.next_enemy_basic_attack_time,
 		"next_skill_ready_time": _state.next_skill_ready_time,
+		"next_skill_ready_times": _state.next_skill_ready_times.duplicate(true),
 		"next_crit_heal_ready_time": _state.next_crit_heal_ready_time,
 		"active_statuses": _state.active_statuses.duplicate(true),
+		"active_player_effects": _state.active_player_effects.duplicate(true),
+		"profession_passive": _profession_passive_snapshot(),
 		"boss_mechanic": _boss_mechanic_snapshot(),
 		"metrics": _state.metrics.duplicate(true),
 		"battle_status": _state.battle_status,
@@ -180,9 +215,23 @@ func _next_scheduled_time() -> float:
 			next_time,
 			float(_boss_mechanic_runtime.get_next_scheduled_time())
 		)
+	if (
+		_profession_passive_runtime != null
+		and _profession_passive_runtime.has_method("get_next_scheduled_time")
+	):
+		next_time = minf(
+			next_time,
+			float(_profession_passive_runtime.call("get_next_scheduled_time")),
+		)
 	next_time = minf(next_time, _state.next_player_basic_attack_time)
 	next_time = minf(next_time, _state.next_enemy_basic_attack_time)
-	next_time = minf(next_time, _state.next_skill_ready_time)
+	for ready_at_value in _state.next_skill_ready_times.values():
+		next_time = minf(next_time, float(ready_at_value))
+	for effect_value in _state.active_player_effects.values():
+		if typeof(effect_value) == TYPE_DICTIONARY:
+			next_time = minf(
+				next_time, float((effect_value as Dictionary).get("expires_at", INF))
+			)
 	for status_value in _state.active_statuses.values():
 		if typeof(status_value) != TYPE_DICTIONARY:
 			continue
@@ -199,10 +248,12 @@ func _process_current_timestamp() -> void:
 		match priority_id:
 			"boss_mechanic":
 				_process_due_boss_mechanic()
+			"player_effect":
+				_process_due_player_effects()
 			"status_tick":
 				_process_due_status_ticks()
 			"player_skill":
-				_process_due_player_skill()
+				_process_due_player_skills()
 			"player_basic_attack":
 				_process_due_player_basic_attack()
 			"enemy_basic_attack":
@@ -248,27 +299,139 @@ func _apply_boss_mechanic_transition(transition: Dictionary) -> void:
 	_emit_event("boss_mechanic", enemy_id, enemy_id, event_payload)
 
 
-func _process_due_player_skill() -> void:
-	if not _is_due(_state.next_skill_ready_time) or _state.skill.is_empty():
-		return
-	if not _consume_internal_event():
-		return
-	var skill: Dictionary = _state.skill
+func _process_due_player_effects() -> void:
+	if (
+		_profession_passive_runtime != null
+		and _profession_passive_runtime.has_method("get_next_scheduled_time")
+		and _profession_passive_runtime.has_method("process_due")
+		and _is_due(
+			float(_profession_passive_runtime.call("get_next_scheduled_time"))
+		)
+	):
+		if not _consume_internal_event():
+			return
+		var passive_event_value: Variant = _profession_passive_runtime.call(
+			"process_due", _state.simulation_time
+		)
+		if typeof(passive_event_value) == TYPE_DICTIONARY:
+			var passive_event: Dictionary = passive_event_value
+			if not passive_event.is_empty():
+				_emit_event(
+					"player_effect", "player", "player", passive_event
+				)
+	var due_effect_ids: Array[String] = []
+	for effect_id_value in _state.active_player_effects:
+		var effect_id := String(effect_id_value)
+		var effect_value: Variant = _state.active_player_effects[effect_id_value]
+		if (
+			typeof(effect_value) == TYPE_DICTIONARY
+			and _is_due(float((effect_value as Dictionary).get("expires_at", INF)))
+		):
+			due_effect_ids.append(effect_id)
+	due_effect_ids.sort()
+	for effect_id in due_effect_ids:
+		if not _consume_internal_event():
+			return
+		var effect: Dictionary = _state.active_player_effects.get(effect_id, {})
+		_state.active_player_effects.erase(effect_id)
+		_emit_event(
+			"player_effect",
+			"player",
+			String(effect.get("target_id", "player")),
+			{
+				"action": "temporary_effect_expired",
+				"effect_id": effect_id,
+				"skill_id": String(effect.get("skill_id", "")),
+			},
+		)
+
+
+func _apply_or_refresh_player_effect(skill: Dictionary) -> void:
+	var skill_id := String(skill.get("id", ""))
+	var behavior_type := String(skill.get("behavior_type", ""))
+	var effect_id := "skill:%s" % skill_id
+	var refreshed: bool = _state.active_player_effects.has(effect_id)
+	var target_id := (
+		String(_state.enemy.get("unit_id", "enemy"))
+		if behavior_type == "target_player_damage_taken_debuff"
+		else "player"
+	)
+	var effect := {
+		"effect_id": effect_id,
+		"skill_id": skill_id,
+		"behavior_type": behavior_type,
+		"target_id": target_id,
+		"stat_id": String(skill.get("effect_stat_id", "")),
+		"operation": String(skill.get("effect_operation", "")),
+		"value": float(skill.get("effect_value", 0.0)),
+		"expires_at": (
+			_state.simulation_time
+			+ float(skill.get("duration_seconds", 0.0))
+		),
+	}
+	_state.active_player_effects[effect_id] = effect
+	_emit_event(
+		"player_effect",
+		"player",
+		target_id,
+		{
+			"action": "temporary_effect_applied",
+			"effect_id": effect_id,
+			"skill_id": skill_id,
+			"refreshed": refreshed,
+			"expires_at": float(effect["expires_at"]),
+		},
+	)
+
+
+func _process_due_player_skills() -> void:
+	var due_skills := _due_skills()
+	for skill in due_skills:
+		if not _is_running():
+			return
+		if not _consume_internal_event():
+			return
+		_process_player_skill(skill)
+
+
+func _process_player_skill(skill: Dictionary) -> void:
+	var skill_id := String(skill.get("id", ""))
+	var behavior_type := String(skill.get("behavior_type", "damage"))
 	var cooldown: float = _combat_math.real_cooldown(
 		float(skill.get("cooldown_seconds", 0.0)),
-		float(_state.player.get("haste", 0.0))
+		_effective_player_haste(),
 	)
-	_state.next_skill_ready_time = _state.simulation_time + cooldown
+	_state.next_skill_ready_times[skill_id] = _state.simulation_time + cooldown
+	_sync_legacy_skill_ready_time()
 	_state.metrics["skill_cast_count"] = int(_state.metrics["skill_cast_count"]) + 1
+	var cast_counts: Dictionary = _state.metrics.get("skill_cast_counts_by_id", {})
+	cast_counts[skill_id] = int(cast_counts.get(skill_id, 0)) + 1
+	_state.metrics["skill_cast_counts_by_id"] = cast_counts
 	_emit_event(
 		"skill_cast",
 		"player",
 		String(_state.enemy.get("unit_id", "enemy")),
 		{
-			"skill_id": String(skill.get("id", "")),
+			"skill_id": skill_id,
+			"behavior_type": behavior_type,
 			"cooldown_seconds": cooldown,
 		}
 	)
+	var cast_context := _profession_skill_cast_started(behavior_type == "damage")
+	match behavior_type:
+		"damage":
+			_execute_damage_skill(
+				skill, float(cast_context.get("damage_multiplier", 1.0))
+			)
+		"self_stat_buff", "target_player_damage_taken_debuff":
+			_apply_or_refresh_player_effect(skill)
+	if _is_running():
+		_profession_skill_cast_completed()
+
+
+func _execute_damage_skill(
+	skill: Dictionary, cast_damage_multiplier: float
+) -> void:
 	var hit_count := int(skill.get("hit_count", 1))
 	var executed_hit := false
 	var hit_index := 0
@@ -281,12 +444,14 @@ func _process_due_player_skill() -> void:
 		_execute_player_damage_packet(
 			"skill",
 			float(skill.get("damage_coefficient", 0.0))
-			* float(_state.player.get("skill_damage_multiplier", 0.0)),
+			* float(_state.player.get("skill_damage_multiplier", 0.0))
+			* cast_damage_multiplier,
 			bool(skill.get("can_crit", false)),
 			{
 				"skill_id": String(skill.get("id", "")),
 				"hit_number": hit_index + 1,
 				"hit_count": hit_count,
+				"cast_damage_multiplier": cast_damage_multiplier,
 			}
 		)
 		hit_index += 1
@@ -298,7 +463,7 @@ func _process_due_player_skill() -> void:
 	):
 		var status_config: Dictionary = skill["status_on_hit"]
 		if not status_config.is_empty():
-			_apply_or_refresh_status(status_config)
+			_apply_or_refresh_status(status_config, cast_damage_multiplier)
 
 
 func _process_due_player_basic_attack() -> void:
@@ -366,13 +531,13 @@ func _execute_player_damage_packet(
 	var attempted_damage := 0.0
 	if attack_kind == "basic_attack":
 		attempted_damage = _combat_math.basic_attack_damage(
-			float(_state.player.get("atk", 0.0)),
+			_effective_player_atk(),
 			_effective_enemy_def(),
 			float(_state.player.get("penetration", 0.0))
 		)
 	else:
 		attempted_damage = _combat_math.skill_damage(
-			float(_state.player.get("atk", 0.0)),
+			_effective_player_atk(),
 			damage_coefficient,
 			_effective_enemy_def(),
 			float(_state.player.get("penetration", 0.0))
@@ -382,6 +547,7 @@ func _execute_player_damage_packet(
 		attempted_damage, can_crit, "player", target_id, attack_payload
 	)
 	attempted_damage = float(critical_resolution.get("damage", attempted_damage))
+	attempted_damage *= _player_effect_incoming_damage_multiplier()
 	attempted_damage *= _boss_incoming_player_damage_multiplier()
 	_deal_damage("player", target_id, attempted_damage, attack_payload)
 	_after_player_damage_packet(
@@ -389,7 +555,9 @@ func _execute_player_damage_packet(
 	)
 
 
-func _apply_or_refresh_status(status_config: Dictionary) -> void:
+func _apply_or_refresh_status(
+	status_config: Dictionary, cast_damage_multiplier: float = 1.0
+) -> void:
 	var status_id := String(status_config.get("id", ""))
 	var target_id := String(_state.enemy.get("unit_id", "enemy"))
 	var status_key := "player:%s:%s" % [target_id, status_id]
@@ -400,7 +568,9 @@ func _apply_or_refresh_status(status_config: Dictionary) -> void:
 	if refreshed:
 		status = (_state.active_statuses[status_key] as Dictionary).duplicate(true)
 		status["expires_at"] = _state.simulation_time + duration
-		status["source_snapshot"] = _create_status_source_snapshot(status_config)
+		status["source_snapshot"] = _create_status_source_snapshot(
+			status_config, cast_damage_multiplier
+		)
 		status["config"] = status_config.duplicate(true)
 		if bool(status_config.get("refresh_resets_next_tick", false)):
 			status["next_tick_at"] = _state.simulation_time + interval
@@ -412,7 +582,9 @@ func _apply_or_refresh_status(status_config: Dictionary) -> void:
 			"next_tick_at": _state.simulation_time + interval,
 			"expires_at": _state.simulation_time + duration,
 			"tick_count": 0,
-			"source_snapshot": _create_status_source_snapshot(status_config),
+			"source_snapshot": _create_status_source_snapshot(
+				status_config, cast_damage_multiplier
+			),
 			"config": status_config.duplicate(true),
 		}
 	_state.active_statuses[status_key] = status
@@ -429,17 +601,24 @@ func _apply_or_refresh_status(status_config: Dictionary) -> void:
 	)
 
 
-func _create_status_source_snapshot(status_config: Dictionary) -> Dictionary:
+func _create_status_source_snapshot(
+	status_config: Dictionary, cast_damage_multiplier: float = 1.0
+) -> Dictionary:
 	var snapshot: Dictionary = {}
 	var source_stat_id := String(status_config.get("source_stat_id", ""))
 	var penetration_stat_id := String(status_config.get("penetration_stat_id", ""))
-	snapshot[source_stat_id] = float(_state.player.get(source_stat_id, 0.0))
+	snapshot[source_stat_id] = (
+		_effective_player_atk()
+		if source_stat_id == "atk"
+		else float(_state.player.get(source_stat_id, 0.0))
+	)
 	snapshot[penetration_stat_id] = float(_state.player.get(penetration_stat_id, 0.0))
 	var multipliers_value: Variant = status_config.get("multiplier_stat_ids", [])
 	if typeof(multipliers_value) == TYPE_ARRAY:
 		for multiplier_id_value in multipliers_value:
 			var multiplier_id := String(multiplier_id_value)
 			snapshot[multiplier_id] = float(_state.player.get(multiplier_id, 0.0))
+	snapshot["cast_damage_multiplier"] = cast_damage_multiplier
 	return snapshot
 
 
@@ -473,6 +652,7 @@ func _process_status_tick(status_key: String, status: Dictionary) -> void:
 	if typeof(multipliers_value) == TYPE_ARRAY:
 		for multiplier_id_value in multipliers_value:
 			combined_coefficient *= float(snapshot.get(String(multiplier_id_value), 0.0))
+	combined_coefficient *= float(snapshot.get("cast_damage_multiplier", 1.0))
 	var attempted_damage: float = _combat_math.skill_damage(
 		float(snapshot.get(source_stat_id, 0.0)),
 		combined_coefficient,
@@ -493,6 +673,7 @@ func _process_status_tick(status_key: String, status: Dictionary) -> void:
 		}
 	)
 	attempted_damage = float(critical_resolution.get("damage", attempted_damage))
+	attempted_damage *= _player_effect_incoming_damage_multiplier()
 	attempted_damage *= _boss_incoming_player_damage_multiplier()
 	_deal_damage(
 		source_id,
@@ -543,6 +724,51 @@ func _effective_enemy_def() -> float:
 	)
 
 
+func _effective_player_atk() -> float:
+	var attack := maxf(0.0, float(_state.player.get("atk", 0.0)))
+	for effect_value in _state.active_player_effects.values():
+		if typeof(effect_value) != TYPE_DICTIONARY:
+			continue
+		var effect: Dictionary = effect_value
+		if String(effect.get("stat_id", "")) != "atk":
+			continue
+		match String(effect.get("operation", "")):
+			"multiply":
+				attack *= float(effect.get("value", 1.0))
+			"add":
+				attack += float(effect.get("value", 0.0))
+	return maxf(0.0, attack)
+
+
+func _effective_player_haste() -> float:
+	var haste := maxf(0.0, float(_state.player.get("haste", 0.0)))
+	for effect_value in _state.active_player_effects.values():
+		if typeof(effect_value) != TYPE_DICTIONARY:
+			continue
+		var effect: Dictionary = effect_value
+		if String(effect.get("stat_id", "")) != "haste":
+			continue
+		match String(effect.get("operation", "")):
+			"multiply":
+				haste *= float(effect.get("value", 1.0))
+			"add":
+				haste += float(effect.get("value", 0.0))
+	return maxf(0.0, haste)
+
+
+func _player_effect_incoming_damage_multiplier() -> float:
+	var multiplier := 1.0
+	for effect_value in _state.active_player_effects.values():
+		if typeof(effect_value) != TYPE_DICTIONARY:
+			continue
+		var effect: Dictionary = effect_value
+		if String(effect.get("stat_id", "")) != "player_damage_taken_multiplier":
+			continue
+		if String(effect.get("operation", "")) == "multiply":
+			multiplier *= float(effect.get("value", 1.0))
+	return maxf(0.0, multiplier)
+
+
 func _boss_incoming_player_damage_multiplier() -> float:
 	if _boss_mechanic_runtime == null:
 		return 1.0
@@ -570,6 +796,17 @@ func _apply_enemy_healing(requested_healing: float) -> Dictionary:
 
 func _player_outgoing_damage_multiplier(attack_kind: String) -> float:
 	var multiplier := 1.0
+	if (
+		_profession_passive_runtime != null
+		and _profession_passive_runtime.has_method(
+			"get_outgoing_damage_multiplier"
+		)
+	):
+		multiplier *= float(
+			_profession_passive_runtime.call(
+				"get_outgoing_damage_multiplier"
+			)
+		)
 	if attack_kind == "basic_attack":
 		multiplier *= float(
 			_state.player.get("basic_attack_damage_multiplier", 1.0)
@@ -638,20 +875,45 @@ func _after_player_damage_packet(source_id: String, was_critical: bool) -> void:
 		not was_critical
 		or source_id != "player"
 		or not _is_running()
-		or _boss_mechanic_runtime == null
 	):
 		return
-	var transition_value: Variant = (
-		_boss_mechanic_runtime
-		.call(
+	if (
+		_profession_passive_runtime != null
+		and _profession_passive_runtime.has_method(
+			"on_player_critical_damage_packet_resolved"
+		)
+	):
+		var passive_transition_value: Variant = _profession_passive_runtime.call(
 			"on_player_critical_damage_packet_resolved",
 			_state.simulation_time,
+			_state.next_skill_ready_times.duplicate(true),
 		)
-	)
-	if typeof(transition_value) != TYPE_DICTIONARY:
+		if typeof(passive_transition_value) == TYPE_DICTIONARY:
+			var passive_transition: Dictionary = passive_transition_value
+			var ready_times_value: Variant = passive_transition.get(
+				"next_ready_times"
+			)
+			if typeof(ready_times_value) == TYPE_DICTIONARY:
+				_state.next_skill_ready_times = (
+					ready_times_value as Dictionary
+				).duplicate(true)
+				_sync_legacy_skill_ready_time()
+			passive_transition.erase("next_ready_times")
+			if not passive_transition.is_empty():
+				_emit_event(
+					"player_effect",
+					"player",
+					"player",
+					passive_transition,
+				)
+	if _boss_mechanic_runtime == null:
 		return
-	var transition: Dictionary = transition_value
-	_apply_boss_mechanic_transition(transition)
+	var transition_value: Variant = _boss_mechanic_runtime.call(
+		"on_player_critical_damage_packet_resolved",
+		_state.simulation_time,
+	)
+	if typeof(transition_value) == TYPE_DICTIONARY:
+		_apply_boss_mechanic_transition(transition_value as Dictionary)
 
 
 func _try_apply_crit_heal() -> void:
@@ -703,6 +965,57 @@ func _due_status_keys(time_key: String) -> Array[String]:
 			keys.append(status_key)
 	keys.sort()
 	return keys
+
+
+func _due_skills() -> Array[Dictionary]:
+	var due_skills: Array[Dictionary] = []
+	for skill in _state.skills:
+		var skill_id := String(skill.get("id", ""))
+		if _is_due(float(_state.next_skill_ready_times.get(skill_id, INF))):
+			due_skills.append(skill.duplicate(true))
+	due_skills.sort_custom(
+		func(left: Dictionary, right: Dictionary) -> bool:
+			var left_priority := int(left.get("cast_priority", 20))
+			var right_priority := int(right.get("cast_priority", 20))
+			if left_priority != right_priority:
+				return left_priority < right_priority
+			return String(left.get("id", "")) < String(right.get("id", ""))
+	)
+	return due_skills
+
+
+func _sync_legacy_skill_ready_time() -> void:
+	var primary_skill_id := String(_state.skill.get("id", ""))
+	_state.next_skill_ready_time = float(
+		_state.next_skill_ready_times.get(primary_skill_id, INF)
+	)
+
+
+func _profession_skill_cast_started(is_damaging_skill: bool) -> Dictionary:
+	if (
+		_profession_passive_runtime == null
+		or not _profession_passive_runtime.has_method("on_skill_cast_started")
+	):
+		return {"damage_multiplier": 1.0, "consumed_stacks": 0}
+	var value: Variant = _profession_passive_runtime.call(
+		"on_skill_cast_started", is_damaging_skill
+	)
+	if typeof(value) != TYPE_DICTIONARY:
+		return {"damage_multiplier": 1.0, "consumed_stacks": 0}
+	return (value as Dictionary).duplicate(true)
+
+
+func _profession_skill_cast_completed() -> void:
+	if (
+		_profession_passive_runtime == null
+		or not _profession_passive_runtime.has_method("on_skill_cast_completed")
+	):
+		return
+	var value: Variant = _profession_passive_runtime.call(
+		"on_skill_cast_completed"
+	)
+	if typeof(value) == TYPE_DICTIONARY and not (value as Dictionary).is_empty():
+		_emit_event("player_effect", "player", "player", value as Dictionary)
 
 
 func _deal_damage(
@@ -817,6 +1130,18 @@ func _boss_mechanic_snapshot() -> Dictionary:
 	return (snapshot_value as Dictionary).duplicate(true)
 
 
+func _profession_passive_snapshot() -> Dictionary:
+	if (
+		_profession_passive_runtime == null
+		or not _profession_passive_runtime.has_method("get_snapshot")
+	):
+		return {}
+	var snapshot_value: Variant = _profession_passive_runtime.call("get_snapshot")
+	if typeof(snapshot_value) != TYPE_DICTIONARY:
+		return {}
+	return (snapshot_value as Dictionary).duplicate(true)
+
+
 func _enemy_to_dictionary(enemy_state: Variant) -> Dictionary:
 	if typeof(enemy_state) == TYPE_DICTIONARY:
 		return (enemy_state as Dictionary).duplicate(true)
@@ -825,6 +1150,79 @@ func _enemy_to_dictionary(enemy_state: Variant) -> Dictionary:
 		if typeof(value) == TYPE_DICTIONARY:
 			return (value as Dictionary).duplicate(true)
 	return {}
+
+
+func _normalize_skill_configs(value: Variant) -> Array[Dictionary]:
+	var raw_skills: Array = []
+	if typeof(value) == TYPE_DICTIONARY:
+		if not (value as Dictionary).is_empty():
+			raw_skills.append((value as Dictionary).duplicate(true))
+	elif typeof(value) == TYPE_ARRAY:
+		raw_skills = (value as Array).duplicate(true)
+	else:
+		return []
+	var normalized: Array[Dictionary] = []
+	var seen_ids: Dictionary = {}
+	for skill_value in raw_skills:
+		if typeof(skill_value) != TYPE_DICTIONARY:
+			return []
+		var skill: Dictionary = (skill_value as Dictionary).duplicate(true)
+		var skill_id := String(skill.get("id", ""))
+		if skill_id.is_empty() or seen_ids.has(skill_id):
+			return []
+		seen_ids[skill_id] = true
+		if not skill.has("behavior_type"):
+			skill["behavior_type"] = "damage"
+		if not skill.has("cast_priority"):
+			skill["cast_priority"] = 20
+		if not skill.has("slot_id"):
+			skill["slot_id"] = "primary"
+		if not _valid_runtime_skill(skill):
+			return []
+		normalized.append(skill)
+	return normalized
+
+
+func _valid_runtime_skill(skill: Dictionary) -> bool:
+	var behavior_type := String(skill.get("behavior_type", ""))
+	if (
+		behavior_type not in [
+			"damage",
+			"self_stat_buff",
+			"target_player_damage_taken_debuff",
+		]
+		or float(skill.get("cooldown_seconds", 0.0)) <= 0.0
+		or not _is_integer_number(skill.get("cast_priority"))
+	):
+		return false
+	if behavior_type == "damage":
+		return (
+			int(skill.get("hit_count", 0)) > 0
+			and float(skill.get("damage_coefficient", -1.0)) >= 0.0
+			and typeof(skill.get("can_crit")) == TYPE_BOOL
+		)
+	return (
+		float(skill.get("duration_seconds", 0.0)) > 0.0
+		and not String(skill.get("effect_stat_id", "")).is_empty()
+		and String(skill.get("effect_operation", "")) in ["add", "multiply"]
+		and float(skill.get("effect_value", 0.0)) > 0.0
+		and String(skill.get("stacking_rule", "")) == "refresh"
+	)
+
+
+static func _skill_input_is_empty(value: Variant) -> bool:
+	return (
+		(typeof(value) == TYPE_DICTIONARY and (value as Dictionary).is_empty())
+		or (typeof(value) == TYPE_ARRAY and (value as Array).is_empty())
+	)
+
+
+static func _is_integer_number(value: Variant) -> bool:
+	return (
+		(typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT)
+		and is_finite(float(value))
+		and is_equal_approx(float(value), float(int(value)))
+	)
 
 
 func _load_priority_ids(value: Variant) -> Array[String]:

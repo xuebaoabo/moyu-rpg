@@ -48,6 +48,7 @@ var _progression_source
 var _stage_repository
 var _enemy_factory
 var _skill_repository
+var _active_skill_resolver
 var _equipment_loadout
 var _equipment_stat_aggregator
 var _reward_resolver
@@ -81,6 +82,7 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_stage_repository = dependencies.get("stage_repository")
 	_enemy_factory = dependencies.get("enemy_factory")
 	_skill_repository = dependencies.get("skill_repository")
+	_active_skill_resolver = dependencies.get("active_skill_resolver")
 	_equipment_loadout = dependencies.get("equipment_loadout")
 	_equipment_stat_aggregator = dependencies.get("equipment_stat_aggregator")
 	_reward_resolver = dependencies.get("reward_resolver")
@@ -509,12 +511,12 @@ func _run_representative_combat(stage: Dictionary, combat_seed: int) -> Dictiona
 		)
 	var profession_id := String(_character_state.get("profession_id"))
 	var profession_level := int(_character_state.get("profession_level"))
-	var skill_value: Variant = _skill_repository.call(
-		"get_primary_skill", profession_id
+	var skills := _resolve_active_skills(
+		profession_id, int(_character_state.get("global_layer"))
 	)
-	if typeof(skill_value) != TYPE_DICTIONARY or (skill_value as Dictionary).is_empty():
+	if skills.is_empty():
 		return _failure_data(
-			ERROR_REPRESENTATIVE_COMBAT, "Offline primary skill is invalid"
+			ERROR_REPRESENTATIVE_COMBAT, "Offline active skills are invalid"
 		)
 	var combat_rng = _create_rng(combat_seed, _combat_rng_factory)
 	if combat_rng == null or not combat_rng.has_method("next_float"):
@@ -539,7 +541,7 @@ func _run_representative_combat(stage: Dictionary, combat_seed: int) -> Dictiona
 			profession_id,
 			profession_level,
 			enemy,
-			(skill_value as Dictionary).duplicate(true),
+			skills,
 		)
 	):
 		return _failure_data(
@@ -662,6 +664,10 @@ func _runtime_error() -> String:
 		[_equipment_instance_serial, ["next_id"]],
 		[_auto_salvage_service, ["process_newly_collected"]],
 	]
+	if _active_skill_resolver != null:
+		requirements.append(
+			[_active_skill_resolver, ["is_valid", "resolve"]]
+		)
 	if typeof(_character_state) != TYPE_OBJECT or _character_state == null:
 		return "CharacterState is unavailable"
 	for requirement in requirements:
@@ -670,6 +676,32 @@ func _runtime_error() -> String:
 	if not _combat_rng_factory.is_valid() or not _combat_engine_factory.is_valid():
 		return "Offline combat factories are unavailable"
 	return ""
+
+
+func _resolve_active_skills(
+	profession_id: String, global_layer: int
+) -> Array[Dictionary]:
+	if _active_skill_resolver != null:
+		if not bool(_active_skill_resolver.call("is_valid")):
+			return []
+		var resolved_value: Variant = _active_skill_resolver.call(
+			"resolve", profession_id, global_layer
+		)
+		if typeof(resolved_value) != TYPE_ARRAY:
+			return []
+		var resolved: Array[Dictionary] = []
+		for skill_value in resolved_value as Array:
+			if typeof(skill_value) != TYPE_DICTIONARY:
+				return []
+			resolved.append((skill_value as Dictionary).duplicate(true))
+		return resolved
+	var primary_value: Variant = _skill_repository.call(
+		"get_primary_skill", profession_id
+	)
+	if typeof(primary_value) != TYPE_DICTIONARY:
+		return []
+	var primary: Dictionary = (primary_value as Dictionary).duplicate(true)
+	return [] if primary.is_empty() else [primary]
 
 
 func _prepare_cultivation_snapshot() -> bool:

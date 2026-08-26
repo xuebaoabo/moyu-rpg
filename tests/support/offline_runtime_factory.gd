@@ -2,6 +2,9 @@ class_name OfflineRuntimeFactory
 extends RefCounted
 
 const AffixRepositoryScript = preload("res://scripts/equipment/affix_repository.gd")
+const ActiveSkillResolverScript = preload(
+	"res://scripts/combat/active_skill_resolver.gd"
+)
 const AutoSalvageServiceScript = preload(
 	"res://scripts/equipment/auto_salvage_service.gd"
 )
@@ -124,6 +127,13 @@ func create(options: Dictionary = {}) -> Dictionary:
 	var wallet = ResourceWalletScript.new(configs["resources"])
 	var settings = AutoSalvageSettingsScript.new()
 	var feature_unlock = FeatureUnlockResolverScript.new(configs["progression"])
+	var skill_repository = SkillRepositoryScript.new(configs["skills"])
+	var active_skill_resolver = ActiveSkillResolverScript.new(
+		{
+			"skill_repository": skill_repository,
+			"feature_unlock_resolver": feature_unlock,
+		}
+	)
 	var salvage_service = EquipmentSalvageServiceScript.new(
 		{
 			"inventory": inventory,
@@ -168,6 +178,9 @@ func create(options: Dictionary = {}) -> Dictionary:
 		"wallet": wallet,
 		"auto_salvage_settings": settings,
 		"auto_salvage_service": auto_salvage_service,
+		"feature_unlock_resolver": feature_unlock,
+		"skill_repository": skill_repository,
+		"active_skill_resolver": active_skill_resolver,
 		"loot_repository": LootRepositoryScript.new(configs["loot"]),
 		"reward_resolver": BattleRewardResolverScript.new(
 			configs["reward_policy"]
@@ -194,7 +207,8 @@ func create_service(
 		"progression_source": environment["progression_state"],
 		"stage_repository": environment["stage_repository"],
 		"enemy_factory": EnemyFactoryScript.new(configs["combat_runtime"]),
-		"skill_repository": SkillRepositoryScript.new(configs["skills"]),
+		"skill_repository": environment["skill_repository"],
+		"active_skill_resolver": environment["active_skill_resolver"],
 		"equipment_loadout": environment["loadout"],
 		"equipment_stat_aggregator": environment["equipment_stat_aggregator"],
 		"reward_resolver": environment["reward_resolver"],

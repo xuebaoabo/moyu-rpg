@@ -35,7 +35,7 @@ func run() -> void:
 		_configs["boss_mechanics"]
 	)
 	_test_registry_dispatch_and_fresh_runtime()
-	_test_six_level_priority_contract()
+	_test_seven_level_priority_contract()
 	_test_normal_and_reactive_runtime_boundaries()
 	_test_black_wind_boundaries_linear_atk_and_events()
 	_test_black_wind_large_delta_reset_and_event_budget()
@@ -73,7 +73,7 @@ func _test_registry_dispatch_and_fresh_runtime() -> void:
 	)
 
 
-func _test_six_level_priority_contract() -> void:
+func _test_seven_level_priority_contract() -> void:
 	var priorities: Array = _configs["combat_runtime"].get(
 		"same_timestamp_priorities", []
 	)
@@ -87,15 +87,16 @@ func _test_six_level_priority_contract() -> void:
 		ids,
 		[
 			"boss_mechanic",
+			"player_effect",
 			"status_tick",
 			"player_skill",
 			"player_basic_attack",
 			"enemy_basic_attack",
 			"status_expire",
 		],
-		"combat runtime exposes the frozen six-level priority order",
+		"combat runtime exposes the frozen seven-level priority order",
 	)
-	assert_equal(orders, [10, 20, 30, 40, 50, 60], "priority order values are unique and increasing")
+	assert_equal(orders, [10, 15, 20, 30, 40, 50, 60], "priority order values are unique and increasing")
 
 	var missing := _copy_configs()
 	((missing["combat_runtime"] as Dictionary)["same_timestamp_priorities"] as Array).remove_at(0)
@@ -108,11 +109,11 @@ func _test_six_level_priority_contract() -> void:
 	var reordered_priorities: Array = (
 		(reordered["combat_runtime"] as Dictionary)["same_timestamp_priorities"]
 	)
-	(reordered_priorities[0] as Dictionary)["order"] = 20
+	(reordered_priorities[0] as Dictionary)["order"] = 15
 	(reordered_priorities[1] as Dictionary)["order"] = 10
 	_assert_validation_error(
 		reordered,
-		"priority order must be boss_mechanic -> status_tick",
+		"priority order must be boss_mechanic -> player_effect",
 		"validator rejects a semantic priority reorder",
 	)
 

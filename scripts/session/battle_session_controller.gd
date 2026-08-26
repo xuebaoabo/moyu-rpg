@@ -68,6 +68,7 @@ var _stage_repository
 var _enemy_factory
 var _boss_mechanic_repository
 var _skill_repository
+var _active_skill_resolver
 var _session_rng
 var _equipment_loadout
 var _equipment_stat_aggregator
@@ -104,6 +105,7 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_enemy_factory = dependencies.get("enemy_factory")
 	_boss_mechanic_repository = dependencies.get("boss_mechanic_repository")
 	_skill_repository = dependencies.get("skill_repository")
+	_active_skill_resolver = dependencies.get("active_skill_resolver")
 	_session_rng = dependencies.get("session_rng")
 	_equipment_loadout = dependencies.get("equipment_loadout")
 	_equipment_stat_aggregator = dependencies.get("equipment_stat_aggregator")
@@ -1030,7 +1032,7 @@ func _start_encounter(count_transition: bool) -> bool:
 			preflight["profession_id"],
 			preflight["profession_level"],
 			preflight["enemy"],
-			preflight["skill"]
+			preflight["skills"]
 		)
 	)
 	if not accepted:
@@ -1054,6 +1056,7 @@ func _start_encounter(count_transition: bool) -> bool:
 			preflight["profession_exp_multiplier"]
 		),
 		"stage_snapshot": (preflight["stage"] as Dictionary).duplicate(true),
+		"skill_ids_snapshot": _skill_ids(preflight["skills"]),
 	}
 	_set_phase_raw(BattleSessionStateScript.PHASE_BATTLE, 0.0)
 	_state.append_event(
@@ -1192,14 +1195,10 @@ func _build_preflight() -> Dictionary:
 	):
 		return {"error": REASON_INVALID_BOSS_MECHANIC}
 
-	var skill := _dictionary_copy(
-		_skill_repository.call("get_primary_skill", profession_id)
+	var skills := _resolve_active_skills(
+		profession_id, int(_character_state.get("global_layer"))
 	)
-	if (
-		skill.is_empty()
-		or String(skill.get("id", "")).is_empty()
-		or String(skill.get("profession_id", "")) != profession_id
-	):
+	if skills.is_empty():
 		return {"error": REASON_INVALID_SKILL}
 	return {
 		"stage": stage,
@@ -1210,8 +1209,47 @@ func _build_preflight() -> Dictionary:
 			cultivation_snapshot.get("profession_exp_multiplier", 1.0)
 		),
 		"enemy": enemy,
-		"skill": skill,
+		"skills": skills,
 	}
+
+
+func _resolve_active_skills(
+	profession_id: String, global_layer: int
+) -> Array[Dictionary]:
+	if _active_skill_resolver != null:
+		if (
+			not _object_has_method(_active_skill_resolver, "is_valid")
+			or not bool(_active_skill_resolver.call("is_valid"))
+			or not _object_has_method(_active_skill_resolver, "resolve")
+		):
+			return []
+		var resolved_value: Variant = _active_skill_resolver.call(
+			"resolve", profession_id, global_layer
+		)
+		if typeof(resolved_value) != TYPE_ARRAY:
+			return []
+		var resolved: Array[Dictionary] = []
+		for skill_value in resolved_value as Array:
+			if typeof(skill_value) != TYPE_DICTIONARY:
+				return []
+			var skill: Dictionary = (skill_value as Dictionary).duplicate(true)
+			if (
+				String(skill.get("id", "")).is_empty()
+				or String(skill.get("profession_id", "")) != profession_id
+			):
+				return []
+			resolved.append(skill)
+		return resolved
+	var primary := _dictionary_copy(
+		_skill_repository.call("get_primary_skill", profession_id)
+	)
+	if (
+		primary.is_empty()
+		or String(primary.get("id", "")).is_empty()
+		or String(primary.get("profession_id", "")) != profession_id
+	):
+		return []
+	return [primary]
 
 
 func _cultivation_preflight_snapshot() -> Dictionary:
@@ -2258,6 +2296,16 @@ static func _dictionary_copy(value: Variant) -> Dictionary:
 	if typeof(value) != TYPE_DICTIONARY:
 		return {}
 	return (value as Dictionary).duplicate(true)
+
+
+static func _skill_ids(skills_value: Variant) -> Array[String]:
+	var ids: Array[String] = []
+	if typeof(skills_value) != TYPE_ARRAY:
+		return ids
+	for skill_value in skills_value as Array:
+		if typeof(skill_value) == TYPE_DICTIONARY:
+			ids.append(String((skill_value as Dictionary).get("id", "")))
+	return ids
 
 
 static func _is_number(value: Variant) -> bool:
