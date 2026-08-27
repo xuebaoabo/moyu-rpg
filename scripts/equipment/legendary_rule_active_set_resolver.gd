@@ -85,10 +85,10 @@ func resolve(global_layer: int) -> Dictionary:
 		equipped_instance_ids[instance_id] = true
 		var rule_id := String(item.legendary_rule_id)
 		if int(item.rarity) == EquipmentRarityScript.LEGENDARY:
-			if not canonical_rule_id_set.has(rule_id) or not bool(item.locked):
+			if not canonical_rule_id_set.has(rule_id):
 				return _failure("Equipped Legendary has invalid Rule ownership")
 			equipped_rule_id_set[rule_id] = true
-		elif not rule_id.is_empty() or bool(item.locked):
+		elif not rule_id.is_empty():
 			return _failure("Equipped non-Legendary has invalid Rule ownership")
 
 	if not bool(

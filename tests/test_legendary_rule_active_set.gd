@@ -186,25 +186,59 @@ func _test_gate_inventory_dedup_and_deterministic_order() -> void:
 	var loadout = environment["loadout"]
 	var rule_ids: Array[String] = environment["affix_repository"].get_legendary_rule_ids()
 	var equipped = _legendary("equipped-a", "weapon", rule_ids[0])
+	equipped.locked = false
 	assert_true(
 		loadout._set_item_for_transfer(EquipmentSlotScript.WEAPON, equipped),
-		"equipped Legendary enters Loadout",
+		"unlocked Legendary enters Loadout",
 	)
+	var locked_common = _non_legendary(
+		"locked-common", "helmet", EquipmentRarityScript.COMMON, true
+	)
+	var locked_rare = _non_legendary(
+		"locked-rare", "chest", EquipmentRarityScript.RARE, true
+	)
+	var locked_epic = _non_legendary(
+		"locked-epic", "ring", EquipmentRarityScript.EPIC, true
+	)
+	for slot_and_item in [
+		[EquipmentSlotScript.HELMET, locked_common],
+		[EquipmentSlotScript.CHEST, locked_rare],
+		[EquipmentSlotScript.RING, locked_epic],
+	]:
+		assert_true(
+			loadout._set_item_for_transfer(int(slot_and_item[0]), slot_and_item[1]),
+			"locked non-Legendary enters Loadout",
+		)
 	var inventory = EquipmentInventoryScript.new()
 	var inventory_only = _legendary("inventory-only", "helmet", rule_ids[1])
 	assert_true(inventory.add_item(inventory_only), "unequipped Legendary enters Inventory")
 	var resolver = environment["legendary_rule_active_set_resolver"]
 	assert_true(resolver.is_valid(), "formal active-set resolver is valid")
 	var seed_probe = CountingSeedRNGScript.new(713)
-	var locked: Dictionary = resolver.resolve(27)
-	assert_true(locked["success"], "layer 27 Rule resolution succeeds")
-	assert_equal(locked["active_rule_ids"], [], "layer 27 keeps equipped Rule sealed")
+	var sealed_result: Dictionary = resolver.resolve(27)
+	assert_true(sealed_result["success"], "legal lock states resolve at layer 27")
+	assert_equal(sealed_result["active_rule_ids"], [], "layer 27 keeps equipped Rule sealed")
 	assert_equal(equipped.legendary_rule_id, rule_ids[0], "sealed Rule fact remains on EquipmentInstance")
-	var unlocked: Dictionary = resolver.resolve(28)
-	assert_equal(unlocked["active_rule_ids"], [rule_ids[0]], "layer 28 activates only the equipped Rule")
+	var active_result: Dictionary = resolver.resolve(28)
+	assert_true(active_result["success"], "legal lock states resolve at layer 28")
+	assert_equal(active_result["active_rule_ids"], [rule_ids[0]], "unlocked Legendary activates at layer 28")
 	assert_false(
-		unlocked["active_rule_ids"].has(rule_ids[1]),
+		active_result["active_rule_ids"].has(rule_ids[1]),
 		"Inventory-only Legendary never enters the active set",
+	)
+	equipped.locked = true
+	locked_common.locked = false
+	locked_rare.locked = false
+	locked_epic.locked = false
+	assert_equal(
+		resolver.resolve(27),
+		sealed_result,
+		"lock changes cannot alter the sealed Rule result",
+	)
+	assert_equal(
+		resolver.resolve(28),
+		active_result,
+		"lock changes cannot alter the active Rule result",
 	)
 	assert_equal(seed_probe.call_count, 0, "Rule resolution consumes no seed RNG")
 
@@ -309,9 +343,14 @@ func _test_session_preflight_and_next_encounter_snapshot() -> void:
 	if first == null or second == null:
 		return
 	first.legendary_rule_id = rules[0]
+	first.locked = false
 	second.legendary_rule_id = rules[1]
 	var loadout = environment["loadout"]
-	assert_true(loadout._set_item_for_transfer(EquipmentSlotScript.WEAPON, first), "first Rule equips")
+	assert_true(loadout._set_item_for_transfer(EquipmentSlotScript.WEAPON, first), "unlocked first Rule equips")
+	assert_true(
+		_equip_locked_non_legendary_fixtures(environment, "session", 4010),
+		"locked Common, Rare, and Epic session fixtures equip",
+	)
 	environment["character_state"].global_layer = 28
 	var seed_rng = CountingSeedRNGScript.new(3109)
 	_boundary_engines.clear()
@@ -321,7 +360,15 @@ func _test_session_preflight_and_next_encounter_snapshot() -> void:
 		environment["legendary_rule_active_set_resolver"],
 		Callable(self, "_create_boundary_engine"),
 	)
-	assert_true(controller.start_auto_battle(), "encounter with active Rule starts")
+	assert_true(
+		controller.start_auto_battle(),
+		"Online encounter accepts unlocked Legendary and locked non-Legendary equipment",
+	)
+	assert_equal(
+		controller.get_state()["technical_stop_reason"],
+		"",
+		"legal Online lock states do not trigger a technical stop",
+	)
 	assert_equal(seed_rng.call_count, 1, "successful encounter allocates exactly one battle seed")
 	assert_equal(
 		controller.get_active_encounter_metadata()["active_legendary_rule_ids_snapshot"],
@@ -386,9 +433,14 @@ func _test_offline_uses_the_same_resolver() -> void:
 	assert_true(item != null, "valid Offline Legendary fixture generates")
 	if item == null:
 		return
+	item.locked = false
 	assert_true(
 		environment["loadout"]._set_item_for_transfer(EquipmentSlotScript.WEAPON, item),
-		"Offline Rule fixture equips",
+		"unlocked Offline Rule fixture equips",
+	)
+	assert_true(
+		_equip_locked_non_legendary_fixtures(environment, "offline", 5010),
+		"locked Common, Rare, and Epic Offline fixtures equip",
 	)
 	environment["character_state"].global_layer = 28
 	var expected: Dictionary = environment[
@@ -400,7 +452,15 @@ func _test_offline_uses_the_same_resolver() -> void:
 		{"combat_engine_factory": Callable(self, "_create_recording_engine")},
 	)
 	var result: Dictionary = environment["service"].settle(1700000000, 1700000060)
-	assert_true(result.get("success", false), "Offline representative combat succeeds")
+	assert_true(
+		result.get("success", false),
+		"Offline accepts unlocked Legendary and locked non-Legendary equipment",
+	)
+	assert_equal(
+		String(result.get("error", "")),
+		"",
+		"legal Offline lock states do not trigger a technical failure",
+	)
 	assert_equal(_offline_records.size(), 1, "Offline runs one representative combat")
 	if not _offline_records.is_empty():
 		assert_equal(
@@ -466,13 +526,68 @@ func _create_recording_engine(core_stats: Dictionary, combat_runtime: Dictionary
 func _generated_legendary(
 	environment: Dictionary, instance_id: String, template_id: String, seed_value: int
 ):
+	return _generated_equipment(
+		environment,
+		instance_id,
+		template_id,
+		EquipmentRarityScript.LEGENDARY,
+		seed_value,
+	)
+
+
+func _generated_equipment(
+	environment: Dictionary,
+	instance_id: String,
+	template_id: String,
+	rarity: int,
+	seed_value: int
+):
 	return environment["equipment_generator"].generate(
 		instance_id,
 		environment["equipment_repository"].get_template(template_id),
 		28,
-		EquipmentRarityScript.LEGENDARY,
+		rarity,
 		GameRNGScript.new(seed_value),
 	)
+
+
+func _equip_locked_non_legendary_fixtures(
+	environment: Dictionary, prefix: String, seed_base: int
+) -> bool:
+	var definitions := [
+		{
+			"slot": EquipmentSlotScript.HELMET,
+			"template_id": "helmet",
+			"rarity": EquipmentRarityScript.COMMON,
+		},
+		{
+			"slot": EquipmentSlotScript.CHEST,
+			"template_id": "chest",
+			"rarity": EquipmentRarityScript.RARE,
+		},
+		{
+			"slot": EquipmentSlotScript.RING,
+			"template_id": "ring",
+			"rarity": EquipmentRarityScript.EPIC,
+		},
+	]
+	for index in range(definitions.size()):
+		var definition: Dictionary = definitions[index]
+		var item = _generated_equipment(
+			environment,
+			"%s-%s" % [prefix, String(definition["template_id"])],
+			String(definition["template_id"]),
+			int(definition["rarity"]),
+			seed_base + index,
+		)
+		if item == null:
+			return false
+		item.locked = true
+		if not environment["loadout"]._set_item_for_transfer(
+			int(definition["slot"]), item
+		):
+			return false
+	return true
 
 
 func environment_skill_repository():
@@ -506,6 +621,21 @@ static func _legendary(instance_id: String, template_id: String, rule_id: String
 		[],
 		rule_id,
 		true,
+	)
+
+
+static func _non_legendary(
+	instance_id: String, template_id: String, rarity: int, locked: bool
+):
+	return EquipmentInstanceScript.new(
+		instance_id,
+		template_id,
+		1,
+		rarity,
+		{},
+		[],
+		"",
+		locked,
 	)
 
 
