@@ -50,6 +50,7 @@ func run() -> void:
 	_test_single_and_batch_share_rules_and_preserve_order()
 	_test_request_rejections_are_atomic()
 	_test_equipped_and_non_inventory_rejections()
+	_test_locked_items_are_hard_protected()
 	_test_batch_preflight_rejects_any_invalid_target()
 	_test_invalid_equipment_and_salvage_metadata_are_technical()
 	_test_wallet_overflow_preserves_ownership()
@@ -181,6 +182,24 @@ func _test_equipped_and_non_inventory_rejections() -> void:
 	assert_equal(missing_result.failed_instance_id, "not-owned", "missing result identifies failed target")
 	assert_equal(context.loadout.get_items_by_slot(), loadout_before, "missing rejection preserves Loadout")
 	assert_equal(context.wallet.to_dictionary(), wallet_before, "missing rejection preserves Wallet")
+
+
+func _test_locked_items_are_hard_protected() -> void:
+	var context := _new_context()
+	var locked = _item("locked-common", EquipmentRarityScript.COMMON)
+	var unlocked = _item("unlocked-rare", EquipmentRarityScript.RARE)
+	locked.locked = true
+	assert_true(context.inventory.add_items([locked, unlocked]), "locked fixtures enter Inventory")
+	var inventory_before: Array = context.inventory.get_items()
+	var wallet_before: Dictionary = context.wallet.to_dictionary()
+	var single = context.service.salvage_one(locked.instance_id)
+	assert_true(single.is_gameplay_rejection(), "single salvage rejects locked item")
+	assert_equal(single.error, EquipmentSalvageServiceScript.ERROR_ITEM_LOCKED, "single locked rejection is typed")
+	var batch = context.service.salvage_batch([unlocked.instance_id, locked.instance_id])
+	assert_true(batch.is_gameplay_rejection(), "batch salvage rejects any locked target")
+	assert_equal(batch.error, EquipmentSalvageServiceScript.ERROR_ITEM_LOCKED, "batch locked rejection is typed")
+	assert_equal(context.inventory.get_items(), inventory_before, "locked rejection keeps the whole batch atomic")
+	assert_equal(context.wallet.to_dictionary(), wallet_before, "locked rejection grants no Essence")
 
 
 func _test_batch_preflight_rejects_any_invalid_target() -> void:

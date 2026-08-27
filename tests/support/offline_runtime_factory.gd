@@ -22,6 +22,7 @@ const CharacterProgressionServiceScript = preload(
 	"res://scripts/reward/character_progression_service.gd"
 )
 const CharacterStateScript = preload("res://scripts/character/character_state.gd")
+const CombatMathScript = preload("res://scripts/combat/combat_math.gd")
 const CollectionStateScript = preload("res://scripts/collection/collection_state.gd")
 const CultivationContributionCalculatorScript = preload(
 	"res://scripts/cultivation/cultivation_contribution_calculator.gd"
@@ -35,6 +36,15 @@ const CultivationRulesScript = preload(
 const EnemyFactoryScript = preload("res://scripts/combat/enemy_factory.gd")
 const EquipmentGeneratorScript = preload(
 	"res://scripts/equipment/equipment_generator.gd"
+)
+const EquipmentComparisonServiceScript = preload(
+	"res://scripts/equipment/equipment_comparison_service.gd"
+)
+const EquipmentEvaluationServiceScript = preload(
+	"res://scripts/equipment/equipment_evaluation_service.gd"
+)
+const EquipmentRecommendationClassifierScript = preload(
+	"res://scripts/equipment/equipment_recommendation_classifier.gd"
 )
 const EquipmentInstanceSerialScript = preload(
 	"res://scripts/equipment/equipment_instance_serial.gd"
@@ -155,6 +165,37 @@ func create(options: Dictionary = {}) -> Dictionary:
 		}
 	)
 	var safe_policy = SafeCommonAutoSalvagePolicyScript.new(equipment_repository)
+	var combat_math = CombatMathScript.new(configs["core_stats"])
+	var comparison_service = EquipmentComparisonServiceScript.new(
+		{
+			"character_state": character_state,
+			"equipment_loadout": loadout,
+			"equipment_repository": equipment_repository,
+			"affix_repository": affix_repository,
+			"equipment_stat_aggregator": stat_aggregator,
+			"slot_enhancement_state": enhancement_state,
+			"core_stats": configs["core_stats"],
+			"professions": configs["professions"],
+			"combat_math": combat_math,
+			"cultivation_state": cultivation_state,
+			"cultivation_contribution_calculator": cultivation_contribution_calculator,
+		}
+	)
+	var evaluation_service = EquipmentEvaluationServiceScript.new(
+		{
+			"character_state": character_state,
+			"equipment_comparison_service": comparison_service,
+			"combat_math": combat_math,
+			"skill_repository": skill_repository,
+			"feature_unlock_resolver": feature_unlock,
+			"equipment_loadout": loadout,
+			"affix_repository": affix_repository,
+			"equipment_evaluation": configs["equipment_evaluation"],
+		}
+	)
+	var recommendation_classifier = EquipmentRecommendationClassifierScript.new(
+		configs["equipment_evaluation"]
+	)
 	var auto_salvage_service = AutoSalvageServiceScript.new(
 		{
 			"settings": settings,
@@ -165,6 +206,8 @@ func create(options: Dictionary = {}) -> Dictionary:
 			"equipment_repository": equipment_repository,
 			"policy": safe_policy,
 			"salvage_service": salvage_service,
+			"evaluation_service": evaluation_service,
+			"recommendation_classifier": recommendation_classifier,
 		}
 	)
 	var environment := {
@@ -190,6 +233,8 @@ func create(options: Dictionary = {}) -> Dictionary:
 		"wallet": wallet,
 		"auto_salvage_settings": settings,
 		"auto_salvage_service": auto_salvage_service,
+		"equipment_evaluation_service": evaluation_service,
+		"equipment_recommendation_classifier": recommendation_classifier,
 		"feature_unlock_resolver": feature_unlock,
 		"skill_repository": skill_repository,
 		"active_skill_resolver": active_skill_resolver,

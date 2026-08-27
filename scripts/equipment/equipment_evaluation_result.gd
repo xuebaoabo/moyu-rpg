@@ -14,6 +14,9 @@ var current_equipment_instance_id: String = ""
 var candidate_equipment_instance_id: String = ""
 var profession_id: String = ""
 var primary_skill_id: String = ""
+var legendary_rule_id: String = ""
+var legendary_rule_state: String = ""
+var legendary_rule_duplicate: bool = false
 
 var current_battle_power: int = 0
 var preview_battle_power: int = 0
@@ -56,6 +59,9 @@ func _init(data: Dictionary = {}) -> void:
 	)
 	profession_id = String(data.get("profession_id", ""))
 	primary_skill_id = String(data.get("primary_skill_id", ""))
+	legendary_rule_id = String(data.get("legendary_rule_id", ""))
+	legendary_rule_state = String(data.get("legendary_rule_state", ""))
+	legendary_rule_duplicate = bool(data.get("legendary_rule_duplicate", false))
 
 	current_battle_power = int(data.get("current_battle_power", 0))
 	preview_battle_power = int(data.get("preview_battle_power", 0))
@@ -107,6 +113,9 @@ func to_dictionary() -> Dictionary:
 		"candidate_equipment_instance_id": candidate_equipment_instance_id,
 		"profession_id": profession_id,
 		"primary_skill_id": primary_skill_id,
+		"legendary_rule_id": legendary_rule_id,
+		"legendary_rule_state": legendary_rule_state,
+		"legendary_rule_duplicate": legendary_rule_duplicate,
 		"current_battle_power": current_battle_power,
 		"preview_battle_power": preview_battle_power,
 		"battle_power_delta": battle_power_delta,

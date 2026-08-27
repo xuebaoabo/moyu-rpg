@@ -4,8 +4,8 @@
 
 - 项目：摸鱼修炼录 / Moyu RPG
 - 当前里程碑：M11 — 修炼、功法与长期 Build 扩展
-- 当前阶段：M11 Batch D — Legendary Rule Combat Runtime Implementation Complete / Equipment Management Pending
-- 状态：M0～M10 Completed / Approved；M11 Design Frozen；Batch A Completed / Approved；Batch B Completed / Accepted；Batch C Completed / Accepted；Batch D active-set 与 8 条 Rule Combat Runtime 已完成
+- 当前阶段：M11 Batch D — Implementation Complete / Human Acceptance Pending
+- 状态：M0～M10 Completed / Approved；M11 Design Frozen；Batch A Completed / Approved；Batch B Completed / Accepted；Batch C Completed / Accepted；Batch D implementation complete，等待人工验收
 - 正式规格：`docs/M11_CULTIVATION_BUILD_SPEC_V0.1.0.md`
 - GitHub Issue：#13 `M11: 修炼、功法与长期 Build 扩展` Open；#12 `M10: Boss 特殊机制与阶段挑战闭环` Closed / Completed
 - 完成状态：M10-05 Completed / Approved；M10 overall Completed / Approved；M11 Batch A Completed / Approved，Independent Review #1 Approved，checkpoint `4ffcff188d59dc901ef6f1711a434f335f82bdcf`；M11 Batch B Completed / Accepted，checkpoint `79e5628538338a3f47168dc1008177ab9cd6e439`，Quick Risk Review PASS，Human Acceptance PASS；M11 Batch C Completed / Accepted，checkpoint `26653f383dcb5949dafea86c516c09ed77d72c00`，Quick Risk Review PASS
@@ -96,7 +96,7 @@
 - M11 Batch A：新增正式 cultivation / alchemy data contract、独立 CultivationDomainState / CollectionState、11-material ResourceWallet、Equipment Legendary Rule / lock 长期事实、两项 gameplay settings 与 strict Save v3。历史 v1 / v2 validator 固定使用 legacy 4-resource schema；v1→v2→v3 与 v2→v3 均为定向 migration，旧 Legendary 使用 UTF-8 FNV-1a 32-bit 确定 Rule。Independent Review #1 两项 finding 已修复：Rule discovery 移至共享正式 Inventory acquisition boundary，永久丹 Save cap 改为逐丹读取 alchemy config。Batch A 已 Completed / Approved，Independent Review #1 Approved，checkpoint `4ffcff188d59dc901ef6f1711a434f335f82bdcf`。
 - M11 Batch B：持续在线修炼、同一 Offline elapsed 洞府结算、功法 / 灵根 / 聚灵阵 / 传承装配、药园 / 炼丹 / 丹药事务、Cultivation contribution、encounter-start profession EXP multiplier snapshot 与 DebugPanel 人工验收桥已落地。Batch B targeted + 直接相关回归为 17 suites / 7743 assertions / 0 failures；现已 Completed / Accepted，checkpoint `79e5628538338a3f47168dc1008177ab9cd6e439`，Quick Risk Review PASS，Human Acceptance PASS。
 - M11 Batch C：三职业均已扩展为 FeatureUnlockResolver 控制的 primary + secondary；CombatEngine 使用独立 cooldown、正式 player_effect priority、职业被动 runtime 与 encounter-start snapshot，Online / Offline representative combat 共用同一套规则。M9 Evaluation / Recommendation 增加只读、确定性的 `profession_passive_synergy` / `secondary_skill_synergy` reason，不改既有数值分类。现已 Completed / Accepted，checkpoint `26653f383dcb5949dafea86c516c09ed77d72c00`，Quick Risk Review PASS。
-- M11 Batch D 当前进度：已建立 FeatureUnlockResolver 驱动、Loadout-only、去重且按正式 Rule 配置顺序确定输出的 Legendary active-set resolver；BattleSession 在 battle seed 前完成无 RNG preflight，Offline representative combat 复用同一 resolver 与 CombatEngine。8 条 Legendary Rule 已严格使用 encounter-start active set 接入统一 damage / crit / cooldown / status 路径。高级装备管理、Rare clear-downgrade Auto Salvage 与最终 UI 尚未实现，因此 Batch D 尚未 Completed / Accepted。
+- M11 Batch D 当前进度：Legendary active-set、8 条 Rule Combat Runtime 与高级装备管理均已实现。任意品质可手动 lock / unlock，locked item 在单件、品质批量与 Auto Salvage 路径均受硬保护；Rare clear-downgrade 只处理正式 acquisition handoff 中 unlocked、valid 且分类明确为 `clear_downgrade` 的新掉落，Epic / Legendary 永不自动分解。Legendary Evaluation 可解释 sealed / active、duplicate 与同名 Rule 不叠加。Batch D 当前为 Implementation Complete / Human Acceptance Pending，尚未 Completed / Accepted；Batch E 最终 UI 未开始。
 
 ## 已完成里程碑
 
@@ -385,14 +385,14 @@ M8 正式主题：**挂机控制与办公模式闭环**。
 - M11 Batch A：Completed / Approved；Independent Review #1 Approved；checkpoint `4ffcff188d59dc901ef6f1711a434f335f82bdcf`；GitHub Issue #13 保持 Open。
 - M11 Batch B：Completed / Accepted；checkpoint `79e5628538338a3f47168dc1008177ab9cd6e439`；Quick Risk Review PASS；Human Acceptance PASS。
 - M11 Batch C：Completed / Accepted；checkpoint `26653f383dcb5949dafea86c516c09ed77d72c00`；Quick Risk Review PASS。
-- M11 Batch D：Legendary Rule active-set infrastructure 与 8 条 Rule Combat Runtime Implementation Complete；Equipment Management Pending；Batch D 尚未 Completed / Accepted。
+- M11 Batch D：Legendary Rule active-set、8 条 Rule Combat Runtime 与 Equipment Management Implementation Complete；Human Acceptance Pending；Batch D 尚未 Completed / Accepted。
 - M10-01 已落地 `boss_mechanics.json`、五个 Boss Stage mapping、`BossMechanicRepository`、BalanceValidator cross-config validation、Enemy / Combat detached snapshot 与 Session pre-seed dependency validation。M10-02 已落地 type-driven registry、battle-local runtime、六级 simulation priority，以及黑风头目、腐化树王、遗迹守卫三个 timed mechanic。M10-03 已将 Stage 40 / 50 从 deferred no-op 升级为正式 Hunter shared-expiry DEF stack 与 Warden periodic shield window，并通过统一 post-critical / incoming-damage hook 接入现有 damage settlement。M10-04 已让 Main UI 与 CombatLogFormatter 只消费 resolved mechanic config、detached runtime snapshot 与正式 CombatEvent，完成五种 Boss presentation；Normal / Elite 保持隐藏。
 - 五个 Boss 通过 `Stage → boss_mechanic_id → BossMechanicRepository → resolved config → Enemy / Combat snapshot` 完成数据接入；禁止 Stage-number behavior hardcode。
 - Boss mechanics 在 CombatEngine simulation timeline 中 0 RNG 运行，`boss_mechanic` 同时间戳 priority 位于 `status_tick` 前；Save v2 与 Offline contract 不变。
 
 ## 当前下一步
 
-M0～M10 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M10-05 / M10 overall final checkpoint 为 `98a9c42dff34a28961f2c4d89a9d0d762a288af8`，Issue #12 Closed / Completed。M11 已 Design Frozen；Batch A 为 **Completed / Approved**，Independent Review #1 Approved，checkpoint `4ffcff188d59dc901ef6f1711a434f335f82bdcf`；Batch B 为 **Completed / Accepted**，checkpoint `79e5628538338a3f47168dc1008177ab9cd6e439`，Quick Risk Review / Human Acceptance 均 PASS；Batch C 为 **Completed / Accepted**，checkpoint `26653f383dcb5949dafea86c516c09ed77d72c00`，Quick Risk Review PASS；Batch D active-set 与 8 条 Rule Combat Runtime 已完成，高级装备管理仍 Pending，尚未 Completed / Accepted；Issue #13 保持 Open。
+M0～M10 与 Post-M8 UI Hotfix 均为 **Completed / Approved**。M10-05 / M10 overall final checkpoint 为 `98a9c42dff34a28961f2c4d89a9d0d762a288af8`，Issue #12 Closed / Completed。M11 已 Design Frozen；Batch A 为 **Completed / Approved**，Independent Review #1 Approved，checkpoint `4ffcff188d59dc901ef6f1711a434f335f82bdcf`；Batch B 为 **Completed / Accepted**，checkpoint `79e5628538338a3f47168dc1008177ab9cd6e439`，Quick Risk Review / Human Acceptance 均 PASS；Batch C 为 **Completed / Accepted**，checkpoint `26653f383dcb5949dafea86c516c09ed77d72c00`，Quick Risk Review PASS；Batch D active-set、8 条 Rule Combat Runtime 与高级装备管理已 Implementation Complete，Human Acceptance Pending，尚未 Completed / Accepted；Issue #13 保持 Open。
 
 ## 验证策略
 

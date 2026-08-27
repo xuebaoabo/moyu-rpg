@@ -4,6 +4,12 @@ extends RefCounted
 const EquipmentEvaluationResultScript = preload(
 	"res://scripts/equipment/equipment_evaluation_result.gd"
 )
+const EquipmentInventoryScript = preload(
+	"res://scripts/equipment/equipment_inventory.gd"
+)
+const EquipmentRarityScript = preload(
+	"res://scripts/equipment/equipment_rarity.gd"
+)
 const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 
 const ERROR_INVALID_DEPENDENCIES := "invalid_dependencies"
@@ -15,6 +21,10 @@ const ERROR_INVALID_FINAL_STATS := "invalid_final_stats"
 const ERROR_INVALID_COMPARISON := "invalid_comparison"
 const ERROR_UNDEFINED_PERCENT_DELTA := "undefined_percent_delta"
 const ERROR_NON_FINITE_RESULT := "non_finite_result"
+const ERROR_LEGENDARY_RULE_UNAVAILABLE := "legendary_rule_unavailable"
+
+const LEGENDARY_RULE_FEATURE_ID := "legendary_rule"
+const LEGENDARY_RULE_SYNERGY := "legendary_rule_synergy"
 
 const _CORE_STAT_FIELDS := [
 	"hp",
@@ -66,6 +76,8 @@ var _comparison_service
 var _combat_math
 var _skill_repository
 var _feature_unlock_resolver
+var _equipment_loadout
+var _affix_repository
 var _evaluation_config: Dictionary = {}
 
 
@@ -75,6 +87,8 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_combat_math = dependencies.get("combat_math")
 	_skill_repository = dependencies.get("skill_repository")
 	_feature_unlock_resolver = dependencies.get("feature_unlock_resolver")
+	_equipment_loadout = dependencies.get("equipment_loadout")
+	_affix_repository = dependencies.get("affix_repository")
 	_evaluation_config = _dictionary_copy(
 		dependencies.get("equipment_evaluation")
 	)
@@ -162,6 +176,16 @@ func evaluate(candidate_equipment):
 	if not comparison_error.is_empty():
 		return _failure(data, ERROR_INVALID_COMPARISON, comparison_error)
 	_populate_comparison_identity(data, comparison)
+	var legendary_context := _legendary_rule_context(
+		candidate_equipment, int(data["slot"])
+	)
+	if not String(legendary_context.get("error", "")).is_empty():
+		return _failure(
+			data,
+			ERROR_LEGENDARY_RULE_UNAVAILABLE,
+			String(legendary_context["error"]),
+		)
+	data.merge(legendary_context, true)
 
 	var current_stats: Dictionary = (
 		comparison["current_final_stats"] as Dictionary
@@ -268,7 +292,10 @@ func evaluate(candidate_equipment):
 	data["preview_build_modifiers"] = trait_result["preview_modifiers"]
 	data["build_traits"] = trait_result["traits"]
 	data["synergy_reasons"] = _build_synergy_reasons(
-		profession_id, current_stats, preview_stats
+		profession_id,
+		current_stats,
+		preview_stats,
+		String(data["legendary_rule_id"]),
 	)
 	data["unavailable_metrics"] = unavailable_metrics
 	if (
@@ -304,6 +331,9 @@ func _base_result_data(candidate_equipment) -> Dictionary:
 		"profession_id": _object_string_property(
 			_character_state, "profession_id"
 		),
+		"legendary_rule_id": "",
+		"legendary_rule_state": "",
+		"legendary_rule_duplicate": false,
 		"synergy_reasons": [],
 	}
 
@@ -311,7 +341,8 @@ func _base_result_data(candidate_equipment) -> Dictionary:
 func _build_synergy_reasons(
 	profession_id: String,
 	current_stats: Dictionary,
-	preview_stats: Dictionary
+	preview_stats: Dictionary,
+	legendary_rule_id: String
 ) -> Array[String]:
 	var reasons: Array[String] = []
 	if _has_profession_passive_synergy(
@@ -325,7 +356,81 @@ func _build_synergy_reasons(
 		)
 	):
 		reasons.append("secondary_skill_synergy")
+	if not legendary_rule_id.is_empty():
+		reasons.append(LEGENDARY_RULE_SYNERGY)
 	return reasons
+
+
+func _legendary_rule_context(candidate, target_slot: int) -> Dictionary:
+	var result := {
+		"error": "",
+		"legendary_rule_id": "",
+		"legendary_rule_state": "",
+		"legendary_rule_duplicate": false,
+	}
+	if (
+		not EquipmentInventoryScript.is_equipment_instance(candidate)
+		or int(candidate.rarity) != EquipmentRarityScript.LEGENDARY
+	):
+		return result
+	if (
+		not _object_has_property(_character_state, "global_layer")
+		or not _object_has_methods(
+			_feature_unlock_resolver, ["is_valid", "is_unlocked"]
+		)
+		or not bool(_feature_unlock_resolver.call("is_valid"))
+		or not _object_has_methods(_equipment_loadout, ["get_items_by_slot"])
+		or not _object_has_methods(
+			_affix_repository, ["is_valid", "get_legendary_rule"]
+		)
+		or not bool(_affix_repository.call("is_valid"))
+	):
+		result["error"] = "Legendary Rule evaluation dependencies are unavailable"
+		return result
+	var rule_id := String(candidate.legendary_rule_id)
+	var rule_value: Variant = _affix_repository.call("get_legendary_rule", rule_id)
+	if (
+		rule_id.is_empty()
+		or typeof(rule_value) != TYPE_DICTIONARY
+		or String((rule_value as Dictionary).get("id", "")) != rule_id
+	):
+		result["error"] = "Candidate Legendary Rule identity is invalid"
+		return result
+	var loadout_value: Variant = _equipment_loadout.call("get_items_by_slot")
+	if typeof(loadout_value) != TYPE_DICTIONARY:
+		result["error"] = "EquipmentLoadout returned an invalid snapshot"
+		return result
+	var items_by_slot: Dictionary = loadout_value
+	for slot in EquipmentSlotScript.all_values():
+		if not items_by_slot.has(slot):
+			result["error"] = "EquipmentLoadout is missing a formal slot"
+			return result
+		if slot == target_slot:
+			continue
+		var equipped: Variant = items_by_slot[slot]
+		if equipped == null:
+			continue
+		if not EquipmentInventoryScript.is_equipment_instance(equipped):
+			result["error"] = "EquipmentLoadout contains an invalid item"
+			return result
+		if (
+			int(equipped.rarity) == EquipmentRarityScript.LEGENDARY
+			and String(equipped.legendary_rule_id) == rule_id
+		):
+			result["legendary_rule_duplicate"] = true
+	result["legendary_rule_id"] = rule_id
+	result["legendary_rule_state"] = (
+		"active"
+		if bool(
+			_feature_unlock_resolver.call(
+				"is_unlocked",
+				LEGENDARY_RULE_FEATURE_ID,
+				int(_character_state.get("global_layer")),
+			)
+		)
+		else "sealed"
+	)
+	return result
 
 
 func _secondary_skill_is_unlocked(profession_id: String) -> bool:

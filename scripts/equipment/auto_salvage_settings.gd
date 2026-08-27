@@ -55,6 +55,11 @@ func _set_safe_common_enabled(enabled: bool) -> bool:
 	return safe_common_enabled == enabled
 
 
+func _set_rare_clear_downgrade_enabled(enabled: bool) -> bool:
+	rare_clear_downgrade_enabled = enabled
+	return rare_clear_downgrade_enabled == enabled
+
+
 static func _has_exact_fields(value: Dictionary, fields: Array[String]) -> bool:
 	if value.size() != fields.size():
 		return false

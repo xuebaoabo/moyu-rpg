@@ -24,6 +24,7 @@ const REASON_FULL_HP_BUILD := "full_hp_build"
 const REASON_LOW_HP_BUILD := "low_hp_build"
 const REASON_CRIT_HEAL_BUILD := "crit_heal_build"
 const REASON_MULTI_CORE_DOWN := "multi_core_down"
+const REASON_LEGENDARY_RULE_SYNERGY := "legendary_rule_synergy"
 const REASON_EVALUATION_UNAVAILABLE := "evaluation_unavailable"
 
 const ERROR_EVALUATION_UNAVAILABLE := "evaluation_unavailable"
@@ -169,6 +170,15 @@ func classify(evaluation):
 			),
 		)
 		return _valid_result(result_data, BUILD_CANDIDATE, build_reasons)
+
+	if _string_array(evaluation_data.get("synergy_reasons", [])).has(
+		REASON_LEGENDARY_RULE_SYNERGY
+	):
+		return _valid_result(
+			result_data,
+			BUILD_CANDIDATE,
+			[REASON_LEGENDARY_RULE_SYNERGY],
+		)
 
 	if _is_clear_downgrade(core_metrics, thresholds):
 		var downgrade_reasons: Array[String] = [REASON_MULTI_CORE_DOWN]

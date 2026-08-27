@@ -18,8 +18,14 @@ const EquipmentInstanceScript = preload("res://scripts/equipment/equipment_insta
 const EquipmentInventoryScript = preload("res://scripts/equipment/equipment_inventory.gd")
 const EquipmentLoadoutScript = preload("res://scripts/equipment/equipment_loadout.gd")
 const EquipmentRarityScript = preload("res://scripts/equipment/equipment_rarity.gd")
+const EquipmentRecommendationClassifierScript = preload(
+	"res://scripts/equipment/equipment_recommendation_classifier.gd"
+)
 const EquipmentRepositoryScript = preload("res://scripts/equipment/equipment_repository.gd")
 const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
+const FeatureUnlockResolverScript = preload(
+	"res://scripts/cultivation/feature_unlock_resolver.gd"
+)
 const EquipmentStatAggregatorScript = preload(
 	"res://scripts/equipment/equipment_stat_aggregator.gd"
 )
@@ -98,6 +104,65 @@ func run() -> void:
 	_test_battle_power_and_ehp_consistency()
 	_test_deterministic_read_only_and_zero_rng()
 	_test_undefined_percent_delta_is_explicit()
+	_test_legendary_rule_synergy_sealed_active_and_duplicate()
+
+
+func _test_legendary_rule_synergy_sealed_active_and_duplicate() -> void:
+	var character = _new_character("warrior", 1)
+	character.global_layer = 27
+	var loadout = EquipmentLoadoutScript.new()
+	var current_weapon = EquipmentInstanceScript.new(
+		"rule-current", "weapon", 1, EquipmentRarityScript.COMMON,
+		{"atk": 100.0, "hp": 0.0, "def": 0.0}, []
+	)
+	var duplicate_ring = EquipmentInstanceScript.new(
+		"rule-duplicate", "ring", 1, EquipmentRarityScript.LEGENDARY,
+		{"atk": 0.0, "hp": 0.0, "def": 0.0},
+		_rule_test_affixes(), "burn_can_crit", true
+	)
+	var snapshot: Dictionary = {}
+	for slot in EquipmentSlotScript.all_values():
+		snapshot[slot] = null
+	snapshot[EquipmentSlotScript.WEAPON] = current_weapon
+	snapshot[EquipmentSlotScript.RING] = duplicate_ring
+	assert_true(loadout.restore_snapshot(snapshot), loadout.get_last_error())
+	var candidate = EquipmentInstanceScript.new(
+		"rule-candidate", "weapon", 1, EquipmentRarityScript.LEGENDARY,
+		{"atk": 1.0, "hp": 0.0, "def": 0.0},
+		_rule_test_affixes(), "burn_can_crit", true
+	)
+	var service = _new_service(character, loadout)
+	var sealed = service.evaluate(candidate)
+	assert_true(sealed.is_success(), "Legendary Rule candidate evaluates without exact DPS simulation: %s / %s" % [sealed.error, sealed.diagnostic])
+	assert_equal(sealed.legendary_rule_id, "burn_can_crit", "Rule identity is retained")
+	assert_equal(sealed.legendary_rule_state, "sealed", "layer 27 Rule is reported sealed")
+	assert_true(sealed.legendary_rule_duplicate, "same Rule in another slot is reported duplicate")
+	assert_true(sealed.synergy_reasons.has("legendary_rule_synergy"), "Legendary Rule synergy reason is present")
+	var classifier = EquipmentRecommendationClassifierScript.new(
+		_configs["equipment_evaluation"]
+	)
+	var recommendation = classifier.classify(sealed)
+	assert_true(recommendation.is_success(), "Rule candidate recommendation is valid")
+	assert_equal(recommendation.classification, "build_candidate", "Rule Legendary is not a deterministic clear downgrade from generic metrics alone")
+	assert_true(recommendation.reason_codes.has("legendary_rule_synergy"), "recommendation retains Rule reason")
+	character.global_layer = 28
+	var active = service.evaluate(candidate)
+	assert_equal(active.legendary_rule_state, "active", "layer 28 Rule is reported active")
+	var different = EquipmentInstanceScript.new(
+		"different-rule", "weapon", 1, EquipmentRarityScript.LEGENDARY,
+		{"atk": 1.0, "hp": 0.0, "def": 0.0},
+		_rule_test_affixes(), "low_hp_crit_damage", true
+	)
+	assert_false(service.evaluate(different).legendary_rule_duplicate, "different Rule is not reported as non-stacking duplicate")
+
+
+func _rule_test_affixes() -> Array[Dictionary]:
+	return [
+		_affix("attack_percent", 0.05),
+		_affix("hp_percent", 0.05),
+		_affix("defense_percent", 0.05),
+		_affix("crit_rate", 0.02),
+	]
 
 
 func _test_policy_baseline() -> void:
@@ -261,9 +326,11 @@ func _test_conditional_traits_stay_out_of_core_metrics() -> void:
 			_affix("low_hp_damage", 0.07),
 			_affix("crit_heal", 0.0015),
 		],
+		"boss_opening_damage",
+		true,
 	)
 	var result = _new_service(character, loadout).evaluate(candidate)
-	assert_true(result.is_success(), "conditional Build trait candidate evaluates")
+	assert_true(result.is_success(), "conditional Build trait candidate evaluates: %s / %s" % [result.error, result.diagnostic])
 	assert_equal(result.preview_battle_power, result.current_battle_power, "conditional Build traits stay out of BattlePower")
 	assert_approx(result.preview_general_output_index, result.current_general_output_index, "Boss / Full HP / Low HP / Crit Heal stay out of GeneralOutputIndex")
 	assert_approx(result.preview_ehp, result.current_ehp, "conditional traits stay out of formal EHP")
@@ -436,6 +503,11 @@ func _new_service(character, loadout):
 			"equipment_comparison_service": comparison,
 			"combat_math": _combat_math,
 			"skill_repository": _skill_repository,
+			"feature_unlock_resolver": FeatureUnlockResolverScript.new(
+				_configs["progression"]
+			),
+			"equipment_loadout": loadout,
+			"affix_repository": _affix_repository,
 			"equipment_evaluation": _configs["equipment_evaluation"],
 		}
 	)

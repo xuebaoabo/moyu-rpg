@@ -190,7 +190,9 @@ func run() -> void:
 			"equipment_repository": source["equipment_repository"],
 		}
 	)
+	var discoveries_before_equip: Dictionary = runtime["collection_state"].to_dictionary()
 	assert_true(manager.equip(legendary_id), "Legendary transfers to Loadout")
+	assert_equal(runtime["collection_state"].to_dictionary(), discoveries_before_equip, "Equip cannot regress Rule discovery")
 	var serial_before: int = int(
 		runtime["equipment_instance_serial"].next_serial_snapshot()
 	)
@@ -223,6 +225,11 @@ func run() -> void:
 			"one EquipmentInstance never gains duplicate Inventory ownership",
 		)
 		assert_equal(
+			target["runtime"]["collection_state"].to_dictionary(),
+			discoveries_before_equip,
+			"Save/Load preserves monotonic discovered Rule facts",
+		)
+		assert_equal(
 			target["runtime"]["equipment_instance_serial"].next_serial_snapshot(),
 			serial_before,
 			"Save/Load does not drift the Equipment instance serial",
@@ -247,6 +254,7 @@ func run() -> void:
 		),
 		"locked fixture enters Inventory through formal acquisition",
 	)
+	var discoveries_before_salvage: Dictionary = runtime["collection_state"].to_dictionary()
 	var salvage = EquipmentSalvageServiceScript.new(
 		{
 			"inventory": runtime["inventory"],
@@ -265,4 +273,9 @@ func run() -> void:
 	assert_true(
 		runtime["inventory"].has_item(locked_item.instance_id),
 		"locked salvage preserves Inventory ownership",
+	)
+	assert_equal(
+		runtime["collection_state"].to_dictionary(),
+		discoveries_before_salvage,
+		"Salvage rejection cannot regress discovered Rules",
 	)

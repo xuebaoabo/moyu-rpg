@@ -10,12 +10,23 @@ const AutoSalvageSettingsResultScript = preload(
 const EquipmentInventoryScript = preload(
 	"res://scripts/equipment/equipment_inventory.gd"
 )
+const EquipmentRarityScript = preload(
+	"res://scripts/equipment/equipment_rarity.gd"
+)
 const EquipmentSlotScript = preload("res://scripts/equipment/equipment_slot.gd")
 
 const FEATURE_ID := "auto_salvage"
 
 const SKIP_FEATURE_LOCKED := "feature_locked"
 const SKIP_SETTINGS_DISABLED := "safe_common_disabled"
+
+const REASON_ITEM_LOCKED := "item_locked"
+const REASON_SAFE_COMMON_DISABLED := "safe_common_disabled"
+const REASON_RARE_DISABLED := "rare_clear_downgrade_disabled"
+const REASON_PROTECTED_RARITY := "protected_rarity"
+const REASON_EVALUATION_UNAVAILABLE := "evaluation_unavailable"
+const REASON_NOT_CLEAR_DOWNGRADE := "not_clear_downgrade"
+const REASON_CLEAR_DOWNGRADE := "clear_downgrade"
 
 const ERROR_INVALID_REQUEST := "invalid_request"
 const ERROR_FEATURE_LOCKED := "feature_locked"
@@ -35,6 +46,8 @@ const SOURCE_CHARACTER_STATE := "character_state"
 const SOURCE_INVENTORY := "inventory"
 const SOURCE_LOADOUT := "loadout"
 const SOURCE_POLICY := "safe_common_policy"
+const SOURCE_EVALUATION := "equipment_evaluation"
+const SOURCE_CLASSIFIER := "equipment_recommendation_classifier"
 const SOURCE_SALVAGE := "equipment_salvage_service"
 
 const DECISION_KEPT := "kept"
@@ -49,6 +62,8 @@ var _loadout
 var _equipment_repository
 var _policy
 var _salvage_service
+var _evaluation_service
+var _recommendation_classifier
 
 
 func _init(dependencies: Dictionary = {}) -> void:
@@ -60,6 +75,8 @@ func _init(dependencies: Dictionary = {}) -> void:
 	_equipment_repository = dependencies.get("equipment_repository")
 	_policy = dependencies.get("policy")
 	_salvage_service = dependencies.get("salvage_service")
+	_evaluation_service = dependencies.get("evaluation_service")
+	_recommendation_classifier = dependencies.get("recommendation_classifier")
 
 
 func uses_runtime_dependencies(
@@ -70,7 +87,9 @@ func uses_runtime_dependencies(
 	loadout,
 	equipment_repository,
 	policy,
-	salvage_service
+	salvage_service,
+	evaluation_service = null,
+	recommendation_classifier = null
 ) -> bool:
 	return (
 		_settings == settings
@@ -81,6 +100,8 @@ func uses_runtime_dependencies(
 		and _equipment_repository == equipment_repository
 		and _policy == policy
 		and _salvage_service == salvage_service
+		and _evaluation_service == evaluation_service
+		and _recommendation_classifier == recommendation_classifier
 	)
 
 
@@ -176,6 +197,96 @@ func request_safe_common_enabled(enabled_value: Variant) -> AutoSalvageSettingsR
 	)
 
 
+func request_rare_clear_downgrade_enabled(
+	enabled_value: Variant
+) -> AutoSalvageSettingsResultScript:
+	var settings_before := _settings_snapshot()
+	var enabled_before := bool(
+		settings_before.get("rare_clear_downgrade_enabled", false)
+	)
+	if typeof(enabled_value) != TYPE_BOOL:
+		return _settings_result(
+			AutoSalvageSettingsResultScript.STATUS_GAMEPLAY_REJECTION,
+			ERROR_INVALID_REQUEST,
+			SOURCE_REQUEST,
+			"rare_clear_downgrade_enabled must be a boolean",
+			false,
+			enabled_before,
+			enabled_before,
+			false,
+		)
+	var requested_enabled := bool(enabled_value)
+	var dependency_error := _validate_settings_dependencies()
+	if not dependency_error.is_empty():
+		return _settings_error_result(
+			dependency_error, requested_enabled, enabled_before
+		)
+	if not _is_settings_snapshot_valid(settings_before):
+		return _settings_result(
+			AutoSalvageSettingsResultScript.STATUS_TECHNICAL_FAILURE,
+			ERROR_INVALID_SETTINGS_STATE,
+			SOURCE_SETTINGS,
+			"AutoSalvageSettings returned an invalid snapshot",
+			requested_enabled,
+			enabled_before,
+			enabled_before,
+			false,
+		)
+	var unlock := _resolve_unlock()
+	if not String(unlock.get("error", "")).is_empty():
+		return _settings_error_result(unlock, requested_enabled, enabled_before)
+	var feature_unlocked := bool(unlock["is_unlocked"])
+	if requested_enabled and not feature_unlocked:
+		return _settings_result(
+			AutoSalvageSettingsResultScript.STATUS_GAMEPLAY_REJECTION,
+			ERROR_FEATURE_LOCKED,
+			SOURCE_FEATURE_UNLOCK,
+			"Rare clear-downgrade Auto Salvage is not unlocked",
+			requested_enabled,
+			enabled_before,
+			enabled_before,
+			false,
+		)
+	var commit_accepted := bool(
+		_settings.call("_set_rare_clear_downgrade_enabled", requested_enabled)
+	)
+	var settings_after := _settings_snapshot()
+	if (
+		commit_accepted
+		and _is_settings_snapshot_valid(settings_after)
+		and bool(settings_after["rare_clear_downgrade_enabled"])
+		== requested_enabled
+	):
+		return _settings_result(
+			AutoSalvageSettingsResultScript.STATUS_SUCCESS,
+			"",
+			"",
+			"",
+			requested_enabled,
+			enabled_before,
+			requested_enabled,
+			feature_unlocked,
+		)
+	var rollback_accepted := bool(
+		_settings.call("_set_rare_clear_downgrade_enabled", enabled_before)
+	)
+	var rollback_matches := rollback_accepted and _settings_snapshot() == settings_before
+	return _settings_result(
+		AutoSalvageSettingsResultScript.STATUS_TECHNICAL_FAILURE,
+		ERROR_SETTINGS_COMMIT_FAILED if rollback_matches else ERROR_SETTINGS_ROLLBACK_FAILED,
+		SOURCE_SETTINGS,
+		"Settings mutation failed and rollback was checked",
+		requested_enabled,
+		enabled_before,
+		bool(
+			_settings_snapshot().get(
+				"rare_clear_downgrade_enabled", enabled_before
+			)
+		),
+		feature_unlocked,
+	)
+
+
 func process_newly_collected(instance_ids_value: Variant) -> AutoSalvageResultScript:
 	var request := _parse_instance_ids(instance_ids_value)
 	if not String(request.get("error", "")).is_empty():
@@ -222,7 +333,10 @@ func process_newly_collected(instance_ids_value: Variant) -> AutoSalvageResultSc
 			[],
 			0,
 		)
-	if not bool(settings_snapshot["safe_common_enabled"]):
+	if (
+		not bool(settings_snapshot["safe_common_enabled"])
+		and not bool(settings_snapshot["rare_clear_downgrade_enabled"])
+	):
 		return _process_result(
 			AutoSalvageResultScript.STATUS_SUCCESS,
 			"",
@@ -234,6 +348,10 @@ func process_newly_collected(instance_ids_value: Variant) -> AutoSalvageResultSc
 			[],
 			0,
 		)
+	if bool(settings_snapshot["rare_clear_downgrade_enabled"]):
+		var rare_dependency_error := _validate_rare_dependencies()
+		if not rare_dependency_error.is_empty():
+			return _process_error_result(rare_dependency_error, requested_ids)
 
 	var entries: Array[Dictionary] = []
 	var total_essence := 0
@@ -284,34 +402,29 @@ func process_newly_collected(instance_ids_value: Variant) -> AutoSalvageResultSc
 		var equipped_item = null
 		if EquipmentSlotScript.is_valid(candidate_slot):
 			equipped_item = _loadout.call("get_item", candidate_slot)
-		var candidate_before := _item_snapshot(candidate)
-		var equipped_before := _item_snapshot(equipped_item)
-		var policy_evaluation = _policy.call(
-			"evaluate", candidate, equipped_item, true, true
+		var decision := _evaluate_candidate(
+			candidate, equipped_item, settings_snapshot
 		)
-		if (
-			not _object_has_methods(policy_evaluation, ["to_dictionary"])
-			or _item_snapshot(candidate) != candidate_before
-			or _item_snapshot(equipped_item) != equipped_before
-			or _settings_snapshot() != settings_snapshot
-		):
-			var policy_diagnostic := "Safe Common policy returned an invalid or mutating evaluation"
+		if not String(decision.get("error", "")).is_empty():
+			var policy_diagnostic := String(decision.get("diagnostic", ""))
 			entries.append(
 				_failure_entry(
 					instance_id,
 					ERROR_POLICY_FAILURE,
-					SOURCE_POLICY,
+					String(decision.get("source", SOURCE_POLICY)),
 					policy_diagnostic,
 				)
 			)
 			if first_error.is_empty():
 				first_error = ERROR_POLICY_FAILURE
-				first_error_source = SOURCE_POLICY
+				first_error_source = String(
+					decision.get("source", SOURCE_POLICY)
+				)
 				first_diagnostic = policy_diagnostic
 			result_status = AutoSalvageResultScript.STATUS_TECHNICAL_FAILURE
 			continue
 
-		var evaluation: Dictionary = policy_evaluation.call("to_dictionary")
+		var evaluation: Dictionary = decision["evaluation"]
 		if not bool(evaluation.get("should_salvage", false)):
 			entries.append(
 				{
@@ -412,10 +525,180 @@ func process_newly_collected(instance_ids_value: Variant) -> AutoSalvageResultSc
 	)
 
 
+func _evaluate_candidate(
+	candidate, equipped_item, settings_snapshot: Dictionary
+) -> Dictionary:
+	var candidate_before := _item_snapshot(candidate)
+	var equipped_before := _item_snapshot(equipped_item)
+	if bool(candidate.locked):
+		return _decision(false, REASON_ITEM_LOCKED)
+
+	match int(candidate.rarity):
+		EquipmentRarityScript.COMMON:
+			if not bool(settings_snapshot["safe_common_enabled"]):
+				return _decision(false, REASON_SAFE_COMMON_DISABLED)
+			var policy_evaluation = _policy.call(
+				"evaluate", candidate, equipped_item, true, true
+			)
+			var policy_data := _result_dictionary(policy_evaluation)
+			if (
+				policy_data.is_empty()
+				or not _evaluation_is_read_only(
+					candidate,
+					equipped_item,
+					candidate_before,
+					equipped_before,
+					settings_snapshot,
+				)
+			):
+				return _decision_failure(
+					SOURCE_POLICY,
+					"Safe Common policy returned an invalid or mutating evaluation",
+				)
+			return {"error": "", "evaluation": policy_data}
+		EquipmentRarityScript.RARE:
+			if not bool(settings_snapshot["rare_clear_downgrade_enabled"]):
+				return _decision(false, REASON_RARE_DISABLED)
+			var equipment_evaluation = _evaluation_service.call(
+				"evaluate", candidate
+			)
+			var equipment_data := _result_dictionary(equipment_evaluation)
+			if (
+				equipment_data.is_empty()
+				or not _evaluation_is_read_only(
+					candidate,
+					equipped_item,
+					candidate_before,
+					equipped_before,
+					settings_snapshot,
+				)
+			):
+				return _decision_failure(
+					SOURCE_EVALUATION,
+					"Equipment evaluation returned an invalid or mutating result",
+				)
+			if not bool(equipment_data.get("evaluation_valid", false)):
+				return _rare_decision(
+					false,
+					REASON_EVALUATION_UNAVAILABLE,
+					equipment_data,
+					{},
+				)
+			var recommendation = _recommendation_classifier.call(
+				"classify", equipment_evaluation
+			)
+			var recommendation_data := _result_dictionary(recommendation)
+			if (
+				recommendation_data.is_empty()
+				or not _evaluation_is_read_only(
+					candidate,
+					equipped_item,
+					candidate_before,
+					equipped_before,
+					settings_snapshot,
+				)
+			):
+				return _decision_failure(
+					SOURCE_CLASSIFIER,
+					"Recommendation classifier returned an invalid or mutating result",
+				)
+			if not bool(recommendation_data.get("recommendation_valid", false)):
+				return _rare_decision(
+					false,
+					REASON_EVALUATION_UNAVAILABLE,
+					equipment_data,
+					recommendation_data,
+				)
+			var clear_downgrade := (
+				String(recommendation_data.get("classification", ""))
+				== "clear_downgrade"
+			)
+			return _rare_decision(
+				clear_downgrade,
+				REASON_CLEAR_DOWNGRADE if clear_downgrade else REASON_NOT_CLEAR_DOWNGRADE,
+				equipment_data,
+				recommendation_data,
+			)
+		EquipmentRarityScript.EPIC, EquipmentRarityScript.LEGENDARY:
+			return _decision(false, REASON_PROTECTED_RARITY)
+	return _decision(false, REASON_EVALUATION_UNAVAILABLE)
+
+
+func _evaluation_is_read_only(
+	candidate,
+	equipped_item,
+	candidate_before: Dictionary,
+	equipped_before: Dictionary,
+	settings_snapshot: Dictionary
+) -> bool:
+	return (
+		_item_snapshot(candidate) == candidate_before
+		and _item_snapshot(equipped_item) == equipped_before
+		and _settings_snapshot() == settings_snapshot
+	)
+
+
+static func _decision(should_salvage: bool, reason: String) -> Dictionary:
+	return {
+		"error": "",
+		"evaluation": {
+			"should_salvage": should_salvage,
+			"reason": reason,
+			"diagnostic": "",
+		},
+	}
+
+
+static func _rare_decision(
+	should_salvage: bool,
+	reason: String,
+	equipment_evaluation: Dictionary,
+	recommendation: Dictionary
+) -> Dictionary:
+	var result := _decision(should_salvage, reason)
+	var evaluation: Dictionary = result["evaluation"]
+	evaluation["equipment_evaluation"] = equipment_evaluation.duplicate(true)
+	evaluation["recommendation"] = recommendation.duplicate(true)
+	return result
+
+
+static func _decision_failure(source: String, diagnostic: String) -> Dictionary:
+	return {"error": ERROR_POLICY_FAILURE, "source": source, "diagnostic": diagnostic}
+
+
+func _validate_rare_dependencies() -> Dictionary:
+	if not _object_has_methods(_evaluation_service, ["is_valid", "evaluate"]):
+		return _error(
+			ERROR_INVALID_DEPENDENCY,
+			SOURCE_EVALUATION,
+			"EquipmentEvaluationService is unavailable",
+		)
+	if not bool(_evaluation_service.call("is_valid")):
+		return _error(
+			ERROR_INVALID_DEPENDENCY,
+			SOURCE_EVALUATION,
+			"EquipmentEvaluationService is invalid",
+		)
+	if not _object_has_methods(
+		_recommendation_classifier, ["is_valid", "classify"]
+	) or not bool(_recommendation_classifier.call("is_valid")):
+		return _error(
+			ERROR_INVALID_DEPENDENCY,
+			SOURCE_CLASSIFIER,
+			"EquipmentRecommendationClassifier is unavailable or invalid",
+		)
+	return {}
+
+
 func _validate_settings_dependencies() -> Dictionary:
 	if not _object_has_methods(
 		_settings,
-		["is_valid", "to_dictionary", "_set_safe_common_enabled"],
+		[
+			"is_valid",
+			"to_dictionary",
+			"_set_safe_common_enabled",
+			"_set_rare_clear_downgrade_enabled",
+		],
 	) or not bool(_settings.call("is_valid")):
 		return _error(
 			ERROR_INVALID_DEPENDENCY,
@@ -672,6 +955,17 @@ func _item_snapshot(item) -> Dictionary:
 	if typeof(value) != TYPE_DICTIONARY:
 		return {}
 	return (value as Dictionary).duplicate(true)
+
+
+static func _result_dictionary(value: Variant) -> Dictionary:
+	if typeof(value) == TYPE_DICTIONARY:
+		return (value as Dictionary).duplicate(true)
+	if not _object_has_methods(value, ["to_dictionary"]):
+		return {}
+	var data_value: Variant = value.call("to_dictionary")
+	if typeof(data_value) != TYPE_DICTIONARY:
+		return {}
+	return (data_value as Dictionary).duplicate(true)
 
 
 func _failure_entry(

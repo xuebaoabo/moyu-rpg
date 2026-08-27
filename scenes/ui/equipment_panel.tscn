@@ -288,6 +288,12 @@ custom_minimum_size = Vector2(150, 42)
 layout_mode = 2
 text = "分解"
 
+[node name="LockButton" type="Button" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 42)
+layout_mode = 2
+text = "锁定"
+
 [node name="AutoSalvageRow" type="HBoxContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
 layout_mode = 2
 alignment = 1
@@ -297,6 +303,11 @@ theme_override_constants/separation = 12
 unique_name_in_owner = true
 layout_mode = 2
 text = "安全自动分解普通装备"
+
+[node name="RareClearDowngradeToggle" type="CheckButton" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/AutoSalvageRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "自动分解稀有明显降级"
 
 [node name="AutoSalvageUnlockLabel" type="Label" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/AutoSalvageRow"]
 unique_name_in_owner = true

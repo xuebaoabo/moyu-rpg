@@ -15,6 +15,9 @@ const EquipmentEvaluationServiceScript = preload(
 const EquipmentInstanceScript = preload("res://scripts/equipment/equipment_instance.gd")
 const EquipmentInventoryScript = preload("res://scripts/equipment/equipment_inventory.gd")
 const EquipmentLoadoutScript = preload("res://scripts/equipment/equipment_loadout.gd")
+const EquipmentLockServiceScript = preload(
+	"res://scripts/equipment/equipment_lock_service.gd"
+)
 const EquipmentManagerScript = preload("res://scripts/equipment/equipment_manager.gd")
 const EquipmentRarityScript = preload("res://scripts/equipment/equipment_rarity.gd")
 const EquipmentRecommendationClassifierScript = preload(
@@ -196,6 +199,44 @@ func run() -> void:
 	_test_one_click_rarity_scope_and_confirmation_bypass()
 	_test_one_click_ignores_filter_and_recommendations()
 	_test_one_click_failure_feedback_is_single_request()
+	_test_lock_and_one_click_locked_skip_feedback()
+
+
+func _test_lock_and_one_click_locked_skip_feedback() -> void:
+	var profiles := {
+		"locked-epic": _profile("sidegrade", 0.0, 0.0, 0.0, []),
+		"open-common": _profile("sidegrade", 0.0, 0.0, 0.0, []),
+	}
+	var fixture := _new_fixture(profiles)
+	var panel = fixture["panel"]
+	var inventory = fixture["inventory"]
+	var locked_item = _item("locked-epic", EquipmentRarityScript.EPIC)
+	var open_item = _item("open-common", EquipmentRarityScript.COMMON)
+	assert_true(inventory.add_items([locked_item, open_item]), "lock fixture enters Inventory")
+	panel.open_panel()
+	assert_true(panel.select_inventory_item(locked_item.instance_id), "Epic item selects")
+	assert_true(panel.set_selected_locked(true), "any rarity can be manually locked")
+	assert_true(locked_item.locked, "manual lock persists on EquipmentInstance")
+	assert_true(panel.equip_selected(), "locked item can still be equipped")
+	assert_true(locked_item.locked, "Equip preserves lock")
+	assert_true(panel.unequip_selected(), "locked item can still be unequipped")
+	assert_true(locked_item.locked, "Unequip preserves lock")
+	panel.set_one_click_rarity_selected(EquipmentRarityScript.COMMON, true)
+	panel.set_one_click_rarity_selected(EquipmentRarityScript.EPIC, true)
+	assert_equal(
+		panel.get_one_click_salvage_target_ids(),
+		[open_item.instance_id],
+		"manual rarity batch filters rarity then skips locked items",
+	)
+	assert_true(panel.one_click_salvage(), "unlocked matching item is salvaged")
+	assert_true(inventory.has_item(locked_item.instance_id), "locked item remains owned")
+	assert_false(inventory.has_item(open_item.instance_id), "unlocked item is salvaged")
+	assert_contains(panel.get_operation_hint(), "实际分解 1 件", "feedback reports actual count")
+	assert_contains(panel.get_operation_hint(), "锁定跳过 1 件", "feedback reports locked skip count")
+	assert_true(panel.select_inventory_item(locked_item.instance_id), "locked survivor selects")
+	assert_true(panel.set_selected_locked(false), "manual unlock succeeds")
+	assert_false(locked_item.locked, "manual unlock persists")
+	_free_fixture(fixture)
 
 
 func _test_badges_filter_detail_and_read_only_refresh() -> void:
@@ -252,7 +293,7 @@ func _test_badges_filter_detail_and_read_only_refresh() -> void:
 	assert_contains(detail, "生存：+3.0%", "detail displays EHP ratio as percent")
 	assert_contains(detail, "通用输出提升", "first classifier reason renders")
 	assert_contains(detail, "战斗力提升", "second classifier reason renders")
-	assert_false(detail.contains("Boss 向候选"), "only the first two reason codes render")
+	assert_contains(detail, "Boss 向候选", "configured reason budget renders the third reason")
 
 	assert_true(panel.select_inventory_item("badge-null"), "empty-slot sentinel detail selects")
 	var null_detail: String = panel.get_comparison_text()
@@ -591,16 +632,6 @@ func _new_fixture(
 	})
 	var auto_settings = AutoSalvageSettingsScript.new()
 	var auto_policy = SafeCommonAutoSalvagePolicyScript.new(_equipment_repository)
-	var auto_service = AutoSalvageServiceScript.new({
-		"settings": auto_settings,
-		"feature_unlock_resolver": feature_resolver,
-		"character_state": character,
-		"inventory": inventory,
-		"loadout": loadout,
-		"equipment_repository": _equipment_repository,
-		"policy": auto_policy,
-		"salvage_service": formal_salvage,
-	})
 	var combat_math = CombatMathScript.new(_configs["core_stats"])
 	var comparison = EquipmentComparisonServiceScript.new({
 		"character_state": character,
@@ -618,6 +649,9 @@ func _new_fixture(
 		"equipment_comparison_service": comparison,
 		"combat_math": combat_math,
 		"skill_repository": SkillRepositoryScript.new(_configs["skills"]),
+		"feature_unlock_resolver": feature_resolver,
+		"equipment_loadout": loadout,
+		"affix_repository": _affix_repository,
 		"equipment_evaluation": _configs["equipment_evaluation"],
 	})
 	var evaluation_service = formal_evaluation
@@ -631,6 +665,22 @@ func _new_fixture(
 	if count_formal_evaluation:
 		counting_evaluation = CountingEvaluationService.new(evaluation_service)
 		evaluation_service = counting_evaluation
+	var auto_service = AutoSalvageServiceScript.new({
+		"settings": auto_settings,
+		"feature_unlock_resolver": feature_resolver,
+		"character_state": character,
+		"inventory": inventory,
+		"loadout": loadout,
+		"equipment_repository": _equipment_repository,
+		"policy": auto_policy,
+		"salvage_service": formal_salvage,
+		"evaluation_service": evaluation_service,
+		"recommendation_classifier": classifier,
+	})
+	var lock_service = EquipmentLockServiceScript.new({
+		"inventory": inventory,
+		"loadout": loadout,
+	})
 	var panel = (load(PANEL_SCENE_PATH) as PackedScene).instantiate()
 	assert_true(panel.configure({
 		"inventory": inventory,
@@ -643,6 +693,7 @@ func _new_fixture(
 		"recommendation_classifier": classifier,
 		"session_controller": DisplaySession.new(),
 		"salvage_service": recording_salvage,
+		"equipment_lock_service": lock_service,
 		"slot_enhancement_service": enhancement_service,
 		"slot_enhancement_state": enhancement_state,
 		"resource_wallet": wallet,

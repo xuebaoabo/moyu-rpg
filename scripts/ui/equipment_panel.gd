@@ -89,10 +89,12 @@ const MODAL_VIEWPORT_PADDING := Vector2(24.0, 24.0)
 @onready var _equip_button: Button = %EquipButton
 @onready var _unequip_button: Button = %UnequipButton
 @onready var _salvage_one_button: Button = %SalvageOneButton
+@onready var _lock_button: Button = %LockButton
 @onready var _salvage_confirmation_dialog: ConfirmationDialog = %SalvageConfirmationDialog
 @onready var _enhancement_detail: Label = %EnhancementDetail
 @onready var _enhance_button: Button = %EnhanceButton
 @onready var _auto_salvage_toggle: CheckButton = %SafeCommonAutoSalvageToggle
+@onready var _rare_auto_salvage_toggle: CheckButton = %RareClearDowngradeToggle
 @onready var _auto_salvage_unlock_label: Label = %AutoSalvageUnlockLabel
 @onready var _one_click_salvage_section: VBoxContainer = %OneClickSalvageSection
 @onready var _one_click_common_toggle: CheckButton = %OneClickCommonToggle
@@ -113,6 +115,7 @@ var _evaluation_service
 var _recommendation_classifier
 var _session_controller
 var _salvage_service
+var _equipment_lock_service
 var _slot_enhancement_service
 var _slot_enhancement_state
 var _resource_wallet
@@ -146,6 +149,8 @@ var _last_error: String = ""
 var _pending_next_encounter_battle_serial: int = NO_PENDING_BATTLE_SERIAL
 var _pending_salvage_instance_id: String = ""
 var _auto_toggle_refreshing: bool = false
+var _lock_configured: bool = false
+var _one_click_locked_skip_count: int = 0
 var _attention_filter_enabled: bool = false
 var _inventory_has_items: bool = false
 var _evaluation_by_instance_id: Dictionary = {}
@@ -169,6 +174,7 @@ func configure(dependencies: Dictionary) -> bool:
 	_recommendation_classifier = dependencies.get("recommendation_classifier")
 	_session_controller = dependencies.get("session_controller")
 	_salvage_service = dependencies.get("salvage_service")
+	_equipment_lock_service = dependencies.get("equipment_lock_service")
 	_slot_enhancement_service = dependencies.get("slot_enhancement_service")
 	_slot_enhancement_state = dependencies.get("slot_enhancement_state")
 	_resource_wallet = dependencies.get("resource_wallet")
@@ -205,10 +211,23 @@ func configure(dependencies: Dictionary) -> bool:
 		provided_m9_count == m9_dependencies.size()
 		and _validate_m9_dependencies()
 	)
+	_lock_configured = (
+		_equipment_lock_service != null
+		and _object_has_methods(
+			_equipment_lock_service,
+			["set_locked", "uses_runtime_dependencies"],
+		)
+		and bool(
+			_equipment_lock_service.call(
+				"uses_runtime_dependencies", _inventory, _loadout
+			)
+		)
+	)
 	_configured = (
 		_validate_dependencies()
 		and (provided_m6_count == 0 or _m6_configured)
 		and (provided_m9_count == 0 or _m9_configured)
+		and (_equipment_lock_service == null or _lock_configured)
 	)
 	if not _configured:
 		_last_error = "装备面板依赖不完整"
@@ -224,10 +243,12 @@ func _ready() -> void:
 	_equip_button.pressed.connect(_on_equip_pressed)
 	_unequip_button.pressed.connect(_on_unequip_pressed)
 	_salvage_one_button.pressed.connect(_on_salvage_one_pressed)
+	_lock_button.pressed.connect(_on_lock_pressed)
 	_salvage_confirmation_dialog.confirmed.connect(_on_salvage_confirmed)
 	_salvage_confirmation_dialog.canceled.connect(cancel_pending_salvage)
 	_enhance_button.pressed.connect(_on_enhance_pressed)
 	_auto_salvage_toggle.toggled.connect(_on_auto_salvage_toggled)
+	_rare_auto_salvage_toggle.toggled.connect(_on_rare_auto_salvage_toggled)
 	_one_click_common_toggle.toggled.connect(
 		_on_one_click_rarity_toggled.bind(EquipmentRarityScript.COMMON)
 	)
@@ -278,9 +299,11 @@ func refresh_view() -> void:
 		_equip_button.disabled = true
 		_unequip_button.disabled = true
 		_salvage_one_button.disabled = true
+		_lock_button.disabled = true
 		_one_click_salvage_button.disabled = true
 		_enhance_button.disabled = true
 		_auto_salvage_toggle.disabled = true
+		_rare_auto_salvage_toggle.disabled = true
 		_refresh_error_label()
 		return
 	var items_value: Variant = _inventory.call("get_items")
@@ -359,6 +382,10 @@ func salvage_selected() -> bool:
 	return _request_manual_salvage(_selected_instance_id)
 
 
+func set_selected_locked(locked: bool) -> bool:
+	return _perform_lock_request(locked)
+
+
 func has_pending_salvage_confirmation() -> bool:
 	return not _pending_salvage_instance_id.is_empty()
 
@@ -381,6 +408,10 @@ func enhance_selected_slot() -> bool:
 
 func request_safe_common_enabled(enabled: bool) -> bool:
 	return _perform_auto_salvage_setting_request(enabled)
+
+
+func request_rare_clear_downgrade_enabled(enabled: bool) -> bool:
+	return _perform_rare_auto_salvage_setting_request(enabled)
 
 
 func set_attention_filter_enabled(enabled: bool) -> void:
@@ -624,10 +655,11 @@ func _inventory_signature(inventory_items: Array) -> Array[String]:
 			_recommendation_by_instance_id.get(instance_id)
 		)
 		signature.append(
-			"%s:%s:%s" % [
+			"%s:%s:%s:%s" % [
 				instance_id,
 				str(bool(recommendation.get("recommendation_valid", false))),
 				String(recommendation.get("classification", "")),
+				str(bool(item.locked)),
 			]
 		)
 	return signature
@@ -638,12 +670,13 @@ func _loadout_signature(items_by_slot: Dictionary) -> Array[String]:
 	for slot in EquipmentSlotScript.all_values():
 		var item: Variant = items_by_slot.get(slot)
 		var item_id := "" if item == null else String(item.instance_id)
+		var item_locked := false if item == null else bool(item.locked)
 		var level := -1
 		if _m6_configured:
 			var evaluation = _slot_enhancement_service.call("evaluate", slot)
 			if _object_has_methods(evaluation, ["to_dictionary"]):
 				level = int((evaluation.call("to_dictionary") as Dictionary).get("current_level", -1))
-		signature.append("%s:%d" % [item_id, level])
+		signature.append("%s:%d:%s" % [item_id, level, str(item_locked)])
 	return signature
 
 
@@ -670,6 +703,10 @@ static func _sync_item_list_selection(
 
 func _refresh_detail() -> void:
 	var selected_item = _selected_item()
+	_lock_button.visible = _lock_configured and selected_item != null
+	_lock_button.disabled = not _lock_button.visible
+	if selected_item != null:
+		_lock_button.text = "解锁" if bool(selected_item.locked) else "锁定"
 	_salvage_one_button.text = "分解"
 	_equip_button.visible = _selected_kind == "inventory" and selected_item != null
 	_unequip_button.visible = _selected_kind == "loadout" and selected_item != null
@@ -678,7 +715,10 @@ func _refresh_detail() -> void:
 	)
 	_equip_button.disabled = not _equip_button.visible
 	_unequip_button.disabled = not _unequip_button.visible
-	_salvage_one_button.disabled = not _salvage_one_button.visible
+	_salvage_one_button.disabled = (
+		not _salvage_one_button.visible
+		or (selected_item != null and bool(selected_item.locked))
+	)
 	if selected_item == null:
 		_detail_text.text = (
 			"该槽位当前为空"
@@ -776,6 +816,12 @@ func _on_salvage_one_pressed() -> void:
 	salvage_selected()
 
 
+func _on_lock_pressed() -> void:
+	var item = _selected_item()
+	if item != null:
+		_perform_lock_request(not bool(item.locked))
+
+
 func _on_salvage_confirmed() -> void:
 	_commit_pending_salvage()
 
@@ -788,6 +834,12 @@ func _on_auto_salvage_toggled(enabled: bool) -> void:
 	if _auto_toggle_refreshing:
 		return
 	_perform_auto_salvage_setting_request(enabled)
+
+
+func _on_rare_auto_salvage_toggled(enabled: bool) -> void:
+	if _auto_toggle_refreshing:
+		return
+	_perform_rare_auto_salvage_setting_request(enabled)
 
 
 func _on_one_click_rarity_toggled(enabled: bool, rarity: int) -> void:
@@ -853,12 +905,43 @@ func _perform_unequip() -> bool:
 	return true
 
 
+func _perform_lock_request(locked: bool) -> bool:
+	if not _lock_configured:
+		return false
+	var item = _selected_item()
+	if item == null:
+		return false
+	var result_value: Variant = _equipment_lock_service.call(
+		"set_locked", String(item.instance_id), locked
+	)
+	if typeof(result_value) != TYPE_DICTIONARY:
+		_set_error("装备锁定服务返回了无效结果。")
+		return false
+	var result: Dictionary = result_value
+	if bool(result.get("success", false)):
+		_clear_error()
+		_show_feedback("装备已锁定。" if locked else "装备已解锁。", "operation")
+		_invalidate_render_cache()
+		refresh_view()
+		if bool(result.get("changed", false)):
+			equipment_changed.emit()
+		return true
+	if bool(result.get("gameplay_rejection", false)):
+		_show_feedback("装备锁定请求未执行。", "operation")
+		return false
+	_set_error("装备锁定状态提交失败；请保留当前存档并重试。")
+	return false
+
+
 func _request_manual_salvage(instance_id: String) -> bool:
 	if instance_id.is_empty():
 		return false
 	var item = _inventory.call("get_item", instance_id)
 	if item == null:
 		_show_feedback("分解请求已拒绝：选中装备已不在背包中。", "operation")
+		return false
+	if bool(item.locked):
+		_show_feedback("已锁定装备不能分解。", "operation")
 		return false
 	_pending_salvage_instance_id = instance_id
 	if int(item.rarity) in HIGH_QUALITY_RARITIES:
@@ -892,27 +975,55 @@ func _commit_pending_salvage() -> bool:
 func _perform_one_click_salvage() -> bool:
 	if not _m6_configured:
 		return false
-	var target_ids := _one_click_target_ids()
+	var plan := _one_click_salvage_plan()
+	var target_ids: Array[String] = plan["target_ids"]
+	_one_click_locked_skip_count = int(plan["locked_skip_count"])
 	if target_ids.is_empty():
+		if _one_click_locked_skip_count > 0:
+			_show_feedback(
+				"没有可分解装备；已跳过 %d 件锁定装备。"
+				% _one_click_locked_skip_count,
+				"operation",
+			)
 		_refresh_one_click_salvage_state_from_inventory()
 		return false
 	# The persistent rarity selectors are the complete destructive scope. This
 	# path intentionally bypasses the manual Epic/Legendary confirmation state.
 	var result = _salvage_service.call("salvage_batch", target_ids)
-	return _handle_salvage_result(result, true)
+	var succeeded := _handle_salvage_result(result, true)
+	if succeeded and _one_click_locked_skip_count > 0:
+		var data := _result_dictionary(result)
+		_show_feedback(
+			"实际分解 %d 件，因锁定跳过 %d 件，获得装备精华 × %d。"
+			% [
+				(data.get("salvaged_items", []) as Array).size(),
+				_one_click_locked_skip_count,
+				int(data.get("total_essence", 0)),
+			],
+			"operation",
+		)
+	return succeeded
 
 
 func _one_click_target_ids() -> Array[String]:
+	return _one_click_salvage_plan()["target_ids"]
+
+
+func _one_click_salvage_plan() -> Dictionary:
 	var target_ids: Array[String] = []
+	var locked_skip_count := 0
 	if not _m6_configured or not _object_has_methods(_inventory, ["get_items"]):
-		return target_ids
+		return {"target_ids": target_ids, "locked_skip_count": locked_skip_count}
 	var items_value: Variant = _inventory.call("get_items")
 	if typeof(items_value) != TYPE_ARRAY:
-		return target_ids
+		return {"target_ids": target_ids, "locked_skip_count": locked_skip_count}
 	for item in items_value as Array:
 		if bool(_one_click_rarity_selected.get(int(item.rarity), false)):
-			target_ids.append(String(item.instance_id))
-	return target_ids
+			if bool(item.locked):
+				locked_skip_count += 1
+			else:
+				target_ids.append(String(item.instance_id))
+	return {"target_ids": target_ids, "locked_skip_count": locked_skip_count}
 
 
 func _handle_salvage_result(result, one_click: bool) -> bool:
@@ -1055,10 +1166,15 @@ func _refresh_auto_salvage() -> void:
 	)
 	var unlocked := bool(unlock.get("is_unlocked", false))
 	var enabled := bool(_auto_salvage_settings.call("is_safe_common_enabled"))
+	var rare_enabled := bool(
+		_auto_salvage_settings.call("is_rare_clear_downgrade_enabled")
+	)
 	_auto_toggle_refreshing = true
 	_auto_salvage_toggle.set_pressed_no_signal(enabled)
+	_rare_auto_salvage_toggle.set_pressed_no_signal(rare_enabled)
 	_auto_toggle_refreshing = false
 	_auto_salvage_toggle.disabled = not unlocked
+	_rare_auto_salvage_toggle.disabled = not unlocked
 	_auto_salvage_unlock_label.visible = not unlocked
 	_auto_salvage_unlock_label.text = (
 		"" if unlocked else "未解锁：%s" % _feature_requirement_text(FEATURE_AUTO_SALVAGE)
@@ -1152,6 +1268,41 @@ func _perform_auto_salvage_setting_request(enabled: bool) -> bool:
 		"自动分解设置发生技术故障，原设置未按成功处理。%s"
 		% (" 诊断：%s" % diagnostic if not diagnostic.is_empty() else "")
 	)
+	_refresh_auto_salvage()
+	return false
+
+
+func _perform_rare_auto_salvage_setting_request(enabled: bool) -> bool:
+	var result = _auto_salvage_service.call(
+		"request_rare_clear_downgrade_enabled", enabled
+	)
+	if not _object_has_methods(
+		result,
+		["is_success", "is_gameplay_rejection", "is_technical_failure", "to_dictionary"],
+	):
+		_set_error("稀有降级自动分解设置返回了无效结果。")
+		_refresh_auto_salvage()
+		return false
+	var data: Dictionary = result.call("to_dictionary")
+	if bool(result.call("is_success")):
+		_clear_error()
+		_show_feedback(
+			"稀有明显降级自动分解已开启。"
+			if bool(data.get("enabled_after", false))
+			else "稀有明显降级自动分解已关闭。",
+			"operation",
+		)
+		_refresh_auto_salvage()
+		if bool(data.get("enabled_before", false)) != bool(
+			data.get("enabled_after", false)
+		):
+			gameplay_settings_changed.emit()
+		return true
+	if bool(result.call("is_gameplay_rejection")):
+		_show_feedback("稀有自动分解设置未执行。", "operation")
+		_refresh_auto_salvage()
+		return false
+	_set_error("稀有自动分解设置发生技术故障。")
 	_refresh_auto_salvage()
 	return false
 
@@ -1252,6 +1403,18 @@ func _equipment_detail_text(item) -> String:
 				"%s：%s"
 				% [display_name, _format_affix_value(affix, definition)]
 			)
+	lines.append("【保护状态】")
+	lines.append("已锁定" if bool(item.locked) else "未锁定")
+	var rule_id := String(item.legendary_rule_id)
+	if not rule_id.is_empty():
+		var rule: Dictionary = _affix_repository.call("get_legendary_rule", rule_id)
+		var state := "已激活" if bool(
+			_feature_unlock_resolver.call(
+				"is_unlocked", "legendary_rule", int(_character_state.get("global_layer"))
+			)
+		) else "封印中"
+		lines.append("【传奇规则】")
+		lines.append("%s（%s）" % [String(rule.get("display_name_zh", rule_id)), state])
 	return "\n".join(lines)
 
 
@@ -1337,6 +1500,20 @@ func _recommendation_result_text(evaluation, recommendation) -> String:
 		lines.append("【主要理由】")
 		for reason_text in reason_lines:
 			lines.append("• %s" % reason_text)
+	var rule_id := String(evaluation_data.get("legendary_rule_id", ""))
+	if not rule_id.is_empty():
+		lines.append("【传奇规则状态】")
+		lines.append(
+			"%s；%s"
+			% [
+				"已激活"
+				if String(evaluation_data.get("legendary_rule_state", "")) == "active"
+				else "封印中",
+				"同名规则不叠加"
+				if bool(evaluation_data.get("legendary_rule_duplicate", false))
+				else "当前装配中无同名规则",
+			]
+		)
 	return "\n".join(lines)
 
 
@@ -1407,6 +1584,8 @@ func _feature_requirement_text(feature_id: String) -> String:
 
 static func _salvage_rejection_message(error: String) -> String:
 	match error:
+		"item_locked":
+			return "已锁定装备不能分解"
 		"not_owned", "item_not_in_inventory":
 			return "装备不属于当前背包"
 		"equipped_item", "item_equipped":
@@ -1546,7 +1725,9 @@ func _validate_dependencies() -> bool:
 			["is_valid", "get_template", "get_template_for_slot", "get_quality"]
 		)
 		and bool(_equipment_repository.call("is_valid"))
-		and _object_has_methods(_affix_repository, ["is_valid", "get_affix"])
+		and _object_has_methods(
+			_affix_repository, ["is_valid", "get_affix", "get_legendary_rule"]
+		)
 		and bool(_affix_repository.call("is_valid"))
 		and _object_has_methods(
 			_comparison_service, ["is_valid", "preview", "get_last_error"]
@@ -1587,12 +1768,19 @@ func _validate_m6_dependencies() -> bool:
 		)
 		and _object_has_methods(
 			_auto_salvage_settings,
-			["is_valid", "is_safe_common_enabled"],
+			[
+				"is_valid",
+				"is_safe_common_enabled",
+				"is_rare_clear_downgrade_enabled",
+			],
 		)
 		and bool(_auto_salvage_settings.call("is_valid"))
 		and _object_has_methods(
 			_auto_salvage_service,
-			["request_safe_common_enabled"],
+			[
+				"request_safe_common_enabled",
+				"request_rare_clear_downgrade_enabled",
+			],
 		)
 		and _object_has_methods(
 			_feature_unlock_resolver,

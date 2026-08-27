@@ -54,6 +54,9 @@ const LegendaryRuleActiveSetResolverScript = preload(
 const EquipmentManagerScript = preload(
 	"res://scripts/equipment/equipment_manager.gd"
 )
+const EquipmentLockServiceScript = preload(
+	"res://scripts/equipment/equipment_lock_service.gd"
+)
 const EquipmentRepositoryScript = preload(
 	"res://scripts/equipment/equipment_repository.gd"
 )
@@ -257,6 +260,7 @@ var _equipment_generator
 var _equipment_inventory
 var _equipment_instance_serial
 var _equipment_manager
+var _equipment_lock_service
 var _equipment_comparison_service
 var _equipment_evaluation_service
 var _equipment_recommendation_classifier
@@ -1185,8 +1189,48 @@ func _initialize_runtime() -> bool:
 			"equipment_repository": _equipment_repository,
 		}
 	)
+	_equipment_lock_service = EquipmentLockServiceScript.new(
+		{
+			"inventory": _equipment_inventory,
+			"loadout": _equipment_loadout,
+		}
+	)
 	_safe_common_auto_salvage_policy = SafeCommonAutoSalvagePolicyScript.new(
 		_equipment_repository
+	)
+	_equipment_comparison_service = EquipmentComparisonServiceScript.new(
+		{
+			"character_state": _character_state,
+			"equipment_loadout": _equipment_loadout,
+			"equipment_repository": _equipment_repository,
+			"affix_repository": _affix_repository,
+			"equipment_stat_aggregator": _equipment_stat_aggregator,
+			"slot_enhancement_state": _slot_enhancement_state,
+			"core_stats": _core_stats_config,
+			"professions": _professions_config,
+			"combat_math": _combat_math,
+			"cultivation_state": _cultivation_state,
+			"cultivation_contribution_calculator": (
+				_cultivation_contribution_calculator
+			),
+		}
+	)
+	_equipment_evaluation_service = EquipmentEvaluationServiceScript.new(
+		{
+			"character_state": _character_state,
+			"equipment_comparison_service": _equipment_comparison_service,
+			"combat_math": _combat_math,
+			"skill_repository": _skill_repository,
+			"feature_unlock_resolver": _feature_unlock_resolver,
+			"equipment_loadout": _equipment_loadout,
+			"affix_repository": _affix_repository,
+			"equipment_evaluation": _equipment_evaluation_config,
+		}
+	)
+	_equipment_recommendation_classifier = (
+		EquipmentRecommendationClassifierScript.new(
+			_equipment_evaluation_config
+		)
 	)
 	_auto_salvage_service = AutoSalvageServiceScript.new(
 		{
@@ -1198,6 +1242,8 @@ func _initialize_runtime() -> bool:
 			"equipment_repository": _equipment_repository,
 			"policy": _safe_common_auto_salvage_policy,
 			"salvage_service": _equipment_salvage_service,
+			"evaluation_service": _equipment_evaluation_service,
+			"recommendation_classifier": _equipment_recommendation_classifier,
 		}
 	)
 	_offline_service = _dependency_overrides.get("offline_service")
@@ -1252,38 +1298,6 @@ func _initialize_runtime() -> bool:
 				),
 			}
 		)
-	_equipment_comparison_service = EquipmentComparisonServiceScript.new(
-		{
-			"character_state": _character_state,
-			"equipment_loadout": _equipment_loadout,
-			"equipment_repository": _equipment_repository,
-			"affix_repository": _affix_repository,
-			"equipment_stat_aggregator": _equipment_stat_aggregator,
-			"slot_enhancement_state": _slot_enhancement_state,
-			"core_stats": _core_stats_config,
-			"professions": _professions_config,
-			"combat_math": _combat_math,
-			"cultivation_state": _cultivation_state,
-			"cultivation_contribution_calculator": (
-				_cultivation_contribution_calculator
-			),
-		}
-	)
-	_equipment_evaluation_service = EquipmentEvaluationServiceScript.new(
-		{
-			"character_state": _character_state,
-			"equipment_comparison_service": _equipment_comparison_service,
-			"combat_math": _combat_math,
-			"skill_repository": _skill_repository,
-			"feature_unlock_resolver": _feature_unlock_resolver,
-			"equipment_evaluation": _equipment_evaluation_config,
-		}
-	)
-	_equipment_recommendation_classifier = (
-		EquipmentRecommendationClassifierScript.new(
-			_equipment_evaluation_config
-		)
-	)
 	_log_formatter = CombatLogFormatterScript.new(
 		_skills_config, _boss_mechanics_config
 	)
@@ -1355,6 +1369,7 @@ func _initialize_from_overrides() -> bool:
 		"equipment_instance_serial"
 	)
 	_equipment_manager = _dependency_overrides.get("equipment_manager")
+	_equipment_lock_service = _dependency_overrides.get("equipment_lock_service")
 	_equipment_comparison_service = _dependency_overrides.get(
 		"equipment_comparison_service"
 	)
@@ -1521,6 +1536,17 @@ func _initialize_from_overrides() -> bool:
 				"wallet": _resource_wallet,
 			}
 		)
+	if (
+		_equipment_lock_service == null
+		and _equipment_inventory != null
+		and _equipment_loadout != null
+	):
+		_equipment_lock_service = EquipmentLockServiceScript.new(
+			{
+				"inventory": _equipment_inventory,
+				"loadout": _equipment_loadout,
+			}
+		)
 	_log_formatter = _dependency_overrides.get(
 		"log_formatter",
 		CombatLogFormatterScript.new(_skills_config, _boss_mechanics_config),
@@ -1570,6 +1596,8 @@ func _initialize_from_overrides() -> bool:
 				"combat_math": _combat_math,
 				"skill_repository": _skill_repository,
 				"feature_unlock_resolver": _feature_unlock_resolver,
+				"equipment_loadout": _equipment_loadout,
+				"affix_repository": _affix_repository,
 				"equipment_evaluation": _equipment_evaluation_config,
 			}
 		)
@@ -2177,6 +2205,17 @@ func _validate_m6_05_runtime_dependencies() -> bool:
 		or not bool(_feature_unlock_resolver.call("is_valid"))
 		or not _object_has_method(_equipment_salvage_service, "salvage_one")
 		or not _object_has_method(_equipment_salvage_service, "salvage_batch")
+		or not _object_has_method(_equipment_lock_service, "set_locked")
+		or not _object_has_method(
+			_equipment_lock_service, "uses_runtime_dependencies"
+		)
+		or not bool(
+			_equipment_lock_service.call(
+				"uses_runtime_dependencies",
+				_equipment_inventory,
+				_equipment_loadout,
+			)
+		)
 		or not _object_has_method(_slot_enhancement_service, "evaluate")
 		or not _object_has_method(_slot_enhancement_service, "enhance")
 		or not _object_has_method(
@@ -2201,6 +2240,9 @@ func _validate_m6_05_runtime_dependencies() -> bool:
 			_auto_salvage_service, "request_safe_common_enabled"
 		)
 		or not _object_has_method(
+			_auto_salvage_service, "request_rare_clear_downgrade_enabled"
+		)
+		or not _object_has_method(
 			_auto_salvage_service, "process_newly_collected"
 		)
 		or not _object_has_method(
@@ -2217,6 +2259,8 @@ func _validate_m6_05_runtime_dependencies() -> bool:
 				_equipment_repository,
 				_safe_common_auto_salvage_policy,
 				_equipment_salvage_service,
+				_equipment_evaluation_service,
+				_equipment_recommendation_classifier,
 			)
 		)
 	):
@@ -2271,6 +2315,7 @@ func _initialize_equipment_panel() -> bool:
 		panel_dependencies.merge(
 			{
 				"salvage_service": _equipment_salvage_service,
+				"equipment_lock_service": _equipment_lock_service,
 				"slot_enhancement_service": _slot_enhancement_service,
 				"slot_enhancement_state": _slot_enhancement_state,
 				"resource_wallet": _resource_wallet,
@@ -2659,9 +2704,12 @@ func _has_m6_05_runtime() -> bool:
 		and _auto_salvage_settings != null
 		and _feature_unlock_resolver != null
 		and _equipment_salvage_service != null
+		and _equipment_lock_service != null
 		and _safe_common_auto_salvage_policy != null
 		and _auto_salvage_service != null
 		and _slot_enhancement_service != null
+		and _equipment_evaluation_service != null
+		and _equipment_recommendation_classifier != null
 	)
 
 

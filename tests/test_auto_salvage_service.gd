@@ -36,6 +36,43 @@ var _configs: Dictionary = {}
 var _unlock_layer: int = 0
 
 
+class ScriptedEvaluationService:
+	extends RefCounted
+
+	var classifications: Dictionary
+	var evaluated_ids: Array[String] = []
+
+	func _init(p_classifications: Dictionary) -> void:
+		classifications = p_classifications.duplicate(true)
+
+	func is_valid() -> bool:
+		return true
+
+	func evaluate(item) -> Dictionary:
+		var instance_id := String(item.instance_id)
+		evaluated_ids.append(instance_id)
+		return {
+			"evaluation_valid": classifications.has(instance_id),
+			"candidate_equipment_instance_id": instance_id,
+			"mock_classification": String(classifications.get(instance_id, "")),
+		}
+
+
+class ScriptedRecommendationClassifier:
+	extends RefCounted
+
+	func is_valid() -> bool:
+		return true
+
+	func classify(evaluation: Dictionary) -> Dictionary:
+		if not bool(evaluation.get("evaluation_valid", false)):
+			return {"recommendation_valid": false, "classification": ""}
+		return {
+			"recommendation_valid": true,
+			"classification": String(evaluation["mock_classification"]),
+		}
+
+
 func run() -> void:
 	var balance = BalanceRepositoryScript.new()
 	assert_true(balance.load_from_directory(), balance.get_error_report())
@@ -64,6 +101,71 @@ func run() -> void:
 	_test_single_salvage_failure_keeps_item_and_continues()
 	_test_rollback_failed_diagnostic_is_preserved()
 	_test_result_snapshot_and_rng_isolation()
+	_test_rare_clear_downgrade_policy_and_hard_protections()
+
+
+func _test_rare_clear_downgrade_policy_and_hard_protections() -> void:
+	var evaluator = ScriptedEvaluationService.new(
+		{"rare-clear": "clear_downgrade", "rare-side": "sidegrade"}
+	)
+	var classifier = ScriptedRecommendationClassifier.new()
+	var runtime := _new_runtime(null, null, evaluator, classifier)
+	runtime["character"].global_layer = _unlock_layer
+	assert_true(
+		runtime["service"].request_rare_clear_downgrade_enabled(true).is_success(),
+		"Rare clear-downgrade setting uses the formal feature gateway",
+	)
+	assert_false(
+		runtime["settings"].safe_common_enabled,
+		"Rare setting does not implicitly enable Safe Common",
+	)
+	_add_equipped(runtime, "weapon", {"atk": 100.0, "hp": 0.0, "def": 0.0})
+	var historical = _add_candidate(
+		runtime, "rare-historical", "weapon", EquipmentRarityScript.RARE,
+		{"atk": 1.0, "hp": 0.0, "def": 0.0}
+	)
+	var rare_clear = _add_candidate(
+		runtime, "rare-clear", "weapon", EquipmentRarityScript.RARE,
+		{"atk": 1.0, "hp": 0.0, "def": 0.0}
+	)
+	var rare_side = _add_candidate(
+		runtime, "rare-side", "weapon", EquipmentRarityScript.RARE,
+		{"atk": 1.0, "hp": 0.0, "def": 0.0}
+	)
+	var locked_rare = _add_candidate(
+		runtime, "rare-locked", "weapon", EquipmentRarityScript.RARE,
+		{"atk": 1.0, "hp": 0.0, "def": 0.0}
+	)
+	locked_rare.locked = true
+	var epic = _add_candidate(
+		runtime, "epic-protected", "weapon", EquipmentRarityScript.EPIC,
+		{"atk": 1.0, "hp": 0.0, "def": 0.0}
+	)
+	var legendary = _add_candidate(
+		runtime, "legendary-protected", "weapon", EquipmentRarityScript.LEGENDARY,
+		{"atk": 1.0, "hp": 0.0, "def": 0.0}
+	)
+	legendary.legendary_rule_id = "burn_can_crit"
+	legendary.locked = false
+	var result = runtime["service"].process_newly_collected(
+		[
+			rare_clear.instance_id,
+			rare_side.instance_id,
+			locked_rare.instance_id,
+			epic.instance_id,
+			legendary.instance_id,
+		]
+	)
+	assert_true(result.is_success(), "mixed Rare Auto Salvage batch succeeds")
+	assert_false(runtime["inventory"].has_item(rare_clear.instance_id), "valid Rare clear downgrade is salvaged")
+	for kept in [historical, rare_side, locked_rare, epic, legendary]:
+		assert_true(runtime["inventory"].has_item(kept.instance_id), "protected or non-downgrade item remains")
+	assert_equal(
+		evaluator.evaluated_ids,
+		[rare_clear.instance_id, rare_side.instance_id],
+		"only unlocked newly-dropped Rare items reach formal evaluation",
+	)
+	assert_equal(result.total_essence, 3, "Rare salvage grants configured Rare Essence")
 
 
 func _test_settings_gateway_uses_global_layer_feature_unlock() -> void:
@@ -319,7 +421,12 @@ func _new_enabled_runtime(wallet = null, inventory = null) -> Dictionary:
 	return runtime
 
 
-func _new_runtime(wallet = null, inventory = null) -> Dictionary:
+func _new_runtime(
+	wallet = null,
+	inventory = null,
+	evaluation_service = null,
+	recommendation_classifier = null
+) -> Dictionary:
 	var repository = EquipmentRepositoryScript.new(
 		_configs["equipment"], _configs["equipment_slots"]
 	)
@@ -353,6 +460,8 @@ func _new_runtime(wallet = null, inventory = null) -> Dictionary:
 			"equipment_repository": repository,
 			"policy": policy,
 			"salvage_service": salvage_service,
+			"evaluation_service": evaluation_service,
+			"recommendation_classifier": recommendation_classifier,
 		}
 	)
 	return {

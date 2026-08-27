@@ -2,6 +2,15 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M11 Batch D — 高级装备管理 — 2026-08-27
+
+### Implementation Complete / Human Acceptance Pending
+
+- 新增正式 Equipment lock / unlock 服务与现有 EquipmentPanel 最小操作入口；任意品质均可锁定，Equip / Unequip 与 Save v3 保留同一 `locked` 长期事实。single salvage、品质 batch salvage 与 Auto Salvage 均把 locked item 作为硬保护；品质 batch 先筛选品质、再跳过 locked，并反馈实际分解数与因锁定跳过数。
+- 接通 `rare_clear_downgrade_enabled` 正式设置与 acquisition handoff：只有新掉落、Rare、unlocked、Evaluation valid 且 classification 精确为 `clear_downgrade` 的装备会自动分解；历史 Inventory 不重扫，Epic / Legendary 永不进入 Auto Salvage。Online 与 Offline acquisition 继续复用同一 collector / Auto Salvage 路径。
+- Equipment Evaluation / Recommendation 新增 `legendary_rule_synergy`，明确 sealed / active、duplicate 与同名 Rule 不叠加；Rule 型 Legendary 不会仅因通用数值较低而被判定为确定性 clear downgrade。Collection discovery 仍只增不减，分解、Equip / Unequip 与 Load 均不回退。
+- Batch D targeted 为 10 suites / 1189 assertions / 0 failures；补充 M9 Evaluation / Decision UI 直接回归为 4 suites / 1232 assertions / 0 failures，Main / Offline / Save v3 直接回归为 17 suites / 7754 assertions / 0 failures，Godot production parse / startup smoke PASS。未进入 Batch E 最终 UI；Batch D 当前尚未 Completed / Accepted，Issue #13 保持 Open。
+
 ## M11 Batch D — Legendary Rule Combat Runtime — 2026-08-26
 
 ### Combat Runtime Implementation Complete / Equipment Management Pending
