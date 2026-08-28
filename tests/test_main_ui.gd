@@ -928,7 +928,7 @@ func test_post_m8_layout_scene_contract_is_compact_and_expandable() -> void:
 	)
 
 	var farming_summary := main.get_node(
-		"MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingSummary"
+		"MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/FarmingVBox/FarmingSummary"
 	) as HBoxContainer
 	assert_true(
 		farming_summary is HBoxContainer,

@@ -2,14 +2,24 @@
 
 > 记录所有已经正式进入项目设计的改动。日期使用 Asia/Singapore 时区。
 
+## M11 Batch E — 最终正式 UI 与 Production Wiring — 2026-08-28
+
+### Implementation Complete / Human Acceptance + Independent Review #2 Pending
+
+- Main 正式加入常驻修炼摘要与“洞府”入口，展示方向、修为/分钟、当前参悟与进度、聚灵阵和三地块成熟进度。洞府固定为修炼、功法／灵根、药园／炼丹三页；方向、参悟、聚灵阵、灵根、传承装配、作物、炼制与丹药操作全部调用既有 `CultivationGameplayService` / `AlchemyService`，UI 不复制公式、资格判断或事务。药园维持正式自动收获语义并显示 Wallet 结果。
+- Battle / Profession 区域展示当前职业被动、primary / secondary、正式解锁条件，以及 active battle 的被动 stack、player buff 和 status debuff 剩余时间。只投影 encounter-start CombatState，不创建第二套 battle runtime。
+- EquipmentPanel 增加 Rule 图鉴入口，按 CollectionState 显示 8 条 Rule 的发现状态与 sealed / active gate，并明确同名 Rule 不叠加；补齐 `legendary_rule_synergy` 中文 Evaluation reason。既有 lock、single / rarity batch / Auto Salvage 硬保护、Rare clear-downgrade setting / feedback 继续走 Batch D 正式路径。
+- 正式 1280×720 layout smoke 为 Main minimum `1126×708`、Cave modal `1256×696`，三页均使用可滚动操作面；更高分辨率自然扩展。Batch E targeted 为 8 suites / 775 assertions / 0 failures；Post-M8 responsive UI 477 assertions、Equipment UI 432 assertions、Godot production parse / startup smoke 均 PASS。
+- Batch D 已 Completed / Accepted，checkpoint `996548142c8adbc7571ce5e39951470d62763c3f`。Batch E 当前等待 Human Acceptance 与 Independent Review #2；Issue #13 保持 Open，M11 overall 未标记 Approved。
+
 ## M11 Batch D — 高级装备管理 — 2026-08-27
 
-### Implementation Complete / Human Acceptance Pending
+### Completed / Accepted — checkpoint `996548142c8adbc7571ce5e39951470d62763c3f`
 
 - 新增正式 Equipment lock / unlock 服务与现有 EquipmentPanel 最小操作入口；任意品质均可锁定，Equip / Unequip 与 Save v3 保留同一 `locked` 长期事实。single salvage、品质 batch salvage 与 Auto Salvage 均把 locked item 作为硬保护；品质 batch 先筛选品质、再跳过 locked，并反馈实际分解数与因锁定跳过数。
 - 接通 `rare_clear_downgrade_enabled` 正式设置与 acquisition handoff：只有新掉落、Rare、unlocked、Evaluation valid 且 classification 精确为 `clear_downgrade` 的装备会自动分解；历史 Inventory 不重扫，Epic / Legendary 永不进入 Auto Salvage。Online 与 Offline acquisition 继续复用同一 collector / Auto Salvage 路径。
 - Equipment Evaluation / Recommendation 新增 `legendary_rule_synergy`，明确 sealed / active、duplicate 与同名 Rule 不叠加；Rule 型 Legendary 不会仅因通用数值较低而被判定为确定性 clear downgrade。Collection discovery 仍只增不减，分解、Equip / Unequip 与 Load 均不回退。
-- Batch D targeted 为 10 suites / 1189 assertions / 0 failures；补充 M9 Evaluation / Decision UI 直接回归为 4 suites / 1232 assertions / 0 failures，Main / Offline / Save v3 直接回归为 17 suites / 7754 assertions / 0 failures，Godot production parse / startup smoke PASS。未进入 Batch E 最终 UI；Batch D 当前尚未 Completed / Accepted，Issue #13 保持 Open。
+- Batch D targeted 为 10 suites / 1189 assertions / 0 failures；补充 M9 Evaluation / Decision UI 直接回归为 4 suites / 1232 assertions / 0 failures，Main / Offline / Save v3 直接回归为 17 suites / 7754 assertions / 0 failures，Godot production parse / startup smoke PASS。Batch D 已 Completed / Accepted，checkpoint `996548142c8adbc7571ce5e39951470d62763c3f`；Issue #13 保持 Open。
 
 ## M11 Batch D — Legendary Rule Combat Runtime — 2026-08-26
 

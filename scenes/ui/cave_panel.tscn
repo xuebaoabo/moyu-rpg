@@ -1,0 +1,271 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/cave_panel.gd" id="1_cave"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBackdrop"]
+bg_color = Color(0.025, 0.035, 0.055, 0.96)
+
+[node name="CavePanel" type="PanelContainer"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+theme_override_styles/panel = SubResource("StyleBackdrop")
+script = ExtResource("1_cave")
+
+[node name="ModalCenter" type="CenterContainer" parent="."]
+layout_mode = 2
+
+[node name="CaveModalBody" type="PanelContainer" parent="ModalCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(1180, 640)
+layout_mode = 2
+
+[node name="OuterMargin" type="MarginContainer" parent="ModalCenter/CaveModalBody"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="RootVBox" type="VBoxContainer" parent="ModalCenter/CaveModalBody/OuterMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="HBoxContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "洞府"
+
+[node name="CloseButton" type="Button" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(100, 38)
+layout_mode = 2
+text = "关闭"
+
+[node name="CaveFeedbackLabel" type="Label" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="CaveTabs" type="TabContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="修炼" type="ScrollContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="PageMargin" type="MarginContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/修炼"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/修炼/PageMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="CultivationOverviewLabel" type="Label" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/修炼/PageMargin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "修炼状态"
+autowrap_mode = 2
+
+[node name="PathRow" type="HBoxContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/修炼/PageMargin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/修炼/PageMargin/VBox/PathRow"]
+layout_mode = 2
+text = "修炼方向"
+vertical_alignment = 1
+
+[node name="PathOption" type="OptionButton" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/修炼/PageMargin/VBox/PathRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 40)
+layout_mode = 2
+
+[node name="ApplyPathButton" type="Button" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/修炼/PageMargin/VBox/PathRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 40)
+layout_mode = 2
+text = "切换方向"
+
+[node name="ArrayRow" type="HBoxContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/修炼/PageMargin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ArrayStatusLabel" type="Label" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/修炼/PageMargin/VBox/ArrayRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "聚灵阵"
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="UpgradeArrayButton" type="Button" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/修炼/PageMargin/VBox/ArrayRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 40)
+layout_mode = 2
+text = "升级聚灵阵"
+
+[node name="RealmCapLabel" type="Label" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/修炼/PageMargin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "当前境界上限"
+autowrap_mode = 2
+
+[node name="CultivationHint" type="Label" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/修炼/PageMargin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
+text = "方向或聚灵阵变更只影响未来修炼与下一场战斗；当前战斗快照不会改变。"
+autowrap_mode = 2
+
+[node name="功法／灵根" type="ScrollContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="PageMargin" type="MarginContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/功法／灵根"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/功法／灵根/PageMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="StudyRow" type="HBoxContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/功法／灵根/PageMargin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/功法／灵根/PageMargin/VBox/StudyRow"]
+layout_mode = 2
+text = "当前参悟"
+vertical_alignment = 1
+
+[node name="StudyOption" type="OptionButton" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/功法／灵根/PageMargin/VBox/StudyRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 40)
+layout_mode = 2
+
+[node name="ApplyStudyButton" type="Button" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/功法／灵根/PageMargin/VBox/StudyRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 40)
+layout_mode = 2
+text = "开始参悟"
+
+[node name="TechniqueList" type="ItemList" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/功法／灵根/PageMargin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+allow_reselect = true
+
+[node name="RootSummaryLabel" type="Label" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/功法／灵根/PageMargin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "五行灵根"
+
+[node name="RootRows" type="VBoxContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/功法／灵根/PageMargin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ResetRootsButton" type="Button" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/功法／灵根/PageMargin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 40)
+layout_mode = 2
+text = "重置灵根"
+
+[node name="InheritanceHeader" type="Label" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/功法／灵根/PageMargin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "传承功法装配（最多两本）"
+
+[node name="InheritanceRows" type="VBoxContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/功法／灵根/PageMargin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="药园／炼丹" type="ScrollContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="PageMargin" type="MarginContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/药园／炼丹"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/药园／炼丹/PageMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="GardenHeader" type="Label" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/药园／炼丹/PageMargin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "药园（成熟后自动收获并继续种植）"
+
+[node name="PlotRows" type="VBoxContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/药园／炼丹/PageMargin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HerbInventoryLabel" type="Label" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/药园／炼丹/PageMargin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "药材"
+autowrap_mode = 2
+
+[node name="RecipeHeader" type="Label" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/药园／炼丹/PageMargin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "炼丹"
+
+[node name="RecipeRows" type="VBoxContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/药园／炼丹/PageMargin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PillHeader" type="Label" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/药园／炼丹/PageMargin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "丹药使用"
+
+[node name="PillRows" type="VBoxContainer" parent="ModalCenter/CaveModalBody/OuterMargin/RootVBox/CaveTabs/药园／炼丹/PageMargin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CropDiscardConfirmationDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "确认更换作物"
+dialog_text = "当前地块已有生长进度。确认丢弃进度并更换作物吗？"
+ok_button_text = "确认更换"
+cancel_button_text = "取消"

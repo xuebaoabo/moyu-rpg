@@ -141,6 +141,7 @@ const BreakthroughUIFormatterScript = preload(
 	"res://scripts/ui/breakthrough_ui_formatter.gd"
 )
 const EquipmentPanelScene = preload("res://scenes/ui/equipment_panel.tscn")
+const CavePanelScene = preload("res://scenes/ui/cave_panel.tscn")
 const OfflineSummaryDialogScene = preload(
 	"res://scenes/ui/offline_summary_dialog.tscn"
 )
@@ -181,6 +182,7 @@ const STATIC_PRESENTATION_REFRESH_INTERVAL_SECONDS := 2.0
 @onready var _phase_value: Label = %PhaseValue
 @onready var _progression_value: Label = %ProgressionValue
 @onready var _combat_log: RichTextLabel = %CombatLog
+@onready var _combat_build_value: Label = %CombatBuildValue
 
 @onready var _dps_value: Label = %DpsValue
 @onready var _battle_time_value: Label = %BattleTimeValue
@@ -219,9 +221,13 @@ const STATIC_PRESENTATION_REFRESH_INTERVAL_SECONDS := 2.0
 @onready var _office_efficiency_value: Label = %OfficeEfficiencyValue
 @onready var _office_reward_value: Label = %OfficeRewardValue
 @onready var _office_growth_value: Label = %OfficeGrowthValue
+@onready var _office_cultivation_value: Label = %OfficeCultivationValue
 @onready var _office_major_event_value: Label = %OfficeMajorEventValue
 @onready var _content: HBoxContainer = $MainMargin/RootVBox/Content
 @onready var _farming_panel: PanelContainer = $MainMargin/RootVBox/FarmingPanel
+@onready var _cultivation_summary_panel: PanelContainer = %CultivationSummaryPanel
+@onready var _cultivation_summary_line_1: Label = %CultivationSummaryLine1
+@onready var _cultivation_summary_line_2: Label = %CultivationSummaryLine2
 @onready var _controls_panel: PanelContainer = $MainMargin/RootVBox/ControlsPanel
 
 @onready var _bottleneck_hint: Label = %BottleneckHint
@@ -233,6 +239,7 @@ const STATIC_PRESENTATION_REFRESH_INTERVAL_SECONDS := 2.0
 @onready var _pause_button: Button = %PauseButton
 @onready var _continue_progression_button: Button = %ContinueChallengeButton
 @onready var _equipment_button: Button = %EquipmentButton
+@onready var _cave_button: Button = %CaveButton
 @onready var _profession_option: OptionButton = %ProfessionOption
 @onready var _controls_container: HBoxContainer = (
 	$MainMargin/RootVBox/ControlsPanel/ControlsMargin/Controls
@@ -286,6 +293,7 @@ var _loot_generator
 var _session_loot_bridge
 var _loot_inventory_collector
 var _equipment_panel
+var _cave_panel
 var _save_service
 var _offline_service
 var _cultivation_rules
@@ -376,11 +384,14 @@ func _ready() -> void:
 	_go_farming_button.pressed.connect(_on_go_farming_pressed)
 	_farming_stage_option.item_selected.connect(_on_farming_stage_selected)
 	_equipment_button.pressed.connect(_on_equipment_button_pressed)
+	_cave_button.pressed.connect(_on_cave_button_pressed)
 	_breakthrough_button.pressed.connect(_on_breakthrough_pressed)
 	_profession_option.item_selected.connect(_on_profession_selected)
 	_runtime_ready = _initialize_runtime()
 	if _runtime_ready:
 		_runtime_ready = _initialize_equipment_panel()
+	if _runtime_ready:
+		_runtime_ready = _initialize_cave_panel()
 	set_process(_runtime_ready)
 	if _runtime_ready:
 		_populate_profession_options()
@@ -618,7 +629,10 @@ func refresh_from_session() -> void:
 	)
 	_refresh_static_major_event_surface(session_state)
 	_refresh_controls(session_state)
+	_refresh_cultivation_summary(character_snapshot)
+	_refresh_combat_build(character_snapshot, combat_state)
 	_refresh_equipment_panel()
+	_refresh_cave_panel()
 	_refresh_runtime_error()
 	_refresh_presentation_controls_and_layout()
 	_flush_combat_log_visual_if_allowed()
@@ -730,6 +744,7 @@ func _refresh_presentation_controls_and_layout() -> void:
 	_office_panel.visible = office_enabled
 	_content.visible = not office_enabled
 	_farming_panel.visible = not office_enabled
+	_cultivation_summary_panel.visible = not office_enabled
 	_controls_panel.visible = not office_enabled
 	_presentation_settings_feedback.text = (
 		_presentation_settings_feedback_text
@@ -2301,6 +2316,7 @@ func _initialize_equipment_panel() -> bool:
 		"equipment_manager": _equipment_manager,
 		"equipment_repository": _equipment_repository,
 		"affix_repository": _affix_repository,
+		"collection_state": _collection_state,
 		"comparison_service": _equipment_comparison_service,
 		"session_controller": _session_controller,
 	}
@@ -2344,6 +2360,41 @@ func _initialize_equipment_panel() -> bool:
 	_equipment_panel.close_requested.connect(_on_equipment_panel_closed)
 	add_child(_equipment_panel)
 	_equipment_button.disabled = false
+	return true
+
+
+func _initialize_cave_panel() -> bool:
+	if not _has_cave_ui_runtime():
+		_cave_button.disabled = true
+		return true
+	_cave_panel = CavePanelScene.instantiate()
+	if not bool(
+		_cave_panel.call(
+			"configure",
+			{
+				"character_state": _character_state,
+				"cultivation_state": _cultivation_state,
+				"resource_wallet": _resource_wallet,
+				"cultivation_rules": _cultivation_rules,
+				"cultivation_gameplay_service": _cultivation_gameplay_service,
+				"alchemy_service": _alchemy_service,
+				"feature_unlock_resolver": _feature_unlock_resolver,
+				"cultivation_config": _cultivation_config,
+				"alchemy_config": _alchemy_config,
+				"resources_config": _resources_config,
+				"progression_config": _progression_config,
+			}
+		)
+	):
+		_initialization_error = "洞府面板初始化失败"
+		_cave_panel.free()
+		_cave_panel = null
+		return false
+	_cave_panel.gameplay_changed.connect(_on_cave_gameplay_changed)
+	_cave_panel.operation_failed.connect(_record_runtime_error)
+	_cave_panel.close_requested.connect(_on_cave_panel_closed)
+	add_child(_cave_panel)
+	_cave_button.disabled = false
 	return true
 
 
@@ -2654,6 +2705,8 @@ func _record_runtime_error(message: String) -> void:
 	_request_immediate_presentation_refresh()
 	if _equipment_panel != null:
 		_equipment_panel.call("set_runtime_error", message)
+	if _cave_panel != null:
+		_cave_panel.call("set_runtime_error", message)
 
 
 func _combined_runtime_error() -> String:
@@ -2680,6 +2733,181 @@ func _refresh_runtime_error() -> void:
 func _refresh_equipment_panel() -> void:
 	if _equipment_panel != null and _equipment_panel.visible:
 		_equipment_panel.call("refresh_view")
+
+
+func _refresh_cave_panel() -> void:
+	if _cave_panel != null and _cave_panel.visible:
+		_cave_panel.call("refresh_view")
+
+
+func _refresh_cultivation_summary(character: Dictionary) -> void:
+	if not _has_cave_ui_runtime():
+		_cultivation_summary_line_1.text = "修炼：暂不可用"
+		_cultivation_summary_line_2.text = "聚灵阵／药园：暂不可用"
+		_office_cultivation_value.text = "洞府：暂不可用"
+		return
+	var cultivation: Dictionary = _cultivation_state.call("to_dictionary")
+	var path_id := String(cultivation.get("selected_path_id", ""))
+	var path: Dictionary = _cultivation_rules.call("get_path", path_id)
+	var study_id := String(cultivation.get("selected_study_technique_id", ""))
+	var study: Dictionary = _cultivation_rules.call("get_technique", study_id)
+	var techniques: Dictionary = cultivation.get("techniques", {})
+	var study_state: Dictionary = techniques.get(study_id, {})
+	var study_level := int(study_state.get("level", 0))
+	var insight := int(study_state.get("insight", 0))
+	var requirement := int(
+		_cultivation_rules.call("insight_requirement", study_level + 1)
+	)
+	_cultivation_summary_line_1.text = (
+		"修炼：%s　%.2f 修为/分钟　参悟：%s Lv.%d（%d / %d）"
+		% [
+			String(path.get("display_name_zh", path_id)),
+			float(_cultivation_rules.call("cultivation_per_minute", cultivation)),
+			String(study.get("display_name_zh", study_id)),
+			study_level,
+			insight,
+			requirement,
+		]
+	)
+	var plot_lines: Array[String] = []
+	var plots: Array = cultivation.get("garden_plots", [])
+	for plot_index in range(3):
+		if not bool(_alchemy_service.call("is_plot_unlocked", plot_index)):
+			plot_lines.append("地%d未解锁" % (plot_index + 1))
+			continue
+		var plot: Dictionary = plots[plot_index] if plot_index < plots.size() else {}
+		var crop_value: Variant = plot.get("crop_id")
+		if crop_value == null:
+			plot_lines.append("地%d空闲" % (plot_index + 1))
+			continue
+		var crop_id := String(crop_value)
+		var crop: Dictionary = _cultivation_rules.call("get_crop", crop_id)
+		var cycle := float(crop.get("base_cycle_seconds", 0.0))
+		var progress := float(plot.get("progress_seconds", 0.0))
+		var percent := 0.0 if cycle <= 0.0 else progress / cycle * 100.0
+		plot_lines.append(
+			"地%d %s %.0f%%"
+			% [
+				plot_index + 1,
+				String(crop.get("display_name_zh", crop_id)),
+				percent,
+			]
+		)
+	_cultivation_summary_line_2.text = (
+		"聚灵阵 Lv.%d　药园：%s（成熟自动收获）"
+		% [
+			int(cultivation.get("spirit_gathering_array_level", 0)),
+			"｜".join(plot_lines),
+		]
+	)
+	_office_cultivation_value.text = "%s\n%s" % [
+		_cultivation_summary_line_1.text,
+		_cultivation_summary_line_2.text,
+	]
+
+
+func _refresh_combat_build(character: Dictionary, combat_state: Dictionary) -> void:
+	if _skill_repository == null or _feature_unlock_resolver == null:
+		_combat_build_value.text = "职业被动／技能：暂不可用"
+		return
+	var profession_id := String(character.get("profession_id", ""))
+	var global_layer := int(character.get("global_layer", 0))
+	var primary: Dictionary = _skill_repository.call(
+		"get_primary_skill", profession_id
+	)
+	var secondary: Dictionary = _skill_repository.call(
+		"get_secondary_skill", profession_id
+	)
+	var secondary_unlocked := bool(
+		_feature_unlock_resolver.call(
+			"is_unlocked", "secondary_skill", global_layer
+		)
+	)
+	var secondary_text := String(secondary.get("display_name_zh", "--"))
+	if not secondary_unlocked:
+		var requirement: Dictionary = _feature_unlock_resolver.call(
+			"get_requirement", "secondary_skill"
+		)
+		secondary_text = "%s（未解锁：%s %d 层）" % [
+			secondary_text,
+			String(requirement.get("minimum_major_realm_display_name_zh", "")),
+			int(requirement.get("minimum_minor_layer", 0)),
+		]
+	var passive: Dictionary = combat_state.get("profession_passive", {})
+	var passive_text := _profession_passive_text(profession_id, passive)
+	var status_text := _combat_status_text(combat_state)
+	_combat_build_value.text = (
+		"被动：%s　Skill 1：%s　Skill 2：%s\n战斗状态：%s"
+		% [
+			passive_text,
+			String(primary.get("display_name_zh", "--")),
+			secondary_text,
+			status_text,
+		]
+	)
+
+
+func _profession_passive_text(profession_id: String, passive: Dictionary) -> String:
+	match profession_id:
+		"warrior":
+			return "越战越勇（%d / %d 层）" % [
+				int(passive.get("stack_count", 0)),
+				int(passive.get("maximum_stacks", 0)),
+			]
+		"ranger":
+			return "猎杀节奏（已触发 %d 次）" % int(
+				passive.get("trigger_count", 0)
+			)
+		"mage":
+			return "法力涌动（%d / %d 层）" % [
+				int(passive.get("stack_count", 0)),
+				int(passive.get("maximum_stacks", 0)),
+			]
+		_:
+			return "--"
+
+
+func _combat_status_text(combat_state: Dictionary) -> String:
+	if combat_state.is_empty():
+		return "未在战斗中"
+	var simulation_time := float(combat_state.get("simulation_time", 0.0))
+	var lines: Array[String] = []
+	var effects: Dictionary = combat_state.get("active_player_effects", {})
+	var effect_ids: Array = effects.keys()
+	effect_ids.sort()
+	for effect_id_value in effect_ids:
+		var effect_value: Variant = effects.get(effect_id_value)
+		if typeof(effect_value) != TYPE_DICTIONARY:
+			continue
+		var effect: Dictionary = effect_value
+		var skill: Dictionary = _skill_repository.call(
+			"get_skill", String(effect.get("skill_id", ""))
+		)
+		var effect_kind := (
+			"Debuff"
+			if String(effect.get("behavior_type", ""))
+			== "target_player_damage_taken_debuff"
+			else "Buff"
+		)
+		lines.append("%s（%s）%.1fs" % [
+			String(skill.get("display_name_zh", effect.get("skill_id", "buff"))),
+			effect_kind,
+			maxf(0.0, float(effect.get("expires_at", 0.0)) - simulation_time),
+		])
+	var statuses: Dictionary = combat_state.get("active_statuses", {})
+	var status_ids: Array = statuses.keys()
+	status_ids.sort()
+	for status_key_value in status_ids:
+		var status_value: Variant = statuses.get(status_key_value)
+		if typeof(status_value) != TYPE_DICTIONARY:
+			continue
+		var status: Dictionary = status_value
+		var config: Dictionary = status.get("config", {})
+		lines.append("%s %.1fs" % [
+			String(config.get("display_name_zh", status.get("status_id", "debuff"))),
+			maxf(0.0, float(status.get("expires_at", 0.0)) - simulation_time),
+		])
+	return "无临时效果" if lines.is_empty() else "｜".join(lines)
 
 
 func _has_m3_06_runtime() -> bool:
@@ -2718,6 +2946,28 @@ func _has_m9_runtime() -> bool:
 		_has_m3_06_runtime()
 		and _equipment_evaluation_service != null
 		and _equipment_recommendation_classifier != null
+	)
+
+
+func _has_cave_ui_runtime() -> bool:
+	return (
+		_character_state != null
+		and _cultivation_state != null
+		and _resource_wallet != null
+		and _cultivation_rules != null
+		and _cultivation_gameplay_service != null
+		and _alchemy_service != null
+		and _feature_unlock_resolver != null
+		and not _cultivation_config.is_empty()
+		and not _alchemy_config.is_empty()
+		and not _resources_config.is_empty()
+		and _object_has_method(_cultivation_state, "to_dictionary")
+		and _object_has_method(_cultivation_rules, "is_valid")
+		and bool(_cultivation_rules.call("is_valid"))
+		and _object_has_method(_cultivation_gameplay_service, "is_valid")
+		and bool(_cultivation_gameplay_service.call("is_valid"))
+		and _object_has_method(_alchemy_service, "is_valid")
+		and bool(_alchemy_service.call("is_valid"))
 	)
 
 
@@ -3970,6 +4220,16 @@ func _on_equipment_button_pressed() -> void:
 	_equipment_button.text = "关闭装备" if _equipment_panel.visible else "装备"
 
 
+func _on_cave_button_pressed() -> void:
+	if not _runtime_ready or _cave_panel == null:
+		return
+	if _cave_panel.visible:
+		_cave_panel.call("close_panel")
+	else:
+		_cave_panel.call("open_panel")
+	_cave_button.text = "关闭洞府" if _cave_panel.visible else "洞府"
+
+
 func _on_breakthrough_pressed() -> void:
 	if not _runtime_ready or _breakthrough_button.disabled:
 		return
@@ -3995,12 +4255,21 @@ func _on_equipment_panel_closed() -> void:
 	_equipment_button.text = "装备"
 
 
+func _on_cave_panel_closed() -> void:
+	_cave_button.text = "洞府"
+
+
 func _on_equipment_changed() -> void:
 	_mark_save_dirty()
 	refresh_from_session()
 
 
 func _on_gameplay_settings_changed() -> void:
+	_mark_save_dirty()
+	refresh_from_session()
+
+
+func _on_cave_gameplay_changed() -> void:
 	_mark_save_dirty()
 	refresh_from_session()
 

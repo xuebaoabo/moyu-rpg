@@ -294,6 +294,13 @@ custom_minimum_size = Vector2(150, 42)
 layout_mode = 2
 text = "锁定"
 
+[node name="RuleCodexButton" type="Button" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 42)
+layout_mode = 2
+disabled = true
+text = "Rule 图鉴"
+
 [node name="AutoSalvageRow" type="HBoxContainer" parent="ModalCenter/EquipmentModalBody/OuterMargin/RootVBox"]
 layout_mode = 2
 alignment = 1
@@ -321,3 +328,11 @@ title = "确认分解高品质装备"
 dialog_text = "分解后无法恢复，是否继续？"
 ok_button_text = "确认分解"
 cancel_button_text = "取消"
+
+[node name="RuleCodexDialog" type="AcceptDialog" parent="."]
+unique_name_in_owner = true
+title = "Legendary Rule 图鉴"
+initial_position = 1
+size = Vector2i(760, 540)
+min_size = Vector2i(640, 420)
+ok_button_text = "关闭"

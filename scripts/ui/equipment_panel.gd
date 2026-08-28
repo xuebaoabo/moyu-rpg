@@ -47,6 +47,7 @@ const RECOMMENDATION_REASON_DISPLAY := {
 	"crit_heal_build": "暴击回血候选",
 	"profession_passive_synergy": "职业被动联动",
 	"secondary_skill_synergy": "第二技能联动",
+	"legendary_rule_synergy": "Legendary Rule 联动",
 	"multi_core_down": "多项核心指标明显下降",
 	"evaluation_unavailable": "当前无法完成装备评估",
 }
@@ -90,6 +91,8 @@ const MODAL_VIEWPORT_PADDING := Vector2(24.0, 24.0)
 @onready var _unequip_button: Button = %UnequipButton
 @onready var _salvage_one_button: Button = %SalvageOneButton
 @onready var _lock_button: Button = %LockButton
+@onready var _rule_codex_button: Button = %RuleCodexButton
+@onready var _rule_codex_dialog: AcceptDialog = %RuleCodexDialog
 @onready var _salvage_confirmation_dialog: ConfirmationDialog = %SalvageConfirmationDialog
 @onready var _enhancement_detail: Label = %EnhancementDetail
 @onready var _enhance_button: Button = %EnhanceButton
@@ -110,6 +113,7 @@ var _loadout
 var _manager
 var _equipment_repository
 var _affix_repository
+var _collection_state
 var _comparison_service
 var _evaluation_service
 var _recommendation_classifier
@@ -150,6 +154,7 @@ var _pending_next_encounter_battle_serial: int = NO_PENDING_BATTLE_SERIAL
 var _pending_salvage_instance_id: String = ""
 var _auto_toggle_refreshing: bool = false
 var _lock_configured: bool = false
+var _codex_configured: bool = false
 var _one_click_locked_skip_count: int = 0
 var _attention_filter_enabled: bool = false
 var _inventory_has_items: bool = false
@@ -169,6 +174,7 @@ func configure(dependencies: Dictionary) -> bool:
 	_manager = dependencies.get("equipment_manager")
 	_equipment_repository = dependencies.get("equipment_repository")
 	_affix_repository = dependencies.get("affix_repository")
+	_collection_state = dependencies.get("collection_state")
 	_comparison_service = dependencies.get("comparison_service")
 	_evaluation_service = dependencies.get("evaluation_service")
 	_recommendation_classifier = dependencies.get("recommendation_classifier")
@@ -223,6 +229,14 @@ func configure(dependencies: Dictionary) -> bool:
 			)
 		)
 	)
+	_codex_configured = (
+		_collection_state != null
+		and _object_has_methods(_collection_state, ["is_valid", "to_dictionary"])
+		and bool(_collection_state.call("is_valid"))
+		and _object_has_methods(
+			_affix_repository, ["get_legendary_rule_ids", "get_legendary_rule"]
+		)
+	)
 	_configured = (
 		_validate_dependencies()
 		and (provided_m6_count == 0 or _m6_configured)
@@ -244,6 +258,7 @@ func _ready() -> void:
 	_unequip_button.pressed.connect(_on_unequip_pressed)
 	_salvage_one_button.pressed.connect(_on_salvage_one_pressed)
 	_lock_button.pressed.connect(_on_lock_pressed)
+	_rule_codex_button.pressed.connect(open_rule_codex)
 	_salvage_confirmation_dialog.confirmed.connect(_on_salvage_confirmed)
 	_salvage_confirmation_dialog.canceled.connect(cancel_pending_salvage)
 	_enhance_button.pressed.connect(_on_enhance_pressed)
@@ -266,6 +281,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_refresh_modal_size)
 	_refresh_modal_size()
 	_apply_m6_visibility()
+	_rule_codex_button.disabled = not _codex_configured
 	_sync_one_click_rarity_controls()
 	refresh_view()
 
@@ -288,6 +304,55 @@ func close_panel() -> void:
 	close_requested.emit()
 
 
+func open_rule_codex() -> bool:
+	if not _codex_configured:
+		_show_feedback("Rule 图鉴暂不可用。", "operation")
+		return false
+	_rule_codex_dialog.dialog_text = get_rule_codex_text()
+	_rule_codex_dialog.popup_centered(Vector2i(760, 540))
+	return true
+
+
+func get_rule_codex_text() -> String:
+	if not _codex_configured:
+		return "Rule 图鉴暂不可用。"
+	var collection: Dictionary = _collection_state.call("to_dictionary")
+	var discovered_value: Variant = collection.get("discovered_legendary_rule_ids", [])
+	var discovered: Array = discovered_value if typeof(discovered_value) == TYPE_ARRAY else []
+	var global_layer := 0
+	if _character_state != null:
+		global_layer = int(_character_state.get("global_layer"))
+	var active := (
+		_feature_unlock_resolver != null
+		and _object_has_methods(_feature_unlock_resolver, ["is_unlocked"])
+		and bool(
+			_feature_unlock_resolver.call(
+				"is_unlocked", "legendary_rule", global_layer
+			)
+		)
+	)
+	var rule_ids: Array = _affix_repository.call("get_legendary_rule_ids")
+	var lines: Array[String] = [
+		"全局状态：%s" % ("已激活" if active else "封印中"),
+		"同名 Legendary Rule 在同一套装中只激活一次，不叠加。",
+		"已发现 %d / %d" % [discovered.size(), rule_ids.size()],
+		"",
+	]
+	for rule_id_value in rule_ids:
+		var rule_id := String(rule_id_value)
+		if rule_id in discovered:
+			var rule: Dictionary = _affix_repository.call(
+				"get_legendary_rule", rule_id
+			)
+			lines.append("● %s　[%s]" % [
+				String(rule.get("display_name_zh", rule_id)),
+				"激活" if active else "封印",
+			])
+		else:
+			lines.append("○ ???　[未发现]")
+	return "\n".join(lines)
+
+
 func refresh_view() -> void:
 	if not is_node_ready():
 		return
@@ -300,12 +365,14 @@ func refresh_view() -> void:
 		_unequip_button.disabled = true
 		_salvage_one_button.disabled = true
 		_lock_button.disabled = true
+		_rule_codex_button.disabled = true
 		_one_click_salvage_button.disabled = true
 		_enhance_button.disabled = true
 		_auto_salvage_toggle.disabled = true
 		_rare_auto_salvage_toggle.disabled = true
 		_refresh_error_label()
 		return
+	_rule_codex_button.disabled = not _codex_configured
 	var items_value: Variant = _inventory.call("get_items")
 	var loadout_value: Variant = _loadout.call("get_items_by_slot")
 	if typeof(items_value) != TYPE_ARRAY or typeof(loadout_value) != TYPE_DICTIONARY:

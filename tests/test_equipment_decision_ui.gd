@@ -247,7 +247,7 @@ func _test_badges_filter_detail_and_read_only_refresh() -> void:
 		),
 		"badge-build": _profile(
 			"build_candidate", -0.03, 0.12, -0.06,
-			["output_tradeoff", "skill_build"]
+			["output_tradeoff", "skill_build", "legendary_rule_synergy"]
 		),
 		"badge-side": _profile("sidegrade", 0.01, 0.015, 0.0, []),
 		"badge-down": _profile(
@@ -294,6 +294,12 @@ func _test_badges_filter_detail_and_read_only_refresh() -> void:
 	assert_contains(detail, "通用输出提升", "first classifier reason renders")
 	assert_contains(detail, "战斗力提升", "second classifier reason renders")
 	assert_contains(detail, "Boss 向候选", "configured reason budget renders the third reason")
+	assert_true(panel.select_inventory_item("badge-build"), "Legendary Rule reason detail selects")
+	assert_contains(
+		panel.get_comparison_text(),
+		"Legendary Rule 联动",
+		"Batch E renders the formal Legendary Rule evaluation reason",
+	)
 
 	assert_true(panel.select_inventory_item("badge-null"), "empty-slot sentinel detail selects")
 	var null_detail: String = panel.get_comparison_text()

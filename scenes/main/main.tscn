@@ -226,6 +226,13 @@ theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
 text = "最近成长：--"
 autowrap_mode = 2
 
+[node name="OfficeCultivationValue" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.82, 1, 1)
+text = "洞府：--"
+autowrap_mode = 2
+
 [node name="OfficeMajorEventValue" type="Label" parent="MainMargin/RootVBox/OfficePanel/OfficeMargin/OfficeVBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -495,6 +502,15 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 12
 autowrap_mode = 2
 
+[node name="CombatBuildValue" type="Label" parent="MainMargin/RootVBox/Content/PlayerPanel/PlayerScroll/PlayerMargin/PlayerVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.82, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "职业被动／技能：--"
+horizontal_alignment = 1
+autowrap_mode = 2
+
 [node name="EnemyHPTitle" type="Label" parent="MainMargin/RootVBox/Content/BattlePanel/BattleMargin/BattleVBox"]
 layout_mode = 2
 text = "敌人生命"
@@ -713,71 +729,113 @@ theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 12
 theme_override_constants/margin_bottom = 6
 
-[node name="FarmingVBox" type="VBoxContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin"]
-layout_mode = 2
-theme_override_constants/separation = 5
-
-[node name="FarmingSummary" type="HBoxContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox"]
+[node name="FarmingHBox" type="HBoxContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="ProgressionTargetValue" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingSummary"]
+[node name="FarmingVBox" type="VBoxContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 5
+
+[node name="FarmingSummary" type="HBoxContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/FarmingVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ProgressionTargetValue" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/FarmingVBox/FarmingSummary"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "推进目标：--"
 horizontal_alignment = 1
 
-[node name="CurrentFarmingValue" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingSummary"]
+[node name="CurrentFarmingValue" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/FarmingVBox/FarmingSummary"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "当前挂机：--"
 horizontal_alignment = 1
 
-[node name="FarmingControls" type="HBoxContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox"]
+[node name="FarmingControls" type="HBoxContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/FarmingVBox"]
 layout_mode = 2
 alignment = 1
 theme_override_constants/separation = 10
 
-[node name="FarmingStageLabel" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingControls"]
+[node name="FarmingStageLabel" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/FarmingVBox/FarmingControls"]
 layout_mode = 2
 text = "选择挂机关卡"
 vertical_alignment = 1
 
-[node name="FarmingStageOption" type="OptionButton" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingControls"]
+[node name="FarmingStageOption" type="OptionButton" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/FarmingVBox/FarmingControls"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(260, 38)
 layout_mode = 2
 
-[node name="GoFarmingButton" type="Button" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingControls"]
+[node name="GoFarmingButton" type="Button" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/FarmingVBox/FarmingControls"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(140, 38)
 layout_mode = 2
 disabled = true
 text = "前往挂机"
 
-[node name="ContinueChallengeButton" type="Button" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingControls"]
+[node name="ContinueChallengeButton" type="Button" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/FarmingVBox/FarmingControls"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(140, 38)
 layout_mode = 2
 disabled = true
 text = "继续推进"
 
-[node name="FarmingHintRegion" type="ScrollContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox"]
+[node name="FarmingHintRegion" type="ScrollContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/FarmingVBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 horizontal_scroll_mode = 0
 vertical_scroll_mode = 1
 
-[node name="FarmingHint" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingVBox/FarmingHintRegion"]
+[node name="FarmingHint" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/FarmingVBox/FarmingHintRegion"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.35, 0.78, 1, 1)
 text = ""
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="CultivationSummaryPanel" type="PanelContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Margin" type="MarginContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/CultivationSummaryPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 5
+
+[node name="HBox" type="HBoxContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/CultivationSummaryPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SummaryVBox" type="VBoxContainer" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/CultivationSummaryPanel/Margin/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="CultivationSummaryLine1" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/CultivationSummaryPanel/Margin/HBox/SummaryVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "修炼：--"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="CultivationSummaryLine2" type="Label" parent="MainMargin/RootVBox/FarmingPanel/FarmingMargin/FarmingHBox/CultivationSummaryPanel/Margin/HBox/SummaryVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.75, 0.88, 1)
+theme_override_font_sizes/font_size = 12
+text = "聚灵阵／药园：--"
 horizontal_alignment = 1
 autowrap_mode = 2
 
@@ -848,6 +906,13 @@ custom_minimum_size = Vector2(120, 42)
 layout_mode = 2
 disabled = true
 text = "装备"
+
+[node name="CaveButton" type="Button" parent="MainMargin/RootVBox/ControlsPanel/ControlsMargin/Controls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 42)
+layout_mode = 2
+disabled = true
+text = "洞府"
 
 [node name="ProfessionSelectLabel" type="Label" parent="MainMargin/RootVBox/ControlsPanel/ControlsMargin/Controls"]
 layout_mode = 2
