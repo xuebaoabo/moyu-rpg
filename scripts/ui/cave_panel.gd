@@ -15,6 +15,12 @@ const PERMANENT_PILL_IDS := ["body_tempering_pill", "bone_forging_pill"]
 @onready var _feedback_label: Label = %CaveFeedbackLabel
 @onready var _tabs: TabContainer = %CaveTabs
 @onready var _cultivation_overview: Label = %CultivationOverviewLabel
+@onready var _online_settlement_progress_bar: ProgressBar = (
+	%OnlineSettlementProgressBar
+)
+@onready var _online_settlement_progress_label: Label = (
+	%OnlineSettlementProgressLabel
+)
 @onready var _path_option: OptionButton = %PathOption
 @onready var _apply_path_button: Button = %ApplyPathButton
 @onready var _array_status: Label = %ArrayStatusLabel
@@ -137,6 +143,24 @@ func get_overview_text() -> String:
 
 func get_feedback_text() -> String:
 	return _feedback_label.text
+
+
+func set_online_settlement_progress(
+	elapsed_seconds: float, interval_seconds: float
+) -> void:
+	if (
+		not is_finite(elapsed_seconds)
+		or not is_finite(interval_seconds)
+		or interval_seconds <= 0.0
+	):
+		return
+	var displayed_elapsed := clampf(elapsed_seconds, 0.0, interval_seconds)
+	_online_settlement_progress_bar.max_value = interval_seconds
+	_online_settlement_progress_bar.value = displayed_elapsed
+	_online_settlement_progress_label.text = "下次结算：%.1f / %.1f 秒" % [
+		displayed_elapsed,
+		interval_seconds,
+	]
 
 
 func set_runtime_error(message: String) -> void:

@@ -230,6 +230,12 @@ const STATIC_PRESENTATION_REFRESH_INTERVAL_SECONDS := 2.0
 @onready var _cultivation_summary_panel: PanelContainer = %CultivationSummaryPanel
 @onready var _cultivation_summary_line_1: Label = %CultivationSummaryLine1
 @onready var _cultivation_summary_line_2: Label = %CultivationSummaryLine2
+@onready var _cultivation_settlement_progress_bar: ProgressBar = (
+	%CultivationSettlementProgressBar
+)
+@onready var _cultivation_settlement_progress_label: Label = (
+	%CultivationSettlementProgressLabel
+)
 @onready var _controls_panel: PanelContainer = $MainMargin/RootVBox/ControlsPanel
 
 @onready var _bottleneck_hint: Label = %BottleneckHint
@@ -430,6 +436,7 @@ func _process_cultivation_time(delta: float) -> void:
 	if not is_finite(_online_cultivation_elapsed):
 		_record_runtime_error("Cultivation online elapsed overflowed")
 		return
+	_refresh_online_cultivation_progress()
 	var completed_intervals := floori(
 		(
 			_online_cultivation_elapsed
@@ -460,8 +467,33 @@ func _process_cultivation_time(delta: float) -> void:
 	)
 	if _online_cultivation_elapsed <= ONLINE_CULTIVATION_SETTLEMENT_EPSILON:
 		_online_cultivation_elapsed = 0.0
+	_refresh_online_cultivation_progress()
 	if bool(result.get("changed", false)):
 		_mark_continuous_save_dirty()
+
+
+func _refresh_online_cultivation_progress() -> void:
+	var displayed_elapsed := clampf(
+		_online_cultivation_elapsed,
+		0.0,
+		ONLINE_CULTIVATION_SETTLEMENT_INTERVAL_SECONDS,
+	)
+	if is_instance_valid(_cultivation_settlement_progress_bar):
+		_cultivation_settlement_progress_bar.max_value = (
+			ONLINE_CULTIVATION_SETTLEMENT_INTERVAL_SECONDS
+		)
+		_cultivation_settlement_progress_bar.value = displayed_elapsed
+	if is_instance_valid(_cultivation_settlement_progress_label):
+		_cultivation_settlement_progress_label.text = "结算 %.1f / %.1f 秒" % [
+			displayed_elapsed,
+			ONLINE_CULTIVATION_SETTLEMENT_INTERVAL_SECONDS,
+		]
+	if _cave_panel != null:
+		_cave_panel.call(
+			"set_online_settlement_progress",
+			displayed_elapsed,
+			ONLINE_CULTIVATION_SETTLEMENT_INTERVAL_SECONDS,
+		)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -2422,6 +2454,7 @@ func _initialize_cave_panel() -> bool:
 	_cave_panel.operation_failed.connect(_record_runtime_error)
 	_cave_panel.close_requested.connect(_on_cave_panel_closed)
 	add_child(_cave_panel)
+	_refresh_online_cultivation_progress()
 	_cave_button.disabled = false
 	return true
 

@@ -196,6 +196,25 @@ func _test_production_main_cave_and_equipment_wiring() -> void:
 		"每10秒",
 		"Office mode also retains the persistent cultivation summary",
 	)
+	var main_progress := main.get_node(
+		"%CultivationSettlementProgressBar"
+	) as ProgressBar
+	var main_progress_label := main.get_node(
+		"%CultivationSettlementProgressLabel"
+	) as Label
+	var cave_progress := cave.get_node("%OnlineSettlementProgressBar") as ProgressBar
+	var cave_progress_label := cave.get_node(
+		"%OnlineSettlementProgressLabel"
+	) as Label
+	assert_approx(main_progress.value, 0.0, "Main settlement progress starts empty")
+	assert_approx(cave_progress.value, 0.0, "Cave settlement progress starts in sync")
+	main.call("_process_cultivation_time", 4.25)
+	assert_approx(main_progress.value, 4.25, "Main progress continuously follows pending elapsed")
+	assert_approx(cave_progress.value, 4.25, "Cave progress shares Main pending elapsed")
+	assert_contains(main_progress_label.text, "4.3 / 10.0", "Main progress label exposes the current cycle")
+	assert_contains(cave_progress_label.text, "4.3 / 10.0", "Cave progress label exposes the same cycle")
+	main.set("_online_cultivation_elapsed", 0.0)
+	main.call("_refresh_online_cultivation_progress")
 
 	var session = main.get("_session_controller")
 	var session_before: Dictionary = session.get_state()
@@ -382,6 +401,22 @@ func _test_production_main_cave_and_equipment_wiring() -> void:
 	assert_true(equipment_panel.open_rule_codex(), "Rule codex dialog opens from production panel")
 	character.global_layer = original_layer
 
+	var settlement_service = main.get("_cultivation_time_settlement_service")
+	main.call("_process_cultivation_time", 10.0)
+	assert_approx(main_progress.value, 0.0, "successful ten-second settlement resets Main progress")
+	assert_approx(cave_progress.value, 0.0, "successful settlement resets Cave progress in sync")
+	main.set("_online_cultivation_elapsed", 0.0)
+	main.set("_cultivation_time_settlement_service", FailingSettlementProbe.new())
+	main.call("_process_cultivation_time", 10.0)
+	assert_approx(
+		float(main.get("_online_cultivation_elapsed")),
+		10.0,
+		"failed settlement retains the complete pending interval",
+	)
+	assert_approx(main_progress.value, 10.0, "failed settlement leaves Main progress full")
+	assert_approx(cave_progress.value, 10.0, "failed settlement leaves Cave progress full in sync")
+	main.set("_cultivation_time_settlement_service", settlement_service)
+
 	cave.close_panel()
 	assert_false(cave.visible, "Cave closes without mutating gameplay")
 	main.set("_persistence_enabled", false)
@@ -435,3 +470,10 @@ class SettlementProbe:
 	func settle_elapsed(elapsed_seconds: float) -> Dictionary:
 		elapsed_calls.append(elapsed_seconds)
 		return {"success": true, "changed": true, "error": ""}
+
+
+class FailingSettlementProbe:
+	extends RefCounted
+
+	func settle_elapsed(_elapsed_seconds: float) -> Dictionary:
+		return {"success": false, "changed": false, "error": "injected_failure"}
