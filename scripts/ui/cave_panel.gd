@@ -162,12 +162,12 @@ func refresh_view() -> void:
 	var cultivation_rate := float(_rules.call("cultivation_per_minute", cultivation))
 	var insight_rate := float(_rules.call("insight_per_minute", cultivation))
 	_cultivation_overview.text = (
-		"方向：%s　修为：%.2f/分钟　参悟：%s（%.2f/分钟）"
+		"方向：%s　每10秒收益：修为 +%.2f／参悟 +%.2f　参悟功法：%s"
 		% [
 			String(path.get("display_name_zh", path_id)),
-			cultivation_rate,
+			cultivation_rate / 6.0,
+			insight_rate / 6.0,
 			String(study.get("display_name_zh", study_id)),
-			insight_rate,
 		]
 	)
 	_select_option_by_metadata(_path_option, path_id)

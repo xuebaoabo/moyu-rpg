@@ -751,7 +751,9 @@ M10 原有六类相对顺序不变。
 
 修为写入既有 Character cultivation；参悟写入当前 `selected_study_technique_id`。
 
-在线允许保存前最后不足结算量的极小 fractional reward remainder 丢失；不因此新增第二时间戳或复杂计时 Save。任何一次退出 / 重启的损失上限必须小于 1 点修为且小于 1 点 insight。
+在线由 Main 累计真实 `delta_seconds`，只在 `10 / 20 / 30 / ...` 秒边界执行正式 settlement；不足 10 秒不提前增加修为、insight 或药园进度。一次大 delta 跨过多个周期时，以完整的 `10 秒 × 周期数` 一次提交，结果必须与逐个 10 秒提交一致，不按周期循环。10 / 30 / 60 presentation cadence 在相同真实 elapsed 后必须得到相同结果。
+
+每分钟基础速率与倍率公式保持唯一真相；每次 settlement 按实际完成的 elapsed 换算，并继续使用按修为 / 各功法分别持有的 runtime-only fractional remainder，长期总收益不得因 10 秒批次漂移。未满 10 秒的在线 elapsed 与小于 1 的 fractional remainder 均不写 Save，也不新增第二时间戳；退出 / 重启时允许丢失当前尚未完成的一个在线 10 秒周期及 fractional remainder。Offline 不走 10 秒调度，仍使用同一个 `settled_offline_seconds` 一次结算。
 
 ## 7.2 修炼方向
 
@@ -1233,7 +1235,7 @@ M11 不在一次离线区间中按细粒度时间轴反复模拟功法升级影�
 Main 常驻只增加紧凑摘要：
 
 - 当前修炼方向；
-- 修为 / 分钟；
+- 每 10 秒修为 / 参悟收益；
 - 当前参悟功法和进度；
 - 聚灵阵等级；
 - 药园可收获简报；
@@ -1278,7 +1280,7 @@ Batch A 后进行 **Independent Review #1**，只审 Save / migration / ownershi
 
 必须 PASS：
 
-1. 在线相同实际秒数在 10/30/60 presentation cadence 下得到相同整数修为 / insight；
+1. 在线 9.99 秒不提前结算，10 / 20 / 30 / ... 秒边界正式结算；大 delta 与逐个 10 秒结算一致，且相同实际秒数在 10/30/60 presentation cadence 下得到相同整数修为 / insight / 药园结果；
 2. 正 Offline elapsed 只消费一次，startup save 后重启不重复获得修炼 / 药园收益；
 3. 三 path 速率与 favored technique 语义正确，切换不追溯；
 4. 聚灵阵 Gold + level 原子，realm cap 正确；

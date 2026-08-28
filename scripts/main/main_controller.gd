@@ -106,6 +106,8 @@ const CultivationGameplayServiceScript = preload(
 const CultivationTimeSettlementServiceScript = preload(
 	"res://scripts/cultivation/cultivation_time_settlement_service.gd"
 )
+const ONLINE_CULTIVATION_SETTLEMENT_INTERVAL_SECONDS := 10.0
+const ONLINE_CULTIVATION_SETTLEMENT_EPSILON := 0.000001
 const AlchemyServiceScript = preload(
 	"res://scripts/cultivation/alchemy_service.gd"
 )
@@ -365,6 +367,7 @@ var _office_major_event_text: String = ""
 var _pending_retained_equipment_count: int = 0
 var _presentation_refresh_elapsed: float = 0.0
 var _presentation_force_refresh_pending: bool = false
+var _online_cultivation_elapsed: float = 0.0
 
 
 func configure_for_testing(dependencies: Dictionary) -> bool:
@@ -419,8 +422,28 @@ func _process(delta: float) -> void:
 func _process_cultivation_time(delta: float) -> void:
 	if _cultivation_time_settlement_service == null:
 		return
+	var elapsed := maxf(0.0, delta)
+	if not is_finite(elapsed):
+		_record_runtime_error("Cultivation online elapsed is invalid")
+		return
+	_online_cultivation_elapsed += elapsed
+	if not is_finite(_online_cultivation_elapsed):
+		_record_runtime_error("Cultivation online elapsed overflowed")
+		return
+	var completed_intervals := floori(
+		(
+			_online_cultivation_elapsed
+			+ ONLINE_CULTIVATION_SETTLEMENT_EPSILON
+		) / ONLINE_CULTIVATION_SETTLEMENT_INTERVAL_SECONDS
+	)
+	if completed_intervals <= 0:
+		return
+	var settlement_elapsed := (
+		float(completed_intervals)
+		* ONLINE_CULTIVATION_SETTLEMENT_INTERVAL_SECONDS
+	)
 	var result_value: Variant = _cultivation_time_settlement_service.call(
-		"settle_elapsed", maxf(0.0, delta)
+		"settle_elapsed", settlement_elapsed
 	)
 	if typeof(result_value) != TYPE_DICTIONARY:
 		_record_runtime_error("Cultivation time settlement returned an invalid result")
@@ -432,6 +455,11 @@ func _process_cultivation_time(delta: float) -> void:
 			% String(result.get("error", "unknown_error"))
 		)
 		return
+	_online_cultivation_elapsed = maxf(
+		0.0, _online_cultivation_elapsed - settlement_elapsed
+	)
+	if _online_cultivation_elapsed <= ONLINE_CULTIVATION_SETTLEMENT_EPSILON:
+		_online_cultivation_elapsed = 0.0
 	if bool(result.get("changed", false)):
 		_mark_continuous_save_dirty()
 
@@ -2759,10 +2787,11 @@ func _refresh_cultivation_summary(character: Dictionary) -> void:
 		_cultivation_rules.call("insight_requirement", study_level + 1)
 	)
 	_cultivation_summary_line_1.text = (
-		"修炼：%s　%.2f 修为/分钟　参悟：%s Lv.%d（%d / %d）"
+		"修炼：%s　每10秒 +%.2f 修为／+%.2f 参悟　功法：%s Lv.%d（%d / %d）"
 		% [
 			String(path.get("display_name_zh", path_id)),
-			float(_cultivation_rules.call("cultivation_per_minute", cultivation)),
+			float(_cultivation_rules.call("cultivation_per_minute", cultivation)) / 6.0,
+			float(_cultivation_rules.call("insight_per_minute", cultivation)) / 6.0,
 			String(study.get("display_name_zh", study_id)),
 			study_level,
 			insight,

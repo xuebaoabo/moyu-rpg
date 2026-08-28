@@ -1,10 +1,135 @@
 extends "res://tests/support/test_suite.gd"
 
 const MAIN_SCENE_PATH := "res://scenes/main/main.tscn"
+const MainControllerScript = preload("res://scripts/main/main_controller.gd")
+const M11BatchBRuntimeFactoryScript = preload(
+	"res://tests/support/m11_batch_b_runtime_factory.gd"
+)
 
 
 func run() -> void:
+	_test_online_ten_second_settlement_boundaries()
 	await _test_production_main_cave_and_equipment_wiring()
+
+
+func _test_online_ten_second_settlement_boundaries() -> void:
+	var boundary_probe := SettlementProbe.new()
+	var boundary_main = _new_online_clock(boundary_probe)
+	boundary_main.call("_process_cultivation_time", 9.99)
+	assert_equal(boundary_probe.elapsed_calls, [], "9.99 seconds does not settle early")
+	boundary_main.call("_process_cultivation_time", 0.01)
+	assert_equal(boundary_probe.elapsed_calls, [10.0], "10-second boundary settles once")
+	boundary_main.call("_process_cultivation_time", 10.0)
+	assert_equal(
+		boundary_probe.elapsed_calls,
+		[10.0, 10.0],
+		"20-second boundary settles the next interval",
+	)
+	boundary_main.free()
+
+	var large_probe := SettlementProbe.new()
+	var large_main = _new_online_clock(large_probe)
+	large_main.call("_process_cultivation_time", 1234.56)
+	assert_equal(
+		large_probe.elapsed_calls,
+		[1230.0],
+		"large delta submits all complete intervals once",
+	)
+	assert_approx(
+		float(large_main.get("_online_cultivation_elapsed")),
+		4.56,
+		"large delta retains only the incomplete interval",
+	)
+	large_main.free()
+
+	var cadence_totals: Array[float] = []
+	for fps in [10, 30, 60]:
+		var cadence_probe := SettlementProbe.new()
+		var cadence_main = _new_online_clock(cadence_probe)
+		for _frame in range(fps * 60):
+			cadence_main.call("_process_cultivation_time", 1.0 / float(fps))
+		var total := 0.0
+		for elapsed in cadence_probe.elapsed_calls:
+			total += elapsed
+		cadence_totals.append(total)
+		assert_equal(
+			cadence_probe.elapsed_calls.size(),
+			6,
+			"%d FPS settles six ten-second batches" % fps,
+		)
+		assert_approx(
+			float(cadence_main.get("_online_cultivation_elapsed")),
+			0.0,
+			"%d FPS leaves no completed elapsed pending" % fps,
+		)
+		cadence_main.free()
+	assert_equal(
+		cadence_totals,
+		[60.0, 60.0, 60.0],
+		"10/30/60 presentation cadence settles identical elapsed",
+	)
+
+	var bulk := M11BatchBRuntimeFactoryScript.new().create()
+	var stepped := M11BatchBRuntimeFactoryScript.new().create()
+	assert_true(
+		bulk["time"].settle_elapsed(1230.0).get("success", false),
+		"bulk completed elapsed settles",
+	)
+	for _interval in range(123):
+		assert_true(
+			stepped["time"].settle_elapsed(10.0).get("success", false),
+			"stepped ten-second elapsed settles",
+		)
+	_assert_equivalent_settlement(bulk, stepped)
+
+
+func _new_online_clock(probe: SettlementProbe):
+	var main = MainControllerScript.new()
+	main.set("_cultivation_time_settlement_service", probe)
+	return main
+
+
+func _assert_equivalent_settlement(bulk: Dictionary, stepped: Dictionary) -> void:
+	assert_equal(
+		bulk["character"].cultivation,
+		stepped["character"].cultivation,
+		"large elapsed and sequential batches grant equal cultivation",
+	)
+	assert_equal(
+		bulk["wallet"].to_dictionary(),
+		stepped["wallet"].to_dictionary(),
+		"large elapsed and sequential batches grant equal harvests",
+	)
+	var bulk_cultivation: Dictionary = bulk["cultivation"].to_dictionary()
+	var stepped_cultivation: Dictionary = stepped["cultivation"].to_dictionary()
+	var bulk_progress := float(bulk_cultivation["garden_plots"][0]["progress_seconds"])
+	var stepped_progress := float(
+		stepped_cultivation["garden_plots"][0]["progress_seconds"]
+	)
+	bulk_cultivation["garden_plots"][0]["progress_seconds"] = 0.0
+	stepped_cultivation["garden_plots"][0]["progress_seconds"] = 0.0
+	assert_equal(
+		bulk_cultivation,
+		stepped_cultivation,
+		"large elapsed and sequential batches preserve equal cultivation facts",
+	)
+	assert_approx(
+		bulk_progress,
+		stepped_progress,
+		"large elapsed and sequential batches preserve equal garden progress",
+	)
+	var bulk_remainders: Dictionary = bulk["time"].runtime_remainder_snapshot()
+	var stepped_remainders: Dictionary = stepped["time"].runtime_remainder_snapshot()
+	assert_approx(
+		float(bulk_remainders["cultivation"]),
+		float(stepped_remainders["cultivation"]),
+		"large elapsed and sequential batches preserve cultivation remainder",
+	)
+	assert_approx(
+		float(bulk_remainders["insight_by_technique"]["body_tempering_art"]),
+		float(stepped_remainders["insight_by_technique"]["body_tempering_art"]),
+		"large elapsed and sequential batches preserve insight remainder",
+	)
 
 
 func _test_production_main_cave_and_equipment_wiring() -> void:
@@ -48,8 +173,8 @@ func _test_production_main_cave_and_equipment_wiring() -> void:
 	)
 	assert_contains(
 		(main.get_node("%CultivationSummaryLine1") as Label).text,
-		"修为/分钟",
-		"Main persistent summary displays cultivation rate",
+		"每10秒",
+		"Main persistent summary displays ten-second gains",
 	)
 	assert_contains(
 		(main.get_node("%CultivationSummaryLine1") as Label).text,
@@ -68,7 +193,7 @@ func _test_production_main_cave_and_equipment_wiring() -> void:
 	)
 	assert_contains(
 		(main.get_node("%OfficeCultivationValue") as Label).text,
-		"修为/分钟",
+		"每10秒",
 		"Office mode also retains the persistent cultivation summary",
 	)
 
@@ -77,6 +202,11 @@ func _test_production_main_cave_and_equipment_wiring() -> void:
 	(main.get_node("%CaveButton") as Button).emit_signal("pressed")
 	await _settle_frames()
 	assert_true(cave.visible, "Main Cave entry opens the formal overlay")
+	assert_contains(
+		(cave.get_node("%CultivationOverviewLabel") as Label).text,
+		"每10秒收益",
+		"Cave cultivation page displays ten-second cultivation and insight gains",
+	)
 	assert_equal(
 		session.get_state(), session_before,
 		"opening Cave does not pause or mutate Session",
@@ -295,3 +425,13 @@ func _cleanup_paths(paths: Dictionary) -> void:
 		for candidate in [path, path + ".replace_old"]:
 			if FileAccess.file_exists(candidate):
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(candidate))
+
+
+class SettlementProbe:
+	extends RefCounted
+
+	var elapsed_calls: Array[float] = []
+
+	func settle_elapsed(elapsed_seconds: float) -> Dictionary:
+		elapsed_calls.append(elapsed_seconds)
+		return {"success": true, "changed": true, "error": ""}
